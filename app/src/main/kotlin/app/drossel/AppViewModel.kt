@@ -141,10 +141,18 @@ class AppViewModel(application: Application) : AndroidViewModel(application) {
 
     fun saveCamera(old: SavedCamera?, ssid: String, password: String) {
         val place = cameras.value.indexOfFirst { it.ssid == old?.ssid }
+        // Not from [old], which may be from before the camera was renamed.
+        val customName = cameras.value.find { it.ssid == (old?.ssid ?: ssid) }?.customName
         if (old != null && old.ssid != ssid) app.cameras.forget(old.ssid)
-        app.cameras.save(SavedCamera(ssid, password, old?.lastUsed))
+        app.cameras.save(SavedCamera(ssid, password, old?.lastUsed, customName))
         if (place >= 0) app.cameras.move(ssid, place)
         _screen.value = Screen.Home
+    }
+
+    /** An empty [name] brings back the default one. */
+    fun renameCamera(ssid: String, name: String) {
+        app.cameras.rename(ssid, name)
+        app.browsePhotos.rename(ssid, name)
     }
 
     fun moveCamera(ssid: String, index: Int) {

@@ -102,6 +102,7 @@ fun DrosselRoot(model: AppViewModel = viewModel()) = DrosselTheme {
             onGetPicked = model::getPicked,
             onBrowseAll = model::browseAll,
             onAdd = { model.open(Screen.Details(null)) },
+            onRename = model::renameCamera,
             onForget = model::forget,
             onMove = model::moveCamera,
             showMoveTip = !knowsMoving && cameras.size > 1,

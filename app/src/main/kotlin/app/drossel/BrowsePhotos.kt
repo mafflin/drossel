@@ -71,6 +71,10 @@ class BrowsePhotos(
     fun isOpen(camera: SavedCamera): Boolean =
         session.isUp && _state.value?.let { it.camera.ssid == camera.ssid && it.step == Step.DONE } == true
 
+    /** Shows the new name if this camera's photos are listed. */
+    fun rename(ssid: String, name: String) =
+        change { if (it.camera.ssid == ssid) it.copy(camera = it.camera.renamed(name)) else it }
+
     /**
      * Connects to [camera] and lists its photos. To retry after a problem, call it again: a
      * transfer that was interrupted is kept. Afterwards, call [transfer] to continue it.

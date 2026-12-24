@@ -5,12 +5,14 @@ import androidx.activity.compose.setContent
 import androidx.compose.ui.test.SemanticsMatcher
 import androidx.compose.ui.test.assertIsDisplayed
 import androidx.compose.ui.test.assertIsNotEnabled
+import androidx.compose.ui.test.hasSetTextAction
 import androidx.compose.ui.test.hasText
 import androidx.compose.ui.test.junit4.v2.createAndroidComposeRule
 import androidx.compose.ui.test.onNodeWithContentDescription
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
 import androidx.compose.ui.test.performScrollTo
+import androidx.compose.ui.test.performTextReplacement
 import androidx.lifecycle.ViewModelProvider
 import app.drossel.ui.DrosselRoot
 import drossel.camera.FakeCamera
@@ -144,6 +146,20 @@ class BrowseScreenTest {
         tap("Finish")
         waitFor("Get picked photos")
         assertTrue(app.fake.soapActions.any { "X_TransferEnd" in it })
+    }
+
+    @Test
+    fun `renaming a connected camera also renames its open photos`() {
+        browseAll()
+        screen.runOnUiThread { model.open(Screen.Home) }
+        tapIcon("More options for Sony a5100")
+        tap("Rename")
+        screen.onNode(hasSetTextAction()).performTextReplacement("Holiday")
+        tap("Save")
+        tapIcon("Browse all")
+        waitFor("Save all 3")
+        screen.onNodeWithText("Holiday").assertIsDisplayed()
+        assertEquals(1, app.links.size, "Connected again")
     }
 
     @Test

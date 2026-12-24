@@ -22,10 +22,14 @@ import androidx.compose.foundation.lazy.itemsIndexed
 import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.foundation.text.KeyboardActions
+import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Button
 import androidx.compose.material3.Card
 import androidx.compose.material3.CardDefaults
+import androidx.compose.material3.DropdownMenu
+import androidx.compose.material3.DropdownMenuItem
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.FilledTonalButton
 import androidx.compose.material3.FilledTonalIconButton
@@ -33,6 +37,7 @@ import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.ModalBottomSheet
+import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.PlainTooltip
 import androidx.compose.material3.Scaffold
 import androidx.compose.material3.Text
@@ -42,6 +47,7 @@ import androidx.compose.material3.TooltipBox
 import androidx.compose.material3.TooltipDefaults
 import androidx.compose.material3.rememberTooltipState
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
@@ -50,6 +56,8 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.focus.FocusRequester
+import androidx.compose.ui.focus.focusRequester
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.res.stringResource
@@ -57,9 +65,13 @@ import androidx.compose.ui.semantics.CustomAccessibilityAction
 import androidx.compose.ui.semantics.customActions
 import androidx.compose.ui.semantics.heading
 import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.text.TextRange
 import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.text.font.Font
 import androidx.compose.ui.text.font.FontFamily
+import androidx.compose.ui.text.input.ImeAction
+import androidx.compose.ui.text.input.KeyboardCapitalization
+import androidx.compose.ui.text.input.TextFieldValue
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
@@ -78,6 +90,7 @@ fun HomeScreen(
     onGetPicked: (SavedCamera) -> Unit,
     onBrowseAll: (SavedCamera) -> Unit,
     onAdd: () -> Unit,
+    onRename: (ssid: String, name: String) -> Unit,
     onForget: (SavedCamera) -> Unit,
     onMove: (ssid: String, index: Int) -> Unit,
     showMoveTip: Boolean,
@@ -85,6 +98,7 @@ fun HomeScreen(
     onSettings: () -> Unit,
 ) {
     var showHelp by rememberSaveable { mutableStateOf(false) }
+    var renaming by rememberSaveable { mutableStateOf<String?>(null) }
     var forgetting by remember { mutableStateOf<SavedCamera?>(null) }
     val list = rememberLazyListState()
     val drag = rememberCardDrag(list, cameras.map { it.ssid }, onMove)
@@ -129,6 +143,7 @@ fun HomeScreen(
                     isConnected = camera.ssid == connected,
                     onGetPicked = { onGetPicked(camera) },
                     onBrowseAll = { onBrowseAll(camera) },
+                    onRename = { renaming = camera.ssid },
                     onForget = { forgetting = camera },
                 )
             }
@@ -153,6 +168,17 @@ fun HomeScreen(
         }
     }
 
+    cameras.find { it.ssid == renaming }?.let { camera ->
+        RenameDialog(
+            camera,
+            onRename = {
+                onRename(camera.ssid, it)
+                renaming = null
+            },
+            onDismiss = { renaming = null },
+        )
+    }
+
     forgetting?.let { camera ->
         AlertDialog(
             onDismissRequest = { forgetting = null },
@@ -167,6 +193,42 @@ fun HomeScreen(
             dismissButton = { TextButton({ forgetting = null }) { Text(stringResource(R.string.cancel)) } },
         )
     }
+}
+
+@Composable
+private fun RenameDialog(camera: SavedCamera, onRename: (String) -> Unit, onDismiss: () -> Unit) {
+    // Selected, so that typing replaces it.
+    var name by rememberSaveable(stateSaver = TextFieldValue.Saver) {
+        mutableStateOf(TextFieldValue(camera.name, TextRange(0, camera.name.length)))
+    }
+    val field = remember { FocusRequester() }
+    AlertDialog(
+        onDismissRequest = onDismiss,
+        title = { Text(stringResource(R.string.rename_title)) },
+        text = {
+            LaunchedEffect(Unit) { field.requestFocus() }
+            OutlinedTextField(
+                value = name,
+                onValueChange = {
+                    // Selecting text also ends up here, and a default name may be longer.
+                    name = if (it.text == name.text) {
+                        it
+                    } else {
+                        // Doesn't leave half an emoji at the end.
+                        it.copy(it.text.take(SavedCamera.MAX_NAME_LENGTH).dropLastWhile(Char::isHighSurrogate))
+                    }
+                },
+                modifier = Modifier.fillMaxWidth().focusRequester(field),
+                label = { Text(stringResource(R.string.camera_name)) },
+                placeholder = { Text(camera.defaultName) },
+                singleLine = true,
+                keyboardOptions = KeyboardOptions(KeyboardCapitalization.Sentences, imeAction = ImeAction.Done),
+                keyboardActions = KeyboardActions(onDone = { onRename(name.text) }),
+            )
+        },
+        confirmButton = { TextButton({ onRename(name.text) }) { Text(stringResource(R.string.save)) } },
+        dismissButton = { TextButton(onDismiss) { Text(stringResource(R.string.cancel)) } },
+    )
 }
 
 /** The font file only has the letters of the app's name. Its license is in `assets/licenses`. */
@@ -234,6 +296,7 @@ private fun CameraCard(
     isConnected: Boolean,
     onGetPicked: () -> Unit,
     onBrowseAll: () -> Unit,
+    onRename: () -> Unit,
     onForget: () -> Unit,
 ) = Card(
     modifier,
@@ -266,9 +329,7 @@ private fun CameraCard(
                     color = MaterialTheme.colorScheme.onSurfaceVariant,
                 )
             }
-            IconButton(onForget) {
-                Icon(painterResource(R.drawable.ic_delete), stringResource(R.string.forget_label, camera.name))
-            }
+            CardMenu(camera.name, onRename, onForget)
         }
         Spacer(Modifier.height(14.dp))
         Row(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalAlignment = Alignment.CenterVertically) {
@@ -280,6 +341,25 @@ private fun CameraCard(
                 Text(stringResource(R.string.get_picked), style = MaterialTheme.typography.titleMedium, textAlign = TextAlign.Center)
             }
             BrowseButton(onBrowseAll)
+        }
+    }
+}
+
+@Composable
+private fun CardMenu(name: String, onRename: () -> Unit, onForget: () -> Unit) = Box {
+    var isOpen by remember { mutableStateOf(false) }
+    IconButton({ isOpen = true }) {
+        Icon(painterResource(R.drawable.ic_more), stringResource(R.string.more_label, name))
+    }
+    DropdownMenu(isOpen, { isOpen = false }) {
+        for ((label, action) in listOf(R.string.rename to onRename, R.string.forget to onForget)) {
+            DropdownMenuItem(
+                text = { Text(stringResource(label)) },
+                onClick = {
+                    isOpen = false
+                    action()
+                },
+            )
         }
     }
 }

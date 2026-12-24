@@ -19,7 +19,10 @@
     <string name="move_down">Move down</string>
     <string name="move_tip">Press and hold a camera to move it.</string>
     <string name="got_it">Got it</string>
-    <string name="forget_label">Forget %s</string>
+    <string name="more_label">More options for %s</string>
+    <string name="rename">Rename</string>
+    <string name="rename_title">Rename camera</string>
+    <string name="camera_name">Name</string>
     <string name="forget_title">Forget %s?</string>
     <string name="forget_text">You\'ll need its Wi-Fi password to connect again. Saved photos stay on your phone.</string>
     <string name="forget">Forget</string>

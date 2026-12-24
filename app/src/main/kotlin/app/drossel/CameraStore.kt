@@ -13,11 +13,20 @@ data class SavedCamera(
     val password: String,
     /** Milliseconds since 1970, or null if it never connected. */
     val lastUsed: Long? = null,
+    /** What the user calls it, or null to go by its model. */
+    val customName: String? = null,
 ) {
     val model: CameraModel get() = CameraModel.fromSsid(ssid)
-    val name: String get() = model.displayName ?: ssid
+    val defaultName: String get() = model.displayName ?: ssid
+    val name: String get() = customName ?: defaultName
+
+    /** An empty [name] brings back the default one. */
+    fun renamed(name: String): SavedCamera =
+        copy(customName = name.trim().takeIf { it.isNotEmpty() && it != defaultName })
 
     companion object {
+        const val MAX_NAME_LENGTH = 30
+
         /** The limits of WPA2 passwords. Android rejects anything else with an exception. */
         fun isValidPassword(password: String) = password.length in 8..63 && password.all { it in ' '..'~' }
 
@@ -51,6 +60,10 @@ class CameraStore(context: Context) {
         others.toMutableList().apply { addAll(index.coerceIn(0, size), moved) }
     }
 
+    fun rename(ssid: String, name: String) = change { cameras ->
+        cameras.map { if (it.ssid == ssid) it.renamed(name) else it }
+    }
+
     fun setKnowsMoving() {
         preferences.edit { putBoolean(KNOWS_MOVING, true) }
         _knowsMoving.value = true
@@ -66,7 +79,8 @@ class CameraStore(context: Context) {
         val cameras = edit(_cameras.value)
         val json = JSONArray(
             cameras.map {
-                JSONObject().put("ssid", it.ssid).put("password", it.password).putOpt("lastUsed", it.lastUsed)
+                JSONObject().put("ssid", it.ssid).put("password", it.password)
+                    .putOpt("lastUsed", it.lastUsed).putOpt("name", it.customName)
             },
         )
         preferences.edit { putString(KEY, json.toString()) }
@@ -81,6 +95,7 @@ class CameraStore(context: Context) {
                 ssid = camera.getString("ssid"),
                 password = camera.getString("password"),
                 lastUsed = if (camera.has("lastUsed")) camera.getLong("lastUsed") else null,
+                customName = if (camera.has("name")) camera.getString("name") else null,
             )
         }
     }
