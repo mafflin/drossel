@@ -7,7 +7,7 @@ own Wi-Fi, using "Send to Smartphone" mode. File transfer first, remote control 
 
 - [x] Camera check script: `extras/probes/probe_camera.py`
 - [x] a5100 checked with one photo
-- [x] App icon chosen: 3h, "Sky with circle"
+- [x] App icon chosen: "Lens eye", a blackbird with a camera lens for an eye
 - [x] App UX agreed using the clickable mockup: `extras/mockup/index.html`
 - [x] a5100 rechecked with 29 photos and 2 videos
 - [x] a6400 checked through the app with 6 picked JPEGs, and a recording of its lists
@@ -155,10 +155,10 @@ The WX350 uses address 10.0.0.1 instead of 192.168.122.1, so it would need a sma
 
 ## App icon
 
-The a6400 on pale blue with a cream circle: `extras/icons/a6400-circle.svg`, with
-`extras/icons/a6400-mono.svg` for Android's themed icons. Both need converting to Android vector
-drawables, with the background (blue and circle) and the camera as separate layers.
-All the ideas are in `extras/icons/index.html`.
+A blackbird's head on pale blue, with a camera lens for its eye: `extras/icons/blackbird-lens-eye.svg`,
+with `extras/icons/blackbird-lens-eye-mono.svg` for Android's themed icons. Both are converted to the
+`ic_launcher_*` vector drawables, with the blue background and the bird as separate layers.
+The blackbird ideas are in `extras/icons/blackbird.html`, the earlier ones in `extras/icons/index.html`.
 
 ## Building
 
