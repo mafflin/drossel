@@ -29,6 +29,7 @@ class AppViewModel(application: Application) : AndroidViewModel(application) {
     private var leaving: Job? = null
 
     val cameras: StateFlow<List<SavedCamera>> = app.cameras.cameras
+    val knowsMoving: StateFlow<Boolean> = app.cameras.knowsMoving
 
     val folder: StateFlow<SaveFolder> = app.folders.folder
 
@@ -129,10 +130,19 @@ class AppViewModel(application: Application) : AndroidViewModel(application) {
     }
 
     fun saveCamera(old: SavedCamera?, ssid: String, password: String) {
+        val place = cameras.value.indexOfFirst { it.ssid == old?.ssid }
         if (old != null && old.ssid != ssid) app.cameras.forget(old.ssid)
         app.cameras.save(SavedCamera(ssid, password, old?.lastUsed))
+        if (place >= 0) app.cameras.move(ssid, place)
         _screen.value = Screen.Home
     }
+
+    fun moveCamera(ssid: String, index: Int) {
+        app.cameras.move(ssid, index)
+        app.cameras.setKnowsMoving()
+    }
+
+    fun dismissMoveTip() = app.cameras.setKnowsMoving()
 
     fun forget(camera: SavedCamera) {
         if (browse.value?.camera?.ssid == camera.ssid) app.browsePhotos.close()

@@ -18,7 +18,8 @@ import androidx.compose.foundation.layout.requiredSize
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.lazy.LazyColumn
-import androidx.compose.foundation.lazy.items
+import androidx.compose.foundation.lazy.itemsIndexed
+import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.AlertDialog
@@ -49,13 +50,20 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.res.stringResource
-import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.CustomAccessibilityAction
+import androidx.compose.ui.semantics.customActions
 import androidx.compose.ui.semantics.heading
 import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.text.TextStyle
+import androidx.compose.ui.text.font.Font
+import androidx.compose.ui.text.font.FontFamily
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.sp
+import androidx.compose.ui.zIndex
 import app.drossel.CameraModel
 import app.drossel.CameraShape
 import app.drossel.R
@@ -71,10 +79,16 @@ fun HomeScreen(
     onBrowseAll: (SavedCamera) -> Unit,
     onAdd: () -> Unit,
     onForget: (SavedCamera) -> Unit,
+    onMove: (ssid: String, index: Int) -> Unit,
+    showMoveTip: Boolean,
+    onDismissMoveTip: () -> Unit,
     onSettings: () -> Unit,
 ) {
     var showHelp by rememberSaveable { mutableStateOf(false) }
     var forgetting by remember { mutableStateOf<SavedCamera?>(null) }
+    val list = rememberLazyListState()
+    val drag = rememberCardDrag(list, cameras.map { it.ssid }, onMove)
+    val shown = drag.order?.mapNotNull { ssid -> cameras.find { it.ssid == ssid } } ?: cameras
 
     Scaffold(
         topBar = {
@@ -89,20 +103,36 @@ fun HomeScreen(
         },
     ) { insets ->
         LazyColumn(
-            Modifier.fillMaxSize().padding(insets),
+            Modifier.fillMaxSize().padding(insets).then(drag.gestures),
+            list,
             contentPadding = PaddingValues(16.dp),
             verticalArrangement = Arrangement.spacedBy(12.dp),
+            userScrollEnabled = drag.dragged == null,
         ) {
             if (cameras.isEmpty()) item { FirstCamera() }
-            items(cameras, key = { it.ssid }) { camera ->
+            itemsIndexed(shown, key = { _, camera -> camera.ssid }) { index, camera ->
                 CameraCard(
                     camera,
+                    if (camera.ssid == drag.dragged) {
+                        Modifier.zIndex(1f).graphicsLayer {
+                            translationY = drag.offset
+                            scaleX = 1.03f
+                            scaleY = 1.03f
+                            shadowElevation = 8.dp.toPx()
+                            shape = CardShape
+                        }
+                    } else {
+                        Modifier.animateItem()
+                    },
+                    onMoveUp = { onMove(camera.ssid, index - 1) }.takeIf { index > 0 },
+                    onMoveDown = { onMove(camera.ssid, index + 1) }.takeIf { index < shown.lastIndex },
                     isConnected = camera.ssid == connected,
                     onGetPicked = { onGetPicked(camera) },
                     onBrowseAll = { onBrowseAll(camera) },
                     onForget = { forgetting = camera },
                 )
             }
+            if (showMoveTip) item { MoveTip(onDismissMoveTip) }
             item {
                 if (cameras.isEmpty()) {
                     Button(onAdd, Modifier.fillMaxWidth().heightIn(min = 48.dp)) { AddLabel() }
@@ -139,22 +169,22 @@ fun HomeScreen(
     }
 }
 
-/** The app icon, as the heading of this screen. */
+/** The font file only has the letters of the app's name. Its license is in `assets/licenses`. */
+private val NameStyle = TextStyle(fontFamily = FontFamily(Font(R.font.pacifico)), fontSize = 23.sp)
+
+/** The app's icon and name, as the heading of this screen. */
 @Composable
-private fun AppMark() {
-    val name = stringResource(R.string.app_name)
-    Box(
-        Modifier.size(36.dp).clip(CircleShape).semantics {
-            contentDescription = name
-            heading()
-        },
-        contentAlignment = Alignment.Center,
-    ) {
+private fun AppMark() = Row(
+    horizontalArrangement = Arrangement.spacedBy(10.dp),
+    verticalAlignment = Alignment.CenterVertically,
+) {
+    Box(Modifier.size(36.dp).clip(CircleShape), contentAlignment = Alignment.Center) {
         // Launchers show the middle two thirds of these layers, so draw them larger and clip.
         for (layer in listOf(R.drawable.ic_launcher_background, R.drawable.ic_launcher_foreground)) {
             Image(painterResource(layer), contentDescription = null, Modifier.requiredSize(54.dp))
         }
     }
+    Text(stringResource(R.string.app_name), Modifier.semantics { heading() }, style = NameStyle)
 }
 
 @Composable
@@ -179,20 +209,52 @@ private fun FirstCamera() = Column(
 }
 
 @Composable
+private fun MoveTip(onDismiss: () -> Unit) = Row(
+    Modifier.fillMaxWidth().padding(start = 16.dp),
+    verticalAlignment = Alignment.CenterVertically,
+) {
+    Text(
+        stringResource(R.string.move_tip),
+        Modifier.weight(1f),
+        style = MaterialTheme.typography.bodyMedium,
+        color = MaterialTheme.colorScheme.onSurfaceVariant,
+    )
+    TextButton(onDismiss) { Text(stringResource(R.string.got_it)) }
+}
+
+private val CardShape = RoundedCornerShape(20.dp)
+
+/** [onMoveUp] and [onMoveDown] are for screen readers. They're null where the card can't go. */
+@Composable
 private fun CameraCard(
     camera: SavedCamera,
+    modifier: Modifier,
+    onMoveUp: (() -> Unit)?,
+    onMoveDown: (() -> Unit)?,
     isConnected: Boolean,
     onGetPicked: () -> Unit,
     onBrowseAll: () -> Unit,
     onForget: () -> Unit,
 ) = Card(
-    shape = RoundedCornerShape(20.dp),
+    modifier,
+    shape = CardShape,
     colors = CardDefaults.cardColors(MaterialTheme.colorScheme.surfaceContainer),
 ) {
+    val moves = listOf(R.string.move_up to onMoveUp, R.string.move_down to onMoveDown).mapNotNull { (label, move) ->
+        val text = stringResource(label)
+        move?.let {
+            CustomAccessibilityAction(text) {
+                it()
+                true
+            }
+        }
+    }
     Column(Modifier.padding(16.dp)) {
         Row(verticalAlignment = Alignment.CenterVertically) {
             CameraIcon(camera.model)
-            Column(Modifier.weight(1f).padding(horizontal = 12.dp)) {
+            Column(
+                Modifier.weight(1f).padding(horizontal = 12.dp).semantics(mergeDescendants = true) { customActions = moves },
+            ) {
                 Text(camera.name, style = MaterialTheme.typography.titleLarge)
                 Text(
                     if (isConnected) stringResource(R.string.connected) else camera.lastUsed?.let {

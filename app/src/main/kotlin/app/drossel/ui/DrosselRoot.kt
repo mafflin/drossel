@@ -5,8 +5,10 @@ import androidx.compose.foundation.layout.RowScope
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
+import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.material3.TopAppBar
+import androidx.compose.material3.TopAppBarDefaults
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.ui.res.painterResource
@@ -20,6 +22,7 @@ import app.drossel.Screen
 @Composable
 fun DrosselRoot(model: AppViewModel = viewModel()) = DrosselTheme {
     val cameras by model.cameras.collectAsStateWithLifecycle()
+    val knowsMoving by model.knowsMoving.collectAsStateWithLifecycle()
     val screen by model.screen.collectAsStateWithLifecycle()
     val fetch by model.fetch.collectAsStateWithLifecycle()
 
@@ -84,6 +87,9 @@ fun DrosselRoot(model: AppViewModel = viewModel()) = DrosselTheme {
             onBrowseAll = model::browseAll,
             onAdd = { model.open(Screen.Details(null)) },
             onForget = model::forget,
+            onMove = model::moveCamera,
+            showMoveTip = !knowsMoving && cameras.size > 1,
+            onDismissMoveTip = model::dismissMoveTip,
             onSettings = { model.open(Screen.Settings) },
         )
     }
@@ -100,6 +106,7 @@ fun TopBar(
     onBack: (() -> Unit)? = null,
     backIcon: Int = R.drawable.ic_back,
     backLabel: Int = R.string.back,
+    tinted: Boolean = false,
     actions: @Composable RowScope.() -> Unit = {},
 ) = TopAppBar(
     title = title,
@@ -109,4 +116,15 @@ fun TopBar(
         }
     },
     actions = actions,
+    colors = if (tinted) {
+        val colors = MaterialTheme.colorScheme
+        TopAppBarDefaults.topAppBarColors(
+            containerColor = colors.primaryContainer,
+            navigationIconContentColor = colors.onPrimaryContainer,
+            titleContentColor = colors.onPrimaryContainer,
+            actionIconContentColor = colors.onPrimaryContainer,
+        )
+    } else {
+        TopAppBarDefaults.topAppBarColors()
+    },
 )

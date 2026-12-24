@@ -4,6 +4,8 @@ import android.content.ActivityNotFoundException
 import android.content.Context
 import android.content.Intent
 import android.provider.MediaStore
+import androidx.compose.animation.animateColorAsState
+import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
@@ -32,10 +34,13 @@ import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.DisposableEffect
+import androidx.compose.runtime.getValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.ImageBitmap
+import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.platform.LocalView
 import androidx.compose.ui.res.painterResource
@@ -49,6 +54,7 @@ import app.drossel.Problem
 import app.drossel.R
 import app.drossel.SavedCamera
 import app.drossel.Step
+import kotlin.math.abs
 
 /** What the user can do about a problem. */
 class ProblemActions(
@@ -187,7 +193,7 @@ fun ProblemCard(
 
 /** One photo in a grid. [faded] photos stand back behind the others. */
 @Composable
-fun PhotoTile(item: PhotoItem, image: ImageBitmap?, faded: Boolean, modifier: Modifier = Modifier) {
+fun PhotoTile(item: PhotoItem, image: ImageBitmap?, faded: Boolean, selected: Boolean = false) {
     val colors = MaterialTheme.colorScheme
     val saved = item.status == PhotoStatus.SAVED || item.status == PhotoStatus.ALREADY_SAVED
     val name = item.photo.name
@@ -198,13 +204,20 @@ fun PhotoTile(item: PhotoItem, image: ImageBitmap?, faded: Boolean, modifier: Mo
         PhotoStatus.SAVED, PhotoStatus.ALREADY_SAVED -> stringResource(R.string.photo_saved, name)
         PhotoStatus.FAILED -> stringResource(R.string.photo_failed, name)
     }
-    Box(modifier.aspectRatio(1f).background(colors.surfaceVariant).clearAndSetSemantics { contentDescription = label }) {
+    val shrink by animateFloatAsState(if (selected) 1f else 0f)
+    val background by animateColorAsState(if (selected) colors.primaryContainer else colors.surfaceVariant)
+    Box(Modifier.aspectRatio(1f).background(background).clearAndSetSemantics { contentDescription = label }) {
         if (image != null) {
             Image(
                 image,
                 contentDescription = null,
-                Modifier.fillMaxSize(),
-                contentScale = ContentScale.Crop,
+                Modifier.fillMaxSize().graphicsLayer {
+                    scaleX = 1f - 0.2f * shrink
+                    scaleY = scaleX
+                    shape = RoundedCornerShape(14.dp * shrink)
+                    clip = shrink > 0f
+                },
+                contentScale = if (image.hasBars()) CropBars else ContentScale.Crop,
                 alpha = if (faded) 0.45f else 1f,
             )
         }
@@ -225,6 +238,15 @@ fun PhotoTile(item: PhotoItem, image: ImageBitmap?, faded: Boolean, modifier: Mo
             item.status == PhotoStatus.SAVING -> CircularProgressIndicator(corner.size(24.dp), strokeWidth = 3.dp)
         }
     }
+}
+
+/** The camera's thumbnails are 4:3, with black bars around the usual 3:2 photo. */
+private fun ImageBitmap.hasBars() = abs(maxOf(width, height) / minOf(width, height).toFloat() - 4f / 3) < 0.02f
+
+/** The bars take 1/9 of the height. A bit more hides their blurry edges. */
+private val CropBars = object : ContentScale {
+    override fun computeScaleFactor(srcSize: Size, dstSize: Size) =
+        ContentScale.Crop.computeScaleFactor(srcSize, dstSize) * 1.14f
 }
 
 /** If the screen turned off, Android could put the app and the Wi-Fi to sleep mid-transfer. */

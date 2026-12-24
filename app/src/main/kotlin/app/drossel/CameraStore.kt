@@ -25,11 +25,16 @@ data class SavedCamera(
     }
 }
 
-/** The cameras the user added, in the order they were added. */
+/** The cameras the user added, in the order they chose. New ones go last. */
 class CameraStore(context: Context) {
     private val preferences = context.getSharedPreferences("cameras", Context.MODE_PRIVATE)
     private val _cameras = MutableStateFlow(load())
     val cameras: StateFlow<List<SavedCamera>> = _cameras.asStateFlow()
+
+    private val _knowsMoving = MutableStateFlow(preferences.getBoolean(KNOWS_MOVING, false))
+
+    /** Whether the user has moved a camera or dismissed the tip about it. */
+    val knowsMoving: StateFlow<Boolean> = _knowsMoving.asStateFlow()
 
     /** Adds [camera], or updates the one with the same Wi-Fi name. */
     fun save(camera: SavedCamera) = change { cameras ->
@@ -38,6 +43,17 @@ class CameraStore(context: Context) {
         } else {
             cameras + camera
         }
+    }
+
+    /** Moves a camera to another place in the list. */
+    fun move(ssid: String, index: Int) = change { cameras ->
+        val (moved, others) = cameras.partition { it.ssid == ssid }
+        others.toMutableList().apply { addAll(index.coerceIn(0, size), moved) }
+    }
+
+    fun setKnowsMoving() {
+        preferences.edit { putBoolean(KNOWS_MOVING, true) }
+        _knowsMoving.value = true
     }
 
     fun forget(ssid: String) = change { cameras -> cameras.filterNot { it.ssid == ssid } }
@@ -71,5 +87,6 @@ class CameraStore(context: Context) {
 
     private companion object {
         const val KEY = "cameras"
+        const val KNOWS_MOVING = "knows_moving"
     }
 }

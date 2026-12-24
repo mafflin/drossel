@@ -21,8 +21,10 @@ import androidx.compose.foundation.lazy.grid.items
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Button
+import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.FilledTonalButton
 import androidx.compose.material3.FilterChip
+import androidx.compose.material3.FilterChipDefaults
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.LinearProgressIndicator
@@ -141,12 +143,16 @@ fun BrowseScreen(
         topBar = {
             if (choice.isSelecting) {
                 TopBar(
-                    { Text(stringResource(R.string.selected, selected.size)) },
+                    { Text(stringResource(R.string.selected_count, selected.size)) },
                     onBack = choice::stop,
                     backIcon = R.drawable.ic_close,
                     backLabel = R.string.stop_selecting,
+                    tinted = true,
                 ) {
-                    TextButton({ choice.set(shown.ids(), true) }) { Text(stringResource(R.string.select_all)) }
+                    TextButton(
+                        { choice.set(shown.ids(), true) },
+                        colors = ButtonDefaults.textButtonColors(contentColor = MaterialTheme.colorScheme.onPrimaryContainer),
+                    ) { Text(stringResource(R.string.select_all)) }
                 }
             } else {
                 TopBar(browse.camera.name, onBack) {
@@ -178,8 +184,18 @@ fun BrowseScreen(
         Column(Modifier.fillMaxSize().padding(insets)) {
             if (browse.items.isNotEmpty()) {
                 Row(Modifier.padding(horizontal = 16.dp), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                    FilterChip(!choice.onlyNew, { choice.filter(onlyNew = false) }, { Text(stringResource(R.string.filter_all)) })
-                    FilterChip(choice.onlyNew, { choice.filter(onlyNew = true) }, { Text(stringResource(R.string.filter_new)) })
+                    val colors = FilterChipDefaults.filterChipColors(
+                        selectedContainerColor = MaterialTheme.colorScheme.primaryContainer,
+                        selectedLabelColor = MaterialTheme.colorScheme.onPrimaryContainer,
+                    )
+                    for ((label, onlyNew) in listOf(R.string.filter_all to false, R.string.filter_new to true)) {
+                        FilterChip(
+                            selected = choice.onlyNew == onlyNew,
+                            onClick = { choice.filter(onlyNew) },
+                            label = { Text(stringResource(label)) },
+                            colors = colors,
+                        )
+                    }
                 }
             }
             if (browse.isLoading && !browse.isReconnecting) {
@@ -277,7 +293,7 @@ private fun BrowseTile(item: PhotoItem, selected: Boolean?, thumbnails: Thumbnai
             item,
             remember(bitmap) { bitmap?.asImageBitmap() },
             faded = item.isSaved,
-            if (selected == true) Modifier.border(6.dp, colors.primary) else Modifier,
+            selected = selected == true,
         )
         val corner = Modifier.align(Alignment.TopStart).padding(6.dp)
         when (selected) {

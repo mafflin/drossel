@@ -172,6 +172,15 @@ class BrowseScreenTest {
         screen.onNodeWithText("Save 3 new").assertIsDisplayed()
     }
 
+    /** Libraries bring translated texts, which replace ours if they have the same name. */
+    @Test
+    @Config(qualifiers = "en-rGB")
+    fun `the number of selected photos in British English`() {
+        browseAll()
+        tapIcon("DSC2.JPG")
+        screen.onNodeWithText("1 selected").assertIsDisplayed()
+    }
+
     @Test
     fun `going home stays connected`() {
         browseAll()

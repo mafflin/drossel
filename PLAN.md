@@ -15,8 +15,8 @@ own Wi-Fi, using "Send to Smartphone" mode. File transfer first, remote control 
 - [x] 2a. `:app` first version: add cameras, Get picked photos, save to `Pictures/Drossel`
 - [x] 2b. First version tried on a real phone with both cameras: 5 picked JPEGs from the a5100,
   6 from the a6400
-- [ ] 3a. Folder setting: built, not yet tried on a real phone
-- [ ] 3b. Browse all, part 1 (grid, select, save, finish): built, not yet tried on a real phone
+- [x] 3a. Folder setting, tried on a real phone
+- [x] 3b. Browse all, part 1 (grid, select, save, finish), tried on a real phone with both cameras
 - [ ] 3c. Browse all, part 2: full-screen photo viewer, list of photos in the transfer
 - [ ] 4. Transfers that continue with the screen off or the app in the background
 
