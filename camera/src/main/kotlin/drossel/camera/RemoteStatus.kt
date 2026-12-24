@@ -27,6 +27,11 @@ public data class RemoteStatus(
     val shutterSpeed: String?,
     /** For example `400` or `AUTO`. */
     val iso: String?,
+    /** What [aperture], [shutterSpeed] and [iso] can be, even if only the camera itself can change them. */
+    val apertureChoices: List<String>,
+    /** Without BULB, which would expose until told to stop. */
+    val shutterSpeedChoices: List<String>,
+    val isoChoices: List<String>,
 ) {
     val canShoot: Boolean get() = "actTakePicture" in functions
 
@@ -34,6 +39,9 @@ public data class RemoteStatus(
     val canFocus: Boolean get() = "actHalfPressShutter" in functions
     val canSetSelfTimer: Boolean get() = "setSelfTimer" in functions
     val canSetExposureCompensation: Boolean get() = "setExposureCompensation" in functions
+    val canSetAperture: Boolean get() = "setFNumber" in functions
+    val canSetShutterSpeed: Boolean get() = "setShutterSpeed" in functions
+    val canSetIso: Boolean get() = "setIsoSpeedRate" in functions
 
     /** With continuous shooting set on the camera, it offers that instead of single photos. */
     val isContinuous: Boolean get() = !canShoot && "startContShooting" in functions
@@ -72,6 +80,9 @@ internal fun parseStatus(result: JsonArray): RemoteStatus {
         aperture = entries["fNumber"]?.text("currentFNumber")?.takeIf { it != "--" },
         shutterSpeed = entries["shutterSpeed"]?.text("currentShutterSpeed"),
         iso = entries["isoSpeedRate"]?.text("currentIsoSpeedRate"),
+        apertureChoices = entries["fNumber"]?.get("fNumberCandidates").texts() - "--",
+        shutterSpeedChoices = entries["shutterSpeed"]?.get("shutterSpeedCandidates").texts() - "BULB",
+        isoChoices = entries["isoSpeedRate"]?.get("isoSpeedRateCandidates").texts(),
     )
 }
 

@@ -21,10 +21,12 @@ own Wi-Fi, using "Send to Smartphone" mode. The remote control comes after the f
   phone
 - [x] 5a. Remote control checked on both cameras: `extras/probes/probe_remote.py`
 - [x] 5b. Remote control in `:camera` (`SonyRemote`), tested against a fake camera
-- [ ] Stop saving previews of RAW photos, see [below](#no-more-previews)
-- [ ] 5c. Remote control in the app, first version: built and tested against a fake camera, not yet
-  tried on a real phone
+- [x] No more small JPEG previews saved instead of RAW photos
+- [x] 5c. Remote control in the app, first version: tried on a real phone
 - [ ] 5d. Remote control in the app, second version: settings on the a6400
+  - [ ] Aperture, shutter speed and ISO: built, not yet tried on the camera
+  - [ ] White balance
+  - [ ] Burst
 
 ## MVP
 
@@ -41,18 +43,26 @@ Special cases:
 - Nothing picked: show the camera steps and offer Browse all.
 - Camera offers no originals for JPEGs (send size set to 2M): stop and explain. Never
   save small copies silently.
-- RAW-only photos: save the JPEG preview and say so.
+- RAW photos: skip them and say how many. If nothing else was picked, stop and ask for JPEGs.
 
 ### Second flow: browse all
 
 Choose Select on Smartphone on the camera and **Browse all** in the app: a grid grouped by
-date, saved photos marked, select and save, Finish on camera.
+date, saved photos marked, select and save, Finish on camera. Photos without an original, such as RAW,
+are hidden. If none are left, say the card has no JPEG photos.
 
 On a camera's card, both flows share one row: a wide **Get picked photos** button, then a round
 button with a grid icon for Browse all (named for screen readers, with a long-press tooltip).
 A third round button opens the [remote control](#remote-control). The ⋮ menu has Rename and Forget.
 While the camera is still connected after Browse all, the card also has Finish on camera, next to ⋮.
 Until the camera answers, the card says "Finishing…" and no camera can be used.
+
+### Help
+
+The ⓘ button explains the three buttons of a camera's card, each with an icon, one sentence and the
+menu path on the camera. Get picked photos has a check mark, because its button has only text.
+Menus differ by model, so with several models there's a chip for each. It starts with the camera
+used last. Problems show the same paths as numbered steps instead.
 
 ### Sideways
 
@@ -112,8 +122,8 @@ Kotlin, Compose, coroutines, OkHttp. Min SDK 29 (Android 10).
 - **List all:** read `PushRoot` and `PhotoRoot`, merge duplicates, mark photos picked on
   the camera. Either may fail. Load page by page, newest day first, stepping by the number
   returned.
-- **Choose the file:** prefer the original. Otherwise return a clearly labelled preview,
-  including for RAW. Never name a JPEG `.ARW`.
+- **Choose the file:** only the original is saved. The camera doesn't offer one for RAW photos;
+  if one ever does, the real RAW file is saved. The previews are only for thumbnails.
 - **Take turns:** listings, thumbnails and downloads run one at a time.
 - **Download:** one at a time, with progress and cancel. Check the byte count. Restart
   the file after a dropped connection, because resuming is not supported.
@@ -170,7 +180,8 @@ Smartphone.
 
 - What's offered changes with the camera's settings, so always ask instead of going by the model.
   In continuous shooting, for example, the a6400 has no single shutter.
-- Only reading the settings was tested so far, not changing them.
+- Changing the self-timer and exposure compensation works. Changing the others and shooting bursts
+  hasn't been tried yet.
 - The API only offers a 1616×1080 copy of a photo, no way to download the original. The app doesn't use it.
 - The a6400's first status after connecting has an "Overheating Warning". Others saw it with a
   working camera too, so ignore it.
@@ -192,30 +203,21 @@ Smartphone.
   about a second after the app is hidden, so rotating the phone doesn't interrupt it.
 - Whatever ends a hold, such as sliding off the shutter, a system gesture or leaving, the camera is
   told to release the focus.
-- To check on real cameras: changing the self-timer and exposure compensation, and shooting while
-  the focus is held.
 
 ### Second version
 
-Change ISO, aperture, shutter speed (without BULB), white balance and burst on the a6400.
+More settings on the a6400, one step at a time. Each is tried on the camera before the next.
+
+1. **Aperture, shutter speed (without BULB) and ISO:** the values under the picture are buttons if the
+   camera can change them, otherwise text. A button opens a row of values over the picture, near the
+   current one. It stays open, to try several.
+2. **White balance:** the status only has the current value, so ask for the choices when it's opened.
+   Offer Auto, Daylight, Shade, Cloudy, Incandescent, the four fluorescent types and Flash. If the
+   camera is set to another one, show its name.
+3. **Burst:** a button for Single or Burst. The status doesn't have it, so ask separately. In Burst,
+   hold the shutter to shoot and release it to stop. Whatever ends a hold also stops the burst.
 
 Not planned: video, touch focus, and zoom, because there's no power zoom lens to test it with.
-
-## No more previews
-
-Nobody needs a small JPEG preview instead of their RAW photo, so save originals only.
-
-- **Browse all:** hide photos without an original. If none are left, say the card has no JPEG photos.
-- **Get picked photos:** skip RAW photos and say how many in the result. If only RAW photos were
-  picked, stop and ask for JPEGs.
-- **Camera set to 2M:** keep the message about small copies. Check for it before hiding anything.
-- **`:camera`:** remove `Photo.best` and the `_preview.JPG` names. Keep `previews`, which the
-  thumbnails need. A real RAW file is still saved if a camera ever offers one.
-- **`:app`:** use `original` instead of `best`. Remove `isPreviewOnly`, the "Preview only" label and
-  the preview texts. Add the skipped count and a problem for only RAW photos.
-- **Tests:** RAW hidden in Browse all, a card with only RAW, mixed picks, only RAW picked. Keep the
-  2M tests.
-- **Docs:** update the README, the mockup and the RAW parts of this plan.
 
 ## Cameras
 

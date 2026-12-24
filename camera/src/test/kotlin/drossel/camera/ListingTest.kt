@@ -40,12 +40,12 @@ class ListingTest {
             listOf(PhotoFile.Kind.THUMBNAIL, PhotoFile.Kind.SMALL, PhotoFile.Kind.LARGE),
             photo.previews.map { it.kind },
         )
-        val best = photo.best!!
-        assertEquals(PhotoFile.Kind.ORIGINAL, best.kind)
-        assertEquals(4_456_448, best.size)
-        assertEquals("DSC00029.JPG", best.saveName)
+        val original = photo.original!!
+        assertEquals(PhotoFile.Kind.ORIGINAL, original.kind)
+        assertEquals(4_456_448, original.size)
+        assertEquals("DSC00029.JPG", original.saveName)
         // The camera needs this odd query back exactly as it sent it.
-        assertTrue(best.url.toString().endsWith("%3aimage%2fjpeg%3a%2a%214456448%21%21%21%21"), best.url.toString())
+        assertTrue(original.url.toString().endsWith("%3aimage%2fjpeg%3a%2a%214456448%21%21%21%21"), original.url.toString())
     }
 
     @Test
@@ -147,13 +147,13 @@ class ListingTest {
     }
 
     @Test
-    fun `RAW photo only offers a marked preview`() = runBlocking {
+    fun `RAW photo has previews but no original`() = runBlocking {
         fake.folder("PushRoot", listOf(fake.photo("1", "DSC1.ARW", original = null)))
         val photo = camera.pickedPhotos().single()
         assertTrue(photo.isRaw)
         assertFalse(photo.isOriginalWithheld)
-        assertEquals(PhotoFile.Kind.LARGE, photo.best!!.kind)
-        assertEquals("DSC1_preview.JPG", photo.best!!.saveName)
+        assertNull(photo.original)
+        assertEquals(3, photo.previews.size)
     }
 
     @Test
@@ -165,7 +165,7 @@ class ListingTest {
     @Test
     fun `real RAW file is used if a camera offers one`() = runBlocking {
         fake.folder("PushRoot", listOf(fake.photo("1", "DSC1.ARW", original = """protocolInfo="http-get:*:image/x-sony-arw:*"""")))
-        assertEquals("DSC1.ARW", camera.pickedPhotos().single().best!!.saveName)
+        assertEquals("DSC1.ARW", camera.pickedPhotos().single().original!!.saveName)
     }
 
     @Test
@@ -196,7 +196,7 @@ class ListingTest {
     @Test
     fun `photo name can't point to another folder`() = runBlocking {
         fake.folder("PushRoot", listOf(fake.photo("1", "../../DSC1.JPG")))
-        assertEquals(".._.._DSC1.JPG", camera.pickedPhotos().single().best!!.saveName)
+        assertEquals(".._.._DSC1.JPG", camera.pickedPhotos().single().original!!.saveName)
     }
 
     @Test

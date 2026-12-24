@@ -15,7 +15,7 @@ import kotlinx.coroutines.launch
 enum class Step { JOIN, FIND, LIST, SAVE, DONE }
 
 enum class Problem {
-    WIFI, NO_ANSWER, BAD_REPLY, NOTHING_PICKED, SMALL_COPIES, FOLDER, DISCONNECTED, STORAGE, SOME_FAILED,
+    WIFI, NO_ANSWER, BAD_REPLY, NOTHING_PICKED, ONLY_RAW, SMALL_COPIES, FOLDER, DISCONNECTED, STORAGE, SOME_FAILED,
 
     /** The camera's remote control isn't open. */
     WRONG_MODE,
@@ -36,9 +36,7 @@ data class PhotoItem(
     val status: PhotoStatus,
     /** A small JPEG, once it has arrived. */
     val thumbnail: ByteArray? = null,
-) {
-    val isPreviewOnly: Boolean get() = photo.original == null
-}
+)
 
 /** One round of fetching picked photos, from joining the Wi-Fi to the last saved photo. */
 data class Fetch(
@@ -47,6 +45,8 @@ data class Fetch(
     /** If set, the fetch has stopped at [step]. */
     val problem: Problem? = null,
     val items: List<PhotoItem> = emptyList(),
+    /** Picked RAW photos, which the camera can't send. */
+    val skippedRaw: Int = 0,
     val received: Long = 0,
     val total: Long? = null,
 ) {
@@ -103,9 +103,11 @@ class PickedPhotos(
         session.find()
 
         change { it.copy(step = Step.LIST) }
-        val photos = session.camera.pickedPhotos().sortedByDescending { it.takenAt }
-        if (photos.isEmpty()) return stop(Problem.NOTHING_PICKED)
-        if (photos.any { it.isOriginalWithheld }) return stop(Problem.SMALL_COPIES)
+        val picked = session.camera.pickedPhotos().sortedByDescending { it.takenAt }
+        if (picked.isEmpty()) return stop(Problem.NOTHING_PICKED)
+        if (picked.any { it.isOriginalWithheld }) return stop(Problem.SMALL_COPIES)
+        val photos = picked.filter { it.original != null }
+        if (photos.isEmpty()) return stop(Problem.ONLY_RAW)
 
         val items = photos.map { photo ->
             val status = when {
@@ -115,7 +117,7 @@ class PickedPhotos(
             }
             PhotoItem(photo, status)
         }
-        change { it.copy(step = Step.SAVE, items = items) }
+        change { it.copy(step = Step.SAVE, items = items, skippedRaw = picked.size - photos.size) }
         if (items.any { it.status == PhotoStatus.WAITING }) session.camera.startTransfer()
 
         coroutineScope {
@@ -136,7 +138,7 @@ class PickedPhotos(
     }
 
     private suspend fun save(camera: SavedCamera, photo: Photo) {
-        change { it.copy(received = 0, total = photo.best?.size) }
+        change { it.copy(received = 0, total = photo.original?.size) }
         setStatus(photo, PhotoStatus.SAVING)
         val saved = session.save(camera, photo) { received, total -> change { it.copy(received = received, total = total) } }
         setStatus(photo, if (saved) PhotoStatus.SAVED else PhotoStatus.FAILED)

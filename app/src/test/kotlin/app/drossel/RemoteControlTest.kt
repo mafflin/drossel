@@ -226,6 +226,18 @@ class RemoteControlTest {
     }
 
     @Test
+    fun `sends aperture, shutter speed and ISO to the camera`() = live {
+        control.setAperture("8.0")
+        control.setShutterSpeed("1/250")
+        control.setIso("400")
+        assertEquals(listOf("8.0", "1/250", "400"), now.status?.run { listOf(aperture, shutterSpeed, iso) })
+        untilCalled("setIsoSpeedRate")
+        assertTrue(fake.requests.any { "setFNumber" in it && "[\"8.0\"]" in it })
+        assertTrue(fake.requests.any { "setShutterSpeed" in it && "[\"1/250\"]" in it })
+        assertTrue(fake.requests.any { "setIsoSpeedRate" in it && "[\"400\"]" in it })
+    }
+
+    @Test
     fun `goes back to the camera's value if it declines a setting`() = live {
         val before = now.status!!.selfTimer
         fake.answers["setSelfTimer"] = { """{"id":1,"error":[40000,"Not available"]}""" }

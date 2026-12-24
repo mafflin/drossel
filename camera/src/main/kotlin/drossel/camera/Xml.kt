@@ -109,8 +109,7 @@ private fun parseFile(res: Element, name: String, isRaw: Boolean, cameraHost: St
         isRaw && mimeType == "image/jpeg" -> PhotoFile.Kind.LARGE
         else -> PhotoFile.Kind.ORIGINAL
     }
-    val saveName = if (kind == PhotoFile.Kind.ORIGINAL) name else "${name.substringBeforeLast('.')}_preview.JPG"
-    return PhotoFile(url, saveName, kind, size)
+    return PhotoFile(url, name, kind, size)
 }
 
 private fun parseDate(text: String): LocalDateTime? = try {

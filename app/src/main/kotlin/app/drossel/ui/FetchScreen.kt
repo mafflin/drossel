@@ -145,7 +145,6 @@ private fun DoneCard(fetch: Fetch, folderName: String, onLeave: () -> Unit) {
     val context = LocalContext.current
     val saved = fetch.count(PhotoStatus.SAVED)
     val already = fetch.count(PhotoStatus.ALREADY_SAVED)
-    val previews = fetch.items.count { it.status == PhotoStatus.SAVED && it.isPreviewOnly }
     StatusCard(
         if (saved > 0) pluralStringResource(R.plurals.photos_saved, saved, saved) else stringResource(R.string.already_title),
         buttons = {
@@ -156,6 +155,6 @@ private fun DoneCard(fetch: Fetch, folderName: String, onLeave: () -> Unit) {
         // Photos saved before may be in another folder.
         if (saved > 0) Text(stringResource(R.string.saved_where, folderName))
         if (saved > 0 && already > 0) Text(pluralStringResource(R.plurals.already_saved, already, already))
-        if (previews > 0) Text(pluralStringResource(R.plurals.previews_saved, previews, previews))
+        if (fetch.skippedRaw > 0) Text(pluralStringResource(R.plurals.raw_skipped, fetch.skippedRaw, fetch.skippedRaw))
     }
 }

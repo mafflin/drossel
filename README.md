@@ -21,7 +21,7 @@ An Android app that copies photos from a Sony camera to your phone, and controls
 - Saves original JPEGs and skips photos you already have.
 - Keeps saving in the background.
 
-RAW photos are saved as small JPEG previews. Videos aren't supported.
+RAW photos and videos aren't supported.
 
 ## Usage
 

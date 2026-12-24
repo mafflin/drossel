@@ -29,25 +29,41 @@
     <string name="forget">Forget</string>
 
     <string name="help_label">Help</string>
-    <string name="help_title">Send photos</string>
     <string name="help_menu_a5100">1. Press MENU, then open Wireless</string>
     <string name="help_menu_a6400">1. Press MENU, then open Network</string>
     <string name="help_menu_other">1. Press MENU, then open Network or Wireless</string>
     <string name="help_send">2. Choose Send to Smartphone</string>
     <string name="help_pick">3. Choose Select on This Device and pick your photos</string>
     <string name="help_browse">3. Choose Select on Smartphone</string>
-    <string name="help_choose">3. Choose what to send:</string>
-    <string name="help_this_device">Select on This Device</string>
-    <string name="help_this_device_text">Pick photos on the camera, then tap Get picked photos here.</string>
-    <string name="help_smartphone">Select on Smartphone</string>
-    <!-- %1$s is the icon of the Browse all button -->
-    <string name="help_smartphone_text">Tap %1$s to see all photos.</string>
 
-    <!-- %1$s is the icon of the Remote control button -->
-    <string name="help_remote">Close Send to Smartphone, open the remote control on the camera, then tap %1$s.</string>
-    <string name="help_remote_a5100">Application > Application List > Smart Remote Embedded</string>
-    <string name="help_remote_a6400">Network > Ctrl w/ Smartphone > On, then Connection</string>
-    <string name="help_remote_other">Open the camera\'s own remote control</string>
+    <string name="help_intro">On the camera, press MENU and open what\'s shown. Then tap the button here.</string>
+    <string name="help_pick_text">Pick photos on the camera and save them here.</string>
+    <string name="help_browse_text">See the whole card and choose here.</string>
+    <string name="help_remote_text">See through the camera and take photos. Close Send to Smartphone first.</string>
+
+    <!-- What to open on the camera, one after another -->
+    <string name="menu_a5100">Wireless</string>
+    <string name="menu_a6400">Network</string>
+    <string name="menu_other">Network or Wireless</string>
+    <string name="menu_send">Send to Smartphone</string>
+    <string name="menu_this_device">Select on This Device</string>
+    <string name="menu_smartphone">Select on Smartphone</string>
+    <string-array name="menu_remote_a5100">
+        <item>Application</item>
+        <item>Application List</item>
+        <item>Smart Remote Embedded</item>
+    </string-array>
+    <string-array name="menu_remote_a6400">
+        <item>Network</item>
+        <item>Ctrl w/ Smartphone</item>
+        <item>On</item>
+        <item>Connection</item>
+    </string-array>
+    <string-array name="menu_remote_other">
+        <item>Network or Application</item>
+        <item>the camera\'s own remote control</item>
+    </string-array>
+
     <string name="remote_a5100_1">1. Press MENU, then open Application</string>
     <string name="remote_a5100_2">2. Open Application List</string>
     <string name="remote_a5100_3">3. Start Smart Remote Embedded</string>
@@ -113,11 +129,12 @@
     <string name="select_to_save">Select photos to save</string>
     <string name="nothing_to_save">Nothing to save</string>
     <string name="already_count">%d already saved or in transfer</string>
-    <string name="preview_count">%d: only a small JPEG preview can be saved</string>
     <string name="empty_title">No photos on this card</string>
     <string name="empty_text">If you expected some, check that the right card is in the camera.</string>
+    <string name="no_jpeg_title">No JPEG photos on this card</string>
+    <string name="no_jpeg_text">The camera can\'t send RAW photos. To save new photos with Drossel, set the camera to JPEG or RAW &amp; JPEG.</string>
     <string name="all_saved_title">Everything is saved</string>
-    <string name="all_saved_text">All photos from this card are on your phone.</string>
+    <string name="all_saved_text">All JPEG photos from this card are on your phone.</string>
     <string name="seconds_left">about %d s left</string>
     <string name="minutes_left">about %d min left</string>
     <string name="reconnecting">Reconnecting…</string>
@@ -175,11 +192,10 @@
         <item quantity="one">%d was already on your phone.</item>
         <item quantity="other">%d were already on your phone.</item>
     </plurals>
-    <plurals name="previews_saved">
-        <item quantity="one">%d RAW photo saved as a small JPEG preview, because the camera can\'t send RAW.</item>
-        <item quantity="other">%d RAW photos saved as small JPEG previews, because the camera can\'t send RAW.</item>
+    <plurals name="raw_skipped">
+        <item quantity="one">%d RAW photo skipped, because the camera can\'t send RAW.</item>
+        <item quantity="other">%d RAW photos skipped, because the camera can\'t send RAW.</item>
     </plurals>
-    <string name="preview_only">Preview only</string>
     <string name="photo_waiting">%s, waiting</string>
     <string name="photo_saving">%s, saving</string>
     <string name="photo_saved">%s, saved</string>
@@ -200,6 +216,8 @@
     <string name="problem_reply">The camera sent something unexpected. Close and reopen Send to Smartphone, then try again.</string>
     <string name="problem_nothing_title">No photos picked on the camera</string>
     <string name="problem_nothing">Pick some photos first:</string>
+    <string name="problem_raw_title">Only RAW photos picked</string>
+    <string name="problem_raw">The camera can\'t send RAW photos. Pick JPEG photos instead:</string>
     <string name="problem_small_title">The camera is set to send small copies</string>
     <string name="problem_small">Drossel only saves full-size photos. In the camera\'s Send to Smartphone settings, set the image size to Original, then try again.</string>
     <string name="problem_folder_title">Can\'t save to your folder</string>

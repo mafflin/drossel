@@ -78,6 +78,7 @@ val Problem.title: Int
         Problem.NO_ANSWER -> R.string.problem_no_answer_title
         Problem.BAD_REPLY -> R.string.problem_reply_title
         Problem.NOTHING_PICKED -> R.string.problem_nothing_title
+        Problem.ONLY_RAW -> R.string.problem_raw_title
         Problem.SMALL_COPIES -> R.string.problem_small_title
         Problem.FOLDER -> R.string.problem_folder_title
         Problem.DISCONNECTED -> R.string.problem_lost_title

@@ -207,6 +207,7 @@ fun ProblemCard(
         Problem.WRONG_MODE -> R.string.problem_mode
         Problem.BAD_REPLY -> if (isRemote) R.string.problem_live else R.string.problem_reply
         Problem.NOTHING_PICKED -> R.string.problem_nothing
+        Problem.ONLY_RAW -> R.string.problem_raw
         Problem.SMALL_COPIES -> R.string.problem_small
         Problem.FOLDER -> R.string.problem_folder
         Problem.DISCONNECTED -> if (mode == CameraMode.PICK) R.string.problem_lost else R.string.problem_lost_browse
@@ -224,7 +225,7 @@ fun ProblemCard(
                 Button(actions.retry) { Text(stringResource(R.string.try_again)) }
             }
             if (problem == Problem.WIFI) TextButton(actions.checkPassword) { Text(stringResource(R.string.check_password)) }
-            if (problem == Problem.NOTHING_PICKED && actions.browseAll != null) {
+            if ((problem == Problem.NOTHING_PICKED || problem == Problem.ONLY_RAW) && actions.browseAll != null) {
                 TextButton(actions.browseAll) { Text(stringResource(R.string.browse_all)) }
             }
             moreButtons()
@@ -233,7 +234,7 @@ fun ProblemCard(
         if (saved != null) Text(saved)
         Text(if (problem == Problem.FOLDER) stringResource(text, folderName) else stringResource(text))
         val needsSteps = when (problem) {
-            Problem.NOTHING_PICKED, Problem.NO_ANSWER, Problem.WRONG_MODE -> true
+            Problem.NOTHING_PICKED, Problem.ONLY_RAW, Problem.NO_ANSWER, Problem.WRONG_MODE -> true
             Problem.WIFI -> isRemote
             else -> false
         }
@@ -269,16 +270,6 @@ fun PhotoTile(item: PhotoItem, image: ImageBitmap?, faded: Boolean, selected: Bo
                 },
                 contentScale = if (image.hasBars()) CropBars else ContentScale.Crop,
                 alpha = if (faded) 0.45f else 1f,
-            )
-        }
-        if (item.isPreviewOnly) {
-            Text(
-                stringResource(R.string.preview_only),
-                Modifier.align(Alignment.TopEnd).padding(5.dp)
-                    .background(Color.Black.copy(alpha = 0.7f), RoundedCornerShape(6.dp))
-                    .padding(horizontal = 6.dp, vertical = 2.dp),
-                color = Color.White,
-                style = MaterialTheme.typography.labelSmall,
             )
         }
         val corner = Modifier.align(Alignment.BottomEnd).padding(6.dp)

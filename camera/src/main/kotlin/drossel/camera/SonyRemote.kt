@@ -218,6 +218,21 @@ public class SonyRemote(
         call("setExposureCompensation", JsonPrimitive(step))
     }
 
+    /** One of [RemoteStatus.apertureChoices]. */
+    public suspend fun setAperture(value: String) {
+        call("setFNumber", JsonPrimitive(value))
+    }
+
+    /** One of [RemoteStatus.shutterSpeedChoices]. */
+    public suspend fun setShutterSpeed(value: String) {
+        call("setShutterSpeed", JsonPrimitive(value))
+    }
+
+    /** One of [RemoteStatus.isoChoices]. */
+    public suspend fun setIso(value: String) {
+        call("setIsoSpeedRate", JsonPrimitive(value))
+    }
+
     private fun checkConnected(): Api = checkNotNull(api) { "Call connect() first" }
 
     private suspend fun call(method: String, vararg params: JsonElement, version: String = "1.0"): JsonArray =

@@ -161,6 +161,32 @@ class RemoteScreenTest {
     }
 
     @Test
+    fun `change aperture, shutter speed and ISO`() {
+        startLive(Model.A6400)
+        waitFor(hasContentDescription("ISO"))
+        screen.onNodeWithContentDescription("ISO").performClick()
+        screen.onNodeWithText("200").performClick()
+        screen.waitFor { fake.requests.any { "setIsoSpeedRate" in it && "[\"200\"]" in it } }
+        screen.onNodeWithText("100").assertIsDisplayed() // Still open.
+
+        screen.onNodeWithContentDescription("Aperture").performClick()
+        screen.onNodeWithText("f/5.6").performClick()
+        screen.waitFor { fake.requests.any { "setFNumber" in it && "[\"5.6\"]" in it } }
+
+        // Starts near the current value, which is far from the first.
+        screen.onNodeWithContentDescription("Shutter").performClick()
+        screen.onNodeWithText("1/60").performClick()
+        screen.waitFor { fake.requests.any { "setShutterSpeed" in it && "[\"1/60\"]" in it } }
+    }
+
+    @Test
+    fun `aperture, shutter speed and ISO are only text if the camera can't change them`() {
+        startLive(Model.A5100)
+        waitFor("f/2.0")
+        for (name in listOf("Aperture", "Shutter", "ISO")) screen.onNodeWithContentDescription(name).assertDoesNotExist()
+    }
+
+    @Test
     fun `continuous shooting blocks the shutter`() {
         startLive(Model.A6400)
         fake.status = fake.status.replace("\"actTakePicture\"", "\"startContShooting\"")
@@ -275,7 +301,7 @@ class RemoteScreenTest {
     fun `the help says how to open the remote control on this camera`() {
         start(Model.A5100)
         screen.onNodeWithContentDescription("Help").performClick()
-        waitFor("then tap Remote control.")
+        waitFor("Close Send to Smartphone first.")
         waitFor("Smart Remote Embedded")
         assertTrue(screen.onAllNodes(hasText("Ctrl w/ Smartphone", substring = true)).fetchSemanticsNodes().isEmpty())
     }

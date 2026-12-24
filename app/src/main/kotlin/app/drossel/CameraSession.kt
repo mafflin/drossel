@@ -40,7 +40,7 @@ class CameraSession(
 
     /** Saves [photo]. Returns false if only this photo failed, so the next one is worth trying. */
     suspend fun save(from: SavedCamera, photo: Photo, onProgress: (received: Long, total: Long?) -> Unit): Boolean {
-        val file = photo.best ?: return false
+        val file = photo.original ?: return false
         val camera = camera
         return try {
             library.save(from, photo, file) { open -> camera.download(file, open) { received, total -> if (isTimeToReport()) onProgress(received, total) } }

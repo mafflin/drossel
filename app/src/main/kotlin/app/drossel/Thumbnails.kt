@@ -29,7 +29,7 @@ class Thumbnails(private val load: suspend (Photo) -> ByteArray?) {
     }
 
     /** The camera's IDs change when it's connected again, so they would lose all pictures. */
-    private fun key(photo: Photo) = "${photo.key}|${photo.best?.size}"
+    private fun key(photo: Photo) = "${photo.key}|${photo.original?.size}"
 
     private companion object {
         const val MAX_BYTES = 48 * 1024 * 1024

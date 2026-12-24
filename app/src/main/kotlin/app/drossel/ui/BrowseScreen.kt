@@ -229,6 +229,7 @@ fun BrowseScreen(
             when {
                 shown.isNotEmpty() -> Photos(shown, choice.ids.takeIf { choice.isSelecting }, thumbnails, choice::set)
                 browse.isLoading -> Unit
+                browse.items.isEmpty() && browse.hasHidden -> Message(R.string.no_jpeg_title, R.string.no_jpeg_text)
                 browse.items.isEmpty() -> Message(R.string.empty_title, R.string.empty_text)
                 else -> Message(R.string.all_saved_title, R.string.all_saved_text)
             }
@@ -407,7 +408,7 @@ private fun TransferBar(
 private fun Saving(browse: Browse, transfer: Transfer, cancelButton: @Composable () -> Unit) {
     val total = transfer.ids.size.coerceAtLeast(1)
     val finished = browse.count(PhotoStatus.SAVED) + browse.count(PhotoStatus.FAILED)
-    val size = browse.items.firstOrNull { it.status == PhotoStatus.SAVING }?.photo?.best?.size
+    val size = browse.items.firstOrNull { it.status == PhotoStatus.SAVING }?.photo?.original?.size
     val part = if (size != null && size > 0) (transfer.received.toFloat() / size).coerceIn(0f, 1f) else 0f
     StatusCard(
         stringResource(R.string.saving, (finished + 1).coerceAtMost(total), total),
@@ -430,7 +431,7 @@ private fun SaveBar(browse: Browse, shown: List<PhotoItem>, selected: List<Photo
     if (browse.items.isEmpty() || browse.problem != null || browse.isReconnecting) return
     // The result of a finished transfer has buttons of its own.
     if (selected == null && browse.transfer != null && !browse.isSaving) return
-    val open = (selected ?: shown).filter { it.isOpen && (selected != null || !it.isPreviewOnly) }
+    val open = (selected ?: shown).filter { it.isOpen }
     if (selected == null && open.isEmpty() && !browse.isLoading) return
     val label = when {
         selected == null && browse.isLoading -> stringResource(R.string.save_all)
@@ -451,13 +452,10 @@ private fun SaveBar(browse: Browse, shown: List<PhotoItem>, selected: List<Photo
     }
     val modifier = width.heightIn(min = 48.dp)
     Column(Modifier.padding(horizontal = 16.dp, vertical = 10.dp), horizontalAlignment = Alignment.CenterHorizontally) {
-        val notes = if (selected == null) emptyList() else listOf(
-            R.string.preview_count to open.count { it.isPreviewOnly },
-            R.string.already_count to selected.size - open.size,
-        )
-        for ((text, count) in notes) {
-            if (count > 0) Text(
-                stringResource(text, count),
+        val already = if (selected == null) 0 else selected.size - open.size
+        if (already > 0) {
+            Text(
+                stringResource(R.string.already_count, already),
                 Modifier.padding(bottom = 8.dp),
                 style = MaterialTheme.typography.bodyMedium,
                 color = MaterialTheme.colorScheme.onSurfaceVariant,

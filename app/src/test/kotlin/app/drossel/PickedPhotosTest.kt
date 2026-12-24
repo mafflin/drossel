@@ -120,12 +120,23 @@ class PickedPhotosTest {
     }
 
     @Test
-    fun `RAW photo is saved as a preview`() {
-        pick("DSC1.ARW")
+    fun `RAW photos are skipped and counted`() {
+        pick("DSC1.ARW", "DSC1.JPG", "DSC2.ARW")
         val result = fetch()
         assertEquals(Step.DONE, result.step)
-        assertTrue(result.items.single().isPreviewOnly)
-        assertEquals(setOf("DSC1_preview.JPG"), library.files.keys)
+        assertEquals(2, result.skippedRaw)
+        assertEquals(listOf("DSC1.JPG"), result.items.map { it.photo.name })
+        assertEquals(setOf("DSC1.JPG"), library.files.keys)
+        assertTrue(closedOnCamera)
+    }
+
+    @Test
+    fun `only RAW photos picked`() {
+        pick("DSC1.ARW", "DSC2.ARW")
+        val result = fetch()
+        assertEquals(Step.LIST to Problem.ONLY_RAW, result.step to result.problem)
+        assertTrue(library.files.isEmpty())
+        assertFalse(closedOnCamera)
     }
 
     @Test
@@ -174,6 +185,12 @@ class PickedPhotosTest {
         assertEquals(Problem.SMALL_COPIES, fetch().problem)
         assertTrue(library.files.isEmpty())
         assertFalse(closedOnCamera)
+    }
+
+    @Test
+    fun `small copies are noticed next to RAW photos`() {
+        fake.folder("PushRoot", listOf("DSC1.ARW", "DSC2.JPG").map { fake.photo(it, it, original = null) })
+        assertEquals(Problem.SMALL_COPIES, fetch().problem)
     }
 
     @Test

@@ -123,6 +123,20 @@ class SidewaysTest {
     }
 
     @Test
+    fun `the parts of the help are next to each other`() {
+        screen.onNodeWithContentDescription("Help").performClick()
+        screen.waitForIdle()
+        val paths = listOf(
+            "Wireless, Send to Smartphone, Select on This Device",
+            "Wireless, Send to Smartphone, Select on Smartphone",
+            "Application, Application List, Smart Remote Embedded",
+        ).map { screen.onNodeWithText(it).assertIsDisplayed().bounds }
+        for ((left, right) in paths.zipWithNext()) {
+            assertTrue(right.left >= left.right, "The parts aren't next to each other")
+        }
+    }
+
+    @Test
     fun `a problem is next to the steps`() {
         app.wifi.works = false
         getPicked().performClick()

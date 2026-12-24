@@ -95,7 +95,7 @@ class RemoteControl(
     private var changes = 0
     private var message: Job? = null
 
-    private enum class Setting { SELF_TIMER, EXPOSURE }
+    private enum class Setting { SELF_TIMER, EXPOSURE, APERTURE, SHUTTER_SPEED, ISO }
 
     /** A setting that was changed here, but that the camera doesn't report yet. */
     private class Pending(val apply: (RemoteStatus) -> RemoteStatus) {
@@ -296,6 +296,15 @@ class RemoteControl(
     /** One of [drossel.camera.ExposureCompensation.steps]. */
     fun setExposureCompensation(step: Int) =
         set(Setting.EXPOSURE, { it.copy(exposureCompensation = it.exposureCompensation?.copy(step = step)) }) { setExposureCompensation(step) }
+
+    /** One of [RemoteStatus.apertureChoices]. */
+    fun setAperture(value: String) = set(Setting.APERTURE, { it.copy(aperture = value) }) { setAperture(value) }
+
+    /** One of [RemoteStatus.shutterSpeedChoices]. */
+    fun setShutterSpeed(value: String) = set(Setting.SHUTTER_SPEED, { it.copy(shutterSpeed = value) }) { setShutterSpeed(value) }
+
+    /** One of [RemoteStatus.isoChoices]. */
+    fun setIso(value: String) = set(Setting.ISO, { it.copy(iso = value) }) { setIso(value) }
 
     /**
      * Shows the new value right away. The camera may take a moment to report it, or may not accept

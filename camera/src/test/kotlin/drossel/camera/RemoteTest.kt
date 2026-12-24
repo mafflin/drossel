@@ -57,6 +57,7 @@ class RemoteTest {
         assertEquals(listOf(0, 2), status.selfTimerChoices)
         assertEquals(ExposureCompensation(0, -9..9, stepsPerStop = 3), status.exposureCompensation)
         assertEquals(listOf("Shutter", "2.0", "1/30", "AUTO"), status.run { listOf(exposureMode, aperture, shutterSpeed, iso) })
+        assertFalse(status.canSetAperture || status.canSetShutterSpeed || status.canSetIso)
     }
 
     @Test
@@ -71,6 +72,10 @@ class RemoteTest {
         assertEquals(listOf(0, 2, 5, 10), status.selfTimerChoices)
         assertEquals(5.0, status.exposureCompensation!!.copy(step = 15).stops)
         assertEquals(listOf("Manual", "4.5", "1/80", "AUTO"), status.run { listOf(exposureMode, aperture, shutterSpeed, iso) })
+        assertTrue(status.canSetAperture && status.canSetShutterSpeed && status.canSetIso)
+        assertEquals("4.5" to "22", status.apertureChoices.run { first() to last() })
+        assertEquals("30\"" to "1/4000", status.shutterSpeedChoices.run { first() to last() }) // No BULB.
+        assertEquals("AUTO" to "102400", status.isoChoices.run { first() to last() })
         fake.status = fake.status.replace("Not Focusing", "Focused").replace("\"4.5\",\"fNumber", "\"--\",\"fNumber")
         assertEquals(Focus.FOCUSED, remote.status().focus)
         assertNull(remote.status().aperture)
@@ -172,6 +177,9 @@ class RemoteTest {
         fake.requests.clear()
         remote.setSelfTimer(2)
         remote.setExposureCompensation(-4)
+        remote.setAperture("5.6")
+        remote.setShutterSpeed("2\"")
+        remote.setIso("AUTO")
         remote.holdFocus()
         remote.releaseFocus()
         remote.status()
@@ -179,6 +187,9 @@ class RemoteTest {
             listOf(
                 """{"method":"setSelfTimer","params":[2],"id":1,"version":"1.0"}""",
                 """{"method":"setExposureCompensation","params":[-4],"id":1,"version":"1.0"}""",
+                """{"method":"setFNumber","params":["5.6"],"id":1,"version":"1.0"}""",
+                """{"method":"setShutterSpeed","params":["2\""],"id":1,"version":"1.0"}""",
+                """{"method":"setIsoSpeedRate","params":["AUTO"],"id":1,"version":"1.0"}""",
                 """{"method":"actHalfPressShutter","params":[],"id":1,"version":"1.0"}""",
                 """{"method":"cancelHalfPressShutter","params":[],"id":1,"version":"1.0"}""",
                 """{"method":"getEvent","params":[false],"id":1,"version":"1.1"}""",

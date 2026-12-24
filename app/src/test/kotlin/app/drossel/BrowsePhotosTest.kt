@@ -78,6 +78,7 @@ class BrowsePhotosTest {
         fake.folder("PhotoRoot", emptyList())
         open()
         assertEquals(Step.DONE, state.step)
+        assertFalse(state.hasHidden)
         assertNull(state.problem)
     }
 
@@ -206,7 +207,32 @@ class BrowsePhotosTest {
         fake.folder("PhotoRoot", listOf(fake.photo("1", "DSC1.JPG"), odd, fake.photo("3", "DSC3.JPG")))
         open()
         assertNull(state.problem)
-        assertEquals(listOf("DSC2.JPG"), state.items.filter { it.isPreviewOnly }.map { it.photo.name })
+        assertEquals(setOf("DSC1", "DSC3"), statuses().keys)
+    }
+
+    @Test
+    fun `RAW photos are hidden`() {
+        fake.folder("PhotoRoot", listOf(fake.photo("1", "DSC1.ARW", original = null), fake.photo("2", "DSC1.JPG")))
+        open()
+        assertNull(state.problem)
+        assertEquals(listOf("DSC1.JPG"), state.items.map { it.photo.name })
+        assertTrue(state.hasHidden)
+    }
+
+    @Test
+    fun `card with only RAW photos is not taken for small copies`() {
+        fake.folder("PhotoRoot", (1..12).map { fake.photo("$it", "DSC$it.ARW", original = null) })
+        open()
+        assertEquals(Step.DONE to null, state.step to state.problem)
+        assertEquals(0, state.items.size)
+        assertTrue(state.hasHidden)
+    }
+
+    @Test
+    fun `small copies are noticed next to RAW photos`() {
+        fake.folder("PhotoRoot", listOf("DSC1.ARW", "DSC2.JPG").map { fake.photo(it, it, original = null) })
+        open()
+        assertEquals(Problem.SMALL_COPIES, state.problem)
     }
 
     @Test

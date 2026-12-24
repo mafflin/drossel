@@ -89,6 +89,13 @@ class BrowseScreenTest {
     }
 
     @Test
+    fun `card with only RAW photos`() {
+        app.fake.folder("PhotoRoot", listOf(app.fake.photo("1", "DSC1.ARW", original = null)))
+        tapIcon("Browse all")
+        waitFor("No JPEG photos on this card")
+    }
+
+    @Test
     fun `choose a photo, save it, and finish on the camera`() {
         browseAll()
         tapIcon("DSC2.JPG")

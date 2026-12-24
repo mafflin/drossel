@@ -18,9 +18,9 @@ class FetchResultTest {
     @get:Rule
     val screen = createAndroidComposeRule<MainActivity>()
 
-    private fun show(vararg statuses: PhotoStatus) {
+    private fun show(vararg statuses: PhotoStatus, skippedRaw: Int = 0) {
         val items = statuses.mapIndexed { i, status -> PhotoItem(Photo("$i", "DSC$i.JPG", null, true, null, emptyList()), status) }
-        val fetch = Fetch(SavedCamera("DIRECT-xxE0:ILCE-5100", "12345678"), Step.DONE, items = items)
+        val fetch = Fetch(SavedCamera("DIRECT-xxE0:ILCE-5100", "12345678"), Step.DONE, items = items, skippedRaw = skippedRaw)
         screen.runOnUiThread {
             screen.activity.setContent {
                 FetchScreen(fetch, "Pictures/Sony", ProblemActions({}, {}, {}), onLeave = {})
@@ -39,5 +39,11 @@ class FetchResultTest {
         show(PhotoStatus.ALREADY_SAVED)
         screen.onNodeWithText("Already on your phone").assertIsDisplayed()
         screen.onNodeWithText("Pictures/Sony", substring = true).assertDoesNotExist()
+    }
+
+    @Test
+    fun `says how many RAW photos were skipped`() {
+        show(PhotoStatus.SAVED, skippedRaw = 2)
+        screen.onNodeWithText("2 RAW photos skipped, because the camera can't send RAW.").assertIsDisplayed()
     }
 }

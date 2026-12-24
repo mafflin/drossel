@@ -99,6 +99,9 @@ fun DrosselRoot(model: AppViewModel) = DrosselTheme {
                 releaseFocus = model::releaseFocus,
                 setSelfTimer = model::setSelfTimer,
                 setExposureCompensation = model::setExposureCompensation,
+                setAperture = model::setAperture,
+                setShutterSpeed = model::setShutterSpeed,
+                setIso = model::setIso,
                 leave = { model.leaveCamera() },
             ),
         )

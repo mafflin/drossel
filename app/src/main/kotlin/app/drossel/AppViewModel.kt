@@ -147,6 +147,12 @@ class AppViewModel(application: Application) : AndroidViewModel(application) {
 
     fun setExposureCompensation(step: Int) = app.remoteControl.setExposureCompensation(step)
 
+    fun setAperture(value: String) = app.remoteControl.setAperture(value)
+
+    fun setShutterSpeed(value: String) = app.remoteControl.setShutterSpeed(value)
+
+    fun setIso(value: String) = app.remoteControl.setIso(value)
+
     /** Stops saving and goes back to the photos, or to the start if the camera is gone. */
     fun cancelTransfer() {
         val camera = browse.value?.camera ?: return

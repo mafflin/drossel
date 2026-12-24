@@ -8,6 +8,7 @@ import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.BoxScope
 import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.WindowInsets
@@ -46,9 +47,11 @@ import androidx.compose.ui.platform.LocalView
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.LiveRegionMode
+import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.heading
 import androidx.compose.ui.semantics.liveRegion
 import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.semantics.stateDescription
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
@@ -68,6 +71,9 @@ class RemoteActions(
     val releaseFocus: () -> Unit,
     val setSelfTimer: (seconds: Int) -> Unit,
     val setExposureCompensation: (step: Int) -> Unit,
+    val setAperture: (String) -> Unit,
+    val setShutterSpeed: (String) -> Unit,
+    val setIso: (String) -> Unit,
     val leave: () -> Unit,
 )
 
@@ -106,8 +112,10 @@ private fun LiveScreen(remote: Remote, pictures: StateFlow<ByteArray?>, onRetry:
     var press by remember { mutableStateOf(Press.NONE) }
     // While it's busy, a camera offers less. That's not worth redrawing the screen for.
     var canFocus by remember { mutableStateOf(remote.status?.canFocus == true) }
+    var changeable by remember { mutableStateOf(changeableReadings(remote.status)) }
     LaunchedEffect(remote.status, remote.canShoot, remote.isFocusHeld) {
         val status = remote.status ?: return@LaunchedEffect
+        if (!remote.isShooting && !remote.isFocusHeld && status.isIdle) changeable = changeableReadings(status)
         if (remote.canShoot && !remote.isFocusHeld && status.isIdle) canFocus = status.canFocus
     }
 
@@ -129,6 +137,16 @@ private fun LiveScreen(remote: Remote, pictures: StateFlow<ByteArray?>, onRetry:
                             drawer = null
                         }
                         Drawer.EXPOSURE -> ExposureSlider(remote.status, actions.setExposureCompensation)
+                        // These stay open, to try several and watch the picture.
+                        Drawer.APERTURE -> ValueChoices(
+                            remote.status?.apertureChoices.orEmpty(), remote.status?.aperture, { apertureText(it) }, actions.setAperture,
+                        )
+                        Drawer.SHUTTER_SPEED -> ValueChoices(
+                            remote.status?.shutterSpeedChoices.orEmpty(), remote.status?.shutterSpeed, { it }, actions.setShutterSpeed,
+                        )
+                        Drawer.ISO -> ValueChoices(
+                            remote.status?.isoChoices.orEmpty(), remote.status?.iso, { isoText(it) }, actions.setIso,
+                        )
                     }
                 }
                 remote.status?.isContinuous == true && !remote.isShooting ->
@@ -140,6 +158,20 @@ private fun LiveScreen(remote: Remote, pictures: StateFlow<ByteArray?>, onRetry:
     }
     val settings = @Composable {
         RemoteSettings(remote.status, openDrawer, isLocked) { drawer = if (drawer == it) null else it }
+    }
+    val readings = @Composable {
+        for (reading in readings(remote.status)) {
+            val setting = reading.drawer?.takeIf { it in changeable }
+            if (setting == null) {
+                FixedReading(reading)
+            } else {
+                ReadingButton(
+                    reading,
+                    isOpen = openDrawer == setting,
+                    enabled = !isLocked && remote.status?.let(setting::canSet) == true,
+                ) { drawer = if (drawer == setting) null else setting }
+            }
+        }
     }
     val shutter = @Composable {
         Box(Modifier.fillMaxWidth(), contentAlignment = Alignment.Center) {
@@ -175,7 +207,7 @@ private fun LiveScreen(remote: Remote, pictures: StateFlow<ByteArray?>, onRetry:
                     ) {
                         LeaveButton(actions.leave)
                         Name(remote, Modifier.padding(horizontal = 6.dp), isSmall = true)
-                        for ((label, value) in readings(remote.status)) Reading(label, value)
+                        readings()
                     }
                     view(Modifier.weight(1f).fillMaxHeight())
                     Column(
@@ -198,12 +230,11 @@ private fun LiveScreen(remote: Remote, pictures: StateFlow<ByteArray?>, onRetry:
                         Name(remote, Modifier.padding(horizontal = 4.dp), isSmall = false)
                     }
                     view(Modifier.weight(1f).fillMaxWidth())
-                    Row(
-                        Modifier.fillMaxWidth().padding(start = 12.dp, end = 12.dp, top = 14.dp, bottom = 4.dp),
+                    FlowRow(
+                        Modifier.fillMaxWidth().padding(start = 12.dp, end = 12.dp, top = 10.dp, bottom = 4.dp),
                         horizontalArrangement = Arrangement.SpaceEvenly,
-                    ) {
-                        for ((label, value) in readings(remote.status)) Reading(label, value)
-                    }
+                        verticalArrangement = Arrangement.spacedBy(4.dp),
+                    ) { readings() }
                     // Keeps its place, so the picture doesn't jump.
                     Column(Modifier.padding(start = 20.dp, end = 20.dp, top = 8.dp, bottom = 16.dp).heightIn(min = 178.dp)) {
                         if (isLost) {
@@ -280,18 +311,57 @@ private fun LostCard(onRetry: () -> Unit) = Surface(
     }
 }
 
+/** One of the camera's values. The [drawer] is where it's changed, if the camera allows that. */
+private class Reading(val label: String, val value: String, val drawer: Drawer? = null)
+
+private fun changeableReadings(status: RemoteStatus?): Set<Drawer> =
+    setOf(Drawer.APERTURE, Drawer.SHUTTER_SPEED, Drawer.ISO).filterTo(mutableSetOf()) { status != null && it.canSet(status) }
+
 @Composable
-private fun Reading(label: String, value: String) = Column(
-    Modifier.semantics(mergeDescendants = true) {},
+private fun FixedReading(reading: Reading) = Column(
+    // As high as the buttons, to line up with them.
+    Modifier.heightIn(min = 48.dp).semantics(mergeDescendants = true) {},
     horizontalAlignment = Alignment.CenterHorizontally,
+    verticalArrangement = Arrangement.Center,
 ) {
-    Text(value, style = MaterialTheme.typography.bodyLarge)
-    Text(label, style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+    Text(reading.value, style = MaterialTheme.typography.bodyLarge)
+    Text(reading.label, style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
 }
 
-/** Label and value of what can only be changed on the camera. */
 @Composable
-private fun readings(status: RemoteStatus?): List<Pair<String, String>> {
+private fun ReadingButton(reading: Reading, isOpen: Boolean, enabled: Boolean, onClick: () -> Unit) {
+    val colors = MaterialTheme.colorScheme
+    Surface(
+        onClick,
+        // Still readable while it's disabled, because it's also what the photo is taken with.
+        Modifier.alpha(if (enabled) 1f else 0.6f).semantics {
+            contentDescription = reading.label
+            stateDescription = reading.value
+        },
+        enabled = enabled,
+        shape = RoundedCornerShape(16.dp),
+        color = if (isOpen) colors.primary else colors.secondaryContainer,
+        contentColor = if (isOpen) colors.onPrimary else colors.onSecondaryContainer,
+    ) {
+        Column(
+            Modifier.heightIn(min = 48.dp).padding(horizontal = 12.dp),
+            horizontalAlignment = Alignment.CenterHorizontally,
+            verticalArrangement = Arrangement.Center,
+        ) {
+            Text(reading.value, style = MaterialTheme.typography.bodyLarge, maxLines = 1)
+            Text(reading.label, style = MaterialTheme.typography.labelSmall, maxLines = 1)
+        }
+    }
+}
+
+@Composable
+private fun apertureText(value: String) = stringResource(R.string.aperture_value, value)
+
+@Composable
+private fun isoText(value: String) = if (value == "AUTO") stringResource(R.string.auto) else value
+
+@Composable
+private fun readings(status: RemoteStatus?): List<Reading> {
     val auto = stringResource(R.string.auto)
     val mode = status?.exposureMode?.let {
         when (it) {
@@ -304,12 +374,12 @@ private fun readings(status: RemoteStatus?): List<Pair<String, String>> {
             else -> it
         }
     }
-    return listOf(
-        R.string.exposure_mode to mode,
-        R.string.aperture to status?.aperture?.let { stringResource(R.string.aperture_value, it) },
-        R.string.shutter_speed to status?.shutterSpeed,
-        R.string.iso to status?.iso?.let { if (it == "AUTO") auto else it },
-    ).mapNotNull { (label, value) -> value?.let { stringResource(label) to it } }
+    return listOfNotNull(
+        mode?.let { Reading(stringResource(R.string.exposure_mode), it) },
+        status?.aperture?.let { Reading(stringResource(R.string.aperture), apertureText(it), Drawer.APERTURE) },
+        status?.shutterSpeed?.let { Reading(stringResource(R.string.shutter_speed), it, Drawer.SHUTTER_SPEED) },
+        status?.iso?.let { Reading(stringResource(R.string.iso), isoText(it), Drawer.ISO) },
+    )
 }
 
 @Composable

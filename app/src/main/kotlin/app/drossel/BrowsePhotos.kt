@@ -33,8 +33,10 @@ data class Browse(
     val step: Step = Step.JOIN,
     /** If set, connecting, listing or saving has stopped. */
     val problem: Problem? = null,
-    /** Newest first. */
+    /** Newest first, without photos that the camera has no original of, such as RAW. */
     val items: List<PhotoItem> = emptyList(),
+    /** True if such photos were left out. */
+    val hasHidden: Boolean = false,
     val transfer: Transfer? = null,
     val isConnected: Boolean = false,
     /** Waiting for the camera to close Send to Smartphone. */
@@ -104,20 +106,23 @@ class BrowsePhotos(
         session.find()
         change { it.copy(step = Step.LIST) }
 
+        var all = emptyList<Photo>()
         var items = emptyList<PhotoItem>()
         session.camera.allPhotos().collect { page ->
-            items = (items + page.map { PhotoItem(it, status(camera, it)) }).sortedWith(NEWEST_FIRST)
+            all += page
+            items = (items + page.filter { it.original != null }.map { PhotoItem(it, status(camera, it)) }).sortedWith(NEWEST_FIRST)
             // Soon enough to say so quickly, but not because of a single odd photo.
-            if (items.size >= 10) refuseSmallCopies(items)
+            if (all.size >= 10) refuseSmallCopies(all)
             // When reconnecting, the old photos stay until all new ones are there.
             if (before == null) change { it.copy(items = items) }
         }
-        refuseSmallCopies(items)
-        change { if (before == null) it.copy(step = Step.DONE) else resume(before, items) }
+        refuseSmallCopies(all)
+        val hasHidden = items.size < all.size
+        change { (if (before == null) it.copy(step = Step.DONE) else resume(before, items)).copy(hasHidden = hasHidden) }
     }
 
-    private fun refuseSmallCopies(items: List<PhotoItem>) {
-        if (items.any { it.photo.isOriginalWithheld } && items.none { it.photo.original != null }) throw SmallCopies()
+    private fun refuseSmallCopies(photos: List<Photo>) {
+        if (photos.any { it.isOriginalWithheld } && photos.none { it.original != null }) throw SmallCopies()
     }
 
     private suspend fun status(camera: SavedCamera, photo: Photo) =
@@ -186,7 +191,7 @@ class BrowsePhotos(
         val saved = session.save(camera, photo) { received, _ ->
             change { it.copy(transfer = it.transfer?.copy(received = received, timeLeft = clock.timeLeft(it, received))) }
         }
-        if (saved) clock.finished += photo.best?.size ?: 0
+        if (saved) clock.finished += photo.original?.size ?: 0
         change { it.withStatus(id, if (saved) PhotoStatus.SAVED else PhotoStatus.FAILED) }
     }
 
@@ -200,7 +205,7 @@ class BrowsePhotos(
             val elapsed = start.elapsedNow()
             if (done < 1_000_000 || elapsed < 500.milliseconds) return null
             val open = listOf(PhotoStatus.WAITING, PhotoStatus.SAVING)
-            val left = browse.items.sumOf { if (it.status in open) it.photo.best?.size ?: 0 else 0 } - received
+            val left = browse.items.sumOf { if (it.status in open) it.photo.original?.size ?: 0 else 0 } - received
             return elapsed * (left.coerceAtLeast(0).toDouble() / done)
         }
     }

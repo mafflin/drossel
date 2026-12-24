@@ -20,9 +20,6 @@ public data class Photo(
 ) {
     val isRaw: Boolean get() = name.substringAfterLast('.', "").equals("ARW", ignoreCase = true)
 
-    /** The best file to save: the original, or else the largest preview. */
-    val best: PhotoFile? get() = original ?: previews.lastOrNull()
-
     /**
      * True if the camera holds back the original of a normal photo. This happens when its
      * send size is set to 2M. RAW files are different: they are never offered over Wi-Fi.
@@ -33,7 +30,7 @@ public data class Photo(
 /** One downloadable version of a photo. */
 public data class PhotoFile(
     val url: HttpUrl,
-    /** Name to save as. Previews are marked, and a JPEG is never named `.ARW`. */
+    /** The name on the memory card. Only an original should be saved with it. */
     val saveName: String,
     val kind: Kind,
     /** Size announced by the camera. Usually only known for originals. */
