@@ -37,6 +37,8 @@ data class Browse(
     val items: List<PhotoItem> = emptyList(),
     val transfer: Transfer? = null,
     val isConnected: Boolean = false,
+    /** Waiting for the camera to close Send to Smartphone. */
+    val isFinishing: Boolean = false,
 ) {
     val isLoading: Boolean get() = problem == null && step != Step.DONE
     val isSaving: Boolean get() = transfer?.isRunning == true
@@ -233,6 +235,7 @@ class BrowsePhotos(
 
     /** Closes Send to Smartphone on the camera and leaves its Wi-Fi. */
     suspend fun finish() {
+        change { it.copy(isFinishing = true) }
         try {
             if (session.isUp) session.camera.finishTransfer()
         } catch (_: CameraException) {

@@ -51,6 +51,8 @@ date, saved photos marked, select and save, Finish on camera.
 On a camera's card, both flows share one row: a wide **Get picked photos** button, then a round
 button with a grid icon for Browse all (named for screen readers, with a long-press tooltip).
 A third round button opens the [remote control](#remote-control). The ⋮ menu has Rename and Forget.
+While the camera is still connected after Browse all, the card also has Finish on camera, next to ⋮.
+Until the camera answers, the card says "Finishing…" and no camera can be used.
 
 ### Setup and settings
 

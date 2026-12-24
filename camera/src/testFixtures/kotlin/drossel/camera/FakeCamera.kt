@@ -34,6 +34,9 @@ class FakeCamera : AutoCloseable {
 
     var acceptsPush = true
 
+    /** Runs before answering that a transfer has ended, to make the camera slow. */
+    @Volatile var beforeEnd: () -> Unit = {}
+
     val soapActions = CopyOnWriteArrayList<String>()
     val soapBodies = CopyOnWriteArrayList<String>()
     val photoRequests = CopyOnWriteArrayList<String>()
@@ -87,7 +90,10 @@ class FakeCamera : AutoCloseable {
                     ?: return exchange.send(Reply(500, resource("fault-701.xml").toByteArray()))
                 exchange.send(listing(argument("StartingIndex").toInt(), argument("RequestedCount").toInt()))
             }
-            acceptsPush -> exchange.send(resource("a5100/TransferStart.xml"))
+            acceptsPush -> {
+                if ("X_TransferEnd" in action) beforeEnd()
+                exchange.send(resource("a5100/TransferStart.xml"))
+            }
             else -> exchange.send(Reply(404))
         }
     }

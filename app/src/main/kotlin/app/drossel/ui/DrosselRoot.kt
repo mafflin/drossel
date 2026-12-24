@@ -119,9 +119,11 @@ fun DrosselRoot(model: AppViewModel = viewModel()) = DrosselTheme {
         else -> HomeScreen(
             cameras = cameras,
             connected = card?.takeIf { it.isConnected }?.camera?.ssid,
+            finishing = card?.takeIf { it.isFinishing }?.camera?.ssid,
             onGetPicked = model::getPicked,
             onBrowseAll = model::browseAll,
             onRemote = model::openRemote,
+            onFinish = model::finishOnCamera,
             onAdd = { model.open(Screen.Details(null)) },
             onRename = model::renameCamera,
             onForget = model::forget,

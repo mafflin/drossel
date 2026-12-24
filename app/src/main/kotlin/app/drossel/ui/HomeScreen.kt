@@ -98,9 +98,12 @@ fun HomeScreen(
     cameras: List<SavedCamera>,
     /** Wi-Fi name of the camera that's still connected for Browse all, if any. */
     connected: String?,
+    /** Wi-Fi name of the camera that's closing Send to Smartphone, if any. No other camera can be used meanwhile. */
+    finishing: String?,
     onGetPicked: (SavedCamera) -> Unit,
     onBrowseAll: (SavedCamera) -> Unit,
     onRemote: (SavedCamera) -> Unit,
+    onFinish: () -> Unit,
     onAdd: () -> Unit,
     onRename: (ssid: String, name: String) -> Unit,
     onForget: (SavedCamera) -> Unit,
@@ -112,6 +115,8 @@ fun HomeScreen(
     var showHelp by rememberSaveable { mutableStateOf(false) }
     var renaming by rememberSaveable { mutableStateOf<String?>(null) }
     var forgetting by remember { mutableStateOf<SavedCamera?>(null) }
+    // Losing the camera also closes the question.
+    var isAskingToFinish by remember(connected) { mutableStateOf(false) }
     val list = rememberLazyListState()
     val drag = rememberCardDrag(list, cameras.map { it.ssid }, onMove)
     val shown = drag.order?.mapNotNull { ssid -> cameras.find { it.ssid == ssid } } ?: cameras
@@ -153,9 +158,12 @@ fun HomeScreen(
                     onMoveUp = { onMove(camera.ssid, index - 1) }.takeIf { index > 0 },
                     onMoveDown = { onMove(camera.ssid, index + 1) }.takeIf { index < shown.lastIndex },
                     isConnected = camera.ssid == connected,
+                    isFinishing = camera.ssid == finishing,
+                    canUse = finishing == null,
                     onGetPicked = { onGetPicked(camera) },
                     onBrowseAll = { onBrowseAll(camera) },
                     onRemote = { onRemote(camera) },
+                    onFinish = { isAskingToFinish = true },
                     onRename = { renaming = camera.ssid },
                     onForget = { forgetting = camera },
                 )
@@ -197,6 +205,9 @@ fun HomeScreen(
             onDismiss = { renaming = null },
         )
     }
+
+    // Going home while photos are being saved stops the transfer, so nothing is being saved here.
+    if (isAskingToFinish) FinishDialog(saving = false, onFinish = onFinish, onDismiss = { isAskingToFinish = false })
 
     forgetting?.let { camera ->
         AlertDialog(
@@ -317,9 +328,12 @@ private fun CameraCard(
     onMoveUp: (() -> Unit)?,
     onMoveDown: (() -> Unit)?,
     isConnected: Boolean,
+    isFinishing: Boolean,
+    canUse: Boolean,
     onGetPicked: () -> Unit,
     onBrowseAll: () -> Unit,
     onRemote: () -> Unit,
+    onFinish: () -> Unit,
     onRename: () -> Unit,
     onForget: () -> Unit,
 ) = Card(
@@ -344,14 +358,21 @@ private fun CameraCard(
             ) {
                 Text(camera.name, style = MaterialTheme.typography.titleLarge)
                 Text(
-                    if (isConnected) stringResource(R.string.connected) else camera.lastUsed?.let {
-                        val now = System.currentTimeMillis()
-                        val day = DateUtils.getRelativeTimeSpanString(it, now, DateUtils.DAY_IN_MILLIS)
-                        stringResource(R.string.last_used, day.toString().replaceFirstChar(Char::lowercase))
-                    } ?: stringResource(R.string.never_used),
+                    when {
+                        isFinishing -> stringResource(R.string.finishing)
+                        isConnected -> stringResource(R.string.connected)
+                        else -> camera.lastUsed?.let {
+                            val now = System.currentTimeMillis()
+                            val day = DateUtils.getRelativeTimeSpanString(it, now, DateUtils.DAY_IN_MILLIS)
+                            stringResource(R.string.last_used, day.toString().replaceFirstChar(Char::lowercase))
+                        } ?: stringResource(R.string.never_used)
+                    },
                     style = MaterialTheme.typography.bodyMedium,
-                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                    color = MaterialTheme.colorScheme.run { if (isConnected && !isFinishing) tertiary else onSurfaceVariant },
                 )
+            }
+            if (isConnected && !isFinishing) {
+                IconButton(onFinish) { Icon(painterResource(R.drawable.ic_finish), stringResource(R.string.finish)) }
             }
             CardMenu(camera.name, onRename, onForget)
         }
@@ -360,12 +381,13 @@ private fun CameraCard(
             Button(
                 onGetPicked,
                 Modifier.weight(1f).heightIn(min = 56.dp),
+                enabled = canUse,
                 contentPadding = PaddingValues(horizontal = 12.dp, vertical = 8.dp),
             ) {
                 Text(stringResource(R.string.get_picked), style = MaterialTheme.typography.titleMedium, textAlign = TextAlign.Center)
             }
-            RoundButton(R.string.browse_all, R.drawable.ic_grid, onBrowseAll)
-            RoundButton(R.string.remote_control, R.drawable.ic_remote, onRemote)
+            RoundButton(R.string.browse_all, R.drawable.ic_grid, canUse, onBrowseAll)
+            RoundButton(R.string.remote_control, R.drawable.ic_remote, canUse, onRemote)
         }
     }
 }
@@ -417,14 +439,14 @@ fun CameraIcon(model: CameraModel) {
 
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
-private fun RoundButton(label: Int, icon: Int, onClick: () -> Unit) {
+private fun RoundButton(label: Int, icon: Int, enabled: Boolean, onClick: () -> Unit) {
     val name = stringResource(label)
     TooltipBox(
         positionProvider = TooltipDefaults.rememberTooltipPositionProvider(TooltipAnchorPosition.Above),
         tooltip = { PlainTooltip { Text(name) } },
         state = rememberTooltipState(),
     ) {
-        FilledTonalIconButton(onClick, Modifier.size(56.dp)) {
+        FilledTonalIconButton(onClick, Modifier.size(56.dp), enabled) {
             Icon(painterResource(icon), contentDescription = name)
         }
     }

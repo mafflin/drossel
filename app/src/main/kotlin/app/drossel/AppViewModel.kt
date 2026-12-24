@@ -162,10 +162,10 @@ class AppViewModel(application: Application) : AndroidViewModel(application) {
         }
     }
 
-    /** Closes Send to Smartphone on the camera. */
-    fun finishOnCamera() = work.stop {
-        app.browsePhotos.finish()
+    /** Closes Send to Smartphone on the camera. Goes home first, because the camera may take a while to answer. */
+    fun finishOnCamera() {
         _screen.value = Screen.Home
+        work.stop { app.browsePhotos.finish() }
     }
 
     /** Stops whatever is running and leaves the camera's Wi-Fi. Saved photos stay. */

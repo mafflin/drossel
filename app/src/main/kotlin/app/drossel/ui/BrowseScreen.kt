@@ -425,7 +425,7 @@ private fun SaveBar(browse: Browse, shown: List<PhotoItem>, selected: List<Photo
 }
 
 @Composable
-private fun FinishDialog(saving: Boolean, onFinish: () -> Unit, onDismiss: () -> Unit) = AlertDialog(
+fun FinishDialog(saving: Boolean, onFinish: () -> Unit, onDismiss: () -> Unit) = AlertDialog(
     onDismissRequest = onDismiss,
     title = { Text(stringResource(R.string.finish_title)) },
     text = { Text(stringResource(if (saving) R.string.finish_text_saving else R.string.finish_text)) },

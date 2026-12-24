@@ -4,6 +4,7 @@ import android.os.Looper
 import androidx.activity.compose.setContent
 import androidx.compose.ui.test.SemanticsMatcher
 import androidx.compose.ui.test.assertIsDisplayed
+import androidx.compose.ui.test.assertIsEnabled
 import androidx.compose.ui.test.assertIsNotEnabled
 import androidx.compose.ui.test.hasSetTextAction
 import androidx.compose.ui.test.hasText
@@ -23,6 +24,7 @@ import drossel.camera.SonyCamera
 import java.io.ByteArrayOutputStream
 import java.io.OutputStream
 import java.util.concurrent.CopyOnWriteArrayList
+import java.util.concurrent.CountDownLatch
 import kotlin.test.assertEquals
 import kotlin.test.assertTrue
 import kotlin.time.Duration.Companion.seconds
@@ -115,6 +117,12 @@ class BrowseScreenTest {
         screen.onAllNodes(what).fetchSemanticsNodes().isNotEmpty()
     }
 
+    /** Until the camera has answered and the app has left its Wi-Fi. */
+    private fun waitUntilFinished() = screen.waitUntil(10_000) {
+        shadowOf(Looper.getMainLooper()).idle()
+        app.browsePhotos.state.value == null
+    }
+
     private fun waitFor(text: String) = waitFor(hasText(text))
     private fun tap(text: String) = screen.onNodeWithText(text).performClick()
     private fun tapIcon(name: String) = screen.onNodeWithContentDescription(name).performClick()
@@ -146,6 +154,7 @@ class BrowseScreenTest {
         tapIcon("Finish on camera")
         tap("Finish")
         waitFor("Get picked photos")
+        waitUntilFinished()
         assertTrue(app.fake.soapActions.any { "X_TransferEnd" in it })
     }
 
@@ -210,6 +219,68 @@ class BrowseScreenTest {
         app.links.last().close()
         screen.waitForIdle()
         screen.onNodeWithText("Connected").assertDoesNotExist()
+    }
+
+    @Test
+    fun `finish on the camera from its card`() {
+        screen.runOnUiThread { app.cameras.save(SavedCamera("DIRECT-xxE1:ILCE-6400", "12345678")) }
+        screen.onNodeWithContentDescription("Finish on camera").assertDoesNotExist()
+        screen.runOnUiThread { model.browseAll(app.cameras.cameras.value.first { "5100" in it.ssid }) }
+        waitFor("Save all 3")
+        back()
+        waitFor("Connected")
+
+        // Fails if the other camera's card has one too.
+        tapIcon("Finish on camera")
+        tap("Cancel")
+        screen.onNodeWithText("Connected").assertIsDisplayed()
+        assertTrue(app.fake.soapActions.none { "X_TransferEnd" in it })
+
+        tapIcon("Finish on camera")
+        tap("Finish")
+        waitUntilFinished()
+        screen.onNodeWithText("Connected").assertDoesNotExist()
+        assertTrue(app.fake.soapActions.any { "X_TransferEnd" in it })
+        screen.onNodeWithContentDescription("Finish on camera").assertDoesNotExist()
+    }
+
+    @Test
+    fun `a camera that finishes slowly doesn't get in the way`() {
+        val mayEnd = CountDownLatch(1)
+        app.fake.beforeEnd = { mayEnd.await() }
+        browseAll()
+        back()
+        waitFor("Connected")
+        tapIcon("Finish on camera")
+        tap("Finish")
+        waitFor("Finishing…")
+        screen.onNodeWithText("Connected").assertDoesNotExist()
+        screen.onNodeWithContentDescription("Finish on camera").assertDoesNotExist()
+        screen.onNodeWithText("Get picked photos").assertIsNotEnabled()
+        screen.onNodeWithContentDescription("Browse all").assertIsNotEnabled()
+        screen.onNodeWithContentDescription("Remote control").assertIsNotEnabled()
+
+        tap("Add camera")
+        mayEnd.countDown()
+        waitUntilFinished()
+        screen.waitForIdle()
+        assertEquals(Screen.Details(null), model.screen.value)
+
+        screen.runOnUiThread { model.open(Screen.Home) }
+        screen.onNodeWithText("Finishing…").assertDoesNotExist()
+        screen.onNodeWithText("Get picked photos").assertIsEnabled()
+    }
+
+    @Test
+    fun `losing the camera closes the question about finishing`() {
+        browseAll()
+        back()
+        waitFor("Connected")
+        tapIcon("Finish on camera")
+        screen.onNodeWithText("Finish on camera?").assertIsDisplayed()
+        app.links.last().close()
+        screen.waitForIdle()
+        screen.onNodeWithText("Finish on camera?").assertDoesNotExist()
     }
 
     @Test
