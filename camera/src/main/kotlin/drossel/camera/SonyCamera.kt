@@ -2,25 +2,15 @@ package drossel.camera
 
 import java.io.IOException
 import java.io.OutputStream
-import java.net.Proxy
 import java.time.LocalDate
-import java.util.concurrent.TimeUnit
 import kotlin.time.Duration
 import kotlin.time.Duration.Companion.seconds
-import kotlinx.coroutines.CoroutineStart
-import kotlinx.coroutines.Dispatchers
-import kotlinx.coroutines.awaitCancellation
-import kotlinx.coroutines.coroutineScope
-import kotlinx.coroutines.currentCoroutineContext
 import kotlinx.coroutines.delay
-import kotlinx.coroutines.ensureActive
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.flow
 import kotlinx.coroutines.flow.toList
-import kotlinx.coroutines.launch
 import kotlinx.coroutines.sync.Mutex
 import kotlinx.coroutines.sync.withLock
-import kotlinx.coroutines.withContext
 import okhttp3.HttpUrl
 import okhttp3.HttpUrl.Companion.toHttpUrl
 import okhttp3.MediaType.Companion.toMediaType
@@ -48,12 +38,7 @@ public class SonyCamera(
     timeout: Duration = 15.seconds,
     private val retryDelay: Duration = 1.seconds,
 ) {
-    private val client = client.newBuilder()
-        .proxy(Proxy.NO_PROXY)
-        .followRedirects(false)
-        .connectTimeout(timeout.inWholeMilliseconds, TimeUnit.MILLISECONDS)
-        .readTimeout(timeout.inWholeMilliseconds, TimeUnit.MILLISECONDS)
-        .build()
+    private val client = client.forCamera(timeout)
 
     /** The camera is slow and handles one thing at a time, so listings and downloads take turns. */
     private val oneAtATime = Mutex()
@@ -134,7 +119,7 @@ public class SonyCamera(
         repeat(attempts) { attempt ->
             if (attempt > 0) delay(retryDelay)
             try {
-                return@withLock execute(Request.Builder().url(file.url).build()) { response ->
+                return@withLock client.fetch(Request.Builder().url(file.url).build()) { response ->
                     if (response.code != 200) throw CameraException.Refused(response.code, file.saveName)
                     receive(response, file, open, onProgress)
                 }
@@ -239,40 +224,12 @@ public class SonyCamera(
     }
 
     private suspend fun fetch(request: Request, what: String): String = try {
-        execute(request) { response ->
+        client.fetch(request) { response ->
             if (response.code != 200) throw CameraException.Refused(response.code, what)
             response.body.string()
         }
     } catch (e: IOException) {
         throw CameraException.Unreachable(e)
-    }
-
-    /**
-     * Runs a request on a background thread. Cancelling closes the connection right away, and
-     * this only returns once [read] has stopped, so nothing is still writing to a file.
-     */
-    private suspend fun <T> execute(request: Request, read: (Response) -> T): T {
-        val call = client.newCall(request)
-        try {
-            return coroutineScope {
-                val canceller = launch(Dispatchers.IO, CoroutineStart.UNDISPATCHED) {
-                    try {
-                        awaitCancellation()
-                    } finally {
-                        call.cancel()
-                    }
-                }
-                try {
-                    withContext(Dispatchers.IO) { call.execute().use(read) }
-                } finally {
-                    canceller.cancel()
-                }
-            }
-        } catch (e: Exception) {
-            // A cancelled request fails with an IOException. Report it as the cancellation it is.
-            currentCoroutineContext().ensureActive()
-            throw e
-        }
     }
 
     public companion object {

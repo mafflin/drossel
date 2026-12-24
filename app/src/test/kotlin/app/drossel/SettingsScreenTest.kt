@@ -13,13 +13,17 @@ import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
+import androidx.compose.ui.platform.LocalUriHandler
+import androidx.compose.ui.platform.UriHandler
 import androidx.compose.ui.test.assertIsDisplayed
 import androidx.compose.ui.test.junit4.v2.createAndroidComposeRule
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
+import androidx.compose.ui.test.performScrollTo
 import androidx.core.app.ActivityOptionsCompat
 import androidx.core.net.toUri
 import app.drossel.ui.SettingsScreen
+import kotlin.test.assertEquals
 import org.junit.Rule
 import org.junit.Test
 import org.junit.runner.RunWith
@@ -48,11 +52,22 @@ class SettingsScreenTest {
         }
     }
 
-    private fun show(answer: Uri?, accepted: Boolean = true, exists: Boolean = true) {
+    private val opened = mutableListOf<String>()
+
+    private fun show(
+        answer: Uri? = null,
+        accepted: Boolean = true,
+        exists: Boolean = true,
+        browser: UriHandler = object : UriHandler {
+            override fun openUri(uri: String) {
+                opened += uri
+            }
+        },
+    ) {
         val picker = FakePicker(answer, exists)
         screen.runOnUiThread {
             screen.activity.setContent {
-                CompositionLocalProvider(LocalActivityResultRegistryOwner provides picker) {
+                CompositionLocalProvider(LocalActivityResultRegistryOwner provides picker, LocalUriHandler provides browser) {
                     SettingsScreen(
                         folder,
                         onChoose = {
@@ -101,5 +116,21 @@ class SettingsScreenTest {
         show(sony, exists = false)
         change()
         screen.onNodeWithText("This phone has no folder picker.").assertIsDisplayed()
+    }
+
+    @Test
+    fun `privacy policy opens in the browser`() {
+        show()
+        screen.onNodeWithText("Privacy policy").performScrollTo().performClick()
+        assertEquals(listOf("https://mafflin.github.io/drossel/privacy.html"), opened)
+    }
+
+    @Test
+    fun `phone without a browser shows the address`() {
+        show(browser = object : UriHandler {
+            override fun openUri(uri: String): Unit = throw IllegalArgumentException()
+        })
+        screen.onNodeWithText("Privacy policy").performScrollTo().performClick()
+        screen.onNodeWithText("https://mafflin.github.io/drossel/privacy.html", substring = true).performScrollTo().assertIsDisplayed()
     }
 }

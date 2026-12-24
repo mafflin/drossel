@@ -21,6 +21,7 @@ java {
 dependencies {
     api(libs.coroutines.core)
     api(libs.okhttp)
+    implementation(libs.serialization.json)
 
     testImplementation(libs.kotlin.test)
     testImplementation(libs.coroutines.test)

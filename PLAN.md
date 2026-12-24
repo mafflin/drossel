@@ -1,7 +1,7 @@
 # Drossel: photo transfer from Sony cameras to Android
 
 Copies photos from a Sony a5100 and a6400 to an Android phone over the camera's
-own Wi-Fi, using "Send to Smartphone" mode. File transfer first, remote control later.
+own Wi-Fi, using "Send to Smartphone" mode. The remote control comes after the file transfer.
 
 ## Status
 
@@ -17,8 +17,13 @@ own Wi-Fi, using "Send to Smartphone" mode. File transfer first, remote control 
   6 from the a6400
 - [x] 3a. Folder setting, tried on a real phone
 - [x] 3b. Browse all, part 1 (grid, select, save, finish), tried on a real phone with both cameras
-- [ ] 4. Transfers that continue with the screen off or the app in the background: built, but not
-  yet tried on a real phone
+- [x] 4. Transfers that continue with the screen off or the app in the background, tried on a real
+  phone
+- [x] 5a. Remote control checked on both cameras: `extras/probes/probe_remote.py`
+- [x] 5b. Remote control in `:camera` (`SonyRemote`), tested against a fake camera
+- [ ] Stop saving previews of RAW photos, see [below](#no-more-previews)
+- [ ] 5c. Remote control in the app, first version
+- [ ] 5d. Remote control in the app, second version: settings on the a6400
 
 ## MVP
 
@@ -44,12 +49,13 @@ date, saved photos marked, select and save, Finish on camera.
 
 On a camera's card, both flows share one row: a wide **Get picked photos** button, then a round
 button with a grid icon for Browse all (named for screen readers, with a long-press tooltip).
-There's room for one more round button later, such as remote control.
+There's room for one more round button, for the remote control. The ⋮ menu has Rename and Forget.
 
 ### Setup and settings
 
 - Add a camera once: choose it from Android's list of nearby devices (`CompanionDeviceManager`,
   no location permission, but location must be on) or type its name, then enter the password.
+- Rename a camera from the menu on its card. An empty name brings back the model name.
 - **Save photos to:** `Pictures/Drossel` by default (`/storage/emulated/0/Pictures/Drossel`).
   Another folder can be chosen with Android's folder picker. A change applies to new photos
   only.
@@ -133,6 +139,67 @@ Kotlin, Compose, coroutines, OkHttp. Min SDK 29 (Android 10).
 - **First contact:** keep trying for about 10 seconds after joining the Wi-Fi.
 - **Test:** the parts that need Android run in Robolectric, a simulated Android.
 
+## Remote control
+
+Both cameras offer Sony's older JSON API over the same Wi-Fi name and password as the transfer. It
+only works while the camera is in its own remote mode, which can't be open together with Send to
+Smartphone.
+
+| | a5100 | a6400 (fw 2.00) |
+|---|---|---|
+| On the camera | Smart Remote Embedded 2.0.1 | Ctrl w/ Smartphone |
+| Description | `:61000/scalarwebapi_dd.xml` | `:64321/dd.xml` |
+| API | port 8080, needs `startRecMode` first | port 10000 |
+| Status (`getEvent`) | version 1.0 only | 1.1 and later include the focus |
+| Live view | 640×424, about 19 pictures per second | 640×424, 20 to 30 with pauses of 1 to 2 s |
+| Shutter | about 2 s | about 1.4 s |
+| Focus separately (half-press) | no | yes |
+| Self-timer | off, 2 s | off, 2, 5, 10 s |
+| Exposure compensation | ±3 EV | ±5 EV |
+| ISO, aperture, shutter speed | read only | offered |
+| White balance, flash, burst | not offered | offered |
+
+- What's offered changes with the camera's settings, so always ask instead of going by the model.
+  In continuous shooting, for example, the a6400 has no single shutter.
+- Only reading the settings was tested so far, not changing them.
+- The API returns a 1616×1080 copy of a photo. The original stays on the card.
+- The a6400's first status after connecting has an "Overheating Warning". Others saw it with a
+  working camera too, so ignore it.
+- Open question: do the a6400's live view pauses come from the camera or from weak Wi-Fi?
+
+### First version
+
+- A third round button on the card opens a full-screen live view, in portrait or landscape. The
+  screen stays on, and leaving disconnects.
+- Tap the shutter to focus and shoot. Where the camera can focus separately, hold it to focus and
+  release it to shoot.
+- Self-timer, exposure compensation, and ISO, aperture and shutter speed as text.
+- The small copy appears briefly after each photo and isn't saved.
+- During a pause, keep the last picture and say so. Clear messages if focusing fails, the camera is
+  gone, set to continuous shooting, or not in its remote mode (naming the menu to open).
+
+### Second version
+
+Change ISO, aperture, shutter speed (without BULB), white balance and burst on the a6400.
+
+Not planned: video, touch focus, and zoom, because there's no power zoom lens to test it with.
+
+## No more previews
+
+Nobody needs a small JPEG preview instead of their RAW photo, so save originals only.
+
+- **Browse all:** hide photos without an original. If none are left, say the card has no JPEG photos.
+- **Get picked photos:** skip RAW photos and say how many in the result. If only RAW photos were
+  picked, stop and ask for JPEGs.
+- **Camera set to 2M:** keep the message about small copies. Check for it before hiding anything.
+- **`:camera`:** remove `Photo.best` and the `_preview.JPG` names. Keep `previews`, which the
+  thumbnails need. A real RAW file is still saved if a camera ever offers one.
+- **`:app`:** use `original` instead of `best`. Remove `isPreviewOnly`, the "Preview only" label and
+  the preview texts. Add the skipped count and a problem for only RAW photos.
+- **Tests:** RAW hidden in Browse all, a card with only RAW, mixed picks, only RAW picked. Keep the
+  2M tests.
+- **Docs:** update the README, the mockup and the RAW parts of this plan.
+
 ## Cameras
 
 Supported: a5100 and a6400, the two we can test. No model is blocked; others that use Send to
@@ -191,9 +258,3 @@ so choosing or typing the camera must stay. The code of an a6400 looks like this
   the user still taps Save. Any other code: "This isn't a Sony camera code".
 - Google's code scanner (`play-services-code-scanner`) needs no camera permission, but does need
   Google Play services. Hide the button on phones without them.
-
-## Later: remote control
-
-This is a separate protocol; port 64321 only covers transfer. The a5100 probably uses
-Sony's older JSON API through its Smart Remote app. The a6400 is unclear and may need
-PTP/IP. Only the Wi-Fi connection code is expected to be reusable.

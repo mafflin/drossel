@@ -22,8 +22,10 @@ import androidx.compose.foundation.lazy.itemsIndexed
 import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.foundation.text.InlineTextContent
 import androidx.compose.foundation.text.KeyboardActions
 import androidx.compose.foundation.text.KeyboardOptions
+import androidx.compose.foundation.text.appendInlineContent
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Button
 import androidx.compose.material3.Card
@@ -65,8 +67,12 @@ import androidx.compose.ui.semantics.CustomAccessibilityAction
 import androidx.compose.ui.semantics.customActions
 import androidx.compose.ui.semantics.heading
 import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.text.AnnotatedString
+import androidx.compose.ui.text.Placeholder
+import androidx.compose.ui.text.PlaceholderVerticalAlign
 import androidx.compose.ui.text.TextRange
 import androidx.compose.ui.text.TextStyle
+import androidx.compose.ui.text.buildAnnotatedString
 import androidx.compose.ui.text.font.Font
 import androidx.compose.ui.text.font.FontFamily
 import androidx.compose.ui.text.input.ImeAction
@@ -426,23 +432,49 @@ fun CameraSteps(model: CameraModel?, mode: CameraMode?) = Column(verticalArrange
         CameraMode.BROWSE -> Text(stringResource(R.string.help_browse))
         null -> {
             Text(stringResource(R.string.help_choose))
-            HelpCard(R.string.help_this_device, R.string.help_this_device_text)
-            HelpCard(R.string.help_smartphone, R.string.help_smartphone_text, R.drawable.ic_grid)
+            HelpCard(
+                R.string.help_this_device,
+                AnnotatedString(stringResource(R.string.help_this_device_text)),
+            )
+            HelpCard(R.string.help_smartphone, browseAllHelp(), browseAllIcon)
         }
     }
 }
 
 @Composable
-private fun HelpCard(title: Int, text: Int, icon: Int? = null) = Card(
+private fun browseAllHelp(): AnnotatedString {
+    val (before, after) = stringResource(R.string.help_smartphone_text).split("%1\$s")
+    val name = stringResource(R.string.browse_all)
+    return buildAnnotatedString {
+        append(before)
+        // Screen readers say the name instead of the icon.
+        appendInlineContent(BROWSE_ALL_ICON, name)
+        append(after)
+    }
+}
+
+private const val BROWSE_ALL_ICON = "browse all"
+
+private val browseAllIcon = mapOf(
+    BROWSE_ALL_ICON to InlineTextContent(
+        Placeholder(20.sp, 20.sp, PlaceholderVerticalAlign.TextCenter),
+    ) {
+        Icon(painterResource(R.drawable.ic_grid), contentDescription = null, Modifier.fillMaxSize())
+    },
+)
+
+@Composable
+private fun HelpCard(
+    title: Int,
+    text: AnnotatedString,
+    icons: Map<String, InlineTextContent> = emptyMap(),
+) = Card(
     Modifier.fillMaxWidth(),
     shape = RoundedCornerShape(20.dp),
     colors = CardDefaults.cardColors(MaterialTheme.colorScheme.surfaceContainerHighest),
 ) {
     Column(Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(4.dp)) {
         Text(stringResource(title), style = MaterialTheme.typography.titleSmall)
-        Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-            if (icon != null) Icon(painterResource(icon), contentDescription = null)
-            Text(stringResource(text))
-        }
+        Text(text, inlineContent = icons)
     }
 }

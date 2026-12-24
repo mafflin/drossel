@@ -39,7 +39,8 @@
     <string name="help_this_device">Select on This Device</string>
     <string name="help_this_device_text">Pick photos on the camera, then tap Get picked photos here.</string>
     <string name="help_smartphone">Select on Smartphone</string>
-    <string name="help_smartphone_text">See the whole card with Browse all.</string>
+    <!-- %1$s is the icon of the Browse all button -->
+    <string name="help_smartphone_text">Tap %1$s to see all photos.</string>
 
     <string name="step_browse">Load photos</string>
     <string name="loading">Loading photos: %d so far</string>
@@ -88,6 +89,8 @@
     <string name="folder_note">Applies to photos you save from now on. Photos you\'ve already saved stay where they are.</string>
     <string name="folder_refused">Photos can\'t be saved there. Choose a folder on your phone or its SD card.</string>
     <string name="folder_no_picker">This phone has no folder picker.</string>
+    <string name="privacy_policy">Privacy policy</string>
+    <string name="no_browser">This phone has no browser. The privacy policy is at %s</string>
 
     <string name="add_intro">Open Send to Smartphone on the camera. Its screen shows the name and password.</string>
     <string name="choose_camera">Choose camera</string>

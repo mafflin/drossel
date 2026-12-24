@@ -30,6 +30,7 @@ import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.platform.LocalUriHandler
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.LiveRegionMode
@@ -38,6 +39,8 @@ import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.unit.dp
 import app.drossel.R
 import app.drossel.SaveFolder
+
+private const val PRIVACY_POLICY = "https://mafflin.github.io/drossel/privacy.html"
 
 private enum class FolderProblem(val message: Int) {
     REFUSED(R.string.folder_refused),
@@ -85,7 +88,29 @@ fun SettingsScreen(folder: SaveFolder, onChoose: (Uri) -> Boolean, onUseDefault:
                 style = MaterialTheme.typography.bodyMedium,
                 color = MaterialTheme.colorScheme.onSurfaceVariant,
             )
+            PrivacyPolicy()
         }
+    }
+}
+
+@Composable
+private fun PrivacyPolicy() {
+    val browser = LocalUriHandler.current
+    var noBrowser by rememberSaveable { mutableStateOf(false) }
+    TextButton({
+        noBrowser = try {
+            browser.openUri(PRIVACY_POLICY)
+            false
+        } catch (_: IllegalArgumentException) {
+            true // How Compose reports that no app can open it.
+        }
+    }) { Text(stringResource(R.string.privacy_policy)) }
+    if (noBrowser) {
+        Text(
+            stringResource(R.string.no_browser, PRIVACY_POLICY),
+            Modifier.semantics { liveRegion = LiveRegionMode.Polite },
+            color = MaterialTheme.colorScheme.error,
+        )
     }
 }
 
