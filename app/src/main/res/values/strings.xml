@@ -1,0 +1,149 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="app_name">Drossel</string>
+    <string name="back">Back</string>
+    <string name="cancel">Cancel</string>
+    <string name="done">Done</string>
+    <string name="try_again">Try again</string>
+
+    <string name="add_camera">Add camera</string>
+    <string name="edit_camera">Wi-Fi details</string>
+    <string name="add_first_title">Add your first camera</string>
+    <string name="add_first_text">You\'ll need the Wi-Fi name and password from its screen.</string>
+    <string name="get_picked">Get picked photos</string>
+    <string name="browse_all">Browse all</string>
+    <string name="connected">Connected</string>
+    <string name="never_used">Not used yet</string>
+    <string name="last_used">Last used %s</string>
+    <string name="forget_label">Forget %s</string>
+    <string name="forget_title">Forget %s?</string>
+    <string name="forget_text">You\'ll need its Wi-Fi password to connect again. Saved photos stay on your phone.</string>
+    <string name="forget">Forget</string>
+
+    <string name="help_label">How to send from the camera</string>
+    <string name="help_title">On the camera</string>
+    <string name="help_menu_a5100">1. Press MENU, then open Wireless</string>
+    <string name="help_menu_a6400">1. Press MENU, then open Network</string>
+    <string name="help_menu_other">1. Press MENU, then open Network or Wireless</string>
+    <string name="help_send">2. Choose Send to Smartphone</string>
+    <string name="help_pick">3. Choose Select on This Device and pick your photos</string>
+    <string name="help_browse">3. Choose Select on Smartphone</string>
+    <string name="help_choose">3. Choose what to send:</string>
+    <string name="help_this_device">Select on This Device</string>
+    <string name="help_this_device_text">Pick photos on the camera, then tap Get picked photos here.</string>
+    <string name="help_smartphone">Select on Smartphone</string>
+    <string name="help_smartphone_text">See the whole card with Browse all.</string>
+
+    <string name="step_browse">Load photos</string>
+    <string name="loading">Loading photos: %d so far</string>
+    <string name="filter_all">All</string>
+    <string name="filter_new">Not saved</string>
+    <string name="today">Today</string>
+    <string name="yesterday">Yesterday</string>
+    <string name="no_date">No date</string>
+    <string name="select">Select</string>
+    <string name="select_day">Select %s</string>
+    <string name="clear">Clear</string>
+    <string name="clear_day">Clear %s</string>
+    <string name="select_photos">Select photos</string>
+    <string name="select_all">Select all</string>
+    <string name="stop_selecting">Stop selecting</string>
+    <string name="selected">%d selected</string>
+    <string name="save_new">Save new</string>
+    <string name="save_new_count">Save %d new</string>
+    <string name="add_new_count">Add %d new to transfer</string>
+    <string name="save_count">Save %d</string>
+    <string name="add_count">Add %d to transfer</string>
+    <string name="select_to_save">Select photos to save</string>
+    <string name="nothing_to_save">Nothing new to save</string>
+    <string name="already_count">%d already saved or in transfer</string>
+    <string name="preview_count">%d: only a small JPEG preview can be saved</string>
+    <string name="empty_title">No photos on this card</string>
+    <string name="empty_text">If you expected some, check that the right card is in the camera.</string>
+    <string name="all_saved_title">Everything is saved</string>
+    <string name="all_saved_text">All photos from this card are on your phone.</string>
+    <string name="seconds_left">about %d s left</string>
+    <string name="minutes_left">about %d min left</string>
+    <string name="reconnecting">Reconnecting…</string>
+    <string name="cancel_transfer">Cancel transfer</string>
+    <string name="close">Close</string>
+    <string name="finish">Finish on camera</string>
+    <string name="finish_title">Finish on camera?</string>
+    <string name="finish_text">This closes Send to Smartphone on the camera and disconnects your phone from it.</string>
+    <string name="finish_text_saving">This stops the current transfer. It also closes Send to Smartphone on the camera and disconnects your phone from it.</string>
+    <string name="finish_yes">Finish</string>
+
+    <string name="settings">Settings</string>
+    <string name="save_to">Save photos to</string>
+    <string name="change_folder">Change folder</string>
+    <string name="use_default">Use default</string>
+    <string name="folder_note">Applies to new photos. Photos you\'ve already saved stay where they are.</string>
+    <string name="folder_refused">Photos can\'t be saved there. Choose a folder on your phone or its SD card.</string>
+    <string name="folder_no_picker">This phone has no folder picker.</string>
+
+    <string name="add_intro">Open Send to Smartphone on the camera. Its screen shows the name and password.</string>
+    <string name="choose_camera">Choose camera</string>
+    <string name="looking">Looking for cameras…</string>
+    <string name="no_camera_found">No camera found. Check that Send to Smartphone is open on the camera, and that Wi-Fi and location are on in your phone. You can also type the name below.</string>
+    <string name="wifi_name">Wi-Fi name (SSID)</string>
+    <string name="wifi_password">Password</string>
+    <string name="wifi_password_length">At least 8 characters</string>
+    <string name="add_once">You only need to enter this once per camera.</string>
+    <string name="save">Save</string>
+    <string name="unknown_camera">Unknown camera</string>
+
+    <string name="step_join">Join the camera\'s Wi-Fi</string>
+    <string name="step_find">Find the camera</string>
+    <string name="step_list">Find your picked photos</string>
+    <string name="keep_open">Keep Send to Smartphone open on the camera.</string>
+    <string name="saving">Saving %1$d of %2$d</string>
+    <string name="progress_mb">%1$.1f of %2$.1f MB</string>
+    <string name="stop_title">Stop the transfer?</string>
+    <string name="stop_text">Photos already saved stay on your phone.</string>
+    <string name="stop">Stop</string>
+    <string name="keep_going">Keep going</string>
+    <string name="open_gallery">Open gallery</string>
+
+    <plurals name="photos_saved">
+        <item quantity="one">%d photo saved</item>
+        <item quantity="other">%d photos saved</item>
+    </plurals>
+    <string name="already_title">Already on your phone</string>
+    <string name="saved_where">In %s.</string>
+    <plurals name="already_saved">
+        <item quantity="one">%d was already on your phone.</item>
+        <item quantity="other">%d were already on your phone.</item>
+    </plurals>
+    <plurals name="previews_saved">
+        <item quantity="one">%d RAW photo saved as a small JPEG preview, because the camera can\'t send RAW.</item>
+        <item quantity="other">%d RAW photos saved as small JPEG previews, because the camera can\'t send RAW.</item>
+    </plurals>
+    <string name="preview_only">Preview only</string>
+    <string name="photo_waiting">%s, waiting</string>
+    <string name="photo_saving">%s, saving</string>
+    <string name="photo_saved">%s, saved</string>
+    <string name="photo_failed">%s, failed</string>
+
+    <string name="problem_wifi_title">Couldn\'t join the camera\'s Wi-Fi</string>
+    <string name="problem_wifi">Check that Send to Smartphone is open and the password matches the one on the camera\'s screen.</string>
+    <string name="check_password">Check password</string>
+    <string name="problem_no_answer_title">The camera isn\'t answering</string>
+    <string name="problem_no_answer">It may have gone to sleep. Wake it and open Send to Smartphone again.</string>
+    <string name="problem_reply_title">Couldn\'t read the photo list</string>
+    <string name="problem_reply">The camera sent something unexpected. Close and reopen Send to Smartphone, then try again.</string>
+    <string name="problem_nothing_title">No photos picked on the camera</string>
+    <string name="problem_nothing">Pick some photos first:</string>
+    <string name="problem_small_title">The camera is set to send small copies</string>
+    <string name="problem_small">Drossel only saves full-size photos. In the camera\'s Send to Smartphone settings, set the image size to Original, then try again.</string>
+    <string name="problem_folder_title">Can\'t save to your folder</string>
+    <string name="problem_folder">%s is missing, or Drossel no longer has access to it. Choose a folder in Settings. If it\'s on an SD card, check that the card is in your phone.</string>
+    <string name="open_settings">Open settings</string>
+    <string name="problem_lost_title">Camera disconnected</string>
+    <string name="problem_lost">Reopen Send to Smartphone on the camera and pick the photos again. Photos you already have are skipped.</string>
+    <string name="problem_lost_browse">Reopen Send to Smartphone on the camera, then try again.</string>
+    <string name="problem_storage_title">Couldn\'t save to your phone</string>
+    <string name="problem_storage">Check that there\'s enough free space, then try again.</string>
+    <string name="problem_some_title">Some photos didn\'t arrive</string>
+    <string name="problem_some">The camera is still ready to send.</string>
+    <string name="saved_so_far">Saved: %1$d of %2$d</string>
+</resources>

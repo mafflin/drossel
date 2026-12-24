@@ -1,0 +1,2 @@
+# Recorded camera replies: keep them exactly as the camera sent them
+camera/src/testFixtures/resources/** -text

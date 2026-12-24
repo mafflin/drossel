@@ -1,0 +1,43 @@
+package app.drossel
+
+import androidx.activity.compose.setContent
+import androidx.compose.ui.test.assertIsDisplayed
+import androidx.compose.ui.test.junit4.v2.createAndroidComposeRule
+import androidx.compose.ui.test.onNodeWithText
+import app.drossel.ui.FetchScreen
+import app.drossel.ui.ProblemActions
+import drossel.camera.Photo
+import org.junit.Rule
+import org.junit.Test
+import org.junit.runner.RunWith
+import org.robolectric.RobolectricTestRunner
+
+/** What the fetch screen says when everything is on the phone. */
+@RunWith(RobolectricTestRunner::class)
+class FetchResultTest {
+    @get:Rule
+    val screen = createAndroidComposeRule<MainActivity>()
+
+    private fun show(vararg statuses: PhotoStatus) {
+        val items = statuses.mapIndexed { i, status -> PhotoItem(Photo("$i", "DSC$i.JPG", null, true, null, emptyList()), status) }
+        val fetch = Fetch(SavedCamera("DIRECT-xxE0:ILCE-5100", "12345678"), Step.DONE, items = items)
+        screen.runOnUiThread {
+            screen.activity.setContent {
+                FetchScreen(fetch, "Pictures/Sony", ProblemActions({}, {}, {}), onLeave = {})
+            }
+        }
+    }
+
+    @Test
+    fun `new photos are in the chosen folder`() {
+        show(PhotoStatus.SAVED, PhotoStatus.ALREADY_SAVED)
+        screen.onNodeWithText("In Pictures/Sony.").assertIsDisplayed()
+    }
+
+    @Test
+    fun `skipped photos may be in an earlier folder, so none is named`() {
+        show(PhotoStatus.ALREADY_SAVED)
+        screen.onNodeWithText("Already on your phone").assertIsDisplayed()
+        screen.onNodeWithText("Pictures/Sony", substring = true).assertDoesNotExist()
+    }
+}

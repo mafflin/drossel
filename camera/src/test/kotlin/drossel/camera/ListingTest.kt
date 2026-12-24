@@ -1,0 +1,225 @@
+package drossel.camera
+
+import java.time.LocalDateTime
+import kotlin.test.AfterTest
+import kotlin.test.Test
+import kotlin.test.assertEquals
+import kotlin.test.assertFailsWith
+import kotlin.test.assertFalse
+import kotlin.test.assertNull
+import kotlin.test.assertTrue
+import kotlin.time.Duration.Companion.seconds
+import kotlinx.coroutines.flow.take
+import kotlinx.coroutines.flow.toList
+import kotlinx.coroutines.runBlocking
+
+class ListingTest {
+    private val fake = FakeCamera()
+    private val camera = SonyCamera(address = fake.address, timeout = 2.seconds)
+
+    @AfterTest
+    fun stop() = fake.close()
+
+    // Recorded from a real a5100
+
+    @Test
+    fun `a5100 reports its model`() = runBlocking {
+        fake.playA5100()
+        assertEquals("ILCE-5100", camera.connect().model)
+    }
+
+    @Test
+    fun `a5100 picked photo offers the original`() = runBlocking {
+        fake.playA5100()
+        val photo = camera.pickedPhotos().single()
+        assertEquals("DSC00029.JPG", photo.name)
+        assertEquals(LocalDateTime.of(2025, 1, 10, 10, 2), photo.takenAt)
+        assertTrue(photo.picked)
+        assertFalse(photo.isOriginalWithheld)
+        assertEquals(
+            listOf(PhotoFile.Kind.THUMBNAIL, PhotoFile.Kind.SMALL, PhotoFile.Kind.LARGE),
+            photo.previews.map { it.kind },
+        )
+        val best = photo.best!!
+        assertEquals(PhotoFile.Kind.ORIGINAL, best.kind)
+        assertEquals(4_456_448, best.size)
+        assertEquals("DSC00029.JPG", best.saveName)
+        // The camera needs this odd query back exactly as it sent it.
+        assertTrue(best.url.toString().endsWith("%3aimage%2fjpeg%3a%2a%214456448%21%21%21%21"), best.url.toString())
+    }
+
+    @Test
+    fun `a5100 photo in both lists appears once and counts as picked`() = runBlocking {
+        fake.playA5100()
+        assertTrue(camera.allPhotos().toList().flatten().single().picked)
+    }
+
+    @Test
+    fun `a5100 card is listed from the newest day, without its videos`() = runBlocking {
+        fake.playA5100Card()
+        assertEquals("ILCE-5100", camera.connect().model)
+        assertEquals(emptyList(), camera.pickedPhotos())
+        val photos = camera.allPhotos().toList().flatten()
+        assertEquals(29, photos.size)
+        assertTrue(photos.none { it.picked || it.isOriginalWithheld })
+        val days = photos.map { it.takenAt!!.dayOfMonth }.distinct()
+        assertEquals(listOf(10, 9, 8, 7, 6, 5), days)
+    }
+
+    @Test
+    fun `a6400 card is listed from the newest day, with originals`() = runBlocking {
+        fake.playA6400Card()
+        assertEquals("ILCE-6400", camera.connect().model)
+        assertEquals(emptyList(), camera.pickedPhotos())
+        val pages = camera.allPhotos().take(3).toList()
+        assertEquals(listOf(21, 20, 19), pages.map { page -> page.map { it.takenAt!!.dayOfMonth }.distinct().single() })
+        assertEquals(listOf(5, 6, 4), pages.map { it.size })
+        assertTrue(pages.flatten().all { it.original?.size != null })
+    }
+
+    @Test
+    fun `day that can't be read is an error, not a shorter card`() {
+        fake.playA6400Card()
+        assertFailsWith<CameraException.Refused> { runBlocking { camera.allPhotos().toList() } }
+    }
+
+    // Made up, until real recordings replace them
+
+    @Test
+    fun `model is found in the a6400's own description file`() = runBlocking {
+        fake.files["/DmsDescPush.xml"] = "<root><friendlyName>SonyDigitalMediaServer</friendlyName></root>"
+        fake.files["/dd.xml"] = "<root><friendlyName>ILCE-6400</friendlyName></root>"
+        assertEquals("ILCE-6400", camera.connect().model)
+    }
+
+    @Test
+    fun `unknown camera still connects`() = runBlocking {
+        assertNull(camera.connect().model)
+    }
+
+    @Test
+    fun `camera that is off is unreachable`() {
+        fake.close()
+        assertFailsWith<CameraException.Unreachable> { runBlocking { camera.connect() } }
+        assertFailsWith<CameraException.Unreachable> { runBlocking { camera.pickedPhotos() } }
+    }
+
+    @Test
+    fun `nothing picked never falls back to the whole card`() = runBlocking {
+        fake.folder("PhotoRoot", listOf(fake.photo("1", "DSC1.JPG")))
+        assertEquals(emptyList(), camera.pickedPhotos())
+        assertEquals(1, fake.soapBodies.size)
+        assertEquals(listOf(false), camera.allPhotos().toList().flatten().map { it.picked })
+    }
+
+    @Test
+    fun `whole card is an error only if nothing at all is offered`() {
+        assertFailsWith<CameraException.Refused> { runBlocking { camera.allPhotos().toList() } }
+        fake.folder("PushRoot", listOf(fake.photo("1", "DSC1.JPG")))
+        assertEquals(1, runBlocking { camera.allPhotos().toList() }.flatten().size)
+    }
+
+    @Test
+    fun `long lists are read completely when the camera sends short pages`() = runBlocking {
+        fake.folder("PhotoRoot", listOf("""<container id="a&amp;b"/>""", """<container id="day2"/>"""), cap = 1)
+        fake.folder("a&amp;b", (1..120).map { fake.photo("a$it", "DSC$it.JPG") }, cap = 7)
+        fake.folder("day2", (1..60).map { fake.photo("b$it", "DSC9$it.JPG") })
+        val photos = camera.allPhotos().toList().flatten()
+        assertEquals(180, photos.size)
+        assertEquals(180, photos.distinctBy { it.id }.size)
+    }
+
+    @Test
+    fun `folders that contain each other don't loop forever`() = runBlocking {
+        fake.folder("PhotoRoot", listOf("""<container id="x"/>"""))
+        fake.folder("x", listOf("""<container id="PhotoRoot"/>""", """<container id="x"/>""", fake.photo("1", "DSC1.JPG")))
+        assertEquals(1, camera.allPhotos().toList().flatten().size)
+    }
+
+    @Test
+    fun `wrong total doesn't loop forever`() = runBlocking {
+        fake.folder("PushRoot", listOf(fake.photo("1", "DSC1.JPG")))
+        val listing = fake.folders.getValue("PushRoot")
+        fake.folders["PushRoot"] = { start, count ->
+            listing(start, count).replace("<TotalMatches>1<", "<TotalMatches>99<")
+        }
+        assertEquals(1, camera.pickedPhotos().size)
+    }
+
+    @Test
+    fun `RAW photo only offers a marked preview`() = runBlocking {
+        fake.folder("PushRoot", listOf(fake.photo("1", "DSC1.ARW", original = null)))
+        val photo = camera.pickedPhotos().single()
+        assertTrue(photo.isRaw)
+        assertFalse(photo.isOriginalWithheld)
+        assertEquals(PhotoFile.Kind.LARGE, photo.best!!.kind)
+        assertEquals("DSC1_preview.JPG", photo.best!!.saveName)
+    }
+
+    @Test
+    fun `unmarked JPEG of a RAW photo is not taken for the original`() = runBlocking {
+        fake.folder("PushRoot", listOf(fake.photo("1", "DSC1.ARW", original = """protocolInfo="http-get:*:image/jpeg:*" size="9"""")))
+        assertNull(camera.pickedPhotos().single().original)
+    }
+
+    @Test
+    fun `real RAW file is used if a camera offers one`() = runBlocking {
+        fake.folder("PushRoot", listOf(fake.photo("1", "DSC1.ARW", original = """protocolInfo="http-get:*:image/x-sony-arw:*"""")))
+        assertEquals("DSC1.ARW", camera.pickedPhotos().single().best!!.saveName)
+    }
+
+    @Test
+    fun `original is recognised without a size`() = runBlocking {
+        fake.folder("PushRoot", listOf(fake.photo("1", "DSC1.JPG", original = """protocolInfo="http-get:*:image/jpeg:*"""")))
+        assertEquals("DSC1.JPG", camera.pickedPhotos().single().original!!.saveName)
+    }
+
+    @Test
+    fun `JPEG without an original is reported as withheld`() = runBlocking {
+        fake.folder("PushRoot", listOf(fake.photo("1", "DSC1.JPG", original = null)))
+        assertTrue(camera.pickedPhotos().single().isOriginalWithheld)
+    }
+
+    @Test
+    fun `videos and links to other hosts are ignored`() = runBlocking {
+        fake.folder(
+            "PushRoot",
+            listOf(
+                fake.photo("1", "C0001.MP4", type = "videoItem"),
+                fake.photo("2", "DSC2.JPG", host = "http://example.com"),
+                fake.photo("3", "DSC3.JPG"),
+            ),
+        )
+        assertEquals(listOf("DSC3.JPG"), camera.pickedPhotos().map { it.name })
+    }
+
+    @Test
+    fun `photo name can't point to another folder`() = runBlocking {
+        fake.folder("PushRoot", listOf(fake.photo("1", "../../DSC1.JPG")))
+        assertEquals(".._.._DSC1.JPG", camera.pickedPhotos().single().best!!.saveName)
+    }
+
+    @Test
+    fun `garbage and DOCTYPE replies are reported`() {
+        for (reply in listOf("not xml", "", """<!DOCTYPE a [<!ENTITY b "c">]><a>&b;</a>""")) {
+            fake.folders["PushRoot"] = { _, _ -> reply }
+            assertFailsWith<CameraException.BadReply>(reply) { runBlocking { camera.pickedPhotos() } }
+        }
+    }
+
+    @Test
+    fun `transfer start and end use Sony's exact commands`() = runBlocking {
+        assertTrue(camera.startTransfer())
+        assertTrue(camera.finishTransfer())
+        assertEquals(
+            listOf(
+                "\"urn:schemas-sony-com:service:XPushList:1#X_TransferStart\"",
+                "\"urn:schemas-sony-com:service:XPushList:1#X_TransferEnd\"",
+            ),
+            fake.soapActions.toList(),
+        )
+        assertTrue("<ErrCode>0</ErrCode>" in fake.soapBodies[1])
+        fake.acceptsPush = false
+        assertFalse(camera.startTransfer())
+    }
+}

@@ -1,0 +1,21 @@
+# Build output and caches
+.gradle/
+.kotlin/
+build/
+app/release/
+
+# Local setup
+local.properties
+.idea/
+*.iml
+.DS_Store
+
+# Signing keys
+*.jks
+*.keystore
+
+# Icons, mockup and probes
+extras/
+
+# Raw camera responses contain device IDs
+probe-*/

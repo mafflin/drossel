@@ -1,0 +1,112 @@
+package app.drossel.ui
+
+import androidx.activity.compose.BackHandler
+import androidx.compose.foundation.layout.RowScope
+import androidx.compose.material3.ExperimentalMaterial3Api
+import androidx.compose.material3.Icon
+import androidx.compose.material3.IconButton
+import androidx.compose.material3.Text
+import androidx.compose.material3.TopAppBar
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.getValue
+import androidx.compose.ui.res.painterResource
+import androidx.compose.ui.res.stringResource
+import androidx.lifecycle.compose.collectAsStateWithLifecycle
+import androidx.lifecycle.viewmodel.compose.viewModel
+import app.drossel.AppViewModel
+import app.drossel.R
+import app.drossel.Screen
+
+@Composable
+fun DrosselRoot(model: AppViewModel = viewModel()) = DrosselTheme {
+    val cameras by model.cameras.collectAsStateWithLifecycle()
+    val screen by model.screen.collectAsStateWithLifecycle()
+    val fetch by model.fetch.collectAsStateWithLifecycle()
+
+    val browse by model.browse.collectAsStateWithLifecycle()
+    val folder by model.folder.collectAsStateWithLifecycle()
+
+    val running = fetch
+    val current = screen
+    val card = browse
+    when {
+        running != null -> FetchScreen(
+            fetch = running,
+            folderName = folder.name,
+            actions = ProblemActions(
+                retry = { model.getPicked(running.camera) },
+                checkPassword = { model.leaveCamera(Screen.Details(running.camera)) },
+                openSettings = { model.leaveCamera(Screen.Settings) },
+                browseAll = { model.browseAll(running.camera) },
+            ),
+            onLeave = { model.leaveCamera() },
+        )
+        current is Screen.Browse && card != null -> BrowseScreen(
+            browse = card,
+            folderName = folder.name,
+            choice = model.choice,
+            thumbnails = model.thumbnails,
+            actions = BrowseActions(
+                problem = ProblemActions(
+                    retry = model::retryBrowse,
+                    checkPassword = { model.leaveCamera(Screen.Details(card.camera)) },
+                    openSettings = { model.leaveCamera(Screen.Settings) },
+                ),
+                save = model::save,
+                cancelTransfer = model::cancelTransfer,
+                finish = model::finishOnCamera,
+                // Stays connected, so the photos are there right away next time.
+                goHome = { model.open(Screen.Home) },
+                leave = { model.leaveCamera() },
+            ),
+        )
+        current is Screen.Details -> {
+            BackHandler { model.open(Screen.Home) }
+            DetailsScreen(
+                camera = current.camera,
+                onSave = { ssid, password -> model.saveCamera(current.camera, ssid, password) },
+                onBack = { model.open(Screen.Home) },
+            )
+        }
+        current is Screen.Settings -> {
+            BackHandler { model.open(Screen.Home) }
+            SettingsScreen(
+                folder = folder,
+                onChoose = model::chooseFolder,
+                onUseDefault = model::useDefaultFolder,
+                onBack = { model.open(Screen.Home) },
+            )
+        }
+        else -> HomeScreen(
+            cameras = cameras,
+            connected = card?.takeIf { it.isConnected }?.camera?.ssid,
+            onGetPicked = model::getPicked,
+            onBrowseAll = model::browseAll,
+            onAdd = { model.open(Screen.Details(null)) },
+            onForget = model::forget,
+            onSettings = { model.open(Screen.Settings) },
+        )
+    }
+}
+
+@Composable
+fun TopBar(title: String, onBack: (() -> Unit)? = null, actions: @Composable RowScope.() -> Unit = {}) =
+    TopBar({ Text(title) }, onBack, actions = actions)
+
+@OptIn(ExperimentalMaterial3Api::class)
+@Composable
+fun TopBar(
+    title: @Composable () -> Unit,
+    onBack: (() -> Unit)? = null,
+    backIcon: Int = R.drawable.ic_back,
+    backLabel: Int = R.string.back,
+    actions: @Composable RowScope.() -> Unit = {},
+) = TopAppBar(
+    title = title,
+    navigationIcon = {
+        if (onBack != null) {
+            IconButton(onBack) { Icon(painterResource(backIcon), stringResource(backLabel)) }
+        }
+    },
+    actions = actions,
+)

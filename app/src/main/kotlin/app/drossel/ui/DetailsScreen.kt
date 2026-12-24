@@ -1,0 +1,132 @@
+package app.drossel.ui
+
+import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.heightIn
+import androidx.compose.foundation.layout.imePadding
+import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.text.KeyboardOptions
+import androidx.compose.foundation.verticalScroll
+import androidx.compose.material3.Button
+import androidx.compose.material3.FilledTonalButton
+import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.OutlinedTextField
+import androidx.compose.material3.Scaffold
+import androidx.compose.material3.Text
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.saveable.rememberSaveable
+import androidx.compose.runtime.setValue
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.focus.FocusRequester
+import androidx.compose.ui.focus.focusRequester
+import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.semantics.LiveRegionMode
+import androidx.compose.ui.semantics.liveRegion
+import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.text.input.ImeAction
+import androidx.compose.ui.text.input.KeyboardCapitalization
+import androidx.compose.ui.text.input.KeyboardType
+import androidx.compose.ui.unit.dp
+import app.drossel.CameraModel
+import app.drossel.R
+import app.drossel.SavedCamera
+
+/** Adds a camera, or edits [camera]. */
+@Composable
+fun DetailsScreen(camera: SavedCamera?, onSave: (ssid: String, password: String) -> Unit, onBack: () -> Unit) {
+    var ssid by rememberSaveable { mutableStateOf(camera?.ssid.orEmpty()) }
+    var password by rememberSaveable { mutableStateOf(camera?.password.orEmpty()) }
+    val name = ssid.trim()
+    val valid = SavedCamera.isValidSsid(name) && SavedCamera.isValidPassword(password.trim())
+    var notFound by rememberSaveable { mutableStateOf(false) }
+    val passwordField = remember { FocusRequester() }
+    val picker = rememberCameraPicker(
+        onPicked = {
+            ssid = it
+            notFound = false
+            passwordField.requestFocus()
+        },
+        onNotFound = { notFound = true },
+    )
+    // Not a password field: it's shown on the camera's screen, and hard to type blindly.
+    val plain = KeyboardOptions(
+        capitalization = KeyboardCapitalization.None,
+        autoCorrectEnabled = false,
+        keyboardType = KeyboardType.Ascii,
+        imeAction = ImeAction.Next,
+    )
+
+    Scaffold(
+        topBar = {
+            TopBar(stringResource(if (camera == null) R.string.add_camera else R.string.edit_camera), onBack)
+        },
+    ) { insets ->
+        Column(
+            Modifier.fillMaxSize().padding(insets).imePadding().verticalScroll(rememberScrollState()).padding(16.dp),
+            verticalArrangement = Arrangement.spacedBy(16.dp),
+        ) {
+            Text(stringResource(R.string.add_intro), color = MaterialTheme.colorScheme.onSurfaceVariant)
+            if (camera == null && picker != null) {
+                FilledTonalButton(
+                    onClick = {
+                        notFound = false
+                        picker.open()
+                    },
+                    modifier = Modifier.fillMaxWidth().heightIn(min = 48.dp),
+                    enabled = !picker.isLooking,
+                ) { Text(stringResource(if (picker.isLooking) R.string.looking else R.string.choose_camera)) }
+                if (notFound) {
+                    Text(
+                        stringResource(R.string.no_camera_found),
+                        Modifier.semantics { liveRegion = LiveRegionMode.Polite },
+                        color = MaterialTheme.colorScheme.error,
+                    )
+                }
+            }
+            Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(12.dp)) {
+                val model = CameraModel.fromSsid(name)
+                CameraIcon(model)
+                Text(
+                    model.displayName ?: stringResource(R.string.unknown_camera),
+                    style = MaterialTheme.typography.titleMedium,
+                )
+            }
+            OutlinedTextField(
+                value = ssid,
+                onValueChange = { ssid = it },
+                modifier = Modifier.fillMaxWidth(),
+                label = { Text(stringResource(R.string.wifi_name)) },
+                placeholder = { Text("DIRECT-xxE0:ILCE-5100") },
+                singleLine = true,
+                keyboardOptions = plain,
+            )
+            OutlinedTextField(
+                value = password,
+                onValueChange = { password = it },
+                modifier = Modifier.fillMaxWidth().focusRequester(passwordField),
+                label = { Text(stringResource(R.string.wifi_password)) },
+                supportingText = { Text(stringResource(R.string.wifi_password_length)) },
+                singleLine = true,
+                keyboardOptions = plain.copy(imeAction = ImeAction.Done),
+            )
+            Text(
+                stringResource(R.string.add_once),
+                style = MaterialTheme.typography.bodyMedium,
+                color = MaterialTheme.colorScheme.onSurfaceVariant,
+            )
+            Button(
+                onClick = { onSave(name, password.trim()) },
+                modifier = Modifier.fillMaxWidth().heightIn(min = 48.dp),
+                enabled = valid,
+            ) { Text(stringResource(R.string.save)) }
+        }
+    }
+}

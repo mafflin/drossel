@@ -1,0 +1,114 @@
+package app.drossel
+
+import android.net.ConnectivityManager
+import android.net.Network
+import android.net.NetworkCapabilities
+import android.net.NetworkRequest
+import android.net.wifi.WifiNetworkSpecifier
+import drossel.camera.SonyCamera
+import kotlin.coroutines.resume
+import kotlinx.coroutines.suspendCancellableCoroutine
+import okhttp3.OkHttpClient
+
+/** A connection to a camera. Closing it returns the phone to its usual Wi-Fi. */
+interface CameraLink : AutoCloseable {
+    val camera: SonyCamera
+    val isUp: Boolean
+
+    /** Calls [action] if the connection is lost, but not when it's closed. May use any thread. */
+    fun onLost(action: () -> Unit) {}
+
+    override fun close()
+}
+
+fun interface CameraWifi {
+    /**
+     * Joins the camera's Wi-Fi. Returns null if that didn't work. Android doesn't say why: the
+     * camera may be off, the password wrong, or the user may have tapped Cancel.
+     */
+    suspend fun join(camera: SavedCamera): CameraLink?
+}
+
+class AndroidCameraWifi(private val connectivity: ConnectivityManager) : CameraWifi {
+
+    override suspend fun join(camera: SavedCamera): CameraLink? {
+        val wifi = WifiNetworkSpecifier.Builder()
+            .setSsid(camera.ssid)
+            .setWpa2Passphrase(camera.password)
+            .build()
+        val request = NetworkRequest.Builder()
+            .addTransportType(NetworkCapabilities.TRANSPORT_WIFI)
+            .removeCapability(NetworkCapabilities.NET_CAPABILITY_INTERNET)
+            .setNetworkSpecifier(wifi)
+            .build()
+
+        return suspendCancellableCoroutine { waiting ->
+            val callback = object : ConnectivityManager.NetworkCallback() {
+                private var link: Link? = null
+
+                override fun onAvailable(network: Network) {
+                    if (link != null || !waiting.isActive) return
+                    link = Link(network, this).also { waiting.resume(it) }
+                }
+
+                override fun onUnavailable() {
+                    if (waiting.isActive) waiting.resume(null)
+                }
+
+                override fun onLost(network: Network) {
+                    link?.lost()
+                }
+            }
+            waiting.invokeOnCancellation { release(callback) }
+            try {
+                connectivity.requestNetwork(request, callback, TIMEOUT_MS)
+            } catch (_: RuntimeException) {
+                // Rare, for example when the app has too many open requests.
+                if (waiting.isActive) waiting.resume(null)
+            }
+        }
+    }
+
+    private fun release(callback: ConnectivityManager.NetworkCallback) {
+        try {
+            connectivity.unregisterNetworkCallback(callback)
+        } catch (_: IllegalArgumentException) {
+            // Already released.
+        }
+    }
+
+    private inner class Link(
+        network: Network,
+        private val callback: ConnectivityManager.NetworkCallback,
+    ) : CameraLink {
+        // Without this socket factory, Android may send requests over mobile data, because the
+        // camera's Wi-Fi has no internet.
+        override val camera = SonyCamera(OkHttpClient.Builder().socketFactory(network.socketFactory).build())
+
+        @Volatile
+        override var isUp = true
+            private set
+
+        @Volatile
+        private var onLost: () -> Unit = {}
+
+        override fun onLost(action: () -> Unit) {
+            onLost = action
+        }
+
+        fun lost() {
+            isUp = false
+            onLost()
+        }
+
+        override fun close() {
+            isUp = false
+            release(callback)
+        }
+    }
+
+    private companion object {
+        /** Includes the time the user needs to answer Android's prompt. */
+        const val TIMEOUT_MS = 90_000
+    }
+}

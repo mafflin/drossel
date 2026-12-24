@@ -1,0 +1,250 @@
+package app.drossel.ui
+
+import android.content.ActivityNotFoundException
+import android.content.Context
+import android.content.Intent
+import android.provider.MediaStore
+import androidx.compose.foundation.Image
+import androidx.compose.foundation.background
+import androidx.compose.foundation.border
+import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.FlowRow
+import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.aspectRatio
+import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.shape.CircleShape
+import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.foundation.verticalScroll
+import androidx.compose.material3.AlertDialog
+import androidx.compose.material3.Button
+import androidx.compose.material3.Card
+import androidx.compose.material3.CardDefaults
+import androidx.compose.material3.CircularProgressIndicator
+import androidx.compose.material3.Icon
+import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.Text
+import androidx.compose.material3.TextButton
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.DisposableEffect
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.ImageBitmap
+import androidx.compose.ui.layout.ContentScale
+import androidx.compose.ui.platform.LocalView
+import androidx.compose.ui.res.painterResource
+import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.semantics.clearAndSetSemantics
+import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.unit.dp
+import app.drossel.PhotoItem
+import app.drossel.PhotoStatus
+import app.drossel.Problem
+import app.drossel.R
+import app.drossel.SavedCamera
+import app.drossel.Step
+
+/** What the user can do about a problem. */
+class ProblemActions(
+    val retry: () -> Unit,
+    val checkPassword: () -> Unit,
+    val openSettings: () -> Unit,
+    /** Null where Browse all makes no sense. */
+    val browseAll: (() -> Unit)? = null,
+)
+
+@Composable
+fun StopDialog(onStop: () -> Unit, onKeepGoing: () -> Unit) = AlertDialog(
+    onDismissRequest = onKeepGoing,
+    title = { Text(stringResource(R.string.stop_title)) },
+    text = { Text(stringResource(R.string.stop_text)) },
+    confirmButton = { TextButton(onStop) { Text(stringResource(R.string.stop)) } },
+    dismissButton = { TextButton(onKeepGoing) { Text(stringResource(R.string.keep_going)) } },
+)
+
+/** The steps until there are photos to show, and [problem] if one of them failed. */
+@Composable
+fun Connecting(step: Step, listLabel: Int, problem: Problem?, problemCard: @Composable () -> Unit) = Column(
+    Modifier.verticalScroll(rememberScrollState()).padding(horizontal = 16.dp, vertical = 8.dp),
+    verticalArrangement = Arrangement.spacedBy(20.dp),
+) {
+    // A missing folder is noticed before the first step, so no step has failed.
+    val steps = if (problem == Problem.FOLDER) {
+        emptyList()
+    } else {
+        listOf(Step.JOIN to R.string.step_join, Step.FIND to R.string.step_find, Step.LIST to listLabel)
+    }
+    for ((each, label) in steps) {
+        Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(14.dp)) {
+            StepMark(done = each < step, active = each == step, failed = problem != null)
+            Text(
+                stringResource(label),
+                color = if (each <= step) MaterialTheme.colorScheme.onSurface else MaterialTheme.colorScheme.onSurfaceVariant,
+            )
+        }
+    }
+    if (problem != null) {
+        problemCard()
+    } else {
+        Text(
+            stringResource(R.string.keep_open),
+            style = MaterialTheme.typography.bodyMedium,
+            color = MaterialTheme.colorScheme.onSurfaceVariant,
+        )
+    }
+}
+
+@Composable
+private fun StepMark(done: Boolean, active: Boolean, failed: Boolean) {
+    val colors = MaterialTheme.colorScheme
+    when {
+        done -> Mark(R.drawable.ic_check, colors.tertiary, colors.onTertiary, 32)
+        active && failed -> Mark(R.drawable.ic_error, colors.error, colors.onError, 32)
+        active -> CircularProgressIndicator(Modifier.size(32.dp), strokeWidth = 3.dp)
+        else -> Box(Modifier.size(32.dp).border(2.dp, colors.outlineVariant, CircleShape))
+    }
+}
+
+@Composable
+fun Mark(icon: Int, background: Color, tint: Color, size: Int, modifier: Modifier = Modifier) = Box(
+    modifier.size(size.dp).background(background, CircleShape),
+    contentAlignment = Alignment.Center,
+) {
+    Icon(painterResource(icon), contentDescription = null, Modifier.size((size * 0.62f).dp), tint)
+}
+
+@Composable
+fun StatusCard(
+    title: String,
+    isProblem: Boolean = false,
+    buttons: @Composable () -> Unit,
+    content: @Composable () -> Unit,
+) = Card(
+    Modifier.fillMaxWidth(),
+    shape = RoundedCornerShape(20.dp),
+    colors = with(MaterialTheme.colorScheme) {
+        if (isProblem) CardDefaults.cardColors(errorContainer, onErrorContainer) else CardDefaults.cardColors(surfaceContainer, onSurface)
+    },
+) {
+    Column(Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+        Text(title, style = MaterialTheme.typography.titleLarge)
+        content()
+        FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) { buttons() }
+    }
+}
+
+/** [saved] says how far it got, if saving had started. [moreButtons] come after the ones for [problem]. */
+@Composable
+fun ProblemCard(
+    problem: Problem,
+    camera: SavedCamera,
+    mode: CameraMode,
+    folderName: String,
+    actions: ProblemActions,
+    saved: String? = null,
+    moreButtons: @Composable () -> Unit = {},
+) {
+    val (title, text) = when (problem) {
+        Problem.WIFI -> R.string.problem_wifi_title to R.string.problem_wifi
+        Problem.NO_ANSWER -> R.string.problem_no_answer_title to R.string.problem_no_answer
+        Problem.BAD_REPLY -> R.string.problem_reply_title to R.string.problem_reply
+        Problem.NOTHING_PICKED -> R.string.problem_nothing_title to R.string.problem_nothing
+        Problem.SMALL_COPIES -> R.string.problem_small_title to R.string.problem_small
+        Problem.FOLDER -> R.string.problem_folder_title to R.string.problem_folder
+        Problem.DISCONNECTED -> R.string.problem_lost_title to
+            if (mode == CameraMode.PICK) R.string.problem_lost else R.string.problem_lost_browse
+        Problem.STORAGE -> R.string.problem_storage_title to R.string.problem_storage
+        Problem.SOME_FAILED -> R.string.problem_some_title to R.string.problem_some
+    }
+    StatusCard(
+        stringResource(title),
+        isProblem = true,
+        buttons = {
+            if (problem == Problem.FOLDER) {
+                Button(actions.openSettings) { Text(stringResource(R.string.open_settings)) }
+                TextButton(actions.retry) { Text(stringResource(R.string.try_again)) }
+            } else {
+                Button(actions.retry) { Text(stringResource(R.string.try_again)) }
+            }
+            if (problem == Problem.WIFI) TextButton(actions.checkPassword) { Text(stringResource(R.string.check_password)) }
+            if (problem == Problem.NOTHING_PICKED && actions.browseAll != null) {
+                TextButton(actions.browseAll) { Text(stringResource(R.string.browse_all)) }
+            }
+            moreButtons()
+        },
+    ) {
+        if (saved != null) Text(saved)
+        Text(if (problem == Problem.FOLDER) stringResource(text, folderName) else stringResource(text))
+        if (problem == Problem.NOTHING_PICKED || problem == Problem.NO_ANSWER) CameraSteps(camera.model, mode)
+    }
+}
+
+/** One photo in a grid. [faded] photos stand back behind the others. */
+@Composable
+fun PhotoTile(item: PhotoItem, image: ImageBitmap?, faded: Boolean, modifier: Modifier = Modifier) {
+    val colors = MaterialTheme.colorScheme
+    val saved = item.status == PhotoStatus.SAVED || item.status == PhotoStatus.ALREADY_SAVED
+    val name = item.photo.name
+    val label = when (item.status) {
+        PhotoStatus.NEW -> name
+        PhotoStatus.WAITING -> stringResource(R.string.photo_waiting, name)
+        PhotoStatus.SAVING -> stringResource(R.string.photo_saving, name)
+        PhotoStatus.SAVED, PhotoStatus.ALREADY_SAVED -> stringResource(R.string.photo_saved, name)
+        PhotoStatus.FAILED -> stringResource(R.string.photo_failed, name)
+    }
+    Box(modifier.aspectRatio(1f).background(colors.surfaceVariant).clearAndSetSemantics { contentDescription = label }) {
+        if (image != null) {
+            Image(
+                image,
+                contentDescription = null,
+                Modifier.fillMaxSize(),
+                contentScale = ContentScale.Crop,
+                alpha = if (faded) 0.45f else 1f,
+            )
+        }
+        if (item.isPreviewOnly) {
+            Text(
+                stringResource(R.string.preview_only),
+                Modifier.align(Alignment.TopEnd).padding(5.dp)
+                    .background(Color.Black.copy(alpha = 0.7f), RoundedCornerShape(6.dp))
+                    .padding(horizontal = 6.dp, vertical = 2.dp),
+                color = Color.White,
+                style = MaterialTheme.typography.labelSmall,
+            )
+        }
+        val corner = Modifier.align(Alignment.BottomEnd).padding(6.dp)
+        when {
+            saved -> Mark(R.drawable.ic_check, colors.tertiary, colors.onTertiary, 24, corner)
+            item.status == PhotoStatus.FAILED -> Mark(R.drawable.ic_error, colors.error, colors.onError, 24, corner)
+            item.status == PhotoStatus.SAVING -> CircularProgressIndicator(corner.size(24.dp), strokeWidth = 3.dp)
+        }
+    }
+}
+
+/** If the screen turned off, Android could put the app and the Wi-Fi to sleep mid-transfer. */
+@Composable
+fun KeepScreenOn() {
+    val view = LocalView.current
+    DisposableEffect(view) {
+        view.keepScreenOn = true
+        onDispose { view.keepScreenOn = false }
+    }
+}
+
+fun openGallery(context: Context) {
+    val gallery = Intent.makeMainSelectorActivity(Intent.ACTION_MAIN, Intent.CATEGORY_APP_GALLERY)
+    val images = Intent(Intent.ACTION_VIEW, MediaStore.Images.Media.EXTERNAL_CONTENT_URI)
+    for (intent in listOf(gallery, images)) {
+        try {
+            return context.startActivity(intent.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK))
+        } catch (_: ActivityNotFoundException) {
+            // Try the next one.
+        }
+    }
+}
