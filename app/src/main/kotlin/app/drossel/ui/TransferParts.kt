@@ -54,6 +54,7 @@ import app.drossel.Problem
 import app.drossel.R
 import app.drossel.SavedCamera
 import app.drossel.Step
+import app.drossel.title
 import kotlin.math.abs
 
 /** What the user can do about a problem. */
@@ -156,20 +157,19 @@ fun ProblemCard(
     saved: String? = null,
     moreButtons: @Composable () -> Unit = {},
 ) {
-    val (title, text) = when (problem) {
-        Problem.WIFI -> R.string.problem_wifi_title to R.string.problem_wifi
-        Problem.NO_ANSWER -> R.string.problem_no_answer_title to R.string.problem_no_answer
-        Problem.BAD_REPLY -> R.string.problem_reply_title to R.string.problem_reply
-        Problem.NOTHING_PICKED -> R.string.problem_nothing_title to R.string.problem_nothing
-        Problem.SMALL_COPIES -> R.string.problem_small_title to R.string.problem_small
-        Problem.FOLDER -> R.string.problem_folder_title to R.string.problem_folder
-        Problem.DISCONNECTED -> R.string.problem_lost_title to
-            if (mode == CameraMode.PICK) R.string.problem_lost else R.string.problem_lost_browse
-        Problem.STORAGE -> R.string.problem_storage_title to R.string.problem_storage
-        Problem.SOME_FAILED -> R.string.problem_some_title to R.string.problem_some
+    val text = when (problem) {
+        Problem.WIFI -> R.string.problem_wifi
+        Problem.NO_ANSWER -> R.string.problem_no_answer
+        Problem.BAD_REPLY -> R.string.problem_reply
+        Problem.NOTHING_PICKED -> R.string.problem_nothing
+        Problem.SMALL_COPIES -> R.string.problem_small
+        Problem.FOLDER -> R.string.problem_folder
+        Problem.DISCONNECTED -> if (mode == CameraMode.PICK) R.string.problem_lost else R.string.problem_lost_browse
+        Problem.STORAGE -> R.string.problem_storage
+        Problem.SOME_FAILED -> R.string.problem_some
     }
     StatusCard(
-        stringResource(title),
+        stringResource(problem.title),
         isProblem = true,
         buttons = {
             if (problem == Problem.FOLDER) {

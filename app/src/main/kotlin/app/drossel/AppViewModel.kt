@@ -1,15 +1,13 @@
 package app.drossel
 
 import android.app.Application
+import android.content.Context
 import android.net.Uri
+import androidx.core.content.edit
 import androidx.lifecycle.AndroidViewModel
-import androidx.lifecycle.viewModelScope
-import kotlinx.coroutines.Job
-import kotlinx.coroutines.cancelAndJoin
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
-import kotlinx.coroutines.launch
 
 sealed interface Screen {
     data object Home : Screen
@@ -25,8 +23,8 @@ sealed interface Screen {
 
 class AppViewModel(application: Application) : AndroidViewModel(application) {
     private val app = application as DrosselApp
-    private var job: Job? = null
-    private var leaving: Job? = null
+    private val work = app.work
+    private val preferences = application.getSharedPreferences("notifications", Context.MODE_PRIVATE)
 
     val cameras: StateFlow<List<SavedCamera>> = app.cameras.cameras
     val knowsMoving: StateFlow<Boolean> = app.cameras.knowsMoving
@@ -43,29 +41,49 @@ class AppViewModel(application: Application) : AndroidViewModel(application) {
     var choice = PhotoChoice()
         private set
 
-    private val _screen = MutableStateFlow<Screen>(Screen.Home)
+    // A transfer may have gone on after the app was closed.
+    private val _screen = MutableStateFlow<Screen>(if (browse.value?.transfer != null) Screen.Browse else Screen.Home)
     val screen: StateFlow<Screen> = _screen.asStateFlow()
 
     fun open(screen: Screen) {
         _screen.value = screen
     }
 
-    private val isBusy get() = job?.isActive == true || leaving?.isActive == true
+    private val _isAskedToStop = MutableStateFlow(false)
 
-    fun getPicked(camera: SavedCamera) {
-        if (isBusy) return
-        job = viewModelScope.launch {
-            app.browsePhotos.close()
-            app.pickedPhotos.fetch(camera)
-            if (fetch.value?.step == Step.DONE) app.cameras.markUsed(camera.ssid)
-        }
+    /** The user tapped Cancel in the notification, so ask whether to stop. */
+    val isAskedToStop: StateFlow<Boolean> = _isAskedToStop.asStateFlow()
+
+    init {
+        work.open()
+    }
+
+    fun askToStop() {
+        _isAskedToStop.value = true
+    }
+
+    fun onAskedToStop() {
+        _isAskedToStop.value = false
+    }
+
+    /** True only once, because the app works without notifications too. */
+    fun shouldAskToNotify(): Boolean {
+        if (preferences.getBoolean(ASKED_TO_NOTIFY, false)) return false
+        preferences.edit { putBoolean(ASKED_TO_NOTIFY, true) }
+        return true
+    }
+
+    fun getPicked(camera: SavedCamera) = work.transfer {
+        app.browsePhotos.close()
+        app.pickedPhotos.fetch(camera)
+        if (fetch.value?.step == Step.DONE) app.cameras.markUsed(camera.ssid)
     }
 
     /** Lists everything on the camera's card, or goes back to the list if it's still open. */
     fun browseAll(camera: SavedCamera) {
-        if (isBusy) return
+        if (work.isBusy) return
         if (app.browsePhotos.isOpen(camera)) return open(Screen.Browse)
-        job = viewModelScope.launch {
+        work.start {
             app.pickedPhotos.close()
             app.browsePhotos.close()
             choice = PhotoChoice()
@@ -78,25 +96,25 @@ class AppViewModel(application: Application) : AndroidViewModel(application) {
     /** Saves these photos after the ones already waiting. */
     fun save(ids: Set<String>) {
         app.browsePhotos.add(ids)
-        if (!isBusy) job = viewModelScope.launch { app.browsePhotos.transfer() }
+        work.transfer { continueBrowse() }
     }
 
-    /** Tries again after a problem while browsing, and connects again if needed. */
+    /** Tries again after a problem while browsing. */
     fun retryBrowse() {
+        if (browse.value?.transfer != null) work.transfer { continueBrowse() } else work.start { continueBrowse() }
+    }
+
+    /** Connects again if needed: the camera may be gone, or was left when the app was closed. */
+    private suspend fun continueBrowse() {
         val camera = browse.value?.camera ?: return
-        if (isBusy) return
-        job = viewModelScope.launch {
-            if (app.browsePhotos.isOpen(camera)) app.browsePhotos.retryFailed() else app.browsePhotos.open(camera)
-            if (browse.value?.problem == null) app.browsePhotos.transfer()
-        }
+        if (app.browsePhotos.isOpen(camera)) app.browsePhotos.retryFailed() else app.browsePhotos.open(camera)
+        if (browse.value?.problem == null) app.browsePhotos.transfer()
     }
 
     /** Stops saving and goes back to the photos, or to the start if the camera is gone. */
     fun cancelTransfer() {
         val camera = browse.value?.camera ?: return
-        if (leaving?.isActive == true) return
-        leaving = viewModelScope.launch {
-            job?.cancelAndJoin()
+        work.stop {
             // A finished transfer can be dismissed even if the camera has gone since.
             val finished = browse.value?.let { it.step == Step.DONE && it.problem == null && it.count(PhotoStatus.WAITING) == 0 }
             if (finished == true || app.browsePhotos.isOpen(camera)) {
@@ -109,24 +127,16 @@ class AppViewModel(application: Application) : AndroidViewModel(application) {
     }
 
     /** Closes Send to Smartphone on the camera. */
-    fun finishOnCamera() {
-        if (leaving?.isActive == true) return
-        leaving = viewModelScope.launch {
-            job?.cancelAndJoin()
-            app.browsePhotos.finish()
-            _screen.value = Screen.Home
-        }
+    fun finishOnCamera() = work.stop {
+        app.browsePhotos.finish()
+        _screen.value = Screen.Home
     }
 
     /** Stops whatever is running and leaves the camera's Wi-Fi. Saved photos stay. */
-    fun leaveCamera(next: Screen = Screen.Home) {
-        if (leaving?.isActive == true) return
-        leaving = viewModelScope.launch {
-            job?.cancelAndJoin()
-            app.pickedPhotos.close()
-            app.browsePhotos.close()
-            _screen.value = next
-        }
+    fun leaveCamera(next: Screen = Screen.Home) = work.stop {
+        app.pickedPhotos.close()
+        app.browsePhotos.close()
+        _screen.value = next
     }
 
     fun saveCamera(old: SavedCamera?, ssid: String, password: String) {
@@ -154,8 +164,18 @@ class AppViewModel(application: Application) : AndroidViewModel(application) {
 
     fun useDefaultFolder() = app.folders.useDefault()
 
-    override fun onCleared() {
-        app.pickedPhotos.close()
-        app.browsePhotos.close()
+    override fun onCleared() = work.close(
+        disconnect = {
+            app.pickedPhotos.disconnect()
+            app.browsePhotos.disconnect()
+        },
+        forget = {
+            app.pickedPhotos.close()
+            app.browsePhotos.close()
+        },
+    )
+
+    private companion object {
+        const val ASKED_TO_NOTIFY = "asked_to_notify"
     }
 }

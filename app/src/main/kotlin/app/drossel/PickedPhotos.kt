@@ -81,6 +81,9 @@ class PickedPhotos(
         }
     }
 
+    /** Leaves the camera's Wi-Fi, but still shows how the current round went. */
+    fun disconnect() = session.disconnect()
+
     /** Leaves the camera's Wi-Fi and forgets the current round. Cancel [fetch] first. */
     fun close() {
         session.disconnect()

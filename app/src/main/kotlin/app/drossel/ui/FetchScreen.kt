@@ -48,12 +48,19 @@ fun FetchScreen(
     folderName: String,
     actions: ProblemActions,
     onLeave: () -> Unit,
+    isAskedToStop: Boolean = false,
+    onAskedToStop: () -> Unit = {},
 ) {
-    if (fetch.isRunning) KeepScreenOn()
+    if (fetch.isRunning && fetch.step < Step.SAVE) KeepScreenOn()
 
     // Back and Cancel are easy to hit by accident, so they ask first while photos are being saved.
     val saving = fetch.isRunning && fetch.step == Step.SAVE
     var asking by rememberSaveable(saving) { mutableStateOf(false) }
+    LaunchedEffect(isAskedToStop) {
+        if (!isAskedToStop) return@LaunchedEffect
+        if (saving) asking = true
+        onAskedToStop()
+    }
     val onBack = { if (saving) asking = true else onLeave() }
     BackHandler(onBack = onBack)
     // Also check `saving`: a restored `asking` may be left over from an earlier transfer.

@@ -33,6 +33,7 @@ import androidx.compose.material3.Scaffold
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.produceState
@@ -64,12 +65,9 @@ import app.drossel.R
 import app.drossel.Step
 import app.drossel.Thumbnails
 import app.drossel.Transfer
+import app.drossel.timeLeft
 import java.time.LocalDate
 import java.time.format.DateTimeFormatter
-import kotlin.math.ceil
-import kotlin.math.roundToInt
-import kotlin.time.Duration
-import kotlin.time.DurationUnit
 
 class BrowseActions(
     val problem: ProblemActions,
@@ -94,10 +92,12 @@ fun BrowseScreen(
     choice: PhotoChoice,
     thumbnails: Thumbnails,
     actions: BrowseActions,
+    isAskedToStop: Boolean,
+    onAskedToStop: () -> Unit,
 ) {
     // Also while a lost camera is being connected again.
     val saving = browse.isSaving || browse.isReconnecting
-    if (saving || browse.isLoading) KeepScreenOn()
+    if (browse.isLoading) KeepScreenOn()
 
     // After connecting again, the camera has new IDs and the old choice means nothing.
     val selected = remember(choice.ids, browse.items) { browse.items.filter { it.photo.id in choice.ids } }
@@ -105,6 +105,11 @@ fun BrowseScreen(
     // Not saved for later: a question must not turn up again out of nowhere.
     var question by remember(saving) { mutableStateOf<Question?>(null) }
     var finishing by remember { mutableStateOf(false) }
+    LaunchedEffect(isAskedToStop) {
+        if (!isAskedToStop) return@LaunchedEffect
+        if (saving) question = Question.CANCEL
+        onAskedToStop()
+    }
     val onBack = {
         when {
             choice.isSelecting -> choice.stop()
@@ -159,7 +164,7 @@ fun BrowseScreen(
                     IconButton(choice::start, enabled = shown.isNotEmpty()) {
                         Icon(painterResource(R.drawable.ic_select), stringResource(R.string.select_photos))
                     }
-                    IconButton({ finishing = true }, enabled = browse.step == Step.DONE) {
+                    IconButton({ finishing = true }, enabled = browse.step == Step.DONE && browse.isConnected) {
                         Icon(painterResource(R.drawable.ic_finish), stringResource(R.string.finish))
                     }
                 }
@@ -277,7 +282,7 @@ private fun dayName(day: LocalDate?): String {
     }
 }
 
-/** [selected] is null while not selecting. Until there's a full-screen view, a tap selects too. */
+/** [selected] is null while not selecting. A tap selects, just like a long press. */
 @Composable
 private fun BrowseTile(item: PhotoItem, selected: Boolean?, thumbnails: Thumbnails, onClick: () -> Unit) {
     val image by produceState(thumbnails.recent(item.photo), item.photo.id) {
@@ -347,7 +352,8 @@ private fun TransferBar(
                 pluralStringResource(R.plurals.photos_saved, saved, saved),
                 buttons = {
                     Button({ openGallery(context) }) { Text(stringResource(R.string.open_gallery)) }
-                    FilledTonalButton(onFinish) { Text(stringResource(R.string.finish)) }
+                    // Closing the app during a transfer leaves the camera afterwards.
+                    if (browse.isConnected) FilledTonalButton(onFinish) { Text(stringResource(R.string.finish)) }
                     closeButton()
                 },
             ) { Text(stringResource(R.string.saved_where, folderName)) }
@@ -367,22 +373,12 @@ private fun Saving(browse: Browse, transfer: Transfer, cancelButton: @Composable
     ) {
         // Keeps its line while there's no guess yet, so that nothing jumps.
         Text(
-            transfer.timeLeft?.let { timeLeft(it) }.orEmpty(),
+            transfer.timeLeft?.let { LocalContext.current.timeLeft(it) }.orEmpty(),
             // Changes all the time, so don't read it out.
             Modifier.clearAndSetSemantics { },
             color = MaterialTheme.colorScheme.onSurfaceVariant,
         )
         LinearProgressIndicator(progress = { (finished + part) / total }, Modifier.fillMaxWidth())
-    }
-}
-
-@Composable
-private fun timeLeft(left: Duration): String {
-    val seconds = left.toDouble(DurationUnit.SECONDS)
-    return if (seconds > 90) {
-        stringResource(R.string.minutes_left, (seconds / 60).roundToInt())
-    } else {
-        stringResource(R.string.seconds_left, ceil(seconds).toInt().coerceAtLeast(1))
     }
 }
 

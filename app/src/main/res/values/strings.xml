@@ -100,6 +100,8 @@
     <string name="step_find">Find the camera</string>
     <string name="step_list">Find your picked photos</string>
     <string name="keep_open">Keep Send to Smartphone open on the camera.</string>
+    <string name="connecting">Connecting…</string>
+    <string name="transfers">Transfers</string>
     <string name="saving">Saving %1$d of %2$d</string>
     <string name="progress_mb">%1$.1f of %2$.1f MB</string>
     <string name="stop_title">Stop the transfer?</string>

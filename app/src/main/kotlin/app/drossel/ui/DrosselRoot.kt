@@ -1,6 +1,11 @@
 package app.drossel.ui
 
+import android.Manifest
+import android.content.pm.PackageManager
+import android.os.Build
 import androidx.activity.compose.BackHandler
+import androidx.activity.compose.rememberLauncherForActivityResult
+import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.foundation.layout.RowScope
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.Icon
@@ -10,7 +15,9 @@ import androidx.compose.material3.Text
 import androidx.compose.material3.TopAppBar
 import androidx.compose.material3.TopAppBarDefaults
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
+import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.res.stringResource
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
@@ -18,6 +25,7 @@ import androidx.lifecycle.viewmodel.compose.viewModel
 import app.drossel.AppViewModel
 import app.drossel.R
 import app.drossel.Screen
+import app.drossel.Step
 
 @Composable
 fun DrosselRoot(model: AppViewModel = viewModel()) = DrosselTheme {
@@ -28,6 +36,10 @@ fun DrosselRoot(model: AppViewModel = viewModel()) = DrosselTheme {
 
     val browse by model.browse.collectAsStateWithLifecycle()
     val folder by model.folder.collectAsStateWithLifecycle()
+
+    val isAskedToStop by model.isAskedToStop.collectAsStateWithLifecycle()
+
+    AskToNotify(isSaving = fetch?.let { it.isRunning && it.step == Step.SAVE } ?: (browse?.isSaving == true), model::shouldAskToNotify)
 
     val running = fetch
     val current = screen
@@ -43,6 +55,8 @@ fun DrosselRoot(model: AppViewModel = viewModel()) = DrosselTheme {
                 browseAll = { model.browseAll(running.camera) },
             ),
             onLeave = { model.leaveCamera() },
+            isAskedToStop = isAskedToStop,
+            onAskedToStop = model::onAskedToStop,
         )
         current is Screen.Browse && card != null -> BrowseScreen(
             browse = card,
@@ -62,6 +76,8 @@ fun DrosselRoot(model: AppViewModel = viewModel()) = DrosselTheme {
                 goHome = { model.open(Screen.Home) },
                 leave = { model.leaveCamera() },
             ),
+            isAskedToStop = isAskedToStop,
+            onAskedToStop = model::onAskedToStop,
         )
         current is Screen.Details -> {
             BackHandler { model.open(Screen.Home) }
@@ -92,6 +108,19 @@ fun DrosselRoot(model: AppViewModel = viewModel()) = DrosselTheme {
             onDismissMoveTip = model::dismissMoveTip,
             onSettings = { model.open(Screen.Settings) },
         )
+    }
+}
+
+/** Asks once whether the app may show how a transfer is going, when the first one starts. */
+@Composable
+private fun AskToNotify(isSaving: Boolean, shouldAsk: () -> Boolean) {
+    if (Build.VERSION.SDK_INT < Build.VERSION_CODES.TIRAMISU) return
+    val context = LocalContext.current
+    // Transfers work the same whatever the answer is.
+    val permission = rememberLauncherForActivityResult(ActivityResultContracts.RequestPermission()) {}
+    LaunchedEffect(isSaving) {
+        val name = Manifest.permission.POST_NOTIFICATIONS
+        if (isSaving && context.checkSelfPermission(name) != PackageManager.PERMISSION_GRANTED && shouldAsk()) permission.launch(name)
     }
 }
 

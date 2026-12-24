@@ -17,8 +17,8 @@ own Wi-Fi, using "Send to Smartphone" mode. File transfer first, remote control 
   6 from the a6400
 - [x] 3a. Folder setting, tried on a real phone
 - [x] 3b. Browse all, part 1 (grid, select, save, finish), tried on a real phone with both cameras
-- [ ] 3c. Browse all, part 2: full-screen photo viewer, list of photos in the transfer
-- [ ] 4. Transfers that continue with the screen off or the app in the background
+- [ ] 4. Transfers that continue with the screen off or the app in the background: built, but not
+  yet tried on a real phone
 
 ## MVP
 
@@ -111,7 +111,8 @@ Kotlin, Compose, coroutines, OkHttp. Min SDK 29 (Android 10).
 
 - **Wi-Fi:** join with `WifiNetworkSpecifier` and bind OkHttp to that network. The camera
   has no internet, so Android may otherwise use mobile data.
-- **Permissions:** no runtime permissions. Android's own prompt covers joining the Wi-Fi.
+- **Permissions:** only notifications, asked for once when the first transfer starts saving
+  (Android 13 and later). Transfers work without it. Android's own prompt covers joining the Wi-Fi.
   Target SDK stays at 36, because targeting 37 requires asking for `ACCESS_LOCAL_NETWORK`.
 - **Plain HTTP** is only allowed to 192.168.122.1 (`network_security_config.xml`).
 - **Saving:** the default folder uses MediaStore and needs no storage permission; entries
@@ -120,8 +121,15 @@ Kotlin, Compose, coroutines, OkHttp. Min SDK 29 (Android 10).
   files are deleted, after a crash before the next save. If the folder is gone, say so before
   joining the camera's Wi-Fi instead of saving elsewhere.
 - **Already saved:** keep a record per camera of file name, capture time and size.
-- **Transfers:** for now the screen stays on while saving, and Back and Cancel ask before stopping.
-  Later: a foreground service.
+- **Transfers** belong to the app, not to a screen (`CameraWork`). A foreground service
+  (`TransferService`, type `connectedDevice`) keeps the app and the processor running, and shows
+  the progress in a notification. Back and Cancel ask before stopping, also from the notification.
+  - The screen stays on only while connecting and listing.
+  - If the app is closed during a transfer, it leaves the camera's Wi-Fi afterwards and keeps the
+    result until Android removes the app from memory. Saving more connects again.
+  - To check on a phone: Android may slow down the Wi-Fi while the screen is off, and since
+    Android 14 apps can't prevent that. On Android 10 to 13 a Wi-Fi lock might help; add one only
+    if a phone needs it.
 - **First contact:** keep trying for about 10 seconds after joining the Wi-Fi.
 - **Test:** the parts that need Android run in Robolectric, a simulated Android.
 
@@ -161,6 +169,28 @@ All the ideas are in `extras/icons/index.html`.
   names, dates and session numbers; `extras/probes/probe-*/` stays out of git.
 - `:app`: run it from Android Studio, or `./gradlew :app:assembleDebug`. It needs an
   Android SDK, which the dev container doesn't have.
+
+## Later, optional: photo viewer and transfer list
+
+- **Full-screen viewer:** would only help to choose between similar photos before saving. The
+  gallery app shows saved photos better, and saving takes a few seconds per photo.
+- **List of photos in a transfer:** the grid already marks saved and failed photos, and the card
+  below shows the progress and lets the user retry.
+
+## Later, optional: add a camera by QR code
+
+Saves typing the password. The a6400 shows a QR code on its connection screen, the a5100 doesn't,
+so choosing or typing the camera must stay. The code of an a6400 looks like this (made-up values):
+
+`W01:S:xxE1;P:password;C:ILCE-6400;M:000000000000;`
+
+- The Wi-Fi name should be `DIRECT-` + `S` + `:` + `C`, here `DIRECT-xxE1:ILCE-6400` (not yet
+  compared with a camera's screen). `P` is the password. `M` is probably the hardware address,
+  and not needed.
+- **Scan QR code** next to **Choose camera**, also under Wi-Fi details. It fills in the fields, and
+  the user still taps Save. Any other code: "This isn't a Sony camera code".
+- Google's code scanner (`play-services-code-scanner`) needs no camera permission, but does need
+  Google Play services. Hide the button on phones without them.
 
 ## Later: remote control
 

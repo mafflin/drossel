@@ -237,6 +237,12 @@ class BrowsePhotos(
         close()
     }
 
+    /** Leaves the camera's Wi-Fi, but still shows its photos and how the transfer went. */
+    fun disconnect() {
+        session.disconnect()
+        change { it.copy(isConnected = false) }
+    }
+
     /** Leaves the camera's Wi-Fi and forgets its photos. Cancel [open] and [transfer] first. */
     fun close() {
         session.disconnect()
