@@ -1,14 +1,8 @@
 package app.drossel
 
-import drossel.camera.CameraException
 import drossel.camera.FakeCamera
 import drossel.camera.FakeCamera.Reply
-import drossel.camera.Photo
-import drossel.camera.PhotoFile
 import drossel.camera.SonyCamera
-import java.io.ByteArrayOutputStream
-import java.io.IOException
-import java.io.OutputStream
 import kotlin.test.AfterTest
 import kotlin.test.Test
 import kotlin.test.assertContentEquals
@@ -25,44 +19,11 @@ import kotlinx.coroutines.runBlocking
 
 class BrowsePhotosTest {
     private val fake = FakeCamera()
-    private val library = FakeLibrary()
-    private var joins = 0
-    private var open = 0
-    private val wifi = CameraWifi {
-        joins++
-        open++
-        object : CameraLink {
-            override val camera = SonyCamera(address = fake.address, timeout = 1.seconds, retryDelay = 1.milliseconds)
-            override val remote get() = error("Not used here")
-            override var isUp = true
-            override fun close() {
-                if (isUp) open--
-                isUp = false
-            }
-        }
-    }
+    private val library = MemoryLibrary()
+    private val wifi = FakeWifi({ SonyCamera(address = fake.address, timeout = 1.seconds, retryDelay = 1.milliseconds) })
     private val browse = BrowsePhotos(wifi, library, patience = 300.milliseconds, retryDelay = 10.milliseconds)
     private val camera = SavedCamera("DIRECT-xxE0:ILCE-5100", "12345678")
     private val bytes = ByteArray(1000) { 7 }
-
-    private class FakeLibrary : PhotoLibrary {
-        val saved = mutableListOf<String>()
-        var room = Int.MAX_VALUE
-        var available = true
-
-        override suspend fun isAvailable() = available
-        override suspend fun isSaved(camera: SavedCamera, photo: Photo) = photo.name in saved
-        override suspend fun save(
-            camera: SavedCamera,
-            photo: Photo,
-            file: PhotoFile,
-            write: suspend (open: () -> OutputStream) -> Unit,
-        ) {
-            if (saved.size >= room) throw CameraException.CannotSave(IOException("full"))
-            write { ByteArrayOutputStream() }
-            saved += photo.name
-        }
-    }
 
     /** DSC1 is the oldest. The IDs start with [session], because the camera changes them every time. */
     private fun card(photos: Int, session: String = "a") {
@@ -86,7 +47,7 @@ class BrowsePhotosTest {
     @AfterTest
     fun stop() {
         browse.close()
-        assertEquals(0, open, "The camera's Wi-Fi must be released")
+        assertEquals(0, wifi.open, "The camera's Wi-Fi must be released")
         fake.close()
     }
 
@@ -181,7 +142,7 @@ class BrowsePhotosTest {
         transfer()
         assertNull(state.problem)
         assertEquals(3, state.count(PhotoStatus.SAVED))
-        assertEquals(1, joins)
+        assertEquals(1, wifi.joins)
     }
 
     @Test
@@ -193,7 +154,7 @@ class BrowsePhotosTest {
         assertEquals(Problem.DISCONNECTED, state.problem)
         assertEquals(3, state.items.size)
         assertFalse(browse.isOpen(camera))
-        assertEquals(0, open)
+        assertEquals(0, wifi.open)
 
         // Still asleep: the photos and the transfer stay.
         open()
@@ -289,7 +250,7 @@ class BrowsePhotosTest {
         library.available = false
         open()
         assertEquals(Problem.FOLDER, state.problem)
-        assertEquals(0, joins)
+        assertEquals(0, wifi.joins)
     }
 
     @Test
@@ -306,7 +267,7 @@ class BrowsePhotosTest {
         runBlocking { browse.finish() }
         assertTrue(fake.soapActions.any { "X_TransferEnd" in it })
         assertNull(browse.state.value)
-        assertEquals(0, open)
+        assertEquals(0, wifi.open)
     }
 
     @Test

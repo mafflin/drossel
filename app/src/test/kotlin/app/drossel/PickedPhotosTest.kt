@@ -27,39 +27,18 @@ import okhttp3.OkHttpClient
 
 class PickedPhotosTest {
     private val fake = FakeCamera()
-    private val wifi = FakeWifi()
+    private var failFirst = 0
+    private val wifi = FakeWifi({ SonyCamera(client(), fake.address, timeout = 1.seconds, retryDelay = 1.milliseconds) })
     private val library = FakeLibrary()
     private val picked = PickedPhotos(wifi, library, patience = 300.milliseconds, retryDelay = 10.milliseconds)
     private val camera = SavedCamera("DIRECT-xxE0:ILCE-5100", "12345678")
     private val bytes = ByteArray(1000) { 7 }
 
-    private inner class FakeWifi : CameraWifi {
-        var works = true
-        var joins = 0
-        var open = 0
-        var failFirst = 0
-
-        /** Fails the first [failFirst] requests, like a camera that isn't ready yet. */
-        private fun client() = OkHttpClient.Builder().addInterceptor { chain ->
-            if (failFirst-- > 0) throw IOException("not ready")
-            chain.proceed(chain.request())
-        }.build()
-
-        override suspend fun join(camera: SavedCamera): CameraLink? {
-            joins++
-            if (!works) return null
-            open++
-            return object : CameraLink {
-                override val camera = SonyCamera(client(), fake.address, timeout = 1.seconds, retryDelay = 1.milliseconds)
-                override val remote get() = error("Not used here")
-                override var isUp = true
-                override fun close() {
-                    if (isUp) open--
-                    isUp = false
-                }
-            }
-        }
-    }
+    /** Fails the first [failFirst] requests, like a camera that isn't ready yet. */
+    private fun client() = OkHttpClient.Builder().addInterceptor { chain ->
+        if (failFirst-- > 0) throw IOException("not ready")
+        chain.proceed(chain.request())
+    }.build()
 
     private class FakeLibrary : PhotoLibrary {
         val files = mutableMapOf<String, ByteArray>()
@@ -167,7 +146,7 @@ class PickedPhotosTest {
     @Test
     fun `camera that needs a moment after joining`() {
         pick("DSC1.JPG")
-        wifi.failFirst = 3
+        failFirst = 3
         assertEquals(Step.DONE, fetch().step)
         assertEquals(1, wifi.joins)
     }

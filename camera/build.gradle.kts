@@ -24,7 +24,6 @@ dependencies {
     implementation(libs.serialization.json)
 
     testImplementation(libs.kotlin.test)
-    testImplementation(libs.coroutines.test)
     testImplementation(platform(libs.junit.bom))
     testRuntimeOnly(libs.junit.launcher)
 }

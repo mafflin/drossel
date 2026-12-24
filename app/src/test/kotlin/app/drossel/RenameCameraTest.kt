@@ -10,7 +10,6 @@ import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
 import androidx.compose.ui.test.performTextReplacement
 import androidx.core.content.edit
-import androidx.lifecycle.ViewModelProvider
 import app.drossel.ui.DrosselRoot
 import kotlin.test.assertEquals
 import kotlin.test.assertNull
@@ -29,11 +28,7 @@ class RenameCameraTest {
     private val store get() = (screen.activity.application as DrosselApp).cameras
     private val camera get() = store.cameras.value.single()
 
-    // Android's default factory keeps the app of the first test that used it.
-    private val model by lazy {
-        val factory = ViewModelProvider.AndroidViewModelFactory(screen.activity.application)
-        ViewModelProvider(screen.activity, factory)["test", AppViewModel::class.java]
-    }
+    private val model by lazy { screen.newViewModel() }
 
     @Before
     fun start() = screen.runOnUiThread {

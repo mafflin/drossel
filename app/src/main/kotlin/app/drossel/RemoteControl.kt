@@ -144,7 +144,7 @@ class RemoteControl(
         val remote = link.remote
 
         change { it.copy(step = Step.FIND) }
-        find(link)
+        link.untilItAnswers(patience, retryDelay) { remote.connect() }
 
         change { it.copy(step = Step.LIST) }
         try {
@@ -169,20 +169,6 @@ class RemoteControl(
         } finally {
             if (needsRelease) withContext(NonCancellable) { withTimeoutOrNull(RELEASE_TIMEOUT) { release(remote) } }
             needsRelease = false
-        }
-    }
-
-    /** Waits until the camera answers. */
-    private suspend fun find(link: CameraLink) {
-        val start = TimeSource.Monotonic.markNow()
-        while (true) {
-            try {
-                link.remote.connect()
-                return
-            } catch (e: CameraException.Unreachable) {
-                if (!link.isUp || start.elapsedNow() + retryDelay > patience) throw e
-            }
-            delay(retryDelay)
         }
     }
 

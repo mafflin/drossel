@@ -4,6 +4,8 @@ import android.content.ActivityNotFoundException
 import android.content.Context
 import android.content.Intent
 import android.provider.MediaStore
+import androidx.annotation.DrawableRes
+import androidx.annotation.StringRes
 import androidx.compose.animation.animateColorAsState
 import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.foundation.Image
@@ -33,8 +35,10 @@ import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.staticCompositionLocalOf
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.geometry.Size
@@ -79,13 +83,10 @@ fun StopDialog(onStop: () -> Unit, onKeepGoing: () -> Unit) = AlertDialog(
 @Composable
 fun Connecting(
     step: Step,
-    listLabel: Int,
+    @StringRes listLabel: Int,
     problem: Problem?,
-    keepOpen: Int = R.string.keep_open,
+    @StringRes keepOpen: Int = R.string.keep_open,
     problemCard: @Composable () -> Unit,
-) = Column(
-    Modifier.verticalScroll(rememberScrollState()).padding(horizontal = 16.dp, vertical = 8.dp),
-    verticalArrangement = Arrangement.spacedBy(20.dp),
 ) {
     // A missing folder is noticed before the first step, so no step has failed.
     val steps = if (problem == Problem.FOLDER) {
@@ -93,23 +94,41 @@ fun Connecting(
     } else {
         listOf(Step.JOIN to R.string.step_join, Step.FIND to R.string.step_find, Step.LIST to listLabel)
     }
-    for ((each, label) in steps) {
-        Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(14.dp)) {
-            StepMark(done = each < step, active = each == step, failed = problem != null)
-            Text(
-                stringResource(label),
-                color = if (each <= step) MaterialTheme.colorScheme.onSurface else MaterialTheme.colorScheme.onSurfaceVariant,
-            )
+    val stepList = @Composable {
+        for ((each, label) in steps) {
+            Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(14.dp)) {
+                StepMark(done = each < step, active = each == step, failed = problem != null)
+                Text(
+                    stringResource(label),
+                    color = if (each <= step) MaterialTheme.colorScheme.onSurface else MaterialTheme.colorScheme.onSurfaceVariant,
+                )
+            }
         }
     }
-    if (problem != null) {
-        problemCard()
-    } else {
-        Text(
-            stringResource(keepOpen),
-            style = MaterialTheme.typography.bodyMedium,
-            color = MaterialTheme.colorScheme.onSurfaceVariant,
-        )
+    val scrolling = Modifier.verticalScroll(rememberScrollState()).padding(horizontal = 16.dp, vertical = 8.dp)
+    if (isSideways() && problem != null && steps.isNotEmpty()) {
+        Row(scrolling, horizontalArrangement = Arrangement.spacedBy(16.dp)) {
+            Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(20.dp)) { stepList() }
+            Box(Modifier.weight(1f)) {
+                CompositionLocalProvider(LocalHasWideCards provides false, content = problemCard)
+            }
+        }
+        return
+    }
+    Column(
+        scrolling.then(if (isSideways()) Centered else Modifier),
+        verticalArrangement = Arrangement.spacedBy(20.dp),
+    ) {
+        stepList()
+        if (problem != null) {
+            problemCard()
+        } else {
+            Text(
+                stringResource(keepOpen),
+                style = MaterialTheme.typography.bodyMedium,
+                color = MaterialTheme.colorScheme.onSurfaceVariant,
+            )
+        }
     }
 }
 
@@ -125,13 +144,17 @@ private fun StepMark(done: Boolean, active: Boolean, failed: Boolean) {
 }
 
 @Composable
-fun Mark(icon: Int, background: Color, tint: Color, size: Int, modifier: Modifier = Modifier) = Box(
+fun Mark(@DrawableRes icon: Int, background: Color, tint: Color, size: Int, modifier: Modifier = Modifier) = Box(
     modifier.size(size.dp).background(background, CircleShape),
     contentAlignment = Alignment.Center,
 ) {
     Icon(painterResource(icon), contentDescription = null, Modifier.size((size * 0.62f).dp), tint)
 }
 
+/** Whether a [StatusCard] has the whole width of the screen, or most of it. */
+private val LocalHasWideCards = staticCompositionLocalOf { true }
+
+/** Sideways, the buttons are next to the text to save height. */
 @Composable
 fun StatusCard(
     title: String,
@@ -145,10 +168,24 @@ fun StatusCard(
         if (isProblem) CardDefaults.cardColors(errorContainer, onErrorContainer) else CardDefaults.cardColors(surfaceContainer, onSurface)
     },
 ) {
-    Column(Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
-        Text(title, style = MaterialTheme.typography.titleLarge)
-        content()
-        FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) { buttons() }
+    if (isSideways() && LocalHasWideCards.current) {
+        Row(
+            Modifier.padding(horizontal = 16.dp, vertical = 10.dp),
+            horizontalArrangement = Arrangement.spacedBy(16.dp),
+            verticalAlignment = Alignment.CenterVertically,
+        ) {
+            Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(2.dp)) {
+                Text(title, style = MaterialTheme.typography.titleLarge)
+                content()
+            }
+            Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) { buttons() }
+        }
+    } else {
+        Column(Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+            Text(title, style = MaterialTheme.typography.titleLarge)
+            content()
+            FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) { buttons() }
+        }
     }
 }
 
@@ -262,7 +299,10 @@ private val CropBars = object : ContentScale {
         ContentScale.Crop.computeScaleFactor(srcSize, dstSize) * 1.14f
 }
 
-/** If the screen turned off, Android could put the app and the Wi-Fi to sleep mid-transfer. */
+/**
+ * If the screen turned off, Android could put the app and the Wi-Fi to sleep. While saving, that's not
+ * needed, because [app.drossel.TransferService] keeps them going.
+ */
 @Composable
 fun KeepScreenOn() {
     val view = LocalView.current

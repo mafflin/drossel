@@ -1,6 +1,5 @@
 package app.drossel
 
-import android.os.Looper
 import androidx.activity.compose.setContent
 import androidx.compose.ui.test.SemanticsMatcher
 import androidx.compose.ui.test.assertIsDisplayed
@@ -14,16 +13,10 @@ import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
 import androidx.compose.ui.test.performScrollTo
 import androidx.compose.ui.test.performTextReplacement
-import androidx.lifecycle.ViewModelProvider
 import app.drossel.ui.DrosselRoot
 import drossel.camera.FakeCamera
 import drossel.camera.FakeCamera.Reply
-import drossel.camera.Photo
-import drossel.camera.PhotoFile
 import drossel.camera.SonyCamera
-import java.io.ByteArrayOutputStream
-import java.io.OutputStream
-import java.util.concurrent.CopyOnWriteArrayList
 import java.util.concurrent.CountDownLatch
 import kotlin.test.assertEquals
 import kotlin.test.assertTrue
@@ -34,7 +27,6 @@ import org.junit.Rule
 import org.junit.Test
 import org.junit.runner.RunWith
 import org.robolectric.RobolectricTestRunner
-import org.robolectric.Shadows.shadowOf
 import org.robolectric.annotation.Config
 
 /** Browse all, from the list of cameras to saved photos, with a fake camera and storage. */
@@ -43,39 +35,8 @@ import org.robolectric.annotation.Config
 class BrowseScreenTest {
     class App : DrosselApp() {
         val fake = FakeCamera()
-        val saved = CopyOnWriteArrayList<String>()
-        var joins = 0
-        val links = mutableListOf<CameraLink>()
-        private val wifi = CameraWifi {
-            joins++
-            object : CameraLink {
-                override val camera = SonyCamera(address = fake.address, timeout = 5.seconds)
-                override val remote get() = error("Not used here")
-                override var isUp = true
-                private var lost = {}
-                override fun onLost(action: () -> Unit) {
-                    lost = action
-                }
-                override fun close() {
-                    isUp = false
-                    lost()
-                }
-            }.also { links += it }
-        }
-        private val library = object : PhotoLibrary {
-            override suspend fun isSaved(camera: SavedCamera, photo: Photo) = photo.name in saved
-            override suspend fun save(
-                camera: SavedCamera,
-                photo: Photo,
-                file: PhotoFile,
-                write: suspend (open: () -> OutputStream) -> Unit,
-            ) {
-                write { ByteArrayOutputStream() }
-                saved += photo.name
-            }
-        }
-        override val pickedPhotos by lazy { PickedPhotos(wifi, library) }
-        override val browsePhotos by lazy { BrowsePhotos(wifi, library) }
+        public override val wifi = FakeWifi({ SonyCamera(address = fake.address, timeout = 5.seconds) })
+        public override val library = MemoryLibrary()
     }
 
     @get:Rule
@@ -83,11 +44,7 @@ class BrowseScreenTest {
 
     private val app get() = screen.activity.application as App
 
-    // Android's default factory keeps the app of the first test that used it.
-    private val model by lazy {
-        val factory = ViewModelProvider.AndroidViewModelFactory(screen.activity.application)
-        ViewModelProvider(screen.activity, factory)["test", AppViewModel::class.java]
-    }
+    private val model by lazy { screen.newViewModel() }
 
     @Before
     fun start() {
@@ -109,19 +66,10 @@ class BrowseScreenTest {
         app.fake.close()
     }
 
-    private fun back() = screen.runOnUiThread { screen.activity.onBackPressedDispatcher.onBackPressed() }
-
-    /** Replies arrive on the simulated main thread, which only runs when told to. */
-    private fun waitFor(what: SemanticsMatcher) = screen.waitUntil(10_000) {
-        shadowOf(Looper.getMainLooper()).idle()
-        screen.onAllNodes(what).fetchSemanticsNodes().isNotEmpty()
-    }
+    private fun waitFor(what: SemanticsMatcher) = screen.waitFor { screen.onAllNodes(what).fetchSemanticsNodes().isNotEmpty() }
 
     /** Until the camera has answered and the app has left its Wi-Fi. */
-    private fun waitUntilFinished() = screen.waitUntil(10_000) {
-        shadowOf(Looper.getMainLooper()).idle()
-        app.browsePhotos.state.value == null
-    }
+    private fun waitUntilFinished() = screen.waitFor { app.browsePhotos.state.value == null }
 
     private fun waitFor(text: String) = waitFor(hasText(text))
     private fun tap(text: String) = screen.onNodeWithText(text).performClick()
@@ -147,7 +95,7 @@ class BrowseScreenTest {
         screen.onNodeWithText("1 selected").assertIsDisplayed()
         tap("Save 1")
         waitFor("1 photo saved")
-        assertEquals(listOf("DSC2.JPG"), app.saved.toList())
+        assertEquals(listOf("DSC2.JPG"), app.library.saved.toList())
         screen.onNodeWithContentDescription("DSC2.JPG, saved").assertExists()
         tap("Close")
         screen.onNodeWithText("Save remaining 2").assertIsDisplayed()
@@ -169,19 +117,19 @@ class BrowseScreenTest {
         tapIcon("Browse all")
         waitFor("Save all 3")
         screen.onNodeWithText("Holiday").assertIsDisplayed()
-        assertEquals(1, app.links.size, "Connected again")
+        assertEquals(1, app.wifi.links.size, "Connected again")
     }
 
     @Test
     fun `save everything that is missing`() {
-        app.saved += "DSC1.JPG"
+        app.library.saved += "DSC1.JPG"
         tapIcon("Browse all")
         waitFor("Save remaining 2")
         tap("Not saved")
         screen.onNodeWithContentDescription("DSC1.JPG, saved").assertDoesNotExist()
         tap("Save all 2")
         waitFor("2 photos saved")
-        assertEquals(setOf("DSC1.JPG", "DSC2.JPG", "DSC3.JPG"), app.saved.toSet())
+        assertEquals(setOf("DSC1.JPG", "DSC2.JPG", "DSC3.JPG"), app.library.saved.toSet())
         screen.onNodeWithText("Everything is saved").assertExists()
     }
 
@@ -194,7 +142,7 @@ class BrowseScreenTest {
         screen.onNodeWithText("3 selected").assertIsDisplayed()
         tapIcon("DSC3.JPG")
         screen.onNodeWithText("Save 2").assertIsDisplayed()
-        back()
+        screen.back()
         screen.onNodeWithText("Save all 3").assertIsDisplayed()
     }
 
@@ -210,13 +158,13 @@ class BrowseScreenTest {
     @Test
     fun `going home stays connected`() {
         browseAll()
-        back()
+        screen.back()
         waitFor("Connected")
         browseAll()
-        assertEquals(1, app.joins)
-        back()
+        assertEquals(1, app.wifi.joins)
+        screen.back()
         waitFor("Connected")
-        app.links.last().close()
+        app.wifi.lose()
         screen.waitForIdle()
         screen.onNodeWithText("Connected").assertDoesNotExist()
     }
@@ -227,7 +175,7 @@ class BrowseScreenTest {
         screen.onNodeWithContentDescription("Finish on camera").assertDoesNotExist()
         screen.runOnUiThread { model.browseAll(app.cameras.cameras.value.first { "5100" in it.ssid }) }
         waitFor("Save all 3")
-        back()
+        screen.back()
         waitFor("Connected")
 
         // Fails if the other camera's card has one too.
@@ -249,7 +197,7 @@ class BrowseScreenTest {
         val mayEnd = CountDownLatch(1)
         app.fake.beforeEnd = { mayEnd.await() }
         browseAll()
-        back()
+        screen.back()
         waitFor("Connected")
         tapIcon("Finish on camera")
         tap("Finish")
@@ -274,18 +222,18 @@ class BrowseScreenTest {
     @Test
     fun `losing the camera closes the question about finishing`() {
         browseAll()
-        back()
+        screen.back()
         waitFor("Connected")
         tapIcon("Finish on camera")
         screen.onNodeWithText("Finish on camera?").assertIsDisplayed()
-        app.links.last().close()
+        app.wifi.lose()
         screen.waitForIdle()
         screen.onNodeWithText("Finish on camera?").assertDoesNotExist()
     }
 
     @Test
     fun `changing the filter drops photos that can no longer be seen`() {
-        app.saved += "DSC3.JPG"
+        app.library.saved += "DSC3.JPG"
         tapIcon("Browse all")
         waitFor("Save remaining 2")
         tapIcon("DSC3.JPG, saved")
@@ -299,7 +247,7 @@ class BrowseScreenTest {
         browseAll()
         tap("Save all 3")
         waitFor("3 photos saved")
-        app.links.last().close()
+        app.wifi.lose()
         tap("Close")
         screen.waitForIdle()
         screen.onNodeWithContentDescription("DSC3.JPG, saved").assertExists()
@@ -317,7 +265,7 @@ class BrowseScreenTest {
         tap("Cancel transfer")
         tap("Stop")
         waitFor("Save all 3")
-        assertEquals(emptyList(), app.saved.toList())
+        assertEquals(emptyList(), app.library.saved.toList())
     }
 
     @Test
@@ -326,7 +274,7 @@ class BrowseScreenTest {
         browseAll()
         tap("Save all 3")
         waitFor("Saving 1 of 3")
-        back()
+        screen.back()
         tap("Stop")
         waitFor("Get picked photos")
         screen.onNodeWithText("Connected").assertDoesNotExist()

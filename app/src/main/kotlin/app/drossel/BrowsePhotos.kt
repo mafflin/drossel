@@ -184,9 +184,7 @@ class BrowsePhotos(
         val id = setOf(photo.id)
         change { it.withStatus(id, PhotoStatus.SAVING).copy(transfer = it.transfer?.copy(received = 0)) }
         val saved = session.save(camera, photo) { received, _ ->
-            if (clock.isTime()) {
-                change { it.copy(transfer = it.transfer?.copy(received = received, timeLeft = clock.timeLeft(it, received))) }
-            }
+            change { it.copy(transfer = it.transfer?.copy(received = received, timeLeft = clock.timeLeft(it, received))) }
         }
         if (saved) clock.finished += photo.best?.size ?: 0
         change { it.withStatus(id, if (saved) PhotoStatus.SAVED else PhotoStatus.FAILED) }
@@ -195,11 +193,7 @@ class BrowsePhotos(
     /** Guesses the time left from the speed so far. */
     private class Clock {
         private val start = TimeSource.Monotonic.markNow()
-        private var shown = start
         var finished = 0L
-
-        /** Data arrives many times a second, which is more often than the screen needs to change. */
-        fun isTime(): Boolean = (shown.elapsedNow() >= 200.milliseconds).also { if (it) shown = TimeSource.Monotonic.markNow() }
 
         fun timeLeft(browse: Browse, received: Long): Duration? {
             val done = finished + received

@@ -54,6 +54,12 @@ A third round button opens the [remote control](#remote-control). The ⋮ menu h
 While the camera is still connected after Browse all, the card also has Finish on camera, next to ⋮.
 Until the camera answers, the card says "Finishing…" and no camera can be used.
 
+### Sideways
+
+There's little height, so things sit next to each other: a camera's card is one row, the photo
+filter is in the top bar, and status cards have their buttons on the right. This needs 700 dp of
+width, more with larger text; otherwise the upright layout is used. The remote control has its own.
+
 ### Setup and settings
 
 - Add a camera once: choose it from Android's list of nearby devices (`CompanionDeviceManager`,

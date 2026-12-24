@@ -1,24 +1,16 @@
 package app.drossel.ui
 
-import android.graphics.BitmapFactory
 import androidx.activity.compose.BackHandler
 import androidx.activity.compose.LocalActivity
-import androidx.compose.animation.core.Animatable
-import androidx.compose.animation.core.tween
-import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
-import androidx.compose.foundation.gestures.detectTapGestures
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.BoxScope
 import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Column
-import androidx.compose.foundation.layout.FlowRow
-import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.WindowInsets
-import androidx.compose.foundation.layout.aspectRatio
 import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
@@ -26,76 +18,47 @@ import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.safeDrawing
-import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
-import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.layout.windowInsetsPadding
 import androidx.compose.foundation.rememberScrollState
-import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.Button
-import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Scaffold
-import androidx.compose.material3.Slider
-import androidx.compose.material3.SliderDefaults
-import androidx.compose.material3.SliderState
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
-import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
-import androidx.compose.runtime.produceState
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.alpha
-import androidx.compose.ui.draw.drawBehind
 import androidx.compose.ui.graphics.Color
-import androidx.compose.ui.graphics.ImageBitmap
-import androidx.compose.ui.graphics.asImageBitmap
-import androidx.compose.ui.input.pointer.pointerInput
-import androidx.compose.ui.layout.ContentScale
-import androidx.compose.ui.layout.layout
 import androidx.compose.ui.platform.LocalView
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.LiveRegionMode
-import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.heading
 import androidx.compose.ui.semantics.liveRegion
-import androidx.compose.ui.semantics.selected
 import androidx.compose.ui.semantics.semantics
-import androidx.compose.ui.semantics.stateDescription
-import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
-import androidx.compose.ui.unit.sp
 import androidx.core.view.WindowCompat
 import androidx.lifecycle.compose.LifecycleStartEffect
-import androidx.lifecycle.compose.collectAsStateWithLifecycle
-import app.drossel.PhotoResult
 import app.drossel.Problem
 import app.drossel.R
 import app.drossel.Remote
-import drossel.camera.ExposureCompensation
-import drossel.camera.Focus
 import drossel.camera.RemoteStatus
-import kotlin.math.abs
-import kotlin.math.roundToInt
-import kotlinx.coroutines.Dispatchers
-import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.StateFlow
-import kotlinx.coroutines.withContext
 
 class RemoteActions(
     /** The live view only runs while the screen is visible. */
@@ -127,22 +90,12 @@ fun RemoteScreen(
         DrosselTheme(dark = true) { LiveScreen(remote, pictures, problemActions.retry, actions) }
         return
     }
-    Scaffold(topBar = { TopBar(remote.camera.name, actions.leave) }) { insets ->
+    Scaffold(topBar = { TopBar(remote.camera.name, actions.leave) }, contentWindowInsets = ScreenInsets) { insets ->
         Box(Modifier.fillMaxSize().padding(insets)) {
             Connecting(remote.step, R.string.step_live, remote.problem, R.string.keep_remote_open) {
                 remote.problem?.let { ProblemCard(it, remote.camera, CameraMode.REMOTE, folderName = "", problemActions) }
             }
         }
-    }
-}
-
-private enum class Drawer {
-    TIMER, EXPOSURE;
-
-    /** While the camera is busy, it offers less. That's no reason to close it. */
-    fun isOffered(status: RemoteStatus?): Boolean = when (this) {
-        TIMER -> status?.selfTimer != null && (status.canSetSelfTimer || !status.isIdle)
-        EXPOSURE -> status?.exposureCompensation != null && (status.canSetExposureCompensation || !status.isIdle)
     }
 }
 
@@ -167,7 +120,7 @@ private fun LiveScreen(remote: Remote, pictures: StateFlow<ByteArray?>, onRetry:
     val view: @Composable (Modifier) -> Unit = { modifier ->
         Box(modifier, contentAlignment = Alignment.Center) {
             LivePicture(remote, pictures, onTap = { drawer = null })
-            if (remote.problem == null) Message(remote, pictures)
+            if (remote.problem == null) LiveMessage(remote, pictures)
             when {
                 openDrawer != null -> Panel(MaterialTheme.colorScheme.surfaceContainer.copy(alpha = 0.93f)) {
                     when (openDrawer) {
@@ -186,7 +139,7 @@ private fun LiveScreen(remote: Remote, pictures: StateFlow<ByteArray?>, onRetry:
         }
     }
     val settings = @Composable {
-        Settings(remote.status, openDrawer, isLocked) { drawer = if (drawer == it) null else it }
+        RemoteSettings(remote.status, openDrawer, isLocked) { drawer = if (drawer == it) null else it }
     }
     val shutter = @Composable {
         Box(Modifier.fillMaxWidth(), contentAlignment = Alignment.Center) {
@@ -300,88 +253,6 @@ private fun Name(remote: Remote, modifier: Modifier, isSmall: Boolean) = Text(
     overflow = TextOverflow.Ellipsis,
 )
 
-private suspend fun decode(jpeg: ByteArray): ImageBitmap? =
-    withContext(Dispatchers.Default) { BitmapFactory.decodeByteArray(jpeg, 0, jpeg.size)?.asImageBitmap() }
-
-private const val PICTURE_SHAPE = 640f / 424
-
-@Composable
-private fun LivePicture(remote: Remote, pictures: StateFlow<ByteArray?>, onTap: () -> Unit) = Box(
-    Modifier.aspectRatio(PICTURE_SHAPE).background(Color(0xFF111111)).pointerInput(Unit) { detectTapGestures { onTap() } },
-    contentAlignment = Alignment.Center,
-) {
-    val image by produceState<ImageBitmap?>(null, pictures) {
-        // Skips pictures if the phone can't keep up.
-        pictures.collect { picture -> if (picture != null) decode(picture)?.let { value = it } }
-    }
-    val label = stringResource(R.string.live_view)
-    image?.let {
-        Image(
-            it,
-            contentDescription = label,
-            Modifier.fillMaxSize().alpha(if (remote.problem == null) 1f else 0.35f),
-            contentScale = ContentScale.Fit,
-        )
-    }
-
-    val isExposing = remote.isShooting && remote.countdown == null
-    val blink = remember { Animatable(0f) }
-    LaunchedEffect(isExposing) {
-        if (isExposing) blink.animateTo(1f, tween(70))
-        blink.animateTo(0f, tween(150))
-    }
-    Box(Modifier.fillMaxSize().drawBehind { drawRect(Color.Black, alpha = blink.value) })
-
-    remote.countdown?.let { Text("$it", fontSize = 110.sp, fontWeight = FontWeight.Light) }
-}
-
-/** How the focus or the photo went, or why there's no picture. */
-@Composable
-private fun BoxScope.Message(remote: Remote, pictures: StateFlow<ByteArray?>) {
-    val picture by pictures.collectAsStateWithLifecycle()
-    val isLate by produceState(false, picture) {
-        value = false
-        delay(LATE_MS)
-        value = true
-    }
-    val focus = remote.status?.focus.takeIf { remote.isFocusHeld }
-    val (text, color) = when {
-        remote.result == PhotoResult.TAKEN -> R.string.photo_taken to Good
-        remote.result == PhotoResult.NO_FOCUS -> R.string.no_focus to Bad
-        remote.result == PhotoResult.DECLINED -> R.string.no_photo to Bad
-        isLate && !remote.isShooting -> R.string.waiting_for_picture to Color.White
-        focus == Focus.FOCUSED -> R.string.focused to Good
-        focus == Focus.FAILED -> R.string.cannot_focus to Bad
-        focus != null -> R.string.focusing to Color.White
-        else -> return
-    }
-    Row(
-        Modifier.align(Alignment.TopCenter).abovePicture().padding(10.dp)
-            .background(Color.Black.copy(alpha = 0.7f), CircleShape)
-            .padding(horizontal = 14.dp, vertical = 6.dp)
-            .semantics { liveRegion = LiveRegionMode.Polite },
-        horizontalArrangement = Arrangement.spacedBy(8.dp),
-        verticalAlignment = Alignment.CenterVertically,
-    ) {
-        Box(Modifier.size(10.dp).background(color, CircleShape))
-        Text(stringResource(text), style = MaterialTheme.typography.bodyMedium)
-    }
-}
-
-/** Just above the picture in the middle of this space, or on its upper edge if there's no room. */
-private fun Modifier.abovePicture() = layout { content, space ->
-    val message = content.measure(space.copy(minWidth = 0, minHeight = 0))
-    val picture = minOf(space.maxHeight.toFloat(), space.maxWidth / PICTURE_SHAPE)
-    val room = ((space.maxHeight - picture) / 2).roundToInt()
-    layout(message.width, message.height) {
-        message.place(0, if (room >= message.height) room - message.height else room)
-    }
-}
-
-private val Good = Color(0xFF7EE095)
-private val Bad = Color(0xFFFFB4AB)
-private const val LATE_MS = 1_000L
-
 /** Lies over the bottom of the picture, so that the picture stays where it is. */
 @Composable
 private fun BoxScope.Panel(color: Color, content: @Composable () -> Unit) = Surface(
@@ -407,130 +278,6 @@ private fun LostCard(onRetry: () -> Unit) = Surface(
         Spacer(Modifier.height(6.dp))
         Button(onRetry) { Text(stringResource(R.string.connect_again)) }
     }
-}
-
-@Composable
-private fun timerText(seconds: Int) = if (seconds == 0) stringResource(R.string.off) else stringResource(R.string.seconds, seconds)
-
-/** The buttons for what this camera can change. */
-@Composable
-private fun Settings(status: RemoteStatus?, open: Drawer?, isLocked: Boolean, onToggle: (Drawer) -> Unit) = FlowRow(
-    Modifier.fillMaxWidth().padding(bottom = 14.dp).heightIn(min = 48.dp),
-    horizontalArrangement = Arrangement.spacedBy(8.dp, Alignment.CenterHorizontally),
-    verticalArrangement = Arrangement.spacedBy(8.dp),
-) {
-    val timer = status?.selfTimer
-    if (timer != null && status.selfTimerChoices.isNotEmpty()) {
-        SettingButton(
-            R.drawable.ic_timer, R.string.self_timer, timerText(timer),
-            isOpen = open == Drawer.TIMER,
-            enabled = !isLocked && status.canSetSelfTimer,
-        ) { onToggle(Drawer.TIMER) }
-    }
-    val exposure = status?.exposureCompensation
-    if (exposure != null) {
-        SettingButton(
-            R.drawable.ic_exposure, R.string.exposure_compensation, exposure.text(),
-            isOpen = open == Drawer.EXPOSURE,
-            enabled = !isLocked && status.canSetExposureCompensation,
-        ) { onToggle(Drawer.EXPOSURE) }
-    }
-}
-
-@Composable
-private fun SettingButton(icon: Int, label: Int, value: String, isOpen: Boolean, enabled: Boolean, onClick: () -> Unit) {
-    val colors = MaterialTheme.colorScheme
-    val name = stringResource(label)
-    Button(
-        onClick,
-        Modifier.heightIn(min = 48.dp).semantics { contentDescription = name },
-        enabled = enabled,
-        colors = ButtonDefaults.buttonColors(
-            containerColor = if (isOpen) colors.primary else colors.secondaryContainer,
-            contentColor = if (isOpen) colors.onPrimary else colors.onSecondaryContainer,
-        ),
-        contentPadding = PaddingValues(horizontal = 12.dp),
-    ) {
-        Icon(painterResource(icon), contentDescription = null, Modifier.size(24.dp))
-        Spacer(Modifier.width(6.dp))
-        Text(value, maxLines = 1)
-    }
-}
-
-@Composable
-private fun TimerChoices(status: RemoteStatus?, onChoose: (Int) -> Unit) =
-    Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
-        val colors = MaterialTheme.colorScheme
-        for (seconds in status?.selfTimerChoices.orEmpty()) {
-            val isChosen = seconds == status?.selfTimer
-            Button(
-                { onChoose(seconds) },
-                Modifier.weight(1f).heightIn(min = 48.dp).semantics { selected = isChosen },
-                colors = ButtonDefaults.buttonColors(
-                    containerColor = if (isChosen) colors.primary else colors.surfaceContainerHighest,
-                    contentColor = if (isChosen) colors.onPrimary else colors.onSurface,
-                ),
-                contentPadding = PaddingValues(horizontal = 4.dp),
-            ) { Text(timerText(seconds), maxLines = 1) }
-        }
-    }
-
-@Composable
-private fun ExposureSlider(status: RemoteStatus?, onChange: (Int) -> Unit) {
-    val exposure = status?.exposureCompensation ?: return
-    // Only tells the camera once the finger is up. Until the new value arrives here, this is it.
-    var dragged by remember { mutableStateOf<Int?>(null) }
-    var isDragging by remember { mutableStateOf(false) }
-    LaunchedEffect(exposure) { if (!isDragging) dragged = null }
-    val shown = exposure.copy(step = dragged ?: exposure.step)
-    val slider = remember(exposure.steps) {
-        SliderState(
-            value = exposure.step.toFloat(),
-            steps = (exposure.steps.last - exposure.steps.first - 1).coerceAtLeast(0),
-            exposure.steps.first.toFloat()..exposure.steps.last.toFloat(),
-        )
-    }
-    LaunchedEffect(slider, shown.step) { slider.value = shown.step.toFloat() }
-    val name = stringResource(R.string.exposure_compensation)
-    val text = shown.text()
-    Row(verticalAlignment = Alignment.CenterVertically) {
-        Slider(
-            slider,
-            onValueChange = {
-                slider.value = it
-                dragged = it.roundToInt()
-                isDragging = true
-            },
-            modifier = Modifier.weight(1f).semantics {
-                contentDescription = name
-                stateDescription = text
-            },
-            onValueChangeFinished = {
-                isDragging = false
-                dragged?.let(onChange)
-            },
-            // A mark for each of up to 31 values would only be noise.
-            colors = SliderDefaults.colors(activeTickColor = Color.Transparent, inactiveTickColor = Color.Transparent),
-        )
-        Text(text, Modifier.widthIn(min = 52.dp), textAlign = TextAlign.Center)
-        TextButton({
-            dragged = null
-            onChange(0)
-        }) { Text(stringResource(R.string.reset)) }
-    }
-}
-
-/** For example −1⅓, like on the camera. */
-fun ExposureCompensation.text(): String {
-    if (step == 0) return "0"
-    val whole = abs(step) / stepsPerStop
-    val part = when (abs(step) % stepsPerStop * 6 / stepsPerStop) {
-        2 -> "⅓"
-        3 -> "½"
-        4 -> "⅔"
-        else -> ""
-    }
-    return (if (step > 0) "+" else "−") + (if (whole > 0) "$whole" else "") + part
 }
 
 @Composable

@@ -79,7 +79,7 @@ fun FetchScreen(
         }
     }
 
-    Scaffold(topBar = { TopBar(fetch.camera.name, onBack) }) { insets ->
+    Scaffold(topBar = { TopBar(fetch.camera.name, onBack) }, contentWindowInsets = ScreenInsets) { insets ->
         Column(Modifier.fillMaxSize().padding(insets)) {
             if (fetch.step < Step.SAVE) {
                 Connecting(fetch.step, R.string.step_list, fetch.problem, problemCard = problemCard)

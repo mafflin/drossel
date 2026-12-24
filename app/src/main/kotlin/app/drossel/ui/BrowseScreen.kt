@@ -2,6 +2,7 @@ package app.drossel.ui
 
 import android.text.format.DateFormat
 import androidx.activity.compose.BackHandler
+import androidx.annotation.StringRes
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.combinedClickable
@@ -9,12 +10,15 @@ import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.WindowInsetsSides
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.heightIn
-import androidx.compose.foundation.layout.navigationBarsPadding
+import androidx.compose.foundation.layout.only
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.widthIn
+import androidx.compose.foundation.layout.windowInsetsPadding
 import androidx.compose.foundation.lazy.grid.GridCells
 import androidx.compose.foundation.lazy.grid.LazyVerticalGrid
 import androidx.compose.foundation.lazy.grid.items
@@ -35,9 +39,11 @@ import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.movableContentOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.produceState
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -132,7 +138,7 @@ fun BrowseScreen(
     if (finishing) FinishDialog(saving, onFinish = actions.finish, onDismiss = { finishing = false })
 
     if (browse.items.isEmpty() && browse.step != Step.DONE) {
-        Scaffold(topBar = { TopBar(browse.camera.name, onBack) }) { insets ->
+        Scaffold(topBar = { TopBar(browse.camera.name, onBack) }, contentWindowInsets = ScreenInsets) { insets ->
             Box(Modifier.fillMaxSize().padding(insets)) {
                 Connecting(browse.step, R.string.step_browse, browse.problem) {
                     browse.problem?.let { ProblemCard(it, browse.camera, CameraMode.BROWSE, folderName, actions.problem) }
@@ -144,6 +150,8 @@ fun BrowseScreen(
 
     val shown = remember(browse.items, choice.onlyNew) { if (choice.onlyNew) browse.items.filterNot { it.isSaved } else browse.items }
 
+    val isSideways = isSideways()
+    val hasFilter = browse.items.isNotEmpty()
     Scaffold(
         topBar = {
             if (choice.isSelecting) {
@@ -154,6 +162,7 @@ fun BrowseScreen(
                     backLabel = R.string.stop_selecting,
                     tinted = true,
                 ) {
+                    if (isSideways && hasFilter) Filter(choice, Modifier.padding(horizontal = 8.dp), tinted = true)
                     TextButton(
                         { choice.set(shown.ids(), true) },
                         colors = ButtonDefaults.textButtonColors(contentColor = MaterialTheme.colorScheme.onPrimaryContainer),
@@ -161,6 +170,7 @@ fun BrowseScreen(
                 }
             } else {
                 TopBar(browse.camera.name, onBack) {
+                    if (isSideways && hasFilter) Filter(choice, Modifier.padding(horizontal = 8.dp))
                     IconButton(choice::start, enabled = shown.isNotEmpty()) {
                         Icon(painterResource(R.drawable.ic_select), stringResource(R.string.select_photos))
                     }
@@ -171,7 +181,7 @@ fun BrowseScreen(
             }
         },
         bottomBar = {
-            Column(Modifier.navigationBarsPadding()) {
+            val newestBar = @Composable {
                 TransferBar(
                     browse,
                     folderName,
@@ -179,30 +189,35 @@ fun BrowseScreen(
                     onCancel = { if (saving) question = Question.CANCEL else actions.cancelTransfer() },
                     onFinish = { finishing = true },
                 )
+            }
+            val currentBar by rememberUpdatedState(newestBar)
+            // Moves between the layouts below. A new one wouldn't be read out when saving ends.
+            val transferBar = remember { movableContentOf { currentBar() } }
+            val saveBar = @Composable {
                 SaveBar(browse, shown, selected.takeIf { choice.isSelecting }) { ids ->
                     choice.stop()
                     actions.save(ids)
                 }
             }
-        },
-    ) { insets ->
-        Column(Modifier.fillMaxSize().padding(insets)) {
-            if (browse.items.isNotEmpty()) {
-                Row(Modifier.padding(horizontal = 16.dp), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                    val colors = FilterChipDefaults.filterChipColors(
-                        selectedContainerColor = MaterialTheme.colorScheme.primaryContainer,
-                        selectedLabelColor = MaterialTheme.colorScheme.onPrimaryContainer,
-                    )
-                    for ((label, onlyNew) in listOf(R.string.filter_all to false, R.string.filter_new to true)) {
-                        FilterChip(
-                            selected = choice.onlyNew == onlyNew,
-                            onClick = { choice.filter(onlyNew) },
-                            label = { Text(stringResource(label)) },
-                            colors = colors,
-                        )
-                    }
+            val bottom = Modifier.fillMaxWidth()
+                .windowInsetsPadding(ScreenInsets.only(WindowInsetsSides.Horizontal + WindowInsetsSides.Bottom))
+            // The result of a transfer has too many buttons to share the width.
+            if (isSideways && browse.isSaving) {
+                Row(bottom, verticalAlignment = Alignment.CenterVertically) {
+                    Box(Modifier.weight(1f)) { transferBar() }
+                    saveBar()
+                }
+            } else {
+                Column(bottom, horizontalAlignment = Alignment.CenterHorizontally) {
+                    transferBar()
+                    saveBar()
                 }
             }
+        },
+        contentWindowInsets = ScreenInsets,
+    ) { insets ->
+        Column(Modifier.fillMaxSize().padding(insets)) {
+            if (!isSideways && hasFilter) Filter(choice, Modifier.padding(horizontal = 16.dp))
             if (browse.isLoading && !browse.isReconnecting) {
                 Text(
                     stringResource(R.string.loading, browse.items.size),
@@ -220,6 +235,33 @@ fun BrowseScreen(
         }
     }
 }
+
+/** Shows all photos, or only those that aren't saved yet. [tinted] is for the top bar while selecting. */
+@Composable
+private fun Filter(choice: PhotoChoice, modifier: Modifier, tinted: Boolean = false) =
+    Row(modifier, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+        val scheme = MaterialTheme.colorScheme
+        val textColor = if (tinted) scheme.onPrimaryContainer else scheme.onSurfaceVariant
+        val colors = FilterChipDefaults.filterChipColors(
+            labelColor = textColor,
+            selectedContainerColor = if (tinted) scheme.primary else scheme.primaryContainer,
+            selectedLabelColor = if (tinted) scheme.onPrimary else scheme.onPrimaryContainer,
+        )
+        for ((label, onlyNew) in listOf(R.string.filter_all to false, R.string.filter_new to true)) {
+            val isOn = choice.onlyNew == onlyNew
+            FilterChip(
+                selected = isOn,
+                onClick = { choice.filter(onlyNew) },
+                label = { Text(stringResource(label)) },
+                colors = colors,
+                border = if (tinted) {
+                    FilterChipDefaults.filterChipBorder(enabled = true, selected = isOn, borderColor = textColor)
+                } else {
+                    FilterChipDefaults.filterChipBorder(enabled = true, selected = isOn)
+                },
+            )
+        }
+    }
 
 private val PhotoItem.isSaved get() = status == PhotoStatus.SAVED || status == PhotoStatus.ALREADY_SAVED
 
@@ -310,7 +352,7 @@ private fun BrowseTile(item: PhotoItem, selected: Boolean?, thumbnails: Thumbnai
 }
 
 @Composable
-private fun Message(title: Int, text: Int) = Column(
+private fun Message(@StringRes title: Int, @StringRes text: Int) = Column(
     Modifier.fillMaxWidth().padding(horizontal = 32.dp, vertical = 64.dp),
     verticalArrangement = Arrangement.spacedBy(8.dp),
     horizontalAlignment = Alignment.CenterHorizontally,
@@ -402,7 +444,12 @@ private fun SaveBar(browse: Browse, shown: List<PhotoItem>, selected: List<Photo
     }
     val onClick = { onSave(open.ids()) }
     val enabled = open.isNotEmpty() && !browse.isLoading
-    val modifier = Modifier.fillMaxWidth().heightIn(min = 48.dp)
+    val width = when {
+        !isSideways() -> Modifier.fillMaxWidth()
+        browse.isSaving -> Modifier
+        else -> Modifier.widthIn(min = 300.dp)
+    }
+    val modifier = width.heightIn(min = 48.dp)
     Column(Modifier.padding(horizontal = 16.dp, vertical = 10.dp), horizontalAlignment = Alignment.CenterHorizontally) {
         val notes = if (selected == null) emptyList() else listOf(
             R.string.preview_count to open.count { it.isPreviewOnly },

@@ -26,34 +26,16 @@ import kotlinx.coroutines.withTimeout
 class RemoteControlTest {
     private var fake = FakeRemote(Model.A6400)
     private val camera = SavedCamera("DIRECT-xxE0:ILCE-6400", "12345678")
-    private var wifiWorks = true
-    private var open = 0
-    private var lose = {}
-
-    private val wifi = CameraWifi {
-        if (!wifiWorks) return@CameraWifi null
-        open++
-        object : CameraLink {
-            override val camera get() = error("Not used here")
-            override val remote = SonyRemote(
+    private val wifi = FakeWifi(
+        remote = {
+            SonyRemote(
                 descriptions = fake.descriptions,
                 timeout = 2.seconds,
                 patience = 1.seconds,
                 retryDelay = 10.milliseconds,
             )
-            override var isUp = true
-            override fun onLost(action: () -> Unit) {
-                lose = {
-                    isUp = false
-                    action()
-                }
-            }
-            override fun close() {
-                if (isUp) open--
-                isUp = false
-            }
-        }
-    }
+        },
+    )
     private val control = RemoteControl(
         wifi,
         patience = 300.milliseconds,
@@ -85,13 +67,13 @@ class RemoteControlTest {
         block()
         job.cancelAndJoin()
         control.close()
-        assertEquals(0, open)
+        assertEquals(0, wifi.open)
     }
 
     private fun failToOpen(): Remote = runBlocking {
         control.setWatched(true)
         withTimeout(5_000) { control.open(camera) }
-        assertEquals(0, open)
+        assertEquals(0, wifi.open)
         now
     }
 
@@ -116,7 +98,7 @@ class RemoteControlTest {
 
     @Test
     fun `says when the Wi-Fi can't be joined`() {
-        wifiWorks = false
+        wifi.works = false
         val remote = failToOpen()
         assertEquals(Problem.WIFI to Step.JOIN, remote.problem to remote.step)
     }
@@ -342,7 +324,7 @@ class RemoteControlTest {
         control.setWatched(true)
         val job = launch { control.open(camera) }
         until { it.isLive }
-        lose()
+        wifi.lose()
         withTimeout(5_000) { job.join() }
         assertEquals(Problem.DISCONNECTED, now.problem)
         assertNotNull(control.picture.value)
@@ -360,7 +342,7 @@ class RemoteControlTest {
         withTimeout(10_000) { job.join() }
         assertEquals(Problem.DISCONNECTED, now.problem)
         assertFalse(now.isShooting)
-        assertEquals(0, open)
+        assertEquals(0, wifi.open)
     }
 
     @Test

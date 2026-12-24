@@ -1,13 +1,11 @@
 package app.drossel
 
-import android.os.Looper
 import androidx.activity.compose.setContent
 import androidx.compose.ui.test.assertIsDisplayed
 import androidx.compose.ui.test.junit4.v2.createAndroidComposeRule
 import androidx.compose.ui.test.onNodeWithContentDescription
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
-import androidx.lifecycle.ViewModelProvider
 import app.drossel.ui.DrosselRoot
 import drossel.camera.FakeCamera
 import drossel.camera.Photo
@@ -29,7 +27,6 @@ import org.junit.Rule
 import org.junit.Test
 import org.junit.runner.RunWith
 import org.robolectric.RobolectricTestRunner
-import org.robolectric.Shadows.shadowOf
 import org.robolectric.annotation.Config
 
 /** Leaving the app's fetch screen while a photo is being saved. */
@@ -39,7 +36,8 @@ class LeavingTest {
     /** The real app, except for the transfer. */
     class App : DrosselApp() {
         val transfer = Transfer()
-        override val pickedPhotos get() = transfer.pickedPhotos
+        override val wifi get() = transfer.wifi
+        override val library get() = transfer.library
     }
 
     /** Fetches from a fake camera, with a photo that never finishes saving. */
@@ -50,33 +48,30 @@ class LeavingTest {
         val closedTooEarly = AtomicInteger()
         val closed = AtomicInteger()
 
-        val pickedPhotos = PickedPhotos(
-            wifi = {
-                object : CameraLink {
-                    override val camera = SonyCamera(address = fake.address, timeout = 1.seconds)
-                    override val remote get() = error("Not used here")
-                    override val isUp = true
-                    override fun close() {
-                        closed.incrementAndGet()
-                        if (!cleanup.isCompleted) closedTooEarly.incrementAndGet()
-                    }
+        val wifi = CameraWifi {
+            object : FakeLink({ SonyCamera(address = fake.address, timeout = 1.seconds) }) {
+                override fun close() {
+                    super.close()
+                    closed.incrementAndGet()
+                    if (!cleanup.isCompleted) closedTooEarly.incrementAndGet()
                 }
-            },
-            library = object : PhotoLibrary {
-                override suspend fun isSaved(camera: SavedCamera, photo: Photo) = false
-                override suspend fun save(
-                    camera: SavedCamera,
-                    photo: Photo,
-                    file: PhotoFile,
-                    write: suspend (open: () -> OutputStream) -> Unit,
-                ): Nothing = try {
-                    started.complete(Unit)
-                    awaitCancellation()
-                } finally {
-                    withContext(NonCancellable) { cleanup.await() }
-                }
-            },
-        )
+            }
+        }
+
+        val library = object : PhotoLibrary {
+            override suspend fun isSaved(camera: SavedCamera, photo: Photo) = false
+            override suspend fun save(
+                camera: SavedCamera,
+                photo: Photo,
+                file: PhotoFile,
+                write: suspend (open: () -> OutputStream) -> Unit,
+            ): Nothing = try {
+                started.complete(Unit)
+                awaitCancellation()
+            } finally {
+                withContext(NonCancellable) { cleanup.await() }
+            }
+        }
     }
 
     @get:Rule
@@ -85,11 +80,7 @@ class LeavingTest {
     private val camera = SavedCamera("DIRECT-xxE0:ILCE-5100", "12345678")
     private val transfer get() = (screen.activity.application as App).transfer
 
-    // Android's default factory keeps the app of the first test that used it.
-    private val model by lazy {
-        val factory = ViewModelProvider.AndroidViewModelFactory(screen.activity.application)
-        ViewModelProvider(screen.activity, factory)["test", AppViewModel::class.java]
-    }
+    private val model by lazy { screen.newViewModel() }
 
     @Before
     fun startSaving() {
@@ -98,7 +89,7 @@ class LeavingTest {
             model.getPicked(camera)
         }
         // The screen says "Saving" slightly earlier, when there's nothing to clean up yet.
-        waitFor { transfer.started.isCompleted }
+        screen.waitFor { transfer.started.isCompleted }
         screen.onNodeWithText("Saving 1 of 1").assertIsDisplayed()
     }
 
@@ -108,19 +99,11 @@ class LeavingTest {
         transfer.fake.close()
     }
 
-    private fun back() = screen.runOnUiThread { screen.activity.onBackPressedDispatcher.onBackPressed() }
-
-    private fun waitUntilHome() = waitFor { model.fetch.value == null }
-
-    /** Replies arrive on the simulated main thread, which only runs when told to. */
-    private fun waitFor(condition: () -> Boolean) = screen.waitUntil(10_000) {
-        shadowOf(Looper.getMainLooper()).idle()
-        condition()
-    }
+    private fun waitUntilHome() = screen.waitFor { model.fetch.value == null }
 
     @Test
     fun `back asks first, and keeps going if it was an accident`() {
-        back()
+        screen.back()
         screen.onNodeWithText("Stop the transfer?").assertIsDisplayed()
         screen.onNodeWithText("Keep going").performClick()
         screen.onNodeWithText("Stop the transfer?").assertDoesNotExist()

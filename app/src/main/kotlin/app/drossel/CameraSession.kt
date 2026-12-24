@@ -5,9 +5,9 @@ import drossel.camera.Photo
 import drossel.camera.SonyCamera
 import java.io.ByteArrayOutputStream
 import kotlin.time.Duration
+import kotlin.time.Duration.Companion.milliseconds
 import kotlin.time.Duration.Companion.seconds
 import kotlin.time.TimeSource
-import kotlinx.coroutines.delay
 
 /** What picked photos and Browse all share: the connection to a camera, and saving from it. */
 class CameraSession(
@@ -20,6 +20,7 @@ class CameraSession(
     private val onLost: () -> Unit = {},
 ) {
     private var link: CameraLink? = null
+    private var reported = TimeSource.Monotonic.markNow()
 
     val isUp: Boolean get() = link?.isUp == true
 
@@ -35,25 +36,14 @@ class CameraSession(
     }
 
     /** Waits until the camera answers. */
-    suspend fun find() {
-        val start = TimeSource.Monotonic.markNow()
-        while (true) {
-            try {
-                camera.connect()
-                return
-            } catch (e: CameraException.Unreachable) {
-                if (!isUp || start.elapsedNow() + retryDelay > patience) throw e
-            }
-            delay(retryDelay)
-        }
-    }
+    suspend fun find() = checkNotNull(link) { "Not connected" }.untilItAnswers(patience, retryDelay) { camera.connect() }
 
     /** Saves [photo]. Returns false if only this photo failed, so the next one is worth trying. */
     suspend fun save(from: SavedCamera, photo: Photo, onProgress: (received: Long, total: Long?) -> Unit): Boolean {
         val file = photo.best ?: return false
         val camera = camera
         return try {
-            library.save(from, photo, file) { open -> camera.download(file, open, onProgress = onProgress) }
+            library.save(from, photo, file) { open -> camera.download(file, open) { received, total -> if (isTimeToReport()) onProgress(received, total) } }
             true
         } catch (_: CameraException.Refused) {
             false
@@ -63,6 +53,10 @@ class CameraSession(
             false
         }
     }
+
+    /** Data arrives many times a second, which is more often than the screen needs to change. */
+    private fun isTimeToReport() =
+        (reported.elapsedNow() >= 200.milliseconds).also { if (it) reported = TimeSource.Monotonic.markNow() }
 
     /** A small JPEG of [photo], or null if there is none. */
     suspend fun thumbnail(photo: Photo): ByteArray? {

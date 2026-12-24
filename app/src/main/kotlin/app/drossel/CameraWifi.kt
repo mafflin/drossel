@@ -5,9 +5,13 @@ import android.net.Network
 import android.net.NetworkCapabilities
 import android.net.NetworkRequest
 import android.net.wifi.WifiNetworkSpecifier
+import drossel.camera.CameraException
 import drossel.camera.SonyCamera
 import drossel.camera.SonyRemote
 import kotlin.coroutines.resume
+import kotlin.time.Duration
+import kotlin.time.TimeSource
+import kotlinx.coroutines.delay
 import kotlinx.coroutines.suspendCancellableCoroutine
 import okhttp3.OkHttpClient
 
@@ -23,6 +27,19 @@ interface CameraLink : AutoCloseable {
     fun onLost(action: () -> Unit) {}
 
     override fun close()
+}
+
+/** Runs [connect] until the camera answers. It may need a moment after the Wi-Fi is up. */
+suspend fun CameraLink.untilItAnswers(patience: Duration, retryDelay: Duration, connect: suspend () -> Unit) {
+    val start = TimeSource.Monotonic.markNow()
+    while (true) {
+        try {
+            return connect()
+        } catch (e: CameraException.Unreachable) {
+            if (!isUp || start.elapsedNow() + retryDelay > patience) throw e
+        }
+        delay(retryDelay)
+    }
 }
 
 fun interface CameraWifi {

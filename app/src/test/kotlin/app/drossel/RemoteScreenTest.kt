@@ -1,6 +1,5 @@
 package app.drossel
 
-import android.os.Looper
 import androidx.activity.compose.setContent
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.geometry.Rect
@@ -19,7 +18,6 @@ import androidx.compose.ui.test.performClick
 import androidx.compose.ui.test.performScrollTo
 import androidx.compose.ui.test.performSemanticsAction
 import androidx.compose.ui.test.performTouchInput
-import androidx.lifecycle.ViewModelProvider
 import app.drossel.ui.DrosselRoot
 import app.drossel.ui.text
 import drossel.camera.ExposureCompensation
@@ -37,7 +35,6 @@ import org.junit.Rule
 import org.junit.Test
 import org.junit.runner.RunWith
 import org.robolectric.RobolectricTestRunner
-import org.robolectric.Shadows.shadowOf
 import org.robolectric.annotation.Config
 
 /** The remote control, from the list of cameras to photos, with a fake camera. */
@@ -46,27 +43,9 @@ import org.robolectric.annotation.Config
 class RemoteScreenTest {
     class App : DrosselApp() {
         lateinit var fake: FakeRemote
-        var lose = {}
-        private val wifi = CameraWifi {
-            object : CameraLink {
-                override val camera get() = error("Not used here")
-                override val remote = SonyRemote(
-                    descriptions = fake.descriptions,
-                    timeout = 5.seconds,
-                    retryDelay = 10.milliseconds,
-                )
-                override var isUp = true
-                override fun onLost(action: () -> Unit) {
-                    lose = {
-                        isUp = false
-                        action()
-                    }
-                }
-                override fun close() {
-                    isUp = false
-                }
-            }
-        }
+        public override val wifi = FakeWifi(
+            remote = { SonyRemote(descriptions = fake.descriptions, timeout = 5.seconds, retryDelay = 10.milliseconds) },
+        )
         override val remoteControl by lazy {
             RemoteControl(wifi, patience = 5.seconds, retryDelay = 10.milliseconds, statusDelay = 50.milliseconds)
         }
@@ -78,11 +57,7 @@ class RemoteScreenTest {
     private val app get() = screen.activity.application as App
     private val fake get() = app.fake
 
-    // Android's default factory keeps the app of the first test that used it.
-    private val model by lazy {
-        val factory = ViewModelProvider.AndroidViewModelFactory(screen.activity.application)
-        ViewModelProvider(screen.activity, factory)["test", AppViewModel::class.java]
-    }
+    private val model by lazy { screen.newViewModel() }
 
     private fun start(kind: Model) {
         for (camera in app.cameras.cameras.value) app.cameras.forget(camera.ssid)
@@ -106,17 +81,9 @@ class RemoteScreenTest {
         fake.close()
     }
 
-    private fun back() = screen.runOnUiThread { screen.activity.onBackPressedDispatcher.onBackPressed() }
-
-    /** Replies arrive on the simulated main thread, which only runs when told to. */
-    private fun waitUntil(condition: () -> Boolean) = screen.waitUntil(10_000) {
-        shadowOf(Looper.getMainLooper()).idle()
-        condition()
-    }
-
-    private fun waitFor(what: SemanticsMatcher) = waitUntil { screen.onAllNodes(what).fetchSemanticsNodes().isNotEmpty() }
+    private fun waitFor(what: SemanticsMatcher) = screen.waitFor { screen.onAllNodes(what).fetchSemanticsNodes().isNotEmpty() }
     private fun waitFor(text: String) = waitFor(hasText(text, substring = true))
-    private fun waitForCall(method: String) = waitUntil { method in fake.calls }
+    private fun waitForCall(method: String) = screen.waitFor { method in fake.calls }
 
     private val shutter get() = screen.onNodeWithContentDescription("Take a photo")
 
@@ -127,10 +94,10 @@ class RemoteScreenTest {
         shutter.performClick()
         waitFor("Photo taken")
         assertEquals(1, fake.calls.count { it == "actTakePicture" })
-        waitUntil { screen.onAllNodes(hasText("Photo taken")).fetchSemanticsNodes().isEmpty() }
+        screen.waitFor { screen.onAllNodes(hasText("Photo taken")).fetchSemanticsNodes().isEmpty() }
         shutter.assertIsEnabled()
 
-        back()
+        screen.back()
         waitFor("Get picked photos")
         assertNull(model.remote.value)
     }
@@ -179,17 +146,17 @@ class RemoteScreenTest {
         waitFor(hasContentDescription("Self-timer"))
         screen.onNodeWithContentDescription("Self-timer").performClick()
         screen.onNodeWithText("5 s").performClick()
-        waitUntil { fake.requests.any { "setSelfTimer" in it && "[5]" in it } }
+        screen.waitFor { fake.requests.any { "setSelfTimer" in it && "[5]" in it } }
 
         screen.onAllNodes(hasContentDescription("Exposure compensation"))[0].performClick()
         screen.onNode(SemanticsMatcher.keyIsDefined(SemanticsActions.SetProgress))
             .performSemanticsAction(SemanticsActions.SetProgress) { set -> check(set(-4f)) }
-        waitUntil { fake.requests.any { "setExposureCompensation" in it && "[-4]" in it } }
+        screen.waitFor { fake.requests.any { "setExposureCompensation" in it && "[-4]" in it } }
         screen.onNodeWithText("Reset").performClick()
-        waitUntil { fake.requests.any { "setExposureCompensation" in it && "[0]" in it } }
+        screen.waitFor { fake.requests.any { "setExposureCompensation" in it && "[0]" in it } }
 
-        back() // Only closes the slider.
-        waitUntil { screen.onAllNodes(hasText("Reset")).fetchSemanticsNodes().isEmpty() }
+        screen.back() // Only closes the slider.
+        screen.waitFor { screen.onAllNodes(hasText("Reset")).fetchSemanticsNodes().isEmpty() }
         shutter.assertIsEnabled()
     }
 
@@ -204,10 +171,10 @@ class RemoteScreenTest {
     @Test
     fun `connect again after losing the camera`() {
         startLive(Model.A6400)
-        screen.runOnUiThread { app.lose() }
+        screen.runOnUiThread { app.wifi.lose() }
         waitFor("Camera disconnected")
         screen.onNodeWithText("Connect again").performClick()
-        waitUntil { model.remote.value?.canShoot == true }
+        screen.waitFor { model.remote.value?.canShoot == true }
         waitFor(hasContentDescription("Take a photo"))
     }
 
@@ -242,7 +209,7 @@ class RemoteScreenTest {
         }
         waitFor("Tap to shoot, hold to focus")
         screen.onNodeWithText("Tap to shoot, hold to focus").assertIsDisplayed()
-        screen.runOnUiThread { app.lose() }
+        screen.runOnUiThread { app.wifi.lose() }
         waitFor("Connect again")
         screen.onNodeWithText("Connect again").assertIsDisplayed()
     }
@@ -254,7 +221,7 @@ class RemoteScreenTest {
         for (name in listOf("Self-timer", "Exposure compensation", "Take a photo")) {
             screen.onNodeWithContentDescription(name).performScrollTo().assertIsFullyVisible()
         }
-        screen.runOnUiThread { app.lose() }
+        screen.runOnUiThread { app.wifi.lose() }
         waitFor("Connect again")
         screen.onNodeWithText("Connect again").performScrollTo().assertIsFullyVisible()
     }
@@ -274,7 +241,7 @@ class RemoteScreenTest {
         screen.onNodeWithContentDescription("Exposure compensation").performClick()
         waitFor("Reset")
         fake.status = fake.status.replace(Regex("\"stepIndexOfExposureCompensation\":\\s*1"), "\"stepIndexOfExposureCompensation\":0")
-        waitUntil { screen.onAllNodes(hasText("Reset")).fetchSemanticsNodes().isEmpty() }
+        screen.waitFor { screen.onAllNodes(hasText("Reset")).fetchSemanticsNodes().isEmpty() }
     }
 
     @Test
@@ -299,7 +266,7 @@ class RemoteScreenTest {
         shutter.performTouchInput { down(center) }
         screen.mainClock.advanceTimeBy(500)
         waitForCall("actHalfPressShutter")
-        back()
+        screen.back()
         waitFor("Get picked photos")
         assertTrue("cancelHalfPressShutter" in fake.calls)
     }

@@ -1,6 +1,7 @@
 package app.drossel
 
 import android.content.Context
+import androidx.annotation.StringRes
 import kotlin.math.ceil
 import kotlin.math.roundToInt
 import kotlin.time.Duration
@@ -70,6 +71,7 @@ fun Context.timeLeft(left: Duration): String {
     }
 }
 
+@get:StringRes
 val Problem.title: Int
     get() = when (this) {
         Problem.WIFI -> R.string.problem_wifi_title

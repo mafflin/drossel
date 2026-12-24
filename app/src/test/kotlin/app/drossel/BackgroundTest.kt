@@ -19,13 +19,8 @@ import app.drossel.ui.DrosselRoot
 import drossel.camera.CameraException
 import drossel.camera.FakeCamera
 import drossel.camera.FakeCamera.Reply
-import drossel.camera.Photo
-import drossel.camera.PhotoFile
 import drossel.camera.SonyCamera
-import java.io.ByteArrayOutputStream
 import java.io.IOException
-import java.io.OutputStream
-import java.util.concurrent.CopyOnWriteArrayList
 import kotlin.test.assertContains
 import kotlin.test.assertEquals
 import kotlin.test.assertFalse
@@ -51,36 +46,11 @@ import org.robolectric.annotation.Config
 class BackgroundTest {
     class App : DrosselApp() {
         val fake = FakeCamera()
-        val saved = CopyOnWriteArrayList<String>()
-        val links = mutableListOf<CameraLink>()
 
         /** Saving waits for this. */
         var mayGoOn = CompletableDeferred<Unit>()
-        private val wifi = CameraWifi {
-            object : CameraLink {
-                override val camera = SonyCamera(address = fake.address, timeout = 5.seconds)
-                override val remote get() = error("Not used here")
-                override var isUp = true
-                override fun close() {
-                    isUp = false
-                }
-            }.also { links += it }
-        }
-        private val library = object : PhotoLibrary {
-            override suspend fun isSaved(camera: SavedCamera, photo: Photo) = photo.name in saved
-            override suspend fun save(
-                camera: SavedCamera,
-                photo: Photo,
-                file: PhotoFile,
-                write: suspend (open: () -> OutputStream) -> Unit,
-            ) {
-                mayGoOn.await()
-                write { ByteArrayOutputStream() }
-                saved += photo.name
-            }
-        }
-        override val pickedPhotos by lazy { PickedPhotos(wifi, library) }
-        override val browsePhotos by lazy { BrowsePhotos(wifi, library) }
+        public override val wifi = FakeWifi({ SonyCamera(address = fake.address, timeout = 5.seconds) })
+        public override val library = MemoryLibrary { mayGoOn.await() }
     }
 
     @get:Rule
@@ -111,16 +81,11 @@ class BackgroundTest {
         app.fake.close()
     }
 
-    private fun waitFor(condition: () -> Boolean) = screen.waitUntil(10_000) {
-        shadowOf(Looper.getMainLooper()).idle()
-        condition()
-    }
-
     /** Lists the photos and starts saving the ones given. */
     private fun startSaving(vararg ids: String): AppViewModel {
         val model = newModel()
         screen.runOnUiThread { model.browseAll(camera) }
-        waitFor { model.browse.value?.step == Step.DONE && !app.work.isBusy }
+        screen.waitFor { model.browse.value?.step == Step.DONE && !app.work.isBusy }
         screen.runOnUiThread { model.save(ids.toSet()) }
         return model
     }
@@ -146,12 +111,12 @@ class BackgroundTest {
         startService()
         leaveApp()
         shadowOf(Looper.getMainLooper()).idle()
-        assertTrue(app.links.single().isUp)
+        assertTrue(app.wifi.links.single().isUp)
         app.mayGoOn.complete(Unit)
-        waitFor { !app.work.isTransferring.value }
-        assertEquals(3, app.saved.size)
-        assertFalse(app.links.single().isUp)
-        waitFor { shown(TransferService.RESULT) != null }
+        screen.waitFor { !app.work.isTransferring.value }
+        assertEquals(3, app.library.saved.size)
+        assertFalse(app.wifi.links.single().isUp)
+        screen.waitFor { shown(TransferService.RESULT) != null }
         assertEquals("3 photos saved", shown(TransferService.RESULT)?.title)
         assertTrue(shadowOf(service.get()).isStoppedBySelf)
         assertTrue(shadowOf(service.get()).isForegroundStopped)
@@ -162,7 +127,7 @@ class BackgroundTest {
         startSaving("1")
         leaveApp()
         app.mayGoOn.complete(Unit)
-        waitFor { !app.work.isTransferring.value }
+        screen.waitFor { !app.work.isTransferring.value }
 
         store = ViewModelStore()
         val model = newModel()
@@ -170,10 +135,10 @@ class BackgroundTest {
         assertEquals(1, model.browse.value?.count(PhotoStatus.SAVED))
         val more = assertNotNull(model.browse.value).items.first { it.photo.name == "DSC2.JPG" }.photo.id
         screen.runOnUiThread { model.save(setOf(more)) }
-        waitFor { !app.work.isTransferring.value }
+        screen.waitFor { !app.work.isTransferring.value }
         assertNull(model.browse.value?.problem)
-        assertEquals(listOf("DSC1.JPG", "DSC2.JPG"), app.saved.toList())
-        assertEquals(2, app.links.size)
+        assertEquals(listOf("DSC1.JPG", "DSC2.JPG"), app.library.saved.toList())
+        assertEquals(2, app.wifi.links.size)
     }
 
     @Test
@@ -184,18 +149,18 @@ class BackgroundTest {
         val model = newModel()
         assertEquals(Screen.Browse, model.screen.value)
         app.mayGoOn.complete(Unit)
-        waitFor { !app.work.isTransferring.value }
-        assertTrue(app.links.single().isUp)
+        screen.waitFor { !app.work.isTransferring.value }
+        assertTrue(app.wifi.links.single().isUp)
     }
 
     @Test
     fun `closing the app without a transfer leaves the camera`() {
         val model = newModel()
         screen.runOnUiThread { model.browseAll(camera) }
-        waitFor { model.browse.value?.step == Step.DONE }
+        screen.waitFor { model.browse.value?.step == Step.DONE }
         leaveApp()
-        waitFor { app.browsePhotos.state.value == null }
-        assertFalse(app.links.single().isUp)
+        screen.waitFor { app.browsePhotos.state.value == null }
+        assertFalse(app.wifi.links.single().isUp)
         assertNull(shadowOf(app).nextStartedService)
     }
 
@@ -207,8 +172,8 @@ class BackgroundTest {
         val model = newModel()
         screen.runOnUiThread { old.clear() }
         app.mayGoOn.complete(Unit)
-        waitFor { !app.work.isTransferring.value }
-        assertTrue(app.links.single().isUp)
+        screen.waitFor { !app.work.isTransferring.value }
+        assertTrue(app.wifi.links.single().isUp)
 
         // The same without a transfer.
         val current = store
@@ -217,11 +182,11 @@ class BackgroundTest {
         screen.runOnUiThread { current.clear() }
         shadowOf(Looper.getMainLooper()).idle()
         assertNotNull(model.browse.value)
-        assertTrue(app.links.single().isUp)
+        assertTrue(app.wifi.links.single().isUp)
 
         screen.runOnUiThread { store.clear() }
-        waitFor { app.browsePhotos.state.value == null }
-        assertFalse(app.links.single().isUp)
+        screen.waitFor { app.browsePhotos.state.value == null }
+        assertFalse(app.wifi.links.single().isUp)
     }
 
     @Test
@@ -237,7 +202,7 @@ class BackgroundTest {
     fun `Finish on camera is only offered while connected`() {
         val before = startSaving("1")
         app.mayGoOn.complete(Unit)
-        waitFor { !app.work.isTransferring.value }
+        screen.waitFor { !app.work.isTransferring.value }
         screen.runOnUiThread { screen.activity.setContent { DrosselRoot(before) } }
         screen.onNodeWithContentDescription("Finish on camera").assertIsEnabled()
         screen.onNodeWithText("Finish on camera").assertExists()
@@ -253,16 +218,16 @@ class BackgroundTest {
         val model = startSaving("1")
         startService()
         app.mayGoOn.complete(Unit)
-        waitFor { !app.work.isTransferring.value }
+        screen.waitFor { !app.work.isTransferring.value }
         app.mayGoOn = CompletableDeferred()
         screen.runOnUiThread { model.save(setOf("2")) }
         service.startCommand(0, 2)
         assertEquals("Saving 1 of 1", shown(TransferService.PROGRESS)?.title)
         leaveApp()
         app.mayGoOn.complete(Unit)
-        waitFor { shown(TransferService.RESULT) != null }
+        screen.waitFor { shown(TransferService.RESULT) != null }
         assertEquals("1 photo saved", shown(TransferService.RESULT)?.title)
-        assertEquals(listOf("DSC1.JPG", "DSC2.JPG"), app.saved.toList())
+        assertEquals(listOf("DSC1.JPG", "DSC2.JPG"), app.library.saved.toList())
     }
 
     @Test
@@ -272,9 +237,9 @@ class BackgroundTest {
             model.cancelTransfer()
             store.clear()
         }
-        waitFor { !app.work.isBusy }
-        assertFalse(app.links.single().isUp)
-        assertEquals(emptyList(), app.saved.toList())
+        screen.waitFor { !app.work.isBusy }
+        assertFalse(app.wifi.links.single().isUp)
+        assertEquals(emptyList(), app.library.saved.toList())
     }
 
     @Test
@@ -295,7 +260,7 @@ class BackgroundTest {
         startService()
         assertTrue(app.isVisible)
         app.mayGoOn.complete(Unit)
-        waitFor { shadowOf(service.get()).isStoppedBySelf }
+        screen.waitFor { shadowOf(service.get()).isStoppedBySelf }
         assertNull(shown(TransferService.RESULT))
     }
 
@@ -305,7 +270,7 @@ class BackgroundTest {
         startService()
         leaveApp()
         app.mayGoOn.completeExceptionally(CameraException.Unreachable(IOException()))
-        waitFor { shown(TransferService.RESULT) != null }
+        screen.waitFor { shown(TransferService.RESULT) != null }
         assertEquals(app.getString(R.string.problem_lost_title), shown(TransferService.RESULT)?.title)
         assertEquals("Saved: 0 of 2", shown(TransferService.RESULT)?.text)
     }
@@ -315,10 +280,10 @@ class BackgroundTest {
         val model = newModel()
         screen.runOnUiThread { model.getPicked(camera) }
         startService()
-        waitFor { model.fetch.value?.step == Step.SAVE }
+        screen.waitFor { model.fetch.value?.step == Step.SAVE }
         leaveApp()
         app.mayGoOn.complete(Unit)
-        waitFor { shown(TransferService.RESULT) != null }
+        screen.waitFor { shown(TransferService.RESULT) != null }
         assertEquals("3 photos saved", shown(TransferService.RESULT)?.title)
         assertEquals(Step.DONE, app.pickedPhotos.state.value?.step)
     }
@@ -327,9 +292,9 @@ class BackgroundTest {
     fun `a service that starts late stops again`() {
         startSaving("1")
         app.mayGoOn.complete(Unit)
-        waitFor { !app.work.isTransferring.value }
+        screen.waitFor { !app.work.isTransferring.value }
         startService()
-        waitFor { shadowOf(service.get()).isStoppedBySelf }
+        screen.waitFor { shadowOf(service.get()).isStoppedBySelf }
     }
 
     @Test
@@ -364,11 +329,11 @@ class BackgroundTest {
         screen.waitForIdle()
         assertNull(shadowOf(screen.activity).lastRequestedPermission)
         startSaving("1")
-        waitFor { shadowOf(screen.activity).lastRequestedPermission != null }
+        screen.waitFor { shadowOf(screen.activity).lastRequestedPermission != null }
         assertContains(shadowOf(screen.activity).lastRequestedPermission.requestedPermissions, Manifest.permission.POST_NOTIFICATIONS)
         assertFalse(model.shouldAskToNotify())
         // Nobody has answered yet, and the transfer doesn't wait for it.
         app.mayGoOn.complete(Unit)
-        waitFor { app.saved.size == 1 }
+        screen.waitFor { app.library.saved.size == 1 }
     }
 }

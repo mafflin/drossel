@@ -1,6 +1,8 @@
 package app.drossel.ui
 
 import android.text.format.DateUtils
+import androidx.annotation.DrawableRes
+import androidx.annotation.StringRes
 import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
@@ -17,17 +19,14 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.requiredSize
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.itemsIndexed
 import androidx.compose.foundation.lazy.rememberLazyListState
-import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
-import androidx.compose.foundation.text.InlineTextContent
 import androidx.compose.foundation.text.KeyboardActions
 import androidx.compose.foundation.text.KeyboardOptions
-import androidx.compose.foundation.text.appendInlineContent
-import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Button
 import androidx.compose.material3.Card
@@ -40,7 +39,6 @@ import androidx.compose.material3.FilledTonalIconButton
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.ModalBottomSheet
 import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.PlainTooltip
 import androidx.compose.material3.Scaffold
@@ -69,21 +67,14 @@ import androidx.compose.ui.semantics.CustomAccessibilityAction
 import androidx.compose.ui.semantics.customActions
 import androidx.compose.ui.semantics.heading
 import androidx.compose.ui.semantics.semantics
-import androidx.compose.ui.text.AnnotatedString
-import androidx.compose.ui.text.Placeholder
-import androidx.compose.ui.text.PlaceholderVerticalAlign
-import androidx.compose.ui.text.SpanStyle
 import androidx.compose.ui.text.TextRange
 import androidx.compose.ui.text.TextStyle
-import androidx.compose.ui.text.buildAnnotatedString
 import androidx.compose.ui.text.font.Font
 import androidx.compose.ui.text.font.FontFamily
-import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.input.ImeAction
 import androidx.compose.ui.text.input.KeyboardCapitalization
 import androidx.compose.ui.text.input.TextFieldValue
 import androidx.compose.ui.text.style.TextAlign
-import androidx.compose.ui.text.withStyle
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.compose.ui.zIndex
@@ -92,7 +83,6 @@ import app.drossel.CameraShape
 import app.drossel.R
 import app.drossel.SavedCamera
 
-@OptIn(ExperimentalMaterial3Api::class)
 @Composable
 fun HomeScreen(
     cameras: List<SavedCamera>,
@@ -132,6 +122,7 @@ fun HomeScreen(
                 }
             }
         },
+        contentWindowInsets = ScreenInsets,
     ) { insets ->
         LazyColumn(
             Modifier.fillMaxSize().padding(insets).then(drag.gestures),
@@ -179,21 +170,7 @@ fun HomeScreen(
         }
     }
 
-    if (showHelp) {
-        ModalBottomSheet(onDismissRequest = { showHelp = false }) {
-            Column(
-                Modifier.verticalScroll(rememberScrollState()).padding(start = 24.dp, end = 24.dp, bottom = 32.dp),
-            ) {
-                HelpTitle(R.string.help_title)
-                Spacer(Modifier.height(8.dp))
-                CameraSteps(cameras.singleOrNull()?.model, mode = null)
-                Spacer(Modifier.height(24.dp))
-                HelpTitle(R.string.remote_control)
-                Spacer(Modifier.height(8.dp))
-                RemoteHelp(cameras)
-            }
-        }
-    }
+    if (showHelp) HelpSheet(cameras, onDismiss = { showHelp = false })
 
     cameras.find { it.ssid == renaming }?.let { camera ->
         RenameDialog(
@@ -224,10 +201,6 @@ fun HomeScreen(
         )
     }
 }
-
-@Composable
-private fun HelpTitle(text: Int) =
-    Text(stringResource(text), Modifier.semantics { heading() }, style = MaterialTheme.typography.titleLarge)
 
 @Composable
 private fun RenameDialog(camera: SavedCamera, onRename: (String) -> Unit, onDismiss: () -> Unit) {
@@ -350,44 +323,70 @@ private fun CameraCard(
             }
         }
     }
-    Column(Modifier.padding(16.dp)) {
-        Row(verticalAlignment = Alignment.CenterVertically) {
+    val name: @Composable (Modifier) -> Unit = { nameModifier ->
+        Column(nameModifier.semantics(mergeDescendants = true) { customActions = moves }) {
+            Text(camera.name, style = MaterialTheme.typography.titleLarge)
+            Text(
+                when {
+                    isFinishing -> stringResource(R.string.finishing)
+                    isConnected -> stringResource(R.string.connected)
+                    else -> camera.lastUsed?.let {
+                        val now = System.currentTimeMillis()
+                        val day = DateUtils.getRelativeTimeSpanString(it, now, DateUtils.DAY_IN_MILLIS)
+                        stringResource(R.string.last_used, day.toString().replaceFirstChar(Char::lowercase))
+                    } ?: stringResource(R.string.never_used)
+                },
+                style = MaterialTheme.typography.bodyMedium,
+                color = MaterialTheme.colorScheme.run { if (isConnected && !isFinishing) tertiary else onSurfaceVariant },
+            )
+        }
+    }
+    val finish = @Composable {
+        if (isConnected && !isFinishing) {
+            IconButton(onFinish) { Icon(painterResource(R.drawable.ic_finish), stringResource(R.string.finish)) }
+        }
+    }
+    val getPicked: @Composable (Modifier) -> Unit = { buttonModifier ->
+        Button(
+            onGetPicked,
+            buttonModifier.heightIn(min = 56.dp),
+            enabled = canUse,
+            contentPadding = PaddingValues(horizontal = 12.dp, vertical = 8.dp),
+        ) {
+            Text(stringResource(R.string.get_picked), style = MaterialTheme.typography.titleMedium, textAlign = TextAlign.Center)
+        }
+    }
+    val roundButtons = @Composable {
+        RoundButton(R.string.browse_all, R.drawable.ic_grid, canUse, onBrowseAll)
+        RoundButton(R.string.remote_control, R.drawable.ic_remote, canUse, onRemote)
+    }
+
+    if (isSideways()) {
+        Row(
+            Modifier.padding(start = 16.dp, end = 8.dp, top = 12.dp, bottom = 12.dp),
+            horizontalArrangement = Arrangement.spacedBy(8.dp),
+            verticalAlignment = Alignment.CenterVertically,
+        ) {
             CameraIcon(camera.model)
-            Column(
-                Modifier.weight(1f).padding(horizontal = 12.dp).semantics(mergeDescendants = true) { customActions = moves },
-            ) {
-                Text(camera.name, style = MaterialTheme.typography.titleLarge)
-                Text(
-                    when {
-                        isFinishing -> stringResource(R.string.finishing)
-                        isConnected -> stringResource(R.string.connected)
-                        else -> camera.lastUsed?.let {
-                            val now = System.currentTimeMillis()
-                            val day = DateUtils.getRelativeTimeSpanString(it, now, DateUtils.DAY_IN_MILLIS)
-                            stringResource(R.string.last_used, day.toString().replaceFirstChar(Char::lowercase))
-                        } ?: stringResource(R.string.never_used)
-                    },
-                    style = MaterialTheme.typography.bodyMedium,
-                    color = MaterialTheme.colorScheme.run { if (isConnected && !isFinishing) tertiary else onSurfaceVariant },
-                )
-            }
-            if (isConnected && !isFinishing) {
-                IconButton(onFinish) { Icon(painterResource(R.drawable.ic_finish), stringResource(R.string.finish)) }
-            }
+            name(Modifier.weight(1f).padding(start = 4.dp))
+            finish()
+            getPicked(Modifier.widthIn(min = 176.dp))
+            roundButtons()
             CardMenu(camera.name, onRename, onForget)
         }
-        Spacer(Modifier.height(14.dp))
-        Row(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalAlignment = Alignment.CenterVertically) {
-            Button(
-                onGetPicked,
-                Modifier.weight(1f).heightIn(min = 56.dp),
-                enabled = canUse,
-                contentPadding = PaddingValues(horizontal = 12.dp, vertical = 8.dp),
-            ) {
-                Text(stringResource(R.string.get_picked), style = MaterialTheme.typography.titleMedium, textAlign = TextAlign.Center)
+    } else {
+        Column(Modifier.padding(16.dp)) {
+            Row(verticalAlignment = Alignment.CenterVertically) {
+                CameraIcon(camera.model)
+                name(Modifier.weight(1f).padding(horizontal = 12.dp))
+                finish()
+                CardMenu(camera.name, onRename, onForget)
             }
-            RoundButton(R.string.browse_all, R.drawable.ic_grid, canUse, onBrowseAll)
-            RoundButton(R.string.remote_control, R.drawable.ic_remote, canUse, onRemote)
+            Spacer(Modifier.height(14.dp))
+            Row(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalAlignment = Alignment.CenterVertically) {
+                getPicked(Modifier.weight(1f))
+                roundButtons()
+            }
         }
     }
 }
@@ -439,7 +438,7 @@ fun CameraIcon(model: CameraModel) {
 
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
-private fun RoundButton(label: Int, icon: Int, enabled: Boolean, onClick: () -> Unit) {
+private fun RoundButton(@StringRes label: Int, @DrawableRes icon: Int, enabled: Boolean, onClick: () -> Unit) {
     val name = stringResource(label)
     TooltipBox(
         positionProvider = TooltipDefaults.rememberTooltipPositionProvider(TooltipAnchorPosition.Above),
@@ -449,107 +448,5 @@ private fun RoundButton(label: Int, icon: Int, enabled: Boolean, onClick: () -> 
         FilledTonalIconButton(onClick, Modifier.size(56.dp), enabled) {
             Icon(painterResource(icon), contentDescription = name)
         }
-    }
-}
-
-/** What to choose on the camera: picking photos there, or here, or its remote control. */
-enum class CameraMode { PICK, BROWSE, REMOTE }
-
-/**
- * What to do on the camera for one [mode], or explaining both ways to send photos. Menu names are only
- * known for our own two cameras.
- */
-@Composable
-fun CameraSteps(model: CameraModel?, mode: CameraMode?) = Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
-    if (mode == CameraMode.REMOTE) {
-        val steps = when (model?.code) {
-            "ILCE-5100" -> listOf(R.string.remote_a5100_1, R.string.remote_a5100_2, R.string.remote_a5100_3)
-            "ILCE-6400" -> listOf(R.string.remote_a6400_1, R.string.remote_a6400_2, R.string.remote_a6400_3)
-            else -> listOf(R.string.remote_other_1, R.string.remote_other_2)
-        }
-        for (step in steps) Text(stringResource(step))
-        return@Column
-    }
-    val menu = when (model?.code) {
-        "ILCE-5100" -> R.string.help_menu_a5100
-        "ILCE-6400" -> R.string.help_menu_a6400
-        else -> R.string.help_menu_other
-    }
-    Text(stringResource(menu))
-    Text(stringResource(R.string.help_send))
-    when (mode) {
-        CameraMode.PICK -> Text(stringResource(R.string.help_pick))
-        CameraMode.BROWSE -> Text(stringResource(R.string.help_browse))
-        else -> {
-            Text(stringResource(R.string.help_choose))
-            HelpCard(
-                R.string.help_this_device,
-                AnnotatedString(stringResource(R.string.help_this_device_text)),
-            )
-            HelpCard(
-                R.string.help_smartphone,
-                textWithIcon(R.string.help_smartphone_text, R.string.browse_all),
-                inlineIcon(R.drawable.ic_grid),
-            )
-        }
-    }
-}
-
-/** How to get each of these [cameras] into its remote control mode. */
-@Composable
-private fun RemoteHelp(cameras: List<SavedCamera>) = Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
-    Text(
-        textWithIcon(R.string.help_remote, R.string.remote_control),
-        inlineContent = inlineIcon(R.drawable.ic_remote),
-    )
-    for (camera in cameras.distinctBy { it.model }) {
-        val path = when (camera.model.code) {
-            "ILCE-5100" -> R.string.help_remote_a5100
-            "ILCE-6400" -> R.string.help_remote_a6400
-            else -> R.string.help_remote_other
-        }
-        val text = stringResource(path)
-        Text(
-            buildAnnotatedString {
-                withStyle(SpanStyle(fontWeight = FontWeight.Medium)) { append(camera.defaultName) }
-                append(": $text")
-            },
-        )
-    }
-}
-
-/** [text] with an icon in place of its `%1$s`. Screen readers say [label] instead of the icon. */
-@Composable
-private fun textWithIcon(text: Int, label: Int): AnnotatedString {
-    val (before, after) = stringResource(text).split("%1\$s")
-    val name = stringResource(label)
-    return buildAnnotatedString {
-        append(before)
-        appendInlineContent(INLINE_ICON, name)
-        append(after)
-    }
-}
-
-private const val INLINE_ICON = "icon"
-
-private fun inlineIcon(icon: Int) = mapOf(
-    INLINE_ICON to InlineTextContent(Placeholder(20.sp, 20.sp, PlaceholderVerticalAlign.TextCenter)) {
-        Icon(painterResource(icon), contentDescription = null, Modifier.fillMaxSize())
-    },
-)
-
-@Composable
-private fun HelpCard(
-    title: Int,
-    text: AnnotatedString,
-    icons: Map<String, InlineTextContent> = emptyMap(),
-) = Card(
-    Modifier.fillMaxWidth(),
-    shape = RoundedCornerShape(20.dp),
-    colors = CardDefaults.cardColors(MaterialTheme.colorScheme.surfaceContainerHighest),
-) {
-    Column(Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(4.dp)) {
-        Text(stringResource(title), style = MaterialTheme.typography.titleSmall)
-        Text(text, inlineContent = icons)
     }
 }

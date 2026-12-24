@@ -56,9 +56,10 @@ fun SettingsScreen(folder: SaveFolder, onChoose: (Uri) -> Boolean, onUseDefault:
         if (uri != null) problem = if (onChoose(uri)) null else FolderProblem.REFUSED
     }
 
-    Scaffold(topBar = { TopBar(stringResource(R.string.settings), onBack) }) { insets ->
+    Scaffold(topBar = { TopBar(stringResource(R.string.settings), onBack) }, contentWindowInsets = ScreenInsets) { insets ->
         Column(
-            Modifier.fillMaxSize().padding(insets).verticalScroll(rememberScrollState()).padding(16.dp),
+            Modifier.fillMaxSize().padding(insets).verticalScroll(rememberScrollState()).padding(16.dp)
+                .then(if (isSideways()) Centered else Modifier),
             verticalArrangement = Arrangement.spacedBy(12.dp),
         ) {
             FolderCard(

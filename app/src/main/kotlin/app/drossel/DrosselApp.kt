@@ -9,10 +9,10 @@ import kotlinx.coroutines.SupervisorJob
 open class DrosselApp : Application() {
     val cameras by lazy { CameraStore(this) }
     val folders by lazy { FolderStore(this) }
-    private val wifi by lazy { AndroidCameraWifi(getSystemService(ConnectivityManager::class.java)) }
-    private val library by lazy { PhoneLibrary(this, folders) }
-    open val pickedPhotos by lazy { PickedPhotos(wifi, library) }
-    open val browsePhotos by lazy { BrowsePhotos(wifi, library) }
+    protected open val wifi: CameraWifi by lazy { AndroidCameraWifi(getSystemService(ConnectivityManager::class.java)) }
+    protected open val library: PhotoLibrary by lazy { PhoneLibrary(this, folders) }
+    val pickedPhotos by lazy { PickedPhotos(wifi, library) }
+    val browsePhotos by lazy { BrowsePhotos(wifi, library) }
     open val remoteControl by lazy { RemoteControl(wifi) }
     val work by lazy {
         CameraWork(CoroutineScope(SupervisorJob() + Dispatchers.Main.immediate)) { TransferService.start(this) }

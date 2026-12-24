@@ -6,7 +6,11 @@ import android.os.Build
 import androidx.activity.compose.BackHandler
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
+import androidx.annotation.DrawableRes
+import androidx.annotation.StringRes
 import androidx.compose.foundation.layout.RowScope
+import androidx.compose.foundation.layout.WindowInsetsSides
+import androidx.compose.foundation.layout.only
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
@@ -21,14 +25,13 @@ import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.res.stringResource
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
-import androidx.lifecycle.viewmodel.compose.viewModel
 import app.drossel.AppViewModel
 import app.drossel.R
 import app.drossel.Screen
 import app.drossel.Step
 
 @Composable
-fun DrosselRoot(model: AppViewModel = viewModel()) = DrosselTheme {
+fun DrosselRoot(model: AppViewModel) = DrosselTheme {
     val cameras by model.cameras.collectAsStateWithLifecycle()
     val knowsMoving by model.knowsMoving.collectAsStateWithLifecycle()
     val screen by model.screen.collectAsStateWithLifecycle()
@@ -157,8 +160,8 @@ fun TopBar(title: String, onBack: (() -> Unit)? = null, actions: @Composable Row
 fun TopBar(
     title: @Composable () -> Unit,
     onBack: (() -> Unit)? = null,
-    backIcon: Int = R.drawable.ic_back,
-    backLabel: Int = R.string.back,
+    @DrawableRes backIcon: Int = R.drawable.ic_back,
+    @StringRes backLabel: Int = R.string.back,
     tinted: Boolean = false,
     actions: @Composable RowScope.() -> Unit = {},
 ) = TopAppBar(
@@ -169,6 +172,7 @@ fun TopBar(
         }
     },
     actions = actions,
+    windowInsets = ScreenInsets.only(WindowInsetsSides.Horizontal + WindowInsetsSides.Top),
     colors = if (tinted) {
         val colors = MaterialTheme.colorScheme
         TopAppBarDefaults.topAppBarColors(
