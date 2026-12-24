@@ -220,7 +220,8 @@ Nobody needs a small JPEG preview instead of their RAW photo, so save originals 
 ## Cameras
 
 Supported: a5100 and a6400, the two we can test. No model is blocked; others that use Send to
-Smartphone may work. The rest of this list was reported working by other projects.
+Smartphone may work. The rest of this list is untested: Sony lists them all for transfer to a
+smartphone, and other projects reported some of them working.
 
 The app reads the model from the Wi-Fi name (`DIRECT-xxxx:ILCE-6400`) and shows an icon by
 body shape. The files are in `extras/icons/cameras/`, without a background, each with a lighter
@@ -228,12 +229,24 @@ body shape. The files are in `extras/icons/cameras/`, without a background, each
 
 | Icon | Models |
 |---|---|
-| `a5100` | a5100 |
-| `a6400` | a6000, a6400, a6600 |
-| `full-size` | a7 III, a7R III, a7S, a77 II |
-| `pocket` | RX100 III / VI / VII, HX90V, HX99, WX300, WX350 |
-| `long-zoom` | RX10 IV |
+| `a5100` | a5000, a5100 |
+| `a6400` | a6000, a6100, a6300, a6400 |
+| `a6600` | a6500, a6600 |
+| `full-size` | a7 II / III, a7R II / III / IV, a7S II, a9, a9 II |
+| `full-size-first` | a7, a7R, a7S |
+| `a7c` | a7C |
+| `a-mount` | a77 II, a99 II |
+| `pocket` | RX100 II to VII |
+| `travel` | HX50V, HX60V, HX80, HX90V, HX95, HX99, WX220, WX300, WX350, WX500 |
+| `long-zoom` | RX10 to RX10 IV, HX400V |
+| `rx1` | RX1R II |
+| `rx0` | RX0, RX0 II |
+| `zv-1` | ZV-1 |
+| `zv-e10` | ZV-E10 |
 | Generic camera icon | everything else |
+
+Versions with an "A" at the end, such as the a6400A and RX100 VA, and HX models without the "V" get the
+same icon.
 
 The WX350 uses address 10.0.0.1 instead of 192.168.122.1, so it would need a small addition.
 
