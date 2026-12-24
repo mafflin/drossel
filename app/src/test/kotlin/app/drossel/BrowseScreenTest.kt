@@ -118,7 +118,7 @@ class BrowseScreenTest {
 
     private fun browseAll() {
         tapIcon("Browse all")
-        waitFor("Save 3 new")
+        waitFor("Save all 3")
     }
 
     /** Makes saving DSC3, the first in line, take until the test ends. */
@@ -139,7 +139,7 @@ class BrowseScreenTest {
         assertEquals(listOf("DSC2.JPG"), app.saved.toList())
         screen.onNodeWithContentDescription("DSC2.JPG, saved").assertExists()
         tap("Close")
-        screen.onNodeWithText("Save 2 new").assertIsDisplayed()
+        screen.onNodeWithText("Save remaining 2").assertIsDisplayed()
         tapIcon("Finish on camera")
         tap("Finish")
         waitFor("Get picked photos")
@@ -147,13 +147,13 @@ class BrowseScreenTest {
     }
 
     @Test
-    fun `save everything new`() {
+    fun `save everything that is missing`() {
         app.saved += "DSC1.JPG"
         tapIcon("Browse all")
-        waitFor("Save 2 new")
+        waitFor("Save remaining 2")
         tap("Not saved")
         screen.onNodeWithContentDescription("DSC1.JPG, saved").assertDoesNotExist()
-        tap("Save 2 new")
+        tap("Save all 2")
         waitFor("2 photos saved")
         assertEquals(setOf("DSC1.JPG", "DSC2.JPG", "DSC3.JPG"), app.saved.toSet())
         screen.onNodeWithText("Everything is saved").assertExists()
@@ -169,7 +169,7 @@ class BrowseScreenTest {
         tapIcon("DSC3.JPG")
         screen.onNodeWithText("Save 2").assertIsDisplayed()
         back()
-        screen.onNodeWithText("Save 3 new").assertIsDisplayed()
+        screen.onNodeWithText("Save all 3").assertIsDisplayed()
     }
 
     /** Libraries bring translated texts, which replace ours if they have the same name. */
@@ -199,7 +199,7 @@ class BrowseScreenTest {
     fun `changing the filter drops photos that can no longer be seen`() {
         app.saved += "DSC3.JPG"
         tapIcon("Browse all")
-        waitFor("Save 2 new")
+        waitFor("Save remaining 2")
         tapIcon("DSC3.JPG, saved")
         screen.onNodeWithText("1 selected").assertIsDisplayed()
         tap("Not saved")
@@ -209,7 +209,7 @@ class BrowseScreenTest {
     @Test
     fun `closing the result keeps the photos on screen, even if the camera is gone`() {
         browseAll()
-        tap("Save 3 new")
+        tap("Save all 3")
         waitFor("3 photos saved")
         app.links.last().close()
         tap("Close")
@@ -221,14 +221,14 @@ class BrowseScreenTest {
     fun `cancel asks, then keeps the photos on screen`() {
         getStuck()
         browseAll()
-        tap("Save 3 new")
+        tap("Save all 3")
         waitFor("Saving 1 of 3")
         tap("Cancel transfer")
         tap("Keep going")
         screen.onNodeWithText("Saving 1 of 3").assertIsDisplayed()
         tap("Cancel transfer")
         tap("Stop")
-        waitFor("Save 3 new")
+        waitFor("Save all 3")
         assertEquals(emptyList(), app.saved.toList())
     }
 
@@ -236,7 +236,7 @@ class BrowseScreenTest {
     fun `back asks while saving, then leaves the camera`() {
         getStuck()
         browseAll()
-        tap("Save 3 new")
+        tap("Save all 3")
         waitFor("Saving 1 of 3")
         back()
         tap("Stop")
@@ -249,6 +249,6 @@ class BrowseScreenTest {
         tap("Get picked photos")
         waitFor("No photos picked on the camera")
         screen.onNodeWithText("Browse all").performScrollTo().performClick()
-        waitFor("Save 3 new")
+        waitFor("Save all 3")
     }
 }

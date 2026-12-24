@@ -53,13 +53,14 @@
     <string name="select_all">Select all</string>
     <string name="stop_selecting">Stop selecting</string>
     <string name="selected_count">%d selected</string>
-    <string name="save_new">Save new</string>
-    <string name="save_new_count">Save %d new</string>
-    <string name="add_new_count">Add %d new to transfer</string>
+    <string name="save_all">Save all</string>
+    <string name="save_all_count">Save all %d</string>
+    <string name="save_remaining">Save remaining %d</string>
+    <string name="add_remaining">Add remaining %d to transfer</string>
     <string name="save_count">Save %d</string>
     <string name="add_count">Add %d to transfer</string>
     <string name="select_to_save">Select photos to save</string>
-    <string name="nothing_to_save">Nothing new to save</string>
+    <string name="nothing_to_save">Nothing to save</string>
     <string name="already_count">%d already saved or in transfer</string>
     <string name="preview_count">%d: only a small JPEG preview can be saved</string>
     <string name="empty_title">No photos on this card</string>
@@ -81,7 +82,7 @@
     <string name="save_to">Save photos to</string>
     <string name="change_folder">Change folder</string>
     <string name="use_default">Use default</string>
-    <string name="folder_note">Applies to new photos. Photos you\'ve already saved stay where they are.</string>
+    <string name="folder_note">Applies to photos you save from now on. Photos you\'ve already saved stay where they are.</string>
     <string name="folder_refused">Photos can\'t be saved there. Choose a folder on your phone or its SD card.</string>
     <string name="folder_no_picker">This phone has no folder picker.</string>
 

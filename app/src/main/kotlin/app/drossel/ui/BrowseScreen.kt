@@ -391,9 +391,10 @@ private fun SaveBar(browse: Browse, shown: List<PhotoItem>, selected: List<Photo
     val open = (selected ?: shown).filter { it.isOpen && (selected != null || !it.isPreviewOnly) }
     if (selected == null && open.isEmpty() && !browse.isLoading) return
     val label = when {
-        selected == null && browse.isLoading -> stringResource(R.string.save_new)
-        selected == null && browse.isSaving -> stringResource(R.string.add_new_count, open.size)
-        selected == null -> stringResource(R.string.save_new_count, open.size)
+        selected == null && browse.isLoading -> stringResource(R.string.save_all)
+        selected == null && browse.isSaving -> stringResource(R.string.add_remaining, open.size)
+        selected == null && open.size == shown.size -> stringResource(R.string.save_all_count, open.size)
+        selected == null -> stringResource(R.string.save_remaining, open.size)
         selected.isEmpty() -> stringResource(R.string.select_to_save)
         open.isEmpty() -> stringResource(R.string.nothing_to_save)
         browse.isSaving -> stringResource(R.string.add_count, open.size)
