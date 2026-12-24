@@ -6,18 +6,19 @@ An Android app that copies photos from a Sony camera to your phone, and controls
   <img src="docs/screenshots/home.png" width="19%" alt="Home screen with two cameras">
   <img src="docs/screenshots/browse.png" width="19%" alt="Photo grid with five photos selected">
   <img src="docs/screenshots/transfer.png" width="19%" alt="Saving photo 5 of 12">
-  <img src="docs/screenshots/remote.png" width="19%" alt="Remote control with live view and shutter button">
+  <img src="docs/screenshots/remote.png" width="19%" alt="Remote control with live view, camera settings and shutter button">
   <img src="docs/screenshots/home-dark.png" width="19%" alt="Home screen in dark mode">
 </p>
 
-<sub>The remote control is from the real app, the other screenshots are from the design mockup.</sub>
+<sub>The remote control is from the real app, with the picture from another shot. The other screenshots are from the design mockup.</sub>
 
 ## Features
 
 - **Get picked photos:** saves the photos you picked on the camera.
 - **Browse all:** shows the whole card by date, so you can choose on the phone.
 - **Remote control:** shows what the camera sees and takes photos, with self-timer and exposure
-  compensation. The photos stay on the camera's card.
+  compensation. On cameras that allow it, such as the a6400, you can also change aperture, shutter
+  speed and ISO. The photos stay on the camera's card.
 - Saves original JPEGs and skips photos you already have.
 - Keeps saving in the background.
 

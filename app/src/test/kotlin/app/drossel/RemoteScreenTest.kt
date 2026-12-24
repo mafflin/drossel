@@ -4,20 +4,27 @@ import androidx.activity.compose.setContent
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.geometry.Rect
 import androidx.compose.ui.semantics.SemanticsActions
+import androidx.compose.ui.test.ExperimentalTestApi
+import androidx.compose.ui.test.ScrollWheel
 import androidx.compose.ui.test.SemanticsMatcher
 import androidx.compose.ui.test.SemanticsNodeInteraction
+import androidx.compose.ui.test.assert
 import androidx.compose.ui.test.assertIsDisplayed
 import androidx.compose.ui.test.assertIsEnabled
 import androidx.compose.ui.test.assertIsNotEnabled
+import androidx.compose.ui.test.hasClickAction
 import androidx.compose.ui.test.hasContentDescription
+import androidx.compose.ui.test.hasStateDescription
 import androidx.compose.ui.test.hasText
 import androidx.compose.ui.test.junit4.v2.createAndroidComposeRule
 import androidx.compose.ui.test.onNodeWithContentDescription
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
+import androidx.compose.ui.test.performMouseInput
 import androidx.compose.ui.test.performScrollTo
 import androidx.compose.ui.test.performSemanticsAction
 import androidx.compose.ui.test.performTouchInput
+import androidx.compose.ui.test.swipeLeft
 import app.drossel.ui.DrosselRoot
 import app.drossel.ui.text
 import drossel.camera.ExposureCompensation
@@ -143,40 +150,160 @@ class RemoteScreenTest {
     @Test
     fun `change the self-timer and the exposure`() {
         startLive(Model.A6400)
-        waitFor(hasContentDescription("Self-timer"))
-        screen.onNodeWithContentDescription("Self-timer").performClick()
-        screen.onNodeWithText("5 s").performClick()
-        screen.waitFor { fake.requests.any { "setSelfTimer" in it && "[5]" in it } }
+        tapValue("Self-timer")
+        turnTo(2) // Of 0, 2, 5 and 10 seconds.
+        waitForSetting("setSelfTimer", "5")
 
-        screen.onAllNodes(hasContentDescription("Exposure compensation"))[0].performClick()
-        screen.onNode(SemanticsMatcher.keyIsDefined(SemanticsActions.SetProgress))
-            .performSemanticsAction(SemanticsActions.SetProgress) { set -> check(set(-4f)) }
-        screen.waitFor { fake.requests.any { "setExposureCompensation" in it && "[-4]" in it } }
-        screen.onNodeWithText("Reset").performClick()
-        screen.waitFor { fake.requests.any { "setExposureCompensation" in it && "[0]" in it } }
+        tapValue("Exposure compensation")
+        turnTo(11) // From −15 on.
+        waitForSetting("setExposureCompensation", "-4")
+        repeat(2) { tapValue("Exposure compensation") }
+        waitForSetting("setExposureCompensation", "0")
 
-        screen.back() // Only closes the slider.
-        screen.waitFor { screen.onAllNodes(hasText("Reset")).fetchSemanticsNodes().isEmpty() }
+        screen.back() // Only closes the dial.
+        waitUntilClosed()
         shutter.assertIsEnabled()
     }
+
+    private val dial get() = screen.onNode(isDial)
+    private val isDial = SemanticsMatcher.keyIsDefined(SemanticsActions.SetProgress)
+
+    /** The dial has the same name, but can't be clicked. */
+    private fun value(name: String) = hasContentDescription(name) and hasClickAction()
+
+    private fun tapValue(name: String) {
+        waitFor(value(name))
+        screen.onNode(value(name)).performClick()
+    }
+
+    private fun turnTo(index: Int) {
+        dial.performSemanticsAction(SemanticsActions.SetProgress) { set -> check(set(index.toFloat())) }
+    }
+
+    private fun waitForSetting(method: String, value: String) =
+        screen.waitFor { fake.requests.any { "\"$method\"" in it && "[$value]" in it } }
+
+    private fun waitUntilClosed() = screen.waitFor { screen.onAllNodes(isDial).fetchSemanticsNodes().isEmpty() }
 
     @Test
     fun `change aperture, shutter speed and ISO`() {
         startLive(Model.A6400)
-        waitFor(hasContentDescription("ISO"))
-        screen.onNodeWithContentDescription("ISO").performClick()
-        screen.onNodeWithText("200").performClick()
-        screen.waitFor { fake.requests.any { "setIsoSpeedRate" in it && "[\"200\"]" in it } }
-        screen.onNodeWithText("100").assertIsDisplayed() // Still open.
+        tapValue("Aperture")
+        turnTo(2)
+        waitForSetting("setFNumber", "\"5.6\"")
+        tapValue("Shutter")
+        turnTo(35)
+        waitForSetting("setShutterSpeed", "\"1/100\"")
+        tapValue("ISO")
+        turnTo(3)
+        waitForSetting("setIsoSpeedRate", "\"160\"")
+        turnTo(0)
+        waitForSetting("setIsoSpeedRate", "\"AUTO\"")
+        tapValue("ISO")
+        waitUntilClosed()
+    }
 
-        screen.onNodeWithContentDescription("Aperture").performClick()
-        screen.onNodeWithText("f/5.6").performClick()
-        screen.waitFor { fake.requests.any { "setFNumber" in it && "[\"5.6\"]" in it } }
+    @Test
+    fun `swiping sends only the value where the dial stops`() {
+        startLive(Model.A6400)
+        tapValue("Shutter")
+        dial.performTouchInput { swipeLeft() }
+        waitForCall("setShutterSpeed")
+        screen.waitForIdle()
+        assertEquals(1, fake.calls.count { it == "setShutterSpeed" })
+        val chosen = model.remote.value?.status?.run { shutterSpeedChoices.indexOf(shutterSpeed) }
+        assertTrue(chosen != null && chosen > 34, "$chosen") // It was on 1/80.
+    }
 
-        // Starts near the current value, which is far from the first.
-        screen.onNodeWithContentDescription("Shutter").performClick()
-        screen.onNodeWithText("1/60").performClick()
-        screen.waitFor { fake.requests.any { "setShutterSpeed" in it && "[\"1/60\"]" in it } }
+    @Test
+    fun `the shutter button takes the value that the dial is passing`() {
+        startLive(Model.A6400)
+        tapValue("Shutter")
+        dial.performTouchInput {
+            down(center)
+            repeat(10) { moveBy(Offset(-20f, 0f)) }
+        }
+        screen.waitForIdle()
+        assertFalse("setShutterSpeed" in fake.calls)
+        shutter.performSemanticsAction(SemanticsActions.OnClick)
+        waitForCall("actTakePicture")
+        assertTrue(fake.calls.indexOf("setShutterSpeed") in 0..<fake.calls.indexOf("actTakePicture"))
+    }
+
+    @Test
+    fun `the dial stays open while the shutter is held and after the photo`() {
+        startLive(Model.A6400)
+        tapValue("ISO")
+        shutter.performTouchInput { down(center) }
+        screen.mainClock.advanceTimeBy(500)
+        waitForCall("actHalfPressShutter")
+        screen.waitFor { fake.calls.lastIndexOf("getEvent") > fake.calls.indexOf("actHalfPressShutter") + 1 }
+        screen.waitForIdle()
+        dial.assertIsNotEnabled()
+        screen.onNodeWithContentDescription("Self-timer").assertIsDisplayed()
+        shutter.performTouchInput { up() }
+        waitForCall("cancelHalfPressShutter")
+        waitFor("Photo taken")
+        dial.assertIsEnabled()
+    }
+
+    @Test
+    @OptIn(ExperimentalTestApi::class)
+    fun `a mouse wheel turns the dial too`() {
+        startLive(Model.A6400)
+        tapValue("Shutter")
+        dial.performMouseInput { scroll(3f, ScrollWheel.Horizontal) }
+        waitForCall("setShutterSpeed")
+    }
+
+    @Test
+    fun `ISO is only text if there's nothing but Auto`() {
+        startLive(Model.A6400)
+        waitFor(value("ISO"))
+        fake.status = fake.status.replace(Regex("\"isoSpeedRateCandidates\":\\s*\\[[^]]*]"), "\"isoSpeedRateCandidates\":[\"AUTO\"]")
+        screen.waitFor { screen.onAllNodes(value("ISO")).fetchSemanticsNodes().isEmpty() }
+        screen.onNodeWithText("Auto").assertIsDisplayed()
+    }
+
+    @Test
+    fun `other values during a drag end it`() {
+        startLive(Model.A6400)
+        tapValue("Aperture")
+        dial.performTouchInput {
+            down(center)
+            repeat(10) { moveBy(Offset(-20f, 0f)) }
+        }
+        fake.status = fake.status.replace("\"4.5\",\"5.0\",\"5.6\",", "").replace("\"currentFNumber\":\"4.5\"", "\"currentFNumber\":\"6.3\"")
+        screen.waitFor { model.remote.value?.status?.aperture == "6.3" }
+        screen.waitForIdle()
+        dial.performTouchInput { up() }
+        screen.waitForIdle()
+        assertFalse("setFNumber" in fake.calls)
+        dial.assert(hasStateDescription("f/6.3"))
+    }
+
+    @Test
+    fun `a declined value goes back to the camera's`() {
+        startLive(Model.A6400)
+        fake.answers["setExposureCompensation"] = { """{"id":1,"error":[40000,"Not available"]}""" }
+        tapValue("Exposure compensation")
+        turnTo(11)
+        waitForSetting("setExposureCompensation", "-4")
+        waitFor(isDial and hasStateDescription("0"))
+        turnTo(16)
+        waitForSetting("setExposureCompensation", "1")
+    }
+
+    @Test
+    @Config(qualifiers = "w320dp-h891dp", fontScale = 2f)
+    fun `everything fits on a narrow screen with large text`() {
+        startLive(Model.A6400)
+        tapValue("ISO")
+        dial.assertIsFullyVisible()
+        for (name in listOf("Aperture", "Shutter", "ISO", "Exposure compensation", "Self-timer")) {
+            screen.onNode(value(name)).assertIsFullyVisible()
+        }
+        shutter.assertIsFullyVisible()
     }
 
     @Test
@@ -235,6 +362,10 @@ class RemoteScreenTest {
         }
         waitFor("Tap to shoot, hold to focus")
         screen.onNodeWithText("Tap to shoot, hold to focus").assertIsDisplayed()
+        tapValue("ISO")
+        dial.assertIsFullyVisible()
+        val picture = screen.onNodeWithContentDescription("Live view").fetchSemanticsNode().boundsInRoot
+        assertTrue(picture.bottom <= dial.fetchSemanticsNode().boundsInRoot.top)
         screen.runOnUiThread { app.wifi.lose() }
         waitFor("Connect again")
         screen.onNodeWithText("Connect again").assertIsDisplayed()
@@ -261,13 +392,12 @@ class RemoteScreenTest {
     }
 
     @Test
-    fun `the slider closes when the camera no longer has the setting`() {
+    fun `the dial closes when the camera no longer has the setting`() {
         startLive(Model.A6400)
-        waitFor(hasContentDescription("Exposure compensation"))
-        screen.onNodeWithContentDescription("Exposure compensation").performClick()
-        waitFor("Reset")
+        tapValue("Exposure compensation")
+        waitFor(isDial)
         fake.status = fake.status.replace(Regex("\"stepIndexOfExposureCompensation\":\\s*1"), "\"stepIndexOfExposureCompensation\":0")
-        screen.waitFor { screen.onAllNodes(hasText("Reset")).fetchSemanticsNodes().isEmpty() }
+        waitUntilClosed()
     }
 
     @Test

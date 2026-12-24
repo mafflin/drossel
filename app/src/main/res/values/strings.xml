@@ -98,6 +98,8 @@
     <string name="off">Off</string>
     <string name="seconds">%d s</string>
     <string name="reset">Reset</string>
+    <string name="exposure">Exposure</string>
+    <string name="timer">Timer</string>
     <string name="exposure_mode">Mode</string>
     <string name="aperture">Aperture</string>
     <string name="aperture_value">f/%s</string>

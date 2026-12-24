@@ -61,6 +61,7 @@ class FakeRemote(private val model: Model) : AutoCloseable {
 
     @Volatile private var asleep = false
     @Volatile private var isShooting = model == Model.A6400
+    @Volatile private var isFocusHeld = false
 
     /** From now on, drops every connection without a reply. */
     fun stopAnswering() {
@@ -93,7 +94,15 @@ class FakeRemote(private val model: Model) : AutoCloseable {
         "getEvent" -> if (model == Model.A5100 && "\"version\":\"1.0\"" !in request) {
             """{"id":1,"error":[14,"1.1"]}"""
         } else {
-            status
+            if (isFocusHeld) statusWhileHeld() else status
+        }
+        "actHalfPressShutter" -> {
+            isFocusHeld = true
+            OK
+        }
+        "cancelHalfPressShutter" -> {
+            isFocusHeld = false
+            OK
         }
         "startRecMode" -> {
             isShooting = true
@@ -105,6 +114,12 @@ class FakeRemote(private val model: Model) : AutoCloseable {
     }
 
     @Volatile var status: String = resource("${model.folder}/status.json")
+
+    /** The a6400 then offers no settings, and doesn't report the self-timer. */
+    private fun statusWhileHeld() = status
+        .replace(Regex(""""set\w+",\s*"""), "")
+        .replace(Regex("""("\w+Candidates":\s*)\[[^]]*]""")) { it.groupValues[1] + "[]" }
+        .replace(Regex("""\{[^{}]*"type":\s*"selfTimer"[^{}]*}"""), "null")
 
     private fun HttpExchange.send(body: ByteArray?) {
         sendResponseHeaders(if (body == null) 404 else 200, body?.size?.toLong() ?: -1)

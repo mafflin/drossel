@@ -237,6 +237,97 @@ class RemoteControlTest {
         assertTrue(fake.requests.any { "setIsoSpeedRate" in it && "[\"400\"]" in it })
     }
 
+    private fun sent(method: String) =
+        fake.requests.filter { "\"$method\"" in it }.map { it.substringAfter("\"params\":[").substringBefore("]") }
+
+    @Test
+    fun `quick changes skip the values in between, and a photo waits for the last one`() = live {
+        fake.answers["setShutterSpeed"] = {
+            Thread.sleep(200)
+            FakeRemote.OK
+        }
+        control.setShutterSpeed("1/100")
+        untilCalled("setShutterSpeed")
+        for (value in listOf("1/125", "1/160", "1/200")) control.setShutterSpeed(value)
+        control.takePhoto()
+        until { !it.isShooting }
+        assertEquals(listOf("\"1/100\"", "\"1/200\""), sent("setShutterSpeed"))
+        assertTrue(fake.calls.lastIndexOf("setShutterSpeed") < fake.calls.indexOf("actTakePicture"))
+    }
+
+    @Test
+    fun `holding the focus changes nothing else`() = live {
+        val before = now.status!!
+        focusIs("Focused")
+        control.holdFocus()
+        until { it.status?.focus == Focus.FOCUSED }
+        assertEquals(before.copy(focus = Focus.FOCUSED), now.status)
+        control.takePhoto()
+        until { !it.isShooting }
+        assertEquals(before.copy(focus = Focus.FOCUSED), now.status)
+        untilCalled("cancelHalfPressShutter")
+        delay(100)
+        assertEquals(before.copy(focus = Focus.FOCUSED), now.status)
+    }
+
+    @Test
+    fun `counts down after holding the focus too`() = live {
+        fake.answers["actTakePicture"] = {
+            Thread.sleep(300)
+            FakeRemote.OK
+        }
+        fake.status = fake.status.replace(Regex("\"currentSelfTimer\":\\s*0"), "\"currentSelfTimer\":2")
+        until { it.status?.selfTimer == 2 }
+        control.holdFocus()
+        untilCalled("actHalfPressShutter")
+        delay(100)
+        control.takePhoto()
+        until { it.countdown == 2 }
+        until { !it.isShooting }
+    }
+
+    @Test
+    fun `holding the focus waits for the settings`() = live {
+        fake.answers["setShutterSpeed"] = {
+            Thread.sleep(200)
+            FakeRemote.OK
+        }
+        control.setShutterSpeed("1/100")
+        untilCalled("setShutterSpeed")
+        control.setShutterSpeed("1/200")
+        control.holdFocus()
+        untilCalled("actHalfPressShutter")
+        assertEquals(listOf("\"1/100\"", "\"1/200\""), sent("setShutterSpeed"))
+        assertTrue(fake.calls.lastIndexOf("setShutterSpeed") < fake.calls.indexOf("actHalfPressShutter"))
+    }
+
+    @Test
+    fun `doesn't focus if it's let go before the settings are sent`() = live {
+        fake.answers["setShutterSpeed"] = {
+            Thread.sleep(200)
+            FakeRemote.OK
+        }
+        control.setShutterSpeed("1/100")
+        untilCalled("setShutterSpeed")
+        control.holdFocus()
+        control.releaseFocus()
+        untilCalled("cancelHalfPressShutter")
+        assertFalse("actHalfPressShutter" in fake.calls)
+    }
+
+    @Test
+    fun `changing a setting back is sent too, even if the camera hasn't taken over the change`() = live {
+        fake.answers["setExposureCompensation"] = {
+            Thread.sleep(200)
+            FakeRemote.OK
+        }
+        control.setExposureCompensation(3)
+        untilCalled("setExposureCompensation")
+        control.setExposureCompensation(0)
+        untilCalled("setExposureCompensation", times = 2)
+        assertEquals(listOf("3", "0"), sent("setExposureCompensation"))
+    }
+
     @Test
     fun `goes back to the camera's value if it declines a setting`() = live {
         val before = now.status!!.selfTimer

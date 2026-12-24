@@ -26,6 +26,8 @@ import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
+import kotlinx.coroutines.sync.Mutex
+import kotlinx.coroutines.sync.withLock
 import kotlinx.coroutines.withContext
 import kotlinx.coroutines.withTimeoutOrNull
 
@@ -104,6 +106,9 @@ class RemoteControl(
     }
 
     private val pending = mutableMapOf<Setting, Pending>()
+
+    /** Settings are sent one at a time, in order. */
+    private val sending = Mutex()
 
     /** The live view only runs while someone is watching. Each true needs a false later. */
     fun setWatched(watched: Boolean) {
@@ -198,7 +203,12 @@ class RemoteControl(
             return // It's busy. If it's more than that, the live view fails too.
         }
         if (before != changes) return
-        pending.values.removeAll { it.apply(status) == status || it.giveUp?.hasPassedNow() == true }
+        // While the focus is held, the a6400 leaves out what can be changed. That says nothing new.
+        if (needsRelease && !status.isContinuous) {
+            return change { it.copy(status = it.status?.copy(focus = status.focus) ?: status) }
+        }
+        // Until it's sent, a change stays, even if the camera still has the same value from before.
+        pending.values.removeAll { one -> one.giveUp?.let { one.apply(status) == status || it.hasPassedNow() } == true }
         val shown = pending.values.fold(status) { all, one -> one.apply(all) }
         change { it.copy(status = shown) }
     }
@@ -215,6 +225,9 @@ class RemoteControl(
             old.copy(isFocusHeld = true, result = null, status = old.status?.run { copy(focus = focus?.let { Focus.NONE }) })
         }
         session.launch {
+            // While the focus is held, the camera declines settings. So first send those just chosen.
+            sending.withLock {}
+            if (_state.value?.isFocusHeld != true) return@launch
             try {
                 remote.holdFocus()
             } catch (_: CameraException.Declined) {
@@ -233,7 +246,10 @@ class RemoteControl(
         val remote = link?.remote ?: return
         if (_state.value?.isFocusHeld != true) return
         change { it.copy(isFocusHeld = false) }
-        session?.launch { release(remote) }
+        session?.launch {
+            sending.withLock {} // After holdFocus, which may still be waiting for this.
+            release(remote)
+        }
     }
 
     private suspend fun release(remote: SonyRemote) {
@@ -242,6 +258,7 @@ class RemoteControl(
         } catch (_: CameraException) {
             // It had nothing to release, or it's gone, which the status finds out.
         }
+        changes++ // A status from before is still about the held focus.
         needsRelease = false
     }
 
@@ -254,6 +271,7 @@ class RemoteControl(
         change { it.copy(isShooting = true, isFocusHeld = false, result = null) }
         session.launch {
             try {
+                sending.withLock {} // The photo should have the settings that were just chosen.
                 val timer = launch { countDown(now.status?.selfTimer ?: 0) }
                 try {
                     remote.takePhoto()
@@ -308,7 +326,8 @@ class RemoteControl(
 
     /**
      * Shows the new value right away. The camera may take a moment to report it, or may not accept
-     * it, and then its own value comes back.
+     * it, and then its own value comes back. After several quick changes, the ones in between are
+     * skipped.
      */
     private fun set(setting: Setting, edit: (RemoteStatus) -> RemoteStatus, send: suspend SonyRemote.() -> Unit) {
         val session = session ?: return
@@ -318,12 +337,14 @@ class RemoteControl(
         changes++
         change { it.copy(status = it.status?.let(edit)) }
         session.launch {
-            try {
-                remote.send()
-                change.giveUp = TimeSource.Monotonic.markNow() + confirmTime
-            } catch (_: CameraException.Declined) {
-                // Unless it was changed again meanwhile.
-                if (pending[setting] === change) pending -= setting
+            sending.withLock {
+                if (pending[setting] !== change) return@launch // It was changed again meanwhile.
+                try {
+                    remote.send()
+                    change.giveUp = TimeSource.Monotonic.markNow() + confirmTime
+                } catch (_: CameraException.Declined) {
+                    if (pending[setting] === change) pending -= setting
+                }
             }
             refresh(remote)
         }

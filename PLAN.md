@@ -180,6 +180,8 @@ Smartphone.
 
 - What's offered changes with the camera's settings, so always ask instead of going by the model.
   In continuous shooting, for example, the a6400 has no single shutter.
+- While the focus is held, the a6400 offers no settings, sends empty lists of values and leaves out the
+  self-timer. The app then only takes the focus from the status.
 - Changing the self-timer and exposure compensation works. Changing the others and shooting bursts
   hasn't been tried yet.
 - The API only offers a 1616×1080 copy of a photo, no way to download the original. The app doesn't use it.
@@ -208,9 +210,16 @@ Smartphone.
 
 More settings on the a6400, one step at a time. Each is tried on the camera before the next.
 
-1. **Aperture, shutter speed (without BULB) and ISO:** the values under the picture are buttons if the
-   camera can change them, otherwise text. A button opens a row of values over the picture, near the
-   current one. It stays open, to try several.
+1. **Aperture, shutter speed (without BULB) and ISO:** together with the mode, exposure compensation
+   and self-timer, they're a row of plain text: white if the camera lets the phone change them,
+   otherwise grey, and blue while open.
+   - Tapping a value opens its dial, a strip to swipe through. It has its own space, so nothing jumps
+     and the picture stays free. Auto is the first stop for ISO.
+   - The value under the mark is sent when the dial stops, or when the shutter is pressed. After quick
+     changes, only the newest value is sent.
+   - Double-tapping the exposure sets it to 0. Screen readers have an action for that.
+   - With large text, the values take two rows. Sideways, they're on the left and the dial is under
+     the picture.
 2. **White balance:** the status only has the current value, so ask for the choices when it's opened.
    Offer Auto, Daylight, Shade, Cloudy, Incandescent, the four fluorescent types and Flash. If the
    camera is set to another one, show its name.

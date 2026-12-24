@@ -198,6 +198,19 @@ class RemoteTest {
         )
     }
 
+    @Test
+    fun `the a6400 offers no settings while the focus is held`() = run {
+        val remote = remote(fake(Model.A6400)).apply { connect() }
+        val before = remote.status()
+        remote.holdFocus()
+        val held = remote.status()
+        assertFalse(held.canSetIso || held.canSetShutterSpeed || held.canSetAperture || held.canSetSelfTimer)
+        assertTrue(held.isIdle && held.canShoot && held.isoChoices.isEmpty())
+        assertNull(held.selfTimer)
+        remote.releaseFocus()
+        assertEquals(before, remote.status())
+    }
+
     private fun numbered(n: Int) = byteArrayOf(n.toByte())
 
     @Test

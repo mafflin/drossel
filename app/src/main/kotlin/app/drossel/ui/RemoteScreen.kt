@@ -1,14 +1,14 @@
 package app.drossel.ui
 
+import android.os.SystemClock
 import androidx.activity.compose.BackHandler
 import androidx.activity.compose.LocalActivity
-import androidx.compose.foundation.background
+import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.BoxScope
 import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Column
-import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.WindowInsets
@@ -35,6 +35,7 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.key
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.saveable.rememberSaveable
@@ -42,12 +43,17 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.alpha
+import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.LocalView
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.semantics.CustomAccessibilityAction
 import androidx.compose.ui.semantics.LiveRegionMode
+import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.customActions
 import androidx.compose.ui.semantics.heading
 import androidx.compose.ui.semantics.liveRegion
 import androidx.compose.ui.semantics.semantics
@@ -108,68 +114,78 @@ fun RemoteScreen(
 @Composable
 private fun LiveScreen(remote: Remote, pictures: StateFlow<ByteArray?>, onRetry: () -> Unit, actions: RemoteActions) {
     LightStatusBarIcons()
-    var drawer by rememberSaveable { mutableStateOf<Drawer?>(null) }
+    var opened by rememberSaveable { mutableStateOf<RemoteSetting?>(null) }
+    val dialState = remember { DialState() }
     var press by remember { mutableStateOf(Press.NONE) }
     // While it's busy, a camera offers less. That's not worth redrawing the screen for.
     var canFocus by remember { mutableStateOf(remote.status?.canFocus == true) }
-    var changeable by remember { mutableStateOf(changeableReadings(remote.status)) }
+    var changeable by remember { mutableStateOf(changeableSettings(remote.status)) }
     LaunchedEffect(remote.status, remote.canShoot, remote.isFocusHeld) {
         val status = remote.status ?: return@LaunchedEffect
-        if (!remote.isShooting && !remote.isFocusHeld && status.isIdle) changeable = changeableReadings(status)
+        if (!remote.isShooting && !remote.isFocusHeld && status.isIdle) changeable = changeableSettings(status)
         if (remote.canShoot && !remote.isFocusHeld && status.isIdle) canFocus = status.canFocus
     }
 
-    val isLocked = remote.isShooting || remote.isFocusHeld || remote.problem != null
-    val isOffered = drawer?.isOffered(remote.status) == true
-    LaunchedEffect(isOffered) { if (!isOffered) drawer = null }
-    val openDrawer = drawer.takeIf { !isLocked && isOffered }
-    BackHandler(enabled = openDrawer != null) { drawer = null }
+    val isLost = remote.problem != null
+    val isLocked = remote.isShooting || remote.isFocusHeld || isLost
+    // It stays open while a photo is taken.
+    val isOffered = !isLost && opened?.let { it.isOffered(remote.status) || isLocked } == true
+    LaunchedEffect(isOffered) { if (!isOffered) opened = null }
+    val open = opened.takeIf { isOffered }
+    val show = { setting: RemoteSetting? ->
+        dialState.stop()
+        opened = setting
+    }
+    BackHandler(enabled = open != null) { show(null) }
 
     val view: @Composable (Modifier) -> Unit = { modifier ->
         Box(modifier, contentAlignment = Alignment.Center) {
-            LivePicture(remote, pictures, onTap = { drawer = null })
-            if (remote.problem == null) LiveMessage(remote, pictures)
-            when {
-                openDrawer != null -> Panel(MaterialTheme.colorScheme.surfaceContainer.copy(alpha = 0.93f)) {
-                    when (openDrawer) {
-                        Drawer.TIMER -> TimerChoices(remote.status) {
-                            actions.setSelfTimer(it)
-                            drawer = null
-                        }
-                        Drawer.EXPOSURE -> ExposureSlider(remote.status, actions.setExposureCompensation)
-                        // These stay open, to try several and watch the picture.
-                        Drawer.APERTURE -> ValueChoices(
-                            remote.status?.apertureChoices.orEmpty(), remote.status?.aperture, { apertureText(it) }, actions.setAperture,
-                        )
-                        Drawer.SHUTTER_SPEED -> ValueChoices(
-                            remote.status?.shutterSpeedChoices.orEmpty(), remote.status?.shutterSpeed, { it }, actions.setShutterSpeed,
-                        )
-                        Drawer.ISO -> ValueChoices(
-                            remote.status?.isoChoices.orEmpty(), remote.status?.iso, { isoText(it) }, actions.setIso,
-                        )
-                    }
+            LivePicture(remote, pictures, onTap = { show(null) })
+            if (!isLost) LiveMessage(remote, pictures)
+            if (remote.status?.isContinuous == true && !remote.isShooting) {
+                Panel(MaterialTheme.colorScheme.errorContainer) {
+                    Text(stringResource(R.string.continuous), style = MaterialTheme.typography.bodyMedium)
                 }
-                remote.status?.isContinuous == true && !remote.isShooting ->
-                    Panel(MaterialTheme.colorScheme.errorContainer) {
-                        Text(stringResource(R.string.continuous), style = MaterialTheme.typography.bodyMedium)
-                    }
             }
         }
     }
-    val settings = @Composable {
-        RemoteSettings(remote.status, openDrawer, isLocked) { drawer = if (drawer == it) null else it }
+    val values = open?.let { setting -> remote.status?.let { dialValues(setting, it, actions) } }
+    val dial = @Composable {
+        // Always takes its space, so nothing jumps when it opens.
+        Box(Modifier.fillMaxWidth().height(dialHeight())) {
+            if (open != null && values != null && values.texts.isNotEmpty()) {
+                // With other values, for example after zooming, the same position means something else.
+                key(open, values.texts) {
+                    ValueDial(
+                        dialState, stringResource(open.longName), values.texts, values.current,
+                        currentText = remote.status?.let { valueText(open, it) }.orEmpty(),
+                        enabled = !isLocked && remote.status?.let(open::canSet) == true,
+                        onChoose = values.choose,
+                    )
+                }
+            }
+        }
     }
-    val readings = @Composable {
-        for (reading in readings(remote.status)) {
-            val setting = reading.drawer?.takeIf { it in changeable }
-            if (setting == null) {
-                FixedReading(reading)
-            } else {
-                ReadingButton(
-                    reading,
-                    isOpen = openDrawer == setting,
-                    enabled = !isLocked && remote.status?.let(setting::canSet) == true,
-                ) { drawer = if (drawer == setting) null else setting }
+    val lastTap = remember { LastTap() }
+    val reading: @Composable (Reading, Modifier) -> Unit = { shown, modifier ->
+        val setting = shown.setting?.takeIf { it in changeable }
+        if (setting == null) {
+            FixedReading(shown, modifier)
+        } else {
+            val reset = {
+                actions.setExposureCompensation(0)
+                opened = setting
+            }
+            ReadingButton(
+                shown,
+                preview = if (setting == open) dialState.preview?.let { values?.texts?.getOrNull(it) } else null,
+                isOpen = setting == open,
+                enabled = !isLocked && remote.status?.let(setting::canSet) == true,
+                onReset = if (setting == RemoteSetting.EXPOSURE) reset else null,
+                modifier,
+            ) {
+                // Waiting for a second tap would make every first one slow.
+                if (lastTap.isSecond(setting) && setting == RemoteSetting.EXPOSURE) reset() else show(if (setting == open) null else setting)
             }
         }
     }
@@ -179,13 +195,13 @@ private fun LiveScreen(remote: Remote, pictures: StateFlow<ByteArray?>, onRetry:
                 press,
                 onPress = {
                     press = it
-                    if (it == Press.ON) drawer = null
+                    if (it == Press.ON) dialState.stop()
                 },
                 enabled = remote.canShoot,
                 isBusy = remote.isShooting,
                 canHold = canFocus,
                 onShoot = {
-                    drawer = null
+                    dialState.stop()
                     actions.shoot()
                 },
                 onHold = actions.holdFocus,
@@ -194,22 +210,27 @@ private fun LiveScreen(remote: Remote, pictures: StateFlow<ByteArray?>, onRetry:
         }
     }
     val hint = @Composable { Hint(remote, press, canFocus) }
-    val isLost = remote.problem != null
+    val allReadings = readings(remote.status)
+    val fontScale = LocalDensity.current.fontScale
 
     Surface(Modifier.fillMaxSize(), color = Color.Black, contentColor = Color.White) {
         BoxWithConstraints(Modifier.windowInsetsPadding(WindowInsets.safeDrawing)) {
             if (maxWidth > maxHeight) {
                 Row {
                     Column(
-                        Modifier.width(92.dp).fillMaxHeight().verticalScroll(rememberScrollState()).padding(vertical = 8.dp),
+                        Modifier.width(92.dp * fontScale.coerceIn(1f, 1.3f)).fillMaxHeight()
+                            .verticalScroll(rememberScrollState()).padding(vertical = 8.dp),
                         horizontalAlignment = Alignment.CenterHorizontally,
-                        verticalArrangement = Arrangement.spacedBy(8.dp),
                     ) {
                         LeaveButton(actions.leave)
-                        Name(remote, Modifier.padding(horizontal = 6.dp), isSmall = true)
-                        readings()
+                        Name(remote, Modifier.padding(start = 6.dp, end = 6.dp, bottom = 4.dp), isSmall = true)
+                        // A bit lower than usual, so that all of them fit.
+                        for (one in allReadings) reading(one, Modifier.fillMaxWidth().heightIn(min = 40.dp))
                     }
-                    view(Modifier.weight(1f).fillMaxHeight())
+                    Column(Modifier.weight(1f).fillMaxHeight()) {
+                        view(Modifier.weight(1f).fillMaxWidth())
+                        dial()
+                    }
                     Column(
                         Modifier.width(216.dp).fillMaxHeight().verticalScroll(rememberScrollState()).padding(horizontal = 12.dp),
                         verticalArrangement = Arrangement.Center,
@@ -217,7 +238,6 @@ private fun LiveScreen(remote: Remote, pictures: StateFlow<ByteArray?>, onRetry:
                         if (isLost) {
                             LostCard(onRetry)
                         } else {
-                            settings()
                             shutter()
                             hint()
                         }
@@ -230,17 +250,13 @@ private fun LiveScreen(remote: Remote, pictures: StateFlow<ByteArray?>, onRetry:
                         Name(remote, Modifier.padding(horizontal = 4.dp), isSmall = false)
                     }
                     view(Modifier.weight(1f).fillMaxWidth())
-                    FlowRow(
-                        Modifier.fillMaxWidth().padding(start = 12.dp, end = 12.dp, top = 10.dp, bottom = 4.dp),
-                        horizontalArrangement = Arrangement.SpaceEvenly,
-                        verticalArrangement = Arrangement.spacedBy(4.dp),
-                    ) { readings() }
+                    ReadingRows(allReadings, reading)
+                    dial()
                     // Keeps its place, so the picture doesn't jump.
-                    Column(Modifier.padding(start = 20.dp, end = 20.dp, top = 8.dp, bottom = 16.dp).heightIn(min = 178.dp)) {
+                    Column(Modifier.padding(start = 20.dp, end = 20.dp, top = 8.dp, bottom = 16.dp).heightIn(min = 142.dp)) {
                         if (isLost) {
                             LostCard(onRetry)
                         } else {
-                            settings()
                             shutter()
                             hint()
                         }
@@ -311,54 +327,91 @@ private fun LostCard(onRetry: () -> Unit) = Surface(
     }
 }
 
-/** One of the camera's values. The [drawer] is where it's changed, if the camera allows that. */
-private class Reading(val label: String, val value: String, val drawer: Drawer? = null)
+/** One of the camera's values. The mode has no [setting], because only the camera can change it. */
+private class Reading(val label: String, val name: String, val value: String, val setting: RemoteSetting? = null)
 
-private fun changeableReadings(status: RemoteStatus?): Set<Drawer> =
-    setOf(Drawer.APERTURE, Drawer.SHUTTER_SPEED, Drawer.ISO).filterTo(mutableSetOf()) { status != null && it.canSet(status) }
+private fun changeableSettings(status: RemoteStatus?): Set<RemoteSetting> =
+    RemoteSetting.entries.filterTo(mutableSetOf()) { status != null && it.canSet(status) }
 
-@Composable
-private fun FixedReading(reading: Reading) = Column(
-    // As high as the buttons, to line up with them.
-    Modifier.heightIn(min = 48.dp).semantics(mergeDescendants = true) {},
-    horizontalAlignment = Alignment.CenterHorizontally,
-    verticalArrangement = Arrangement.Center,
-) {
-    Text(reading.value, style = MaterialTheme.typography.bodyLarge)
-    Text(reading.label, style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
-}
+/** Recognises a double tap. */
+private class LastTap {
+    private var setting: RemoteSetting? = null
+    private var time = 0L
 
-@Composable
-private fun ReadingButton(reading: Reading, isOpen: Boolean, enabled: Boolean, onClick: () -> Unit) {
-    val colors = MaterialTheme.colorScheme
-    Surface(
-        onClick,
-        // Still readable while it's disabled, because it's also what the photo is taken with.
-        Modifier.alpha(if (enabled) 1f else 0.6f).semantics {
-            contentDescription = reading.label
-            stateDescription = reading.value
-        },
-        enabled = enabled,
-        shape = RoundedCornerShape(16.dp),
-        color = if (isOpen) colors.primary else colors.secondaryContainer,
-        contentColor = if (isOpen) colors.onPrimary else colors.onSecondaryContainer,
-    ) {
-        Column(
-            Modifier.heightIn(min = 48.dp).padding(horizontal = 12.dp),
-            horizontalAlignment = Alignment.CenterHorizontally,
-            verticalArrangement = Arrangement.Center,
-        ) {
-            Text(reading.value, style = MaterialTheme.typography.bodyLarge, maxLines = 1)
-            Text(reading.label, style = MaterialTheme.typography.labelSmall, maxLines = 1)
-        }
+    fun isSecond(tapped: RemoteSetting): Boolean {
+        val now = SystemClock.uptimeMillis()
+        val isSecond = tapped == setting && now - time < 350
+        setting = tapped
+        time = now
+        return isSecond
     }
 }
 
+/** One row, or two if the text is too large for that. */
 @Composable
-private fun apertureText(value: String) = stringResource(R.string.aperture_value, value)
+private fun ReadingRows(readings: List<Reading>, reading: @Composable (Reading, Modifier) -> Unit) =
+    BoxWithConstraints(Modifier.fillMaxWidth().padding(start = 6.dp, end = 6.dp, top = 10.dp)) {
+        val isOneRow = maxWidth / 6 >= 56.dp * LocalDensity.current.fontScale
+        Column {
+            for (row in readings.chunked(if (isOneRow) 6 else 3)) {
+                Row { for (one in row) reading(one, Modifier.weight(1f).heightIn(min = 48.dp)) }
+            }
+        }
+    }
 
 @Composable
-private fun isoText(value: String) = if (value == "AUTO") stringResource(R.string.auto) else value
+private fun ReadingText(reading: Reading, value: String, color: Color, labelColor: Color, modifier: Modifier) = Column(
+    modifier,
+    horizontalAlignment = Alignment.CenterHorizontally,
+    verticalArrangement = Arrangement.Center,
+) {
+    Text(value, color = color, style = MaterialTheme.typography.bodyLarge, softWrap = false, maxLines = 1)
+    Text(reading.label, color = labelColor, style = MaterialTheme.typography.labelSmall, softWrap = false, maxLines = 1)
+}
+
+@Composable
+private fun FixedReading(reading: Reading, modifier: Modifier) {
+    val color = MaterialTheme.colorScheme.outline
+    ReadingText(reading, reading.value, color, color, modifier.semantics(mergeDescendants = true) {})
+}
+
+@Composable
+private fun ReadingButton(
+    reading: Reading,
+    /** What the dial is passing at the moment. */
+    preview: String?,
+    isOpen: Boolean,
+    enabled: Boolean,
+    onReset: (() -> Unit)?,
+    modifier: Modifier,
+    onClick: () -> Unit,
+) {
+    val colors = MaterialTheme.colorScheme
+    val resetLabel = stringResource(R.string.reset)
+    ReadingText(
+        reading,
+        preview ?: reading.value,
+        color = if (isOpen) colors.primary else Color.White,
+        labelColor = if (isOpen) colors.primary else colors.onSurfaceVariant,
+        // Still readable while it's disabled, because it's also what the photo is taken with.
+        modifier.alpha(if (enabled) 1f else 0.6f)
+            .clip(RoundedCornerShape(12.dp))
+            .clickable(enabled = enabled, role = Role.Button, onClick = onClick)
+            .semantics {
+                contentDescription = reading.name
+                stateDescription = reading.value
+                // Screen readers use the double tap for something else.
+                if (onReset != null && enabled) {
+                    customActions = listOf(
+                        CustomAccessibilityAction(resetLabel) {
+                            onReset()
+                            true
+                        },
+                    )
+                }
+            },
+    )
+}
 
 @Composable
 private fun readings(status: RemoteStatus?): List<Reading> {
@@ -374,12 +427,12 @@ private fun readings(status: RemoteStatus?): List<Reading> {
             else -> it
         }
     }
-    return listOfNotNull(
-        mode?.let { Reading(stringResource(R.string.exposure_mode), it) },
-        status?.aperture?.let { Reading(stringResource(R.string.aperture), apertureText(it), Drawer.APERTURE) },
-        status?.shutterSpeed?.let { Reading(stringResource(R.string.shutter_speed), it, Drawer.SHUTTER_SPEED) },
-        status?.iso?.let { Reading(stringResource(R.string.iso), isoText(it), Drawer.ISO) },
-    )
+    val modeLabel = stringResource(R.string.exposure_mode)
+    val settings = RemoteSetting.entries.mapNotNull { setting ->
+        val value = status?.let { valueText(setting, it) }
+        value?.let { Reading(stringResource(setting.label), stringResource(setting.longName), it, setting) }
+    }
+    return listOfNotNull(mode?.let { Reading(modeLabel, modeLabel, it) }) + settings
 }
 
 @Composable
