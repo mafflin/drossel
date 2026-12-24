@@ -117,10 +117,10 @@ class RemoteTest {
     }
 
     @Test
-    fun `takes one photo and gets its copy`() = run {
+    fun `takes one photo`() = run {
         val fake = fake(Model.A5100)
         val remote = remote(fake).apply { connect() }
-        assertContentEquals(FakeRemote.picture, remote.copy(remote.takePhoto()!!))
+        remote.takePhoto()
         assertEquals(1, fake.calls.count { it == "actTakePicture" })
     }
 
@@ -134,7 +134,7 @@ class RemoteTest {
         }
         fake.answers["awaitTakePicture"] = { n -> if (n < 3) still else """{"id":1,"result":[[]]}""" }
         val remote = remote(fake).apply { connect() }
-        assertNull(remote.takePhoto())
+        remote.takePhoto()
         assertEquals(1, fake.calls.count { it == "actTakePicture" })
         assertEquals(3, fake.calls.count { it == "awaitTakePicture" })
     }

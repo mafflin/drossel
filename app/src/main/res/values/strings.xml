@@ -12,6 +12,7 @@
     <string name="add_first_text">You\'ll need the Wi-Fi name and password from its screen.</string>
     <string name="get_picked">Get picked photos</string>
     <string name="browse_all">Browse all</string>
+    <string name="remote_control">Remote control</string>
     <string name="connected">Connected</string>
     <string name="never_used">Not used yet</string>
     <string name="last_used">Last used %s</string>
@@ -27,8 +28,8 @@
     <string name="forget_text">You\'ll need its Wi-Fi password to connect again. Saved photos stay on your phone.</string>
     <string name="forget">Forget</string>
 
-    <string name="help_label">How to send from the camera</string>
-    <string name="help_title">On the camera</string>
+    <string name="help_label">Help</string>
+    <string name="help_title">Send photos</string>
     <string name="help_menu_a5100">1. Press MENU, then open Wireless</string>
     <string name="help_menu_a6400">1. Press MENU, then open Network</string>
     <string name="help_menu_other">1. Press MENU, then open Network or Wireless</string>
@@ -41,6 +42,52 @@
     <string name="help_smartphone">Select on Smartphone</string>
     <!-- %1$s is the icon of the Browse all button -->
     <string name="help_smartphone_text">Tap %1$s to see all photos.</string>
+
+    <!-- %1$s is the icon of the Remote control button -->
+    <string name="help_remote">Close Send to Smartphone, open the remote control on the camera, then tap %1$s.</string>
+    <string name="help_remote_a5100">Application > Application List > Smart Remote Embedded</string>
+    <string name="help_remote_a6400">Network > Ctrl w/ Smartphone > On, then Connection</string>
+    <string name="help_remote_other">Open the camera\'s own remote control</string>
+    <string name="remote_a5100_1">1. Press MENU, then open Application</string>
+    <string name="remote_a5100_2">2. Open Application List</string>
+    <string name="remote_a5100_3">3. Start Smart Remote Embedded</string>
+    <string name="remote_a6400_1">1. Press MENU, then open Network</string>
+    <string name="remote_a6400_2">2. Set Ctrl w/ Smartphone to On</string>
+    <string name="remote_a6400_3">3. Open Connection</string>
+    <string name="remote_other_1">1. Press MENU, then open Network or Application</string>
+    <string name="remote_other_2">2. Open the camera\'s own remote control</string>
+
+    <string name="step_live">Start live view</string>
+    <string name="keep_remote_open">Keep the remote control open on the camera.</string>
+    <string name="leave">Leave</string>
+    <string name="live_view">Live view</string>
+    <string name="shutter">Take a photo</string>
+    <string name="hint_hold">Tap to shoot, hold to focus</string>
+    <string name="hint_tap">Tap to focus and shoot</string>
+    <string name="hint_release">Release to shoot</string>
+    <string name="hint_cancel">Release to cancel</string>
+    <string name="photo_taken">Photo taken</string>
+    <string name="taking_photo">Taking photo…</string>
+    <string name="focusing">Focusing…</string>
+    <string name="focused">Focused</string>
+    <string name="cannot_focus">Can\'t focus</string>
+    <string name="no_focus">Couldn\'t focus, no photo taken</string>
+    <string name="no_photo">The camera didn\'t take the photo</string>
+    <string name="waiting_for_picture">Waiting for picture…</string>
+    <string name="continuous">The camera is set to continuous shooting. Choose single shooting on the camera to take photos from here.</string>
+    <string name="lost_remote">Open the remote control on the camera again.</string>
+    <string name="connect_again">Connect again</string>
+    <string name="self_timer">Self-timer</string>
+    <string name="exposure_compensation">Exposure compensation</string>
+    <string name="off">Off</string>
+    <string name="seconds">%d s</string>
+    <string name="reset">Reset</string>
+    <string name="exposure_mode">Mode</string>
+    <string name="aperture">Aperture</string>
+    <string name="aperture_value">f/%s</string>
+    <string name="shutter_speed">Shutter</string>
+    <string name="iso">ISO</string>
+    <string name="auto">Auto</string>
 
     <string name="step_browse">Load photos</string>
     <string name="loading">Loading photos: %d so far</string>
@@ -142,6 +189,12 @@
     <string name="check_password">Check password</string>
     <string name="problem_no_answer_title">The camera isn\'t answering</string>
     <string name="problem_no_answer">It may have gone to sleep. Wake it and open Send to Smartphone again.</string>
+    <string name="problem_no_answer_remote">It may have gone to sleep. Wake it and open its remote control again.</string>
+    <string name="problem_wifi_remote">Check that the remote control is open on the camera and the password matches the one on its screen.</string>
+    <string name="problem_mode_title">The camera is in another mode</string>
+    <string name="problem_mode">Close Send to Smartphone on the camera and open its remote control:</string>
+    <string name="problem_live_title">Couldn\'t start live view</string>
+    <string name="problem_live">The camera sent something unexpected. Close and reopen its remote control, then try again.</string>
     <string name="problem_reply_title">Couldn\'t read the photo list</string>
     <string name="problem_reply">The camera sent something unexpected. Close and reopen Send to Smartphone, then try again.</string>
     <string name="problem_nothing_title">No photos picked on the camera</string>

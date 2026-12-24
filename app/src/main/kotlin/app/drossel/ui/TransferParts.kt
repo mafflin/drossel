@@ -75,9 +75,15 @@ fun StopDialog(onStop: () -> Unit, onKeepGoing: () -> Unit) = AlertDialog(
     dismissButton = { TextButton(onKeepGoing) { Text(stringResource(R.string.keep_going)) } },
 )
 
-/** The steps until there are photos to show, and [problem] if one of them failed. */
+/** The steps until there is something to show, and [problem] if one of them failed. */
 @Composable
-fun Connecting(step: Step, listLabel: Int, problem: Problem?, problemCard: @Composable () -> Unit) = Column(
+fun Connecting(
+    step: Step,
+    listLabel: Int,
+    problem: Problem?,
+    keepOpen: Int = R.string.keep_open,
+    problemCard: @Composable () -> Unit,
+) = Column(
     Modifier.verticalScroll(rememberScrollState()).padding(horizontal = 16.dp, vertical = 8.dp),
     verticalArrangement = Arrangement.spacedBy(20.dp),
 ) {
@@ -100,7 +106,7 @@ fun Connecting(step: Step, listLabel: Int, problem: Problem?, problemCard: @Comp
         problemCard()
     } else {
         Text(
-            stringResource(R.string.keep_open),
+            stringResource(keepOpen),
             style = MaterialTheme.typography.bodyMedium,
             color = MaterialTheme.colorScheme.onSurfaceVariant,
         )
@@ -157,10 +163,12 @@ fun ProblemCard(
     saved: String? = null,
     moreButtons: @Composable () -> Unit = {},
 ) {
+    val isRemote = mode == CameraMode.REMOTE
     val text = when (problem) {
-        Problem.WIFI -> R.string.problem_wifi
-        Problem.NO_ANSWER -> R.string.problem_no_answer
-        Problem.BAD_REPLY -> R.string.problem_reply
+        Problem.WIFI -> if (isRemote) R.string.problem_wifi_remote else R.string.problem_wifi
+        Problem.NO_ANSWER -> if (isRemote) R.string.problem_no_answer_remote else R.string.problem_no_answer
+        Problem.WRONG_MODE -> R.string.problem_mode
+        Problem.BAD_REPLY -> if (isRemote) R.string.problem_live else R.string.problem_reply
         Problem.NOTHING_PICKED -> R.string.problem_nothing
         Problem.SMALL_COPIES -> R.string.problem_small
         Problem.FOLDER -> R.string.problem_folder
@@ -169,7 +177,7 @@ fun ProblemCard(
         Problem.SOME_FAILED -> R.string.problem_some
     }
     StatusCard(
-        stringResource(problem.title),
+        stringResource(if (isRemote && problem == Problem.BAD_REPLY) R.string.problem_live_title else problem.title),
         isProblem = true,
         buttons = {
             if (problem == Problem.FOLDER) {
@@ -187,7 +195,12 @@ fun ProblemCard(
     ) {
         if (saved != null) Text(saved)
         Text(if (problem == Problem.FOLDER) stringResource(text, folderName) else stringResource(text))
-        if (problem == Problem.NOTHING_PICKED || problem == Problem.NO_ANSWER) CameraSteps(camera.model, mode)
+        val needsSteps = when (problem) {
+            Problem.NOTHING_PICKED, Problem.NO_ANSWER, Problem.WRONG_MODE -> true
+            Problem.WIFI -> isRemote
+            else -> false
+        }
+        if (needsSteps) CameraSteps(camera.model, mode)
     }
 }
 

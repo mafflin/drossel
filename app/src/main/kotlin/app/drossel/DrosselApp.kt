@@ -13,6 +13,7 @@ open class DrosselApp : Application() {
     private val library by lazy { PhoneLibrary(this, folders) }
     open val pickedPhotos by lazy { PickedPhotos(wifi, library) }
     open val browsePhotos by lazy { BrowsePhotos(wifi, library) }
+    open val remoteControl by lazy { RemoteControl(wifi) }
     val work by lazy {
         CameraWork(CoroutineScope(SupervisorJob() + Dispatchers.Main.immediate)) { TransferService.start(this) }
     }

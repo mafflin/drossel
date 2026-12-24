@@ -1,0 +1,400 @@
+package app.drossel
+
+import drossel.camera.FakeRemote
+import drossel.camera.FakeRemote.Model
+import drossel.camera.Focus
+import drossel.camera.SonyRemote
+import kotlin.test.AfterTest
+import kotlin.test.Test
+import kotlin.test.assertContentEquals
+import kotlin.test.assertEquals
+import kotlin.test.assertFalse
+import kotlin.test.assertNotNull
+import kotlin.test.assertNull
+import kotlin.test.assertTrue
+import kotlin.time.Duration.Companion.milliseconds
+import kotlin.time.Duration.Companion.seconds
+import kotlin.time.measureTime
+import kotlinx.coroutines.cancelAndJoin
+import kotlinx.coroutines.coroutineScope
+import kotlinx.coroutines.delay
+import kotlinx.coroutines.flow.first
+import kotlinx.coroutines.launch
+import kotlinx.coroutines.runBlocking
+import kotlinx.coroutines.withTimeout
+
+class RemoteControlTest {
+    private var fake = FakeRemote(Model.A6400)
+    private val camera = SavedCamera("DIRECT-xxE0:ILCE-6400", "12345678")
+    private var wifiWorks = true
+    private var open = 0
+    private var lose = {}
+
+    private val wifi = CameraWifi {
+        if (!wifiWorks) return@CameraWifi null
+        open++
+        object : CameraLink {
+            override val camera get() = error("Not used here")
+            override val remote = SonyRemote(
+                descriptions = fake.descriptions,
+                timeout = 2.seconds,
+                patience = 1.seconds,
+                retryDelay = 10.milliseconds,
+            )
+            override var isUp = true
+            override fun onLost(action: () -> Unit) {
+                lose = {
+                    isUp = false
+                    action()
+                }
+            }
+            override fun close() {
+                if (isUp) open--
+                isUp = false
+            }
+        }
+    }
+    private val control = RemoteControl(
+        wifi,
+        patience = 300.milliseconds,
+        retryDelay = 10.milliseconds,
+        statusDelay = 20.milliseconds,
+        focusStatusDelay = 20.milliseconds,
+        takenTime = 200.milliseconds,
+        messageTime = 200.milliseconds,
+        confirmTime = 300.milliseconds,
+        hiddenDelay = 50.milliseconds,
+    )
+    private val now get() = control.state.value!!
+
+    @AfterTest
+    fun stop() = fake.close()
+
+    private suspend fun until(condition: (Remote) -> Boolean): Remote =
+        withTimeout(5_000) { control.state.first { it != null && condition(it) }!! }
+
+    private suspend fun untilCalled(method: String, times: Int = 1) = withTimeout(5_000) {
+        while (fake.calls.count { it == method } < times) delay(5)
+    }
+
+    /** Runs [block] in the live view, and leaves afterwards. */
+    private fun live(block: suspend () -> Unit) = runBlocking {
+        control.setWatched(true)
+        val job = launch { control.open(camera) }
+        until { it.isLive }
+        block()
+        job.cancelAndJoin()
+        control.close()
+        assertEquals(0, open)
+    }
+
+    private fun failToOpen(): Remote = runBlocking {
+        control.setWatched(true)
+        withTimeout(5_000) { control.open(camera) }
+        assertEquals(0, open)
+        now
+    }
+
+    private fun focusIs(focus: String) {
+        fake.status = fake.status.replace(Regex("\"focusStatus\":\\s*\"[\\w ]+\""), "\"focusStatus\":\"$focus\"")
+    }
+
+    @Test
+    fun `connects and shows what the camera sees`() {
+        var used = 0
+        runBlocking {
+            control.setWatched(true)
+            val job = launch { control.open(camera) { used++ } }
+            until { it.isLive }
+            assertNotNull(now.status)
+            assertContentEquals(FakeRemote.picture, control.picture.value)
+            job.cancelAndJoin()
+        }
+        assertEquals(1, used)
+        assertTrue("stopLiveview" in fake.calls)
+    }
+
+    @Test
+    fun `says when the Wi-Fi can't be joined`() {
+        wifiWorks = false
+        val remote = failToOpen()
+        assertEquals(Problem.WIFI to Step.JOIN, remote.problem to remote.step)
+    }
+
+    @Test
+    fun `says when the camera is in another mode`() {
+        fake.description = null
+        val remote = failToOpen()
+        assertEquals(Problem.WRONG_MODE to Step.FIND, remote.problem to remote.step)
+    }
+
+    @Test
+    fun `gives up on a camera that doesn't answer`() {
+        fake.stopAnswering()
+        assertEquals(Problem.NO_ANSWER, failToOpen().problem)
+    }
+
+    @Test
+    fun `can try again after a problem`() {
+        val description = fake.description
+        fake.description = null
+        failToOpen()
+        fake.description = description
+        live { assertNull(now.problem) }
+    }
+
+    @Test
+    fun `takes a photo and says so for a moment`() = live {
+        control.takePhoto()
+        assertTrue(now.isShooting)
+        until { !it.isShooting }
+        assertEquals(PhotoResult.TAKEN, now.result)
+        until { it.result == null }
+        assertEquals(1, fake.calls.count { it == "actTakePicture" })
+        assertFalse("actHalfPressShutter" in fake.calls)
+    }
+
+    @Test
+    fun `a second press doesn't take a second photo`() = live {
+        fake.answers["actTakePicture"] = {
+            Thread.sleep(200)
+            FakeRemote.OK
+        }
+        control.takePhoto()
+        control.takePhoto()
+        control.holdFocus()
+        until { !it.isShooting }
+        assertEquals(1, fake.calls.count { it == "actTakePicture" })
+        assertFalse("actHalfPressShutter" in fake.calls)
+    }
+
+    @Test
+    fun `holds the focus, shoots and lets go`() = live {
+        focusIs("Focused")
+        control.holdFocus()
+        until { it.status?.focus == Focus.FOCUSED }
+        assertTrue(now.isFocusHeld)
+        control.takePhoto()
+        untilCalled("cancelHalfPressShutter")
+        until { !it.isShooting }
+        val steps = fake.calls.filter { it in setOf("actHalfPressShutter", "actTakePicture", "cancelHalfPressShutter") }
+        assertEquals(listOf("actHalfPressShutter", "actTakePicture", "cancelHalfPressShutter"), steps)
+        assertFalse(now.isFocusHeld)
+    }
+
+    @Test
+    fun `lets go of the focus without a photo`() = live {
+        control.holdFocus()
+        untilCalled("actHalfPressShutter")
+        control.releaseFocus()
+        untilCalled("cancelHalfPressShutter")
+        assertFalse(now.isFocusHeld)
+        assertFalse("actTakePicture" in fake.calls)
+    }
+
+    @Test
+    fun `lets go of the focus when leaving`() {
+        live {
+            control.holdFocus()
+            untilCalled("actHalfPressShutter")
+        }
+        assertTrue("cancelHalfPressShutter" in fake.calls)
+    }
+
+    @Test
+    fun `says for a moment that it couldn't focus`() = live {
+        fake.answers["actTakePicture"] = { """{"id":1,"error":[40400,"Shooting Fail"]}""" }
+        control.takePhoto()
+        until { it.result == PhotoResult.NO_FOCUS }
+        until { it.result == null }
+        assertTrue(now.canShoot)
+        assertNull(now.problem)
+    }
+
+    @Test
+    fun `says when the camera declines`() = live {
+        fake.answers["actTakePicture"] = { """{"id":1,"error":[1,"Any"]}""" }
+        control.takePhoto()
+        until { it.result == PhotoResult.DECLINED }
+    }
+
+    @Test
+    fun `counts down with the self-timer`() = live {
+        fake.answers["actTakePicture"] = {
+            Thread.sleep(1_300)
+            FakeRemote.OK
+        }
+        fake.status = fake.status.replace(Regex("\"currentSelfTimer\":\\s*0"), "\"currentSelfTimer\":2")
+        until { it.status?.selfTimer == 2 }
+        control.takePhoto()
+        until { it.countdown == 2 }
+        until { it.countdown == 1 }
+        until { !it.isShooting }
+        assertNull(now.countdown)
+    }
+
+    @Test
+    fun `sends settings to the camera`() = live {
+        control.setExposureCompensation(-4)
+        control.setSelfTimer(5)
+        assertEquals(-4 to 5, now.status?.exposureCompensation?.step to now.status?.selfTimer)
+        untilCalled("setSelfTimer")
+        assertTrue(fake.requests.any { "setExposureCompensation" in it && "[-4]" in it })
+        assertTrue(fake.requests.any { "setSelfTimer" in it && "[5]" in it })
+    }
+
+    @Test
+    fun `goes back to the camera's value if it declines a setting`() = live {
+        val before = now.status!!.selfTimer
+        fake.answers["setSelfTimer"] = { """{"id":1,"error":[40000,"Not available"]}""" }
+        control.setSelfTimer(10)
+        assertEquals(10, now.status?.selfTimer)
+        until { it.status?.selfTimer == before }
+        assertNull(now.problem)
+    }
+
+    /** The values of the exposure compensation that were shown while running [block]. */
+    private suspend fun exposuresDuring(block: suspend () -> Unit): List<Int?> = coroutineScope {
+        val shown = mutableListOf<Int?>()
+        val watching = launch {
+            control.state.collect { remote ->
+                val step = remote?.status?.exposureCompensation?.step
+                if (shown.isEmpty() || shown.last() != step) shown += step
+            }
+        }
+        delay(50)
+        block()
+        watching.cancel()
+        shown
+    }
+
+    @Test
+    fun `a setting doesn't jump back if the camera reports it late`() = live {
+        val shown = exposuresDuring {
+            control.setExposureCompensation(6)
+            untilCalled("setExposureCompensation")
+            delay(150)
+            fake.status = fake.status.replace(Regex("\"currentExposureCompensation\":\\s*0"), "\"currentExposureCompensation\":6")
+            delay(400)
+        }
+        assertEquals(listOf<Int?>(0, 6), shown)
+    }
+
+    @Test
+    fun `shows the camera's value if it never takes over a setting`() = live {
+        val shown = exposuresDuring {
+            control.setExposureCompensation(6)
+            delay(700)
+        }
+        assertEquals(listOf<Int?>(0, 6, 0), shown)
+    }
+
+    @Test
+    fun `lets go of the focus if the camera can't shoot any more`() = live {
+        control.holdFocus()
+        untilCalled("actHalfPressShutter")
+        fake.status = fake.status.replace("\"actTakePicture\"", "\"startContShooting\"")
+        until { it.status?.isContinuous == true }
+        control.takePhoto()
+        untilCalled("cancelHalfPressShutter")
+        assertFalse(now.isFocusHeld)
+        assertFalse("actTakePicture" in fake.calls)
+    }
+
+    @Test
+    fun `can still shoot if the camera won't focus separately`() = live {
+        fake.answers["actHalfPressShutter"] = { """{"id":1,"error":[1,"Any"]}""" }
+        control.holdFocus()
+        until { !it.isFocusHeld }
+        control.takePhoto()
+        until { it.result == PhotoResult.TAKEN }
+    }
+
+    @Test
+    fun `leaving doesn't wait long for a camera that hangs`() {
+        val hang: (Int) -> String = {
+            Thread.sleep(4_000)
+            FakeRemote.OK
+        }
+        fake.answers["stopLiveview"] = hang
+        fake.answers["cancelHalfPressShutter"] = hang
+        runBlocking {
+            control.setWatched(true)
+            val job = launch { control.open(camera) }
+            until { it.isLive }
+            control.holdFocus()
+            untilCalled("actHalfPressShutter")
+            val time = measureTime { job.cancelAndJoin() }
+            assertTrue(time < 2.seconds, "took $time")
+        }
+    }
+
+    @Test
+    fun `an old screen that closes late doesn't stop the live view`() = live {
+        control.setWatched(true) // The new one,
+        control.setWatched(false) // and then the old one.
+        delay(200)
+        assertFalse("stopLiveview" in fake.calls)
+    }
+
+    @Test
+    fun `says when the Wi-Fi is lost`() = runBlocking {
+        control.setWatched(true)
+        val job = launch { control.open(camera) }
+        until { it.isLive }
+        lose()
+        withTimeout(5_000) { job.join() }
+        assertEquals(Problem.DISCONNECTED, now.problem)
+        assertNotNull(control.picture.value)
+        control.takePhoto() // Does nothing.
+        assertFalse(now.isShooting)
+    }
+
+    @Test
+    fun `says when the camera stops answering while taking a photo`() = runBlocking {
+        control.setWatched(true)
+        val job = launch { control.open(camera) }
+        until { it.isLive }
+        fake.stopAnswering()
+        control.takePhoto()
+        withTimeout(10_000) { job.join() }
+        assertEquals(Problem.DISCONNECTED, now.problem)
+        assertFalse(now.isShooting)
+        assertEquals(0, open)
+    }
+
+    @Test
+    fun `stops the live view while nobody is watching`() = live {
+        control.holdFocus()
+        untilCalled("actHalfPressShutter")
+        control.setWatched(false)
+        untilCalled("stopLiveview")
+        assertTrue("cancelHalfPressShutter" in fake.calls)
+        control.setWatched(true)
+        untilCalled("startLiveview", times = 2)
+        assertNull(now.problem)
+    }
+
+    @Test
+    fun `rotating the phone doesn't interrupt the live view`() = live {
+        control.setWatched(false)
+        delay(10)
+        control.setWatched(true)
+        delay(150)
+        assertEquals(1, fake.calls.count { it == "startLiveview" })
+        assertFalse("stopLiveview" in fake.calls)
+    }
+
+    @Test
+    fun `works with a camera that can't focus separately`() {
+        fake.close()
+        fake = FakeRemote(Model.A5100)
+        live {
+            assertEquals(false, now.status?.canFocus)
+            assertNull(now.status?.focus)
+            control.takePhoto()
+            until { !it.isShooting }
+            assertEquals(PhotoResult.TAKEN, now.result)
+        }
+    }
+}

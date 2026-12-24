@@ -59,6 +59,7 @@ class BackgroundTest {
         private val wifi = CameraWifi {
             object : CameraLink {
                 override val camera = SonyCamera(address = fake.address, timeout = 5.seconds)
+                override val remote get() = error("Not used here")
                 override var isUp = true
                 override fun close() {
                     isUp = false

@@ -14,7 +14,12 @@ import kotlinx.coroutines.launch
 
 enum class Step { JOIN, FIND, LIST, SAVE, DONE }
 
-enum class Problem { WIFI, NO_ANSWER, BAD_REPLY, NOTHING_PICKED, SMALL_COPIES, FOLDER, DISCONNECTED, STORAGE, SOME_FAILED }
+enum class Problem {
+    WIFI, NO_ANSWER, BAD_REPLY, NOTHING_PICKED, SMALL_COPIES, FOLDER, DISCONNECTED, STORAGE, SOME_FAILED,
+
+    /** The camera's remote control isn't open. */
+    WRONG_MODE,
+}
 
 enum class PhotoStatus {
     /** Not on the phone, and nobody asked for it. */

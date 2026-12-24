@@ -81,4 +81,5 @@ val Problem.title: Int
         Problem.DISCONNECTED -> R.string.problem_lost_title
         Problem.STORAGE -> R.string.problem_storage_title
         Problem.SOME_FAILED -> R.string.problem_some_title
+        Problem.WRONG_MODE -> R.string.problem_mode_title
     }

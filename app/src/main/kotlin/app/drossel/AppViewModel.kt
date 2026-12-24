@@ -19,6 +19,9 @@ sealed interface Screen {
 
     /** Everything on a camera's card. */
     data object Browse : Screen
+
+    /** The camera's live view and shutter. */
+    data object Remote : Screen
 }
 
 class AppViewModel(application: Application) : AndroidViewModel(application) {
@@ -35,14 +38,26 @@ class AppViewModel(application: Application) : AndroidViewModel(application) {
     val fetch: StateFlow<Fetch?> = app.pickedPhotos.state
 
     val browse: StateFlow<Browse?> = app.browsePhotos.state
+    val remote: StateFlow<Remote?> = app.remoteControl.state
+
+    /** The newest picture of the live view, as a JPEG. */
+    val livePicture: StateFlow<ByteArray?> = app.remoteControl.picture
+
     val thumbnails = Thumbnails(app.browsePhotos::thumbnail)
 
     /** What's selected in [browse]. */
     var choice = PhotoChoice()
         private set
 
-    // A transfer may have gone on after the app was closed.
-    private val _screen = MutableStateFlow<Screen>(if (browse.value?.transfer != null) Screen.Browse else Screen.Home)
+    private val _screen = MutableStateFlow(
+        when {
+            // A transfer may have gone on after the app was closed.
+            browse.value?.transfer != null -> Screen.Browse
+            // Android may open the app again before it closes the old screen.
+            remote.value != null -> Screen.Remote
+            else -> Screen.Home
+        },
+    )
     val screen: StateFlow<Screen> = _screen.asStateFlow()
 
     fun open(screen: Screen) {
@@ -111,6 +126,27 @@ class AppViewModel(application: Application) : AndroidViewModel(application) {
         if (browse.value?.problem == null) app.browsePhotos.transfer()
     }
 
+    /** Opens the live view, or tries again after a problem. */
+    fun openRemote(camera: SavedCamera) = work.start {
+        // The camera can't be in both modes.
+        app.pickedPhotos.close()
+        app.browsePhotos.close()
+        _screen.value = Screen.Remote
+        app.remoteControl.open(camera) { app.cameras.markUsed(camera.ssid) }
+    }
+
+    fun setWatched(watched: Boolean) = app.remoteControl.setWatched(watched)
+
+    fun takePhoto() = app.remoteControl.takePhoto()
+
+    fun holdFocus() = app.remoteControl.holdFocus()
+
+    fun releaseFocus() = app.remoteControl.releaseFocus()
+
+    fun setSelfTimer(seconds: Int) = app.remoteControl.setSelfTimer(seconds)
+
+    fun setExposureCompensation(step: Int) = app.remoteControl.setExposureCompensation(step)
+
     /** Stops saving and goes back to the photos, or to the start if the camera is gone. */
     fun cancelTransfer() {
         val camera = browse.value?.camera ?: return
@@ -136,6 +172,7 @@ class AppViewModel(application: Application) : AndroidViewModel(application) {
     fun leaveCamera(next: Screen = Screen.Home) = work.stop {
         app.pickedPhotos.close()
         app.browsePhotos.close()
+        app.remoteControl.close()
         _screen.value = next
     }
 
@@ -180,6 +217,7 @@ class AppViewModel(application: Application) : AndroidViewModel(application) {
         forget = {
             app.pickedPhotos.close()
             app.browsePhotos.close()
+            app.remoteControl.close()
         },
     )
 

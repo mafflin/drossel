@@ -51,6 +51,7 @@ class PickedPhotosTest {
             open++
             return object : CameraLink {
                 override val camera = SonyCamera(client(), fake.address, timeout = 1.seconds, retryDelay = 1.milliseconds)
+                override val remote get() = error("Not used here")
                 override var isUp = true
                 override fun close() {
                     if (isUp) open--

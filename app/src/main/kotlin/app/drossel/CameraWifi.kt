@@ -6,6 +6,7 @@ import android.net.NetworkCapabilities
 import android.net.NetworkRequest
 import android.net.wifi.WifiNetworkSpecifier
 import drossel.camera.SonyCamera
+import drossel.camera.SonyRemote
 import kotlin.coroutines.resume
 import kotlinx.coroutines.suspendCancellableCoroutine
 import okhttp3.OkHttpClient
@@ -13,6 +14,9 @@ import okhttp3.OkHttpClient
 /** A connection to a camera. Closing it returns the phone to its usual Wi-Fi. */
 interface CameraLink : AutoCloseable {
     val camera: SonyCamera
+
+    /** Only works while the camera is in its remote control mode, and [camera] only while it isn't. */
+    val remote: SonyRemote
     val isUp: Boolean
 
     /** Calls [action] if the connection is lost, but not when it's closed. May use any thread. */
@@ -83,7 +87,9 @@ class AndroidCameraWifi(private val connectivity: ConnectivityManager) : CameraW
     ) : CameraLink {
         // Without this socket factory, Android may send requests over mobile data, because the
         // camera's Wi-Fi has no internet.
-        override val camera = SonyCamera(OkHttpClient.Builder().socketFactory(network.socketFactory).build())
+        private val client = OkHttpClient.Builder().socketFactory(network.socketFactory).build()
+        override val camera = SonyCamera(client)
+        override val remote = SonyRemote(client)
 
         @Volatile
         override var isUp = true

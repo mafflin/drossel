@@ -35,6 +35,7 @@ fun DrosselRoot(model: AppViewModel = viewModel()) = DrosselTheme {
     val fetch by model.fetch.collectAsStateWithLifecycle()
 
     val browse by model.browse.collectAsStateWithLifecycle()
+    val remote by model.remote.collectAsStateWithLifecycle()
     val folder by model.folder.collectAsStateWithLifecycle()
 
     val isAskedToStop by model.isAskedToStop.collectAsStateWithLifecycle()
@@ -44,6 +45,7 @@ fun DrosselRoot(model: AppViewModel = viewModel()) = DrosselTheme {
     val running = fetch
     val current = screen
     val card = browse
+    val control = remote
     when {
         running != null -> FetchScreen(
             fetch = running,
@@ -79,6 +81,24 @@ fun DrosselRoot(model: AppViewModel = viewModel()) = DrosselTheme {
             isAskedToStop = isAskedToStop,
             onAskedToStop = model::onAskedToStop,
         )
+        current is Screen.Remote && control != null -> RemoteScreen(
+            remote = control,
+            pictures = model.livePicture,
+            problemActions = ProblemActions(
+                retry = { model.openRemote(control.camera) },
+                checkPassword = { model.leaveCamera(Screen.Details(control.camera)) },
+                openSettings = {},
+            ),
+            actions = RemoteActions(
+                setWatched = model::setWatched,
+                shoot = model::takePhoto,
+                holdFocus = model::holdFocus,
+                releaseFocus = model::releaseFocus,
+                setSelfTimer = model::setSelfTimer,
+                setExposureCompensation = model::setExposureCompensation,
+                leave = { model.leaveCamera() },
+            ),
+        )
         current is Screen.Details -> {
             BackHandler { model.open(Screen.Home) }
             DetailsScreen(
@@ -101,6 +121,7 @@ fun DrosselRoot(model: AppViewModel = viewModel()) = DrosselTheme {
             connected = card?.takeIf { it.isConnected }?.camera?.ssid,
             onGetPicked = model::getPicked,
             onBrowseAll = model::browseAll,
+            onRemote = model::openRemote,
             onAdd = { model.open(Screen.Details(null)) },
             onRename = model::renameCamera,
             onForget = model::forget,

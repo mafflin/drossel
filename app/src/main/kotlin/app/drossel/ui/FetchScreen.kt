@@ -82,7 +82,7 @@ fun FetchScreen(
     Scaffold(topBar = { TopBar(fetch.camera.name, onBack) }) { insets ->
         Column(Modifier.fillMaxSize().padding(insets)) {
             if (fetch.step < Step.SAVE) {
-                Connecting(fetch.step, R.string.step_list, fetch.problem, problemCard)
+                Connecting(fetch.step, R.string.step_list, fetch.problem, problemCard = problemCard)
             } else {
                 val grid = rememberLazyGridState()
                 // The card scrolls with the photos, so bring it back when there's news.

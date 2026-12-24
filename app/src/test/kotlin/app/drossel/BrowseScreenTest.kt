@@ -48,6 +48,7 @@ class BrowseScreenTest {
             joins++
             object : CameraLink {
                 override val camera = SonyCamera(address = fake.address, timeout = 5.seconds)
+                override val remote get() = error("Not used here")
                 override var isUp = true
                 private var lost = {}
                 override fun onLost(action: () -> Unit) {

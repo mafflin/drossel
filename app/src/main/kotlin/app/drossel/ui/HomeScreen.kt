@@ -20,12 +20,14 @@ import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.itemsIndexed
 import androidx.compose.foundation.lazy.rememberLazyListState
+import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.text.InlineTextContent
 import androidx.compose.foundation.text.KeyboardActions
 import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.foundation.text.appendInlineContent
+import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Button
 import androidx.compose.material3.Card
@@ -70,15 +72,18 @@ import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.AnnotatedString
 import androidx.compose.ui.text.Placeholder
 import androidx.compose.ui.text.PlaceholderVerticalAlign
+import androidx.compose.ui.text.SpanStyle
 import androidx.compose.ui.text.TextRange
 import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.text.buildAnnotatedString
 import androidx.compose.ui.text.font.Font
 import androidx.compose.ui.text.font.FontFamily
+import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.input.ImeAction
 import androidx.compose.ui.text.input.KeyboardCapitalization
 import androidx.compose.ui.text.input.TextFieldValue
 import androidx.compose.ui.text.style.TextAlign
+import androidx.compose.ui.text.withStyle
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.compose.ui.zIndex
@@ -95,6 +100,7 @@ fun HomeScreen(
     connected: String?,
     onGetPicked: (SavedCamera) -> Unit,
     onBrowseAll: (SavedCamera) -> Unit,
+    onRemote: (SavedCamera) -> Unit,
     onAdd: () -> Unit,
     onRename: (ssid: String, name: String) -> Unit,
     onForget: (SavedCamera) -> Unit,
@@ -149,6 +155,7 @@ fun HomeScreen(
                     isConnected = camera.ssid == connected,
                     onGetPicked = { onGetPicked(camera) },
                     onBrowseAll = { onBrowseAll(camera) },
+                    onRemote = { onRemote(camera) },
                     onRename = { renaming = camera.ssid },
                     onForget = { forgetting = camera },
                 )
@@ -166,10 +173,16 @@ fun HomeScreen(
 
     if (showHelp) {
         ModalBottomSheet(onDismissRequest = { showHelp = false }) {
-            Column(Modifier.padding(start = 24.dp, end = 24.dp, bottom = 32.dp)) {
-                Text(stringResource(R.string.help_title), style = MaterialTheme.typography.titleLarge)
+            Column(
+                Modifier.verticalScroll(rememberScrollState()).padding(start = 24.dp, end = 24.dp, bottom = 32.dp),
+            ) {
+                HelpTitle(R.string.help_title)
                 Spacer(Modifier.height(8.dp))
                 CameraSteps(cameras.singleOrNull()?.model, mode = null)
+                Spacer(Modifier.height(24.dp))
+                HelpTitle(R.string.remote_control)
+                Spacer(Modifier.height(8.dp))
+                RemoteHelp(cameras)
             }
         }
     }
@@ -200,6 +213,10 @@ fun HomeScreen(
         )
     }
 }
+
+@Composable
+private fun HelpTitle(text: Int) =
+    Text(stringResource(text), Modifier.semantics { heading() }, style = MaterialTheme.typography.titleLarge)
 
 @Composable
 private fun RenameDialog(camera: SavedCamera, onRename: (String) -> Unit, onDismiss: () -> Unit) {
@@ -302,6 +319,7 @@ private fun CameraCard(
     isConnected: Boolean,
     onGetPicked: () -> Unit,
     onBrowseAll: () -> Unit,
+    onRemote: () -> Unit,
     onRename: () -> Unit,
     onForget: () -> Unit,
 ) = Card(
@@ -346,7 +364,8 @@ private fun CameraCard(
             ) {
                 Text(stringResource(R.string.get_picked), style = MaterialTheme.typography.titleMedium, textAlign = TextAlign.Center)
             }
-            BrowseButton(onBrowseAll)
+            RoundButton(R.string.browse_all, R.drawable.ic_grid, onBrowseAll)
+            RoundButton(R.string.remote_control, R.drawable.ic_remote, onRemote)
         }
     }
 }
@@ -398,28 +417,37 @@ fun CameraIcon(model: CameraModel) {
 
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
-private fun BrowseButton(onClick: () -> Unit) {
-    val name = stringResource(R.string.browse_all)
+private fun RoundButton(label: Int, icon: Int, onClick: () -> Unit) {
+    val name = stringResource(label)
     TooltipBox(
         positionProvider = TooltipDefaults.rememberTooltipPositionProvider(TooltipAnchorPosition.Above),
         tooltip = { PlainTooltip { Text(name) } },
         state = rememberTooltipState(),
     ) {
         FilledTonalIconButton(onClick, Modifier.size(56.dp)) {
-            Icon(painterResource(R.drawable.ic_grid), contentDescription = name)
+            Icon(painterResource(icon), contentDescription = name)
         }
     }
 }
 
-/** What to choose on the camera: picking photos there, or here. */
-enum class CameraMode { PICK, BROWSE }
+/** What to choose on the camera: picking photos there, or here, or its remote control. */
+enum class CameraMode { PICK, BROWSE, REMOTE }
 
 /**
- * How to send photos from the camera, for one [mode] or explaining both. Menu names are only
+ * What to do on the camera for one [mode], or explaining both ways to send photos. Menu names are only
  * known for our own two cameras.
  */
 @Composable
 fun CameraSteps(model: CameraModel?, mode: CameraMode?) = Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
+    if (mode == CameraMode.REMOTE) {
+        val steps = when (model?.code) {
+            "ILCE-5100" -> listOf(R.string.remote_a5100_1, R.string.remote_a5100_2, R.string.remote_a5100_3)
+            "ILCE-6400" -> listOf(R.string.remote_a6400_1, R.string.remote_a6400_2, R.string.remote_a6400_3)
+            else -> listOf(R.string.remote_other_1, R.string.remote_other_2)
+        }
+        for (step in steps) Text(stringResource(step))
+        return@Column
+    }
     val menu = when (model?.code) {
         "ILCE-5100" -> R.string.help_menu_a5100
         "ILCE-6400" -> R.string.help_menu_a6400
@@ -430,36 +458,61 @@ fun CameraSteps(model: CameraModel?, mode: CameraMode?) = Column(verticalArrange
     when (mode) {
         CameraMode.PICK -> Text(stringResource(R.string.help_pick))
         CameraMode.BROWSE -> Text(stringResource(R.string.help_browse))
-        null -> {
+        else -> {
             Text(stringResource(R.string.help_choose))
             HelpCard(
                 R.string.help_this_device,
                 AnnotatedString(stringResource(R.string.help_this_device_text)),
             )
-            HelpCard(R.string.help_smartphone, browseAllHelp(), browseAllIcon)
+            HelpCard(
+                R.string.help_smartphone,
+                textWithIcon(R.string.help_smartphone_text, R.string.browse_all),
+                inlineIcon(R.drawable.ic_grid),
+            )
         }
     }
 }
 
+/** How to get each of these [cameras] into its remote control mode. */
 @Composable
-private fun browseAllHelp(): AnnotatedString {
-    val (before, after) = stringResource(R.string.help_smartphone_text).split("%1\$s")
-    val name = stringResource(R.string.browse_all)
+private fun RemoteHelp(cameras: List<SavedCamera>) = Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
+    Text(
+        textWithIcon(R.string.help_remote, R.string.remote_control),
+        inlineContent = inlineIcon(R.drawable.ic_remote),
+    )
+    for (camera in cameras.distinctBy { it.model }) {
+        val path = when (camera.model.code) {
+            "ILCE-5100" -> R.string.help_remote_a5100
+            "ILCE-6400" -> R.string.help_remote_a6400
+            else -> R.string.help_remote_other
+        }
+        val text = stringResource(path)
+        Text(
+            buildAnnotatedString {
+                withStyle(SpanStyle(fontWeight = FontWeight.Medium)) { append(camera.defaultName) }
+                append(": $text")
+            },
+        )
+    }
+}
+
+/** [text] with an icon in place of its `%1$s`. Screen readers say [label] instead of the icon. */
+@Composable
+private fun textWithIcon(text: Int, label: Int): AnnotatedString {
+    val (before, after) = stringResource(text).split("%1\$s")
+    val name = stringResource(label)
     return buildAnnotatedString {
         append(before)
-        // Screen readers say the name instead of the icon.
-        appendInlineContent(BROWSE_ALL_ICON, name)
+        appendInlineContent(INLINE_ICON, name)
         append(after)
     }
 }
 
-private const val BROWSE_ALL_ICON = "browse all"
+private const val INLINE_ICON = "icon"
 
-private val browseAllIcon = mapOf(
-    BROWSE_ALL_ICON to InlineTextContent(
-        Placeholder(20.sp, 20.sp, PlaceholderVerticalAlign.TextCenter),
-    ) {
-        Icon(painterResource(R.drawable.ic_grid), contentDescription = null, Modifier.fillMaxSize())
+private fun inlineIcon(icon: Int) = mapOf(
+    INLINE_ICON to InlineTextContent(Placeholder(20.sp, 20.sp, PlaceholderVerticalAlign.TextCenter)) {
+        Icon(painterResource(icon), contentDescription = null, Modifier.fillMaxSize())
     },
 )
 

@@ -22,7 +22,8 @@ own Wi-Fi, using "Send to Smartphone" mode. The remote control comes after the f
 - [x] 5a. Remote control checked on both cameras: `extras/probes/probe_remote.py`
 - [x] 5b. Remote control in `:camera` (`SonyRemote`), tested against a fake camera
 - [ ] Stop saving previews of RAW photos, see [below](#no-more-previews)
-- [ ] 5c. Remote control in the app, first version
+- [ ] 5c. Remote control in the app, first version: built and tested against a fake camera, not yet
+  tried on a real phone
 - [ ] 5d. Remote control in the app, second version: settings on the a6400
 
 ## MVP
@@ -49,7 +50,7 @@ date, saved photos marked, select and save, Finish on camera.
 
 On a camera's card, both flows share one row: a wide **Get picked photos** button, then a round
 button with a grid icon for Browse all (named for screen readers, with a long-press tooltip).
-There's room for one more round button, for the remote control. The ⋮ menu has Rename and Forget.
+A third round button opens the [remote control](#remote-control). The ⋮ menu has Rename and Forget.
 
 ### Setup and settings
 
@@ -60,7 +61,7 @@ There's room for one more round button, for the remote control. The ⋮ menu has
   Another folder can be chosen with Android's folder picker. A change applies to new photos
   only.
 
-Not in the MVP: video, QR/NFC pairing, auto-sync, RAW, remote control.
+Not in the MVP: video, QR/NFC pairing, auto-sync, RAW, remote control (added later).
 
 ## Protocol
 
@@ -162,7 +163,7 @@ Smartphone.
 - What's offered changes with the camera's settings, so always ask instead of going by the model.
   In continuous shooting, for example, the a6400 has no single shutter.
 - Only reading the settings was tested so far, not changing them.
-- The API returns a 1616×1080 copy of a photo. The original stays on the card.
+- The API only offers a 1616×1080 copy of a photo, no way to download the original. The app doesn't use it.
 - The a6400's first status after connecting has an "Overheating Warning". Others saw it with a
   working camera too, so ignore it.
 - Open question: do the a6400's live view pauses come from the camera or from weak Wi-Fi?
@@ -174,9 +175,17 @@ Smartphone.
 - Tap the shutter to focus and shoot. Where the camera can focus separately, hold it to focus and
   release it to shoot.
 - Self-timer, exposure compensation, and ISO, aperture and shutter speed as text.
-- The small copy appears briefly after each photo and isn't saved.
+- After each photo, the app says "Photo taken" for a moment. Messages are above the picture, or on it
+  if there's no room.
 - During a pause, keep the last picture and say so. Clear messages if focusing fails, the camera is
   gone, set to continuous shooting, or not in its remote mode (naming the menu to open).
+
+- `RemoteControl` runs the connection and belongs to the app, like the transfers. The live view stops
+  about a second after the app is hidden, so rotating the phone doesn't interrupt it.
+- Whatever ends a hold, such as sliding off the shutter, a system gesture or leaving, the camera is
+  told to release the focus.
+- To check on real cameras: changing the self-timer and exposure compensation, and shooting while
+  the focus is held.
 
 ### Second version
 

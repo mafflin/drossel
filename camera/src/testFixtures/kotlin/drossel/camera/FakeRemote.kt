@@ -83,7 +83,6 @@ class FakeRemote(private val model: Model) : AutoCloseable {
                 exchange.sendResponseHeaders(200, 0)
                 LiveView(exchange).liveView()
             }
-            "/copy.jpg" -> exchange.send(picture)
             else -> exchange.send(null)
         }
     }

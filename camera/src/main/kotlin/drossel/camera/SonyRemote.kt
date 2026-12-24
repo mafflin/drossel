@@ -35,7 +35,7 @@ import okio.BufferedSource
 
 /**
  * The remote control of a Sony camera: Smart Remote Embedded on the a5100, Ctrl w/ Smartphone on
- * the a6400. Photos stay on the camera's card, which only sends a small copy.
+ * the a6400. Photos stay on the camera's card.
  *
  * The phone must already be on the camera's Wi-Fi. On Android, pass a [client] that uses that
  * network's socket factory, or requests may go out over mobile data.
@@ -180,39 +180,31 @@ public class SonyRemote(
     }
 
     /**
-     * Takes a photo and waits until it's done, including the self-timer. Returns the address of a
-     * small copy for [copy], or null if the camera doesn't offer one.
+     * Takes a photo and waits until it's done, including the self-timer. The photo stays on the
+     * camera's card. The camera also offers a small copy, but not the original.
      *
      * If this is cancelled or the connection is lost, the camera may still take the photo.
      */
-    public suspend fun takePhoto(): HttpUrl? {
-        val result = try {
+    public suspend fun takePhoto() {
+        try {
             oneAtATime.withLock { shoot() }
         } catch (e: CameraException.Declined) {
             if (e.code == SHOOTING_FAILED) throw CameraException.NoPhotoTaken()
             throw e
         }
-        return result.firstOrNull().texts().firstNotNullOfOrNull(::cameraUrl)
     }
 
-    private suspend fun shoot(): JsonArray {
+    private suspend fun shoot() {
         var method = "actTakePicture"
         while (true) {
             try {
-                return send(method, client = patientClient)
+                send(method, client = patientClient)
+                return
             } catch (e: CameraException.Declined) {
                 if (e.code != STILL_SHOOTING) throw e
                 method = "awaitTakePicture" // Asking to take the picture again would take another.
                 delay(retryDelay)
             }
-        }
-    }
-
-    /** Downloads the small copy of a photo. */
-    public suspend fun copy(url: HttpUrl): ByteArray = answer {
-        client.fetch(request(url).build()) { response ->
-            if (response.code != 200) throw CameraException.Refused(response.code, "copy of the photo")
-            response.body.bytes()
         }
     }
 
@@ -284,7 +276,7 @@ public class SonyRemote(
         private const val SHOOTING_FAILED = 40400
         private const val STILL_SHOOTING = 40403
         private const val LIVE_VIEW_ATTEMPTS = 3
-        private val STOP_TIMEOUT = 2.seconds
+        private val STOP_TIMEOUT = 500.milliseconds
         private val JSON = "application/json; charset=utf-8".toMediaType()
     }
 }

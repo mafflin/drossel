@@ -54,6 +54,7 @@ class LeavingTest {
             wifi = {
                 object : CameraLink {
                     override val camera = SonyCamera(address = fake.address, timeout = 1.seconds)
+                    override val remote get() = error("Not used here")
                     override val isUp = true
                     override fun close() {
                         closed.incrementAndGet()
