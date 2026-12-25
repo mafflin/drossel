@@ -126,9 +126,12 @@ fun DrosselRoot(model: AppViewModel) = DrosselTheme {
                             RemoteActions(
                                 setWatched = model::setWatched,
                                 shoot = model::takePhoto,
+                                startBurst = model::startBurst,
+                                stopBurst = model::stopBurst,
                                 holdFocus = model::holdFocus,
                                 releaseFocus = model::releaseFocus,
                                 change = model::changeSetting,
+                                loadWhiteBalances = model::loadWhiteBalances,
                                 leave = { model.leaveCamera() },
                             ),
                     )

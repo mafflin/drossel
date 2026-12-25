@@ -27,6 +27,12 @@ public data class RemoteStatus(
     val shutterSpeed: String?,
     /** For example `400` or `AUTO`. */
     val iso: String?,
+    /** As the camera writes it, for example `Daylight`. See [WhiteBalance.of]. */
+    val whiteBalance: String?,
+    /** Whether a press of the shutter takes several photos. Null if the camera doesn't say. */
+    val isBurst: Boolean?,
+    /** Whether the camera knows both, single photos and bursts. */
+    val hasBurst: Boolean,
     /**
      * What [aperture], [shutterSpeed] and [iso] can be, even if only the camera itself can change
      * them.
@@ -58,6 +64,21 @@ public data class RemoteStatus(
     val canSetIso: Boolean
         get() = RemoteFunction.SET_ISO in functions
 
+    val canSetWhiteBalance: Boolean
+        get() = RemoteFunction.SET_WHITE_BALANCE in functions
+
+    val canSetBurst: Boolean
+        get() = hasBurst && RemoteFunction.SET_CONTINUOUS in functions
+
+    /** What the camera will report once it's set to bursts, or to single photos. */
+    public fun withBurst(isBurst: Boolean): RemoteStatus {
+        val [new, old] =
+            if (isBurst) RemoteFunction.START_CONTINUOUS to RemoteFunction.TAKE_PHOTO
+            else RemoteFunction.TAKE_PHOTO to RemoteFunction.START_CONTINUOUS
+        val timer = if (isBurst) selfTimer?.let { 0 } else selfTimer // Bursts have none.
+        return copy(isBurst = isBurst, selfTimer = timer, functions = functions - old + new)
+    }
+
     /** With continuous shooting set on the camera, it offers that instead of single photos. */
     val isContinuous: Boolean
         get() = !canShoot && RemoteFunction.START_CONTINUOUS in functions
@@ -83,6 +104,28 @@ public enum class ExposureMode(private val sonyName: String) {
     }
 }
 
+/**
+ * The white balances that need nothing else. Cameras have others, such as a color temperature or
+ * ones measured by the user.
+ */
+public enum class WhiteBalance(public val sonyName: String) {
+    AUTO("Auto WB"),
+    DAYLIGHT("Daylight"),
+    SHADE("Shade"),
+    CLOUDY("Cloudy"),
+    INCANDESCENT("Incandescent"),
+    FLUORESCENT_WARM_WHITE("Fluorescent: Warm White (-1)"),
+    FLUORESCENT_COOL_WHITE("Fluorescent: Cool White (0)"),
+    FLUORESCENT_DAY_WHITE("Fluorescent: Day White (+1)"),
+    FLUORESCENT_DAYLIGHT("Fluorescent: Daylight (+2)"),
+    FLASH("Flash");
+
+    public companion object {
+        /** The one that the camera calls [sonyName], or null if it's another one. */
+        public fun of(sonyName: String): WhiteBalance? = entries.find { it.sonyName == sonyName }
+    }
+}
+
 public enum class Focus {
     NONE,
     FOCUSING,
@@ -91,11 +134,20 @@ public enum class Focus {
 }
 
 /** The camera counts in steps of a third or half a stop (EV). */
-public data class ExposureCompensation(val step: Int, val steps: IntRange, val stepsPerStop: Int)
+public data class ExposureCompensation(
+    val step: Int,
+    val steps: IntRange,
+    val stepsPerStop: Int,
+    /** False if the camera doesn't allow it at the moment. */
+    val canChange: Boolean = true,
+)
 
 /** What the camera says without a lens that reports its aperture. */
 private const val NO_APERTURE = "--"
 private const val BULB = "BULB"
+
+internal const val SINGLE = "Single"
+internal const val BURST = "Continuous"
 
 /**
  * Reads the reply to getEvent: a list with an entry for each kind of status, null for those that
@@ -126,24 +178,35 @@ internal fun parseStatus(result: JsonArray): RemoteStatus {
         aperture = entries["fNumber"]?.text("currentFNumber")?.takeIf { it != NO_APERTURE },
         shutterSpeed = entries["shutterSpeed"]?.text("currentShutterSpeed"),
         iso = entries["isoSpeedRate"]?.text("currentIsoSpeedRate"),
+        whiteBalance = entries["whiteBalance"]?.text("currentWhiteBalanceMode"),
+        isBurst = entries["contShootingMode"]?.text("contShootingMode")?.let { it != SINGLE },
+        hasBurst =
+            entries["contShootingMode"]
+                ?.get("candidate")
+                .texts()
+                .containsAll(listOf(SINGLE, BURST)),
         apertureChoices = entries["fNumber"]?.get("fNumberCandidates").texts() - NO_APERTURE,
         shutterSpeedChoices = entries["shutterSpeed"]?.get("shutterSpeedCandidates").texts() - BULB,
         isoChoices = entries["isoSpeedRate"]?.get("isoSpeedRateCandidates").texts(),
     )
 }
 
+/** Reads the reply to getAvailableWhiteBalance: the current one, then a list of all. */
+internal fun parseWhiteBalances(result: JsonArray): List<WhiteBalance> =
+    (result.getOrNull(1) as? JsonArray).orEmpty().mapNotNull { one ->
+        (one as? JsonObject)?.text("whiteBalanceMode")?.let(WhiteBalance::of)
+    }
+
 private fun parseCompensation(entry: JsonObject): ExposureCompensation? {
     val min = entry.number("minExposureCompensation") ?: return null
     val max = entry.number("maxExposureCompensation") ?: return null
+    val stepIndex = entry.number("stepIndexOfExposureCompensation")
     return ExposureCompensation(
         step = entry.number("currentExposureCompensation") ?: return null,
         steps = min..max,
-        stepsPerStop =
-            when (entry.number("stepIndexOfExposureCompensation")) {
-                1 -> 3
-                2 -> 2
-                else -> return null // How the camera says that it can't be changed.
-            },
+        stepsPerStop = if (stepIndex == 2) 2 else 3,
+        // Otherwise it's 0.
+        canChange = stepIndex == 1 || stepIndex == 2,
     )
 }
 

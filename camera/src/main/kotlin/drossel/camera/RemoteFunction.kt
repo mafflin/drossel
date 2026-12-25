@@ -18,4 +18,8 @@ internal object RemoteFunction {
     const val SET_APERTURE = "setFNumber"
     const val SET_SHUTTER_SPEED = "setShutterSpeed"
     const val SET_ISO = "setIsoSpeedRate"
+    const val STOP_CONTINUOUS = "stopContShooting"
+    const val SET_CONTINUOUS = "setContShootingMode"
+    const val SET_WHITE_BALANCE = "setWhiteBalance"
+    const val GET_WHITE_BALANCES = "getAvailableWhiteBalance"
 }

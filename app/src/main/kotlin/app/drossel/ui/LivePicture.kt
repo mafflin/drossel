@@ -31,11 +31,13 @@ import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.layout.layout
 import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.semantics.stateDescription
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
-import app.drossel.PhotoResult
+import app.drossel.Outcome
 import app.drossel.R
 import app.drossel.Remote
 import drossel.camera.Focus
@@ -66,7 +68,10 @@ fun LivePicture(remote: Remote, pictures: StateFlow<ByteArray?>, onTap: () -> Un
             Image(
                 it,
                 contentDescription = label,
-                Modifier.fillMaxSize().alpha(if (remote.problem == null) 1f else 0.35f),
+                Modifier.fillMaxSize()
+                    .alpha(if (remote.problem == null) 1f else 0.35f)
+                    // Its name isn't on the screen, so at least screen readers say it.
+                    .semantics { stateDescription = remote.camera.name },
                 contentScale = ContentScale.Fit,
             )
         }
@@ -96,9 +101,12 @@ fun BoxScope.LiveMessage(remote: Remote, pictures: StateFlow<ByteArray?>) {
     val bad = MaterialTheme.colorScheme.error
     val [text, color] =
         when {
-            remote.result == PhotoResult.TAKEN -> R.string.photo_taken to RemoteColors.good
-            remote.result == PhotoResult.NO_FOCUS -> R.string.no_focus to bad
-            remote.result == PhotoResult.DECLINED -> R.string.no_photo to bad
+            remote.result == Outcome.TAKEN -> R.string.photo_taken to RemoteColors.good
+            remote.result == Outcome.NO_FOCUS -> R.string.no_focus to bad
+            remote.result == Outcome.DECLINED -> R.string.no_photo to bad
+            remote.result == Outcome.BURST_TAKEN -> R.string.photos_taken to RemoteColors.good
+            remote.result == Outcome.NOT_CHANGED -> R.string.not_changed to bad
+            remote.isShooting && remote.isBurst -> R.string.taking_photos to Color.White
             isLate && !remote.isShooting -> R.string.waiting_for_picture to Color.White
             focus == Focus.FOCUSED -> R.string.focused to RemoteColors.good
             focus == Focus.FAILED -> R.string.cannot_focus to bad

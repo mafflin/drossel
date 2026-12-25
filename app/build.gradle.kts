@@ -17,11 +17,15 @@ android {
         minSdk = 29
         // Targeting 37 would require the ACCESS_LOCAL_NETWORK permission to talk to the camera.
         targetSdk = 36
-        versionCode = 5
+        versionCode = 6
         versionName = "$versionCode"
     }
 
     buildTypes {
+        debug {
+            // Can be installed next to the one from Google Play, which is signed with another key.
+            applicationIdSuffix = ".debug"
+        }
         release {
             isMinifyEnabled = true
             isShrinkResources = true

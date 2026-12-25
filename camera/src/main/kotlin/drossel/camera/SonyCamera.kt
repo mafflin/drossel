@@ -243,6 +243,7 @@ public class SonyCamera(
         }
 
     public companion object {
+        /** The WX350 is said to use 10.0.0.1 instead, which isn't supported. */
         public val DEFAULT_ADDRESS: HttpUrl = "http://$CAMERA_HOST:64321/".toHttpUrl()
 
         private const val PICKED = "PushRoot"

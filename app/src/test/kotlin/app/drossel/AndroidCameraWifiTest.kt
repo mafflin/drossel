@@ -2,6 +2,7 @@ package app.drossel
 
 import android.net.ConnectivityManager
 import android.net.NetworkRequest
+import android.net.wifi.WifiManager
 import kotlin.test.assertEquals
 import kotlin.test.assertNotNull
 import kotlin.test.assertNull
@@ -68,6 +69,15 @@ class AndroidCameraWifiTest {
         // The link is on its way, but hasn't arrived yet.
         link.cancelAndJoin()
         assertTrue(callbacks.isEmpty())
+    }
+
+    @Test
+    fun `low latency ends when it's closed`() {
+        val wifi = RuntimeEnvironment.getApplication().getSystemService(WifiManager::class.java)
+        val lock = lowLatency(wifi)
+        assertEquals(1, shadowOf(wifi).activeLockCount)
+        repeat(2) { lock.close() }
+        assertEquals(0, shadowOf(wifi).activeLockCount)
     }
 
     @Test fun `camera not found`() = assertNull(join { it.onUnavailable() })

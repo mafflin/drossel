@@ -1,6 +1,13 @@
 package app.drossel
 
+import android.os.SystemClock
 import androidx.activity.compose.setContent
+import androidx.compose.runtime.CompositionLocalProvider
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.saveable.LocalSaveableStateRegistry
+import androidx.compose.runtime.saveable.SaveableStateRegistry
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.geometry.Rect
 import androidx.compose.ui.semantics.SemanticsActions
@@ -24,7 +31,13 @@ import androidx.compose.ui.test.performScrollTo
 import androidx.compose.ui.test.performSemanticsAction
 import androidx.compose.ui.test.performTouchInput
 import androidx.compose.ui.test.swipeLeft
+import androidx.compose.ui.text.TextLayoutResult
+import androidx.compose.ui.unit.dp
 import app.drossel.ui.DrosselRoot
+import app.drossel.ui.ProblemActions
+import app.drossel.ui.RemoteActions
+import app.drossel.ui.RemoteScreen
+import app.drossel.ui.dialValues
 import app.drossel.ui.text
 import drossel.camera.ExposureCompensation
 import drossel.camera.FakeRemote
@@ -36,6 +49,7 @@ import kotlin.test.assertNull
 import kotlin.test.assertTrue
 import kotlin.time.Duration.Companion.milliseconds
 import kotlin.time.Duration.Companion.seconds
+import kotlinx.coroutines.flow.MutableStateFlow
 import org.junit.After
 import org.junit.Rule
 import org.junit.Test
@@ -58,6 +72,7 @@ class RemoteScreenTest {
                         descriptions = fake.descriptions,
                         timeout = 5.seconds,
                         retryDelay = 10.milliseconds,
+                        repeatTime = 1.seconds,
                     )
                 }
             )
@@ -117,7 +132,7 @@ class RemoteScreenTest {
     @Test
     fun `tap to take a photo`() {
         startLive(Model.A5100)
-        waitFor("Tap to focus and shoot")
+        shutter.assertIsEnabled()
         shutter.performClick()
         waitFor("Photo taken")
         assertEquals(1, fake.calls.count { it == "actTakePicture" })
@@ -132,7 +147,7 @@ class RemoteScreenTest {
     @Test
     fun `hold to focus and release to shoot`() {
         startLive(Model.A6400)
-        waitFor("Tap to shoot, hold to focus")
+        shutter.assertIsEnabled()
         shutter.performTouchInput { down(center) }
         screen.mainClock.advanceTimeBy(500)
         waitFor("Release to shoot")
@@ -146,7 +161,7 @@ class RemoteScreenTest {
     @Test
     fun `slide off the shutter to cancel`() {
         startLive(Model.A6400)
-        waitFor("Tap to shoot, hold to focus")
+        shutter.assertIsEnabled()
         shutter.performTouchInput { down(center) }
         screen.mainClock.advanceTimeBy(500)
         waitFor("Release to shoot")
@@ -226,8 +241,64 @@ class RemoteScreenTest {
         waitForSetting("setIsoSpeedRate", "\"160\"")
         turnTo(0)
         waitForSetting("setIsoSpeedRate", "\"AUTO\"")
+        SystemClock.sleep(1_000) // Otherwise it's a double tap.
         tapValue("ISO")
         waitUntilClosed()
+    }
+
+    @Test
+    fun `a double tap sets a high ISO to Auto, even if a request gets lost`() {
+        startLive(Model.A6400)
+        tapValue("ISO")
+        turnTo(31)
+        waitForSetting("setIsoSpeedRate", "\"102400\"")
+        waitFor(isDial and hasStateDescription("102400"))
+        SystemClock.sleep(1_000) // Otherwise the next tap would be the second one.
+        tapValue("ISO")
+        waitUntilClosed()
+        SystemClock.sleep(1_000)
+
+        val before = fake.calls.count { it == "setIsoSpeedRate" }
+        fake.loses = { method, time -> method == "setIsoSpeedRate" && time == before + 1 }
+        repeat(2) { tapValue("ISO") }
+        waitForSetting("setIsoSpeedRate", "\"AUTO\"")
+        waitFor(isDial and hasStateDescription("Auto"))
+        screen.waitFor { "\"currentIsoSpeedRate\":\"AUTO\"" in fake.status }
+        assertEquals(null, model.remote.value?.problem)
+    }
+
+    @Test
+    fun `screen readers have an action for the usual value`() {
+        startLive(Model.A6400)
+        for ([name, label] in listOf("ISO" to "Auto", "Exposure compensation" to "Reset")) {
+            waitFor(value(name))
+            val actions =
+                screen
+                    .onNode(value(name))
+                    .fetchSemanticsNode()
+                    .config[SemanticsActions.CustomActions]
+            assertEquals(listOf(label), actions.map { it.label })
+        }
+    }
+
+    @Test
+    fun `a swipe isn't lost if a busy camera sends no choices`() {
+        startLive(Model.A6400)
+        tapValue("ISO")
+        screen.mainClock.advanceTimeBy(1_000)
+        dial.performTouchInput {
+            down(center)
+            repeat(10) { moveBy(Offset(-20f, 0f)) }
+        }
+        fake.status =
+            fake.status.replace(Regex("(\"isoSpeedRateCandidates\":)\\[[^]]*]")) {
+                it.groupValues[1] + "[]"
+            }
+        val seen = fake.calls.count { it == "getEvent" }
+        screen.waitFor { fake.calls.count { it == "getEvent" } > seen + 2 }
+        screen.waitForIdle()
+        dial.performTouchInput { up() }
+        waitForCall("setIsoSpeedRate")
     }
 
     @Test
@@ -299,7 +370,9 @@ class RemoteScreenTest {
                 "\"isoSpeedRateCandidates\":[\"AUTO\"]",
             )
         screen.waitFor { screen.onAllNodes(value("ISO")).fetchSemanticsNodes().isEmpty() }
-        screen.onNodeWithText("Auto").assertIsDisplayed()
+        screen
+            .onNode(hasContentDescription("ISO") and hasStateDescription("Auto"))
+            .assertIsDisplayed()
     }
 
     @Test
@@ -319,7 +392,7 @@ class RemoteScreenTest {
         dial.performTouchInput { up() }
         screen.waitForIdle()
         assertFalse("setFNumber" in fake.calls)
-        dial.assert(hasStateDescription("f/6.3"))
+        dial.assert(hasStateDescription("F6.3"))
     }
 
     @Test
@@ -340,19 +413,131 @@ class RemoteScreenTest {
         startLive(Model.A6400)
         tapValue("ISO")
         dial.assertIsFullyVisible()
-        for (name in listOf("Aperture", "Shutter", "ISO", "Exposure compensation", "Self-timer")) {
+        for (name in inTheRow + "Self-timer" + "Shooting") {
             screen.onNode(value(name)).assertIsFullyVisible()
         }
         shutter.assertIsFullyVisible()
     }
 
     @Test
-    fun `aperture, shutter speed and ISO are only text if the camera can't change them`() {
+    fun `white balance, aperture, shutter speed and ISO are only text if the camera can't change them`() {
         startLive(Model.A5100)
-        waitFor("f/2.0")
-        for (name in listOf("Aperture", "Shutter", "ISO")) screen
-            .onNodeWithContentDescription(name)
-            .assertDoesNotExist()
+        val shown =
+            listOf(
+                "White balance" to "Auto",
+                "Shutter" to "1/30",
+                "Aperture" to "F2",
+                "ISO" to "Auto",
+            )
+        for ([name, reading] in shown) {
+            waitFor(hasContentDescription(name) and hasStateDescription(reading))
+            screen.onNode(value(name)).assertDoesNotExist()
+        }
+    }
+
+    @Test
+    fun `change the white balance`() {
+        startLive(Model.A6400)
+        tapValue("White balance")
+        waitFor(isDial)
+        turnTo(5)
+        waitForSetting("setWhiteBalance", "\"Fluorescent: Warm White (-1)\",false,-1")
+        waitFor(isDial and hasStateDescription("Fluorescent: Warm White"))
+        waitFor("Fluor −1")
+        tapValue("White balance")
+        waitUntilClosed()
+    }
+
+    @Test
+    fun `the white balances load each time the dial opens`() {
+        startLive(Model.A6400)
+        for (times in 1..2) {
+            tapValue("White balance")
+            waitFor(isDial)
+            screen.waitFor { fake.calls.count { it == "getAvailableWhiteBalance" } == times }
+            tapValue("White balance")
+            waitUntilClosed()
+        }
+    }
+
+    @Test
+    fun `the white balance closes when the camera no longer offers it`() {
+        startLive(Model.A6400)
+        tapValue("White balance")
+        waitFor(isDial)
+        fake.status = fake.status.replace("\"setWhiteBalance\",", "")
+        waitUntilClosed()
+        waitFor(hasContentDescription("White balance") and hasStateDescription("Auto"))
+        screen.onNode(value("White balance")).assertDoesNotExist()
+    }
+
+    @Test
+    fun `the white balance closes when the camera is gone`() {
+        startLive(Model.A6400)
+        tapValue("White balance")
+        waitFor(isDial)
+        screen.runOnUiThread { app.wifi.lose() }
+        waitFor("Camera disconnected")
+        waitUntilClosed()
+        screen.onNodeWithText("Connect again").performClick()
+        screen.waitFor { model.remote.value?.canShoot == true }
+        tapValue("White balance")
+        waitFor(isDial)
+    }
+
+    @Test
+    fun `an open white balance loads again when Android restores the screen`() {
+        startLive(Model.A6400)
+        // Like after Android has closed the app: the dial is remembered, its values aren't.
+        val remote = checkNotNull(model.remote.value).copy(whiteBalances = null)
+        var loads = 0
+        val actions = RemoteActions({}, {}, {}, {}, {}, {}, {}, { loads++ }, {})
+        val problems = ProblemActions({}, {}, {}, {})
+        var saved by mutableStateOf(SaveableStateRegistry(null) { true })
+        var isShown by mutableStateOf(true)
+        screen.runOnUiThread {
+            screen.activity.setContent {
+                CompositionLocalProvider(LocalSaveableStateRegistry provides saved) {
+                    if (isShown) RemoteScreen(remote, MutableStateFlow(null), problems, actions)
+                }
+            }
+        }
+        tapValue("White balance")
+        screen.waitForIdle()
+        assertEquals(1, loads)
+        val values = saved.performSave()
+        isShown = false
+        screen.waitForIdle()
+        saved = SaveableStateRegistry(values) { true }
+        isShown = true
+        screen.waitForIdle()
+        assertEquals(2, loads)
+    }
+
+    @Test
+    fun `shows a white balance that can only be chosen on the camera`() {
+        startLive(Model.A6400)
+        fake.status = fake.status.replace("\"Auto WB\"", "\"Custom 1\"")
+        waitFor(value("White balance") and hasStateDescription("Custom 1"))
+        waitFor("Cust. 1")
+        tapValue("White balance")
+        waitFor(isDial and hasStateDescription("Custom 1"))
+        turnTo(1)
+        waitForSetting("setWhiteBalance", "\"Daylight\",false,-1")
+    }
+
+    @Test
+    fun `the white balance closes if the camera won't say what there is, and can be tried again`() {
+        startLive(Model.A6400)
+        fake.answers["getAvailableWhiteBalance"] = {
+            """{"id":1,"error":[1,"Not Available Now"]}"""
+        }
+        tapValue("White balance")
+        screen.waitFor { model.remote.value?.whiteBalances?.isEmpty() == true }
+        screen.waitForIdle()
+        fake.answers -= "getAvailableWhiteBalance"
+        tapValue("White balance") // It would only close, if it was still open.
+        waitFor(isDial)
     }
 
     @Test
@@ -404,26 +589,312 @@ class RemoteScreenTest {
     fun `everything fits in landscape`() {
         startLive(Model.A6400)
         for (name in
-            listOf("Leave", "Self-timer", "Exposure compensation", "Take a photo", "Live view")) {
-            screen.onNodeWithContentDescription(name).assertIsDisplayed()
+            listOf("Leave", "Mode", "Self-timer", "Take a photo", "Live view") + inTheRow) {
+            screen.onNodeWithContentDescription(name).assertIsFullyVisible()
         }
-        waitFor("Tap to shoot, hold to focus")
-        screen.onNodeWithText("Tap to shoot, hold to focus").assertIsDisplayed()
         tapValue("ISO")
         dial.assertIsFullyVisible()
-        val picture =
-            screen.onNodeWithContentDescription("Live view").fetchSemanticsNode().boundsInRoot
-        assertTrue(picture.bottom <= dial.fetchSemanticsNode().boundsInRoot.top)
+        // Like upright, but from left to right: the picture, the values, the dial, the shutter.
+        val columns = listOf(place("Live view"), place(value("ISO")), place(isDial), shutterPlace)
+        for ([left, right] in columns.zipWithNext()) assertTrue(
+            left.right <= right.left,
+            "$columns",
+        )
+        val values = inTheRow.map { place(value(it)) }
+        for ([lower, upper] in values.zipWithNext()) assertTrue(
+            upper.bottom <= lower.top,
+            "$values",
+        )
+        assertTrue(place("Self-timer").bottom <= shutterPlace.top)
+        assertTrue(shutterPlace.bottom <= place("Shooting").top)
+        assertEquals(180f, shutterPlace.center.y / screen.density.density, 4f)
         screen.runOnUiThread { app.wifi.lose() }
         waitFor("Connect again")
         screen.onNodeWithText("Connect again").assertIsDisplayed()
     }
 
+    /** From the left, or sideways from the bottom. */
+    private val inTheRow =
+        listOf("White balance", "Shutter", "Aperture", "Exposure compensation", "ISO")
+
+    private fun place(what: SemanticsMatcher) =
+        screen.onNode(what).fetchSemanticsNode().boundsInRoot
+
+    private fun place(name: String) = place(hasContentDescription(name))
+
+    private val shutterPlace
+        get() = place("Take a photo")
+
+    @Test
+    @Config(qualifiers = "w360dp-h780dp")
+    fun `everything fits in one row on a narrow phone`() {
+        startLive(Model.A6400)
+        for (name in listOf("Leave", "Mode")) {
+            screen.onNodeWithContentDescription(name).assertIsFullyVisible()
+        }
+        val values = inTheRow.map { place(value(it)) }
+        for ([left, right] in values.zipWithNext()) assertTrue(left.right <= right.left, "$values")
+        assertEquals(1, values.map { it.top }.distinct().size)
+        assertTrue(shutterPlace.right <= place("Self-timer").left)
+        assertTrue(place("Shooting").right <= shutterPlace.left)
+        assertEquals(180f, shutterPlace.center.x / screen.density.density, 1f)
+    }
+
+    @Test
+    @Config(qualifiers = "w740dp-h360dp-land")
+    fun `the vertical dial has higher values above`() {
+        startLive(Model.A6400)
+        tapValue("Shutter")
+        // The next value moves down to the mark.
+        dial.performTouchInput {
+            down(center)
+            repeat(11) { moveBy(Offset(0f, 8.dp.toPx())) }
+            advanceEventTime(200)
+            up()
+        }
+        waitForCall("setShutterSpeed")
+        screen.waitForIdle()
+        val chosen = model.remote.value?.status?.run { shutterSpeedChoices.indexOf(shutterSpeed) }
+        assertTrue(chosen != null && chosen > 34, "$chosen") // It was on 1/80.
+        dial.performMouseInput {
+            moveTo(center)
+            scroll(3f)
+        }
+        screen.waitFor { fake.calls.count { it == "setShutterSpeed" } > 1 }
+    }
+
+    /** Holds the shutter, then slides off it, and checks that nothing of the hints is cut off. */
+    private fun checkHints() {
+        startLive(Model.A6400)
+        val before = shutterPlace
+        shutter.performTouchInput { down(center) }
+        screen.mainClock.advanceTimeBy(500)
+        assertIsComplete("Release to shoot")
+        assertEquals(before, shutterPlace)
+        shutter.performTouchInput { moveTo(Offset(-width * 2f, centerY)) }
+        assertIsComplete("Release to cancel")
+        shutter.performTouchInput { up() }
+        waitForCall("cancelHalfPressShutter")
+    }
+
+    private fun assertIsComplete(text: String) {
+        waitFor(text)
+        val layouts = mutableListOf<TextLayoutResult>()
+        screen.onNodeWithText(text).performSemanticsAction(SemanticsActions.GetTextLayoutResult) {
+            check(it(layouts))
+        }
+        assertFalse(layouts.single().hasVisualOverflow, text)
+    }
+
+    private val steps
+        get() =
+            fake.requests
+                .filter { "setExposureCompensation" in it }
+                .map { it.substringAfter("[").substringBefore("]").toInt() }
+
+    /** Opens the dial at −5 and forgets how it got there. */
+    private fun startAtMinusFive() {
+        startLive(Model.A6400)
+        tapValue("Exposure compensation")
+        turnTo(0)
+        waitForSetting("setExposureCompensation", "-15")
+        waitFor(isDial and hasStateDescription("−5"))
+        screen.mainClock.advanceTimeBy(1_000) // Until the dial has moved there.
+        screen.waitForIdle()
+        fake.requests.clear()
+    }
+
+    /** Stops before letting go, so that the dial doesn't roll on. */
+    private fun drag(x: Float, y: Float) = dial.performTouchInput {
+        down(center - Offset(x, y) * (density / 2))
+        repeat(40) { moveBy(Offset(x, y) * (density / 40), 10) }
+        repeat(20) { moveBy(Offset.Zero, 10) }
+        up()
+    }
+
+    @Test
+    @Config(qualifiers = "w360dp-h780dp")
+    fun `one swipe goes from −5 to 0 and sends only that`() {
+        startAtMinusFive()
+        drag(-318f, 0f) // Fifteen steps, and what it takes to notice the swipe.
+        screen.waitFor { steps.isNotEmpty() }
+        screen.waitForIdle()
+        assertEquals(1, steps.size)
+        assertTrue(steps.single() in -1..1, "$steps")
+    }
+
+    @Test
+    @Config(qualifiers = "w740dp-h360dp-land")
+    fun `one swipe goes from −5 to 0 sideways too`() {
+        startAtMinusFive()
+        drag(0f, 258f)
+        screen.waitFor { steps.isNotEmpty() }
+        assertTrue(steps.single() in -1..1, "$steps")
+    }
+
+    @Test
+    @Config(qualifiers = "w411dp-h891dp")
+    fun `an ordinary swipe rolls on, but not to the other end`() {
+        startAtMinusFive()
+        dial.performTouchInput {
+            down(center)
+            repeat(25) { moveBy(Offset(-8 * density, 0f), 8) } // 1000 dp per second
+            up()
+        }
+        screen.waitFor { steps.isNotEmpty() }
+        assertTrue(steps.single() in -4..3, "$steps") // Ten steps with the finger.
+    }
+
+    @Test
+    fun `swipes soon after each other send only the last value`() {
+        startAtMinusFive()
+        screen.mainClock.autoAdvance = false
+        repeat(3) {
+            drag(-80f, 0f)
+            screen.mainClock.advanceTimeBy(400)
+        }
+        assertEquals(emptyList(), steps)
+        screen.mainClock.autoAdvance = true
+        screen.waitFor { steps.isNotEmpty() }
+        screen.waitForIdle()
+        assertEquals(1, steps.size)
+    }
+
+    @Test
+    fun `a value isn't lost if the screen closes right after turning the dial`() {
+        startAtMinusFive()
+        screen.mainClock.autoAdvance = false
+        drag(-100f, 0f)
+        screen.mainClock.advanceTimeBy(50)
+        assertEquals(emptyList(), steps)
+        screen.runOnUiThread { screen.activity.setContent {} }
+        screen.mainClock.advanceTimeBy(50)
+        screen.mainClock.autoAdvance = true
+        screen.waitFor { steps.isNotEmpty() }
+        assertTrue(steps.single() > -15)
+    }
+
+    @Test
+    fun `long dials have numbers only at whole stops`() {
+        startLive(Model.A6400)
+        val status = checkNotNull(model.remote.value?.status)
+        val labels = mutableMapOf<RemoteSetting, List<String>>()
+        screen.runOnUiThread {
+            screen.activity.setContent {
+                for (setting in RemoteSetting.entries) {
+                    val values = dialValues(setting, status, emptyList()) {}
+                    values.ruler?.let { ruler ->
+                        labels[setting] = ruler.labels.sorted().map(values.texts::get)
+                    }
+                }
+            }
+        }
+        screen.waitForIdle()
+        assertEquals(
+            setOf(RemoteSetting.EXPOSURE, RemoteSetting.SHUTTER_SPEED, RemoteSetting.ISO),
+            labels.keys,
+        )
+        assertEquals(
+            listOf("−5", "−4", "−3", "−2", "−1", "0", "+1", "+2", "+3", "+4", "+5"),
+            labels[RemoteSetting.EXPOSURE],
+        )
+        assertEquals(listOf("Auto", "200", "400"), labels[RemoteSetting.ISO]?.take(3))
+        assertEquals(
+            listOf("1/60", "1/125", "1/250"),
+            labels[RemoteSetting.SHUTTER_SPEED]?.filter { it in setOf("1/60", "1/125", "1/250") },
+        )
+    }
+
+    private fun startBurstMode() {
+        startLive(Model.A6400)
+        waitFor(value("Shooting") and hasStateDescription("Single"))
+        tapValue("Shooting")
+        waitForCall("setContShootingMode")
+        waitFor(value("Shooting") and hasStateDescription("Burst"))
+        shutter.assertIsEnabled()
+    }
+
+    @Test
+    fun `holding the shutter shoots a burst`() {
+        startBurstMode()
+        shutter.performTouchInput { down(center) }
+        waitForCall("startContShooting")
+        waitFor("Release to stop")
+        waitFor("Taking photos…")
+        assertFalse("stopContShooting" in fake.calls)
+        shutter.performTouchInput { up() }
+        waitForCall("stopContShooting")
+        waitFor("Photos taken")
+        assertFalse("actHalfPressShutter" in fake.calls)
+        assertFalse("actTakePicture" in fake.calls)
+    }
+
+    @Test
+    fun `there's no self-timer in a burst`() {
+        startBurstMode()
+        screen.waitFor {
+            screen.onAllNodes(value("Self-timer")).fetchSemanticsNodes().isEmpty()
+        }
+        screen.onNodeWithContentDescription("Self-timer").assertIsDisplayed()
+        tapValue("Shooting")
+        waitFor(value("Shooting") and hasStateDescription("Single"))
+        waitFor(value("Self-timer"))
+    }
+
+    @Test
+    fun `sliding off the shutter stops a burst`() {
+        startBurstMode()
+        shutter.performTouchInput { down(center) }
+        waitForCall("startContShooting")
+        shutter.performTouchInput { moveTo(Offset(-width * 2f, centerY)) }
+        waitForCall("stopContShooting")
+        shutter.performTouchInput { up() }
+    }
+
+    @Test
+    fun `leaving while the shutter is held stops a burst`() {
+        startBurstMode()
+        shutter.performTouchInput { down(center) }
+        waitForCall("startContShooting")
+        screen.back()
+        waitForCall("stopContShooting")
+    }
+
+    @Test
+    fun `a screen reader starts a burst with one press and stops it with the next`() {
+        startBurstMode()
+        shutter.performSemanticsAction(SemanticsActions.OnClick)
+        waitForCall("startContShooting")
+        waitFor("Release to stop")
+        assertFalse("stopContShooting" in fake.calls)
+        shutter.performSemanticsAction(SemanticsActions.OnClick)
+        waitForCall("stopContShooting")
+    }
+
+    @Test
+    fun `a camera that can't shoot bursts from here has no button for them`() {
+        startLive(Model.A5100)
+        waitFor(value("Self-timer"))
+        screen.onNodeWithContentDescription("Shooting").assertDoesNotExist()
+    }
+
+    @Test
+    @Config(qualifiers = "w740dp-h360dp-land-xxhdpi")
+    fun `hints are complete in landscape`() = checkHints()
+
+    @Test
+    @Config(qualifiers = "w740dp-h360dp-land-420dpi", fontScale = 1.1f)
+    fun `slightly larger hints are complete in landscape`() = checkHints()
+
+    @Test
+    @Config(qualifiers = "w740dp-h360dp-land-420dpi", fontScale = 2f)
+    fun `large hints are complete in landscape`() = checkHints()
+
     @Test
     @Config(qualifiers = "w740dp-h360dp-land", fontScale = 2f)
     fun `large text in landscape can be scrolled to`() {
         startLive(Model.A6400)
-        for (name in listOf("Self-timer", "Exposure compensation", "Take a photo")) {
+        for (name in inTheRow + listOf("Self-timer", "Take a photo", "Shooting")) {
             screen.onNodeWithContentDescription(name).performScrollTo().assertIsFullyVisible()
         }
         screen.runOnUiThread { app.wifi.lose() }
@@ -439,17 +910,44 @@ class RemoteScreenTest {
         assertTrue(node.size.height > 0)
     }
 
+    private val fixedExposure = Regex("\"stepIndexOfExposureCompensation\":\\s*1")
+
     @Test
-    fun `the dial closes when the camera no longer has the setting`() {
+    fun `the dial closes when the camera no longer has the setting, which stays as text`() {
         startLive(Model.A6400)
         tapValue("Exposure compensation")
         waitFor(isDial)
-        fake.status =
-            fake.status.replace(
-                Regex("\"stepIndexOfExposureCompensation\":\\s*1"),
-                "\"stepIndexOfExposureCompensation\":0",
-            )
+        fake.status = fake.status.replace(fixedExposure, "\"stepIndexOfExposureCompensation\":0")
         waitUntilClosed()
+        waitFor(hasContentDescription("Exposure compensation") and hasStateDescription("0"))
+        screen.onNode(value("Exposure compensation")).assertDoesNotExist()
+    }
+
+    @Test
+    fun `the dial stays open if the camera leaves out the setting for a moment`() {
+        startLive(Model.A6400)
+        tapValue("Exposure compensation")
+        waitFor(isDial)
+        val whole = fake.status
+        fake.status = whole.replace(fixedExposure, "\"stepIndexOfExposureCompensation\":0")
+        screen.waitFor {
+            model.remote.value?.status?.exposureCompensation?.canChange == false
+        }
+        dial.assertIsEnabled()
+        fake.status = whole
+        screen.waitFor { model.remote.value?.status?.exposureCompensation?.canChange == true }
+        screen.mainClock.advanceTimeBy(3_000)
+        dial.assertIsEnabled()
+    }
+
+    @Test
+    fun `says if the camera doesn't accept a value`() {
+        startLive(Model.A6400)
+        fake.ignored += "setExposureCompensation"
+        tapValue("Exposure compensation")
+        turnTo(0)
+        waitFor("The camera didn't accept the change")
+        waitFor(isDial and hasStateDescription("0"))
     }
 
     @Test
@@ -470,7 +968,7 @@ class RemoteScreenTest {
     @Test
     fun `leaving lets go of the focus`() {
         startLive(Model.A6400)
-        waitFor("Tap to shoot, hold to focus")
+        shutter.assertIsEnabled()
         shutter.performTouchInput { down(center) }
         screen.mainClock.advanceTimeBy(500)
         waitForCall("actHalfPressShutter")

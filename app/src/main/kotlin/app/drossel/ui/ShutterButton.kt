@@ -46,6 +46,9 @@ enum class Press {
 /**
  * Tap to shoot. If [canHold], holding it focuses and letting go shoots. Every [onHold] is followed
  * by either [onShoot] or [onCancelHold].
+ *
+ * If [isBurst], it shoots from touching it until letting go or sliding off. With a keyboard or a
+ * screen reader, one press starts and the next one stops.
  */
 @Composable
 fun ShutterButton(
@@ -54,9 +57,13 @@ fun ShutterButton(
     enabled: Boolean,
     isBusy: Boolean,
     canHold: Boolean,
+    isBurst: Boolean,
+    isBursting: Boolean,
     onShoot: () -> Unit,
     onHold: () -> Unit,
     onCancelHold: () -> Unit,
+    onStartBurst: () -> Unit,
+    onStopBurst: () -> Unit,
     modifier: Modifier = Modifier,
 ) {
     // The gesture must go on when these change, because holding the focus changes what the camera
@@ -67,32 +74,58 @@ fun ShutterButton(
     val shoot by rememberUpdatedState(onShoot)
     val hold by rememberUpdatedState(onHold)
     val cancelHold by rememberUpdatedState(onCancelHold)
+    val shootsBurst by rememberUpdatedState(isBurst)
+    val startBurst by rememberUpdatedState(onStartBurst)
+    val stopBurst by rememberUpdatedState(onStopBurst)
+    val isRunning by rememberUpdatedState(isBursting)
     val label = stringResource(R.string.shutter)
+    val stopLabel = stringResource(R.string.stop_burst)
+    val click = {
+        when {
+            isRunning -> stopBurst()
+            isEnabled && shootsBurst -> startBurst()
+            isEnabled -> shoot()
+        }
+    }
 
     Box(
         modifier
             .size(84.dp)
-            .alpha(if (enabled || isBusy) 1f else 0.38f)
+            .alpha(if (enabled || isBusy || isBursting) 1f else 0.38f)
             .semantics {
                 role = Role.Button
                 contentDescription = label
-                if (!enabled) disabled()
-                onClick {
-                    if (isEnabled) shoot()
-                    isEnabled
+                if (!enabled && !isBursting) disabled()
+                onClick(if (isBursting) stopLabel else null) {
+                    val canClick = isRunning || isEnabled
+                    click()
+                    canClick
                 }
             }
             .onKeyEvent {
                 val isPress =
                     it.key == Key.Enter || it.key == Key.Spacebar || it.key == Key.DirectionCenter
-                if (isPress && it.type == KeyEventType.KeyUp && isEnabled) shoot()
+                if (isPress && it.type == KeyEventType.KeyUp) click()
                 isPress
             }
             .focusable()
             .pointerInput(Unit) {
                 awaitEachGesture {
                     awaitFirstDown().consume()
+                    if (isRunning) stopBurst() // Started without a finger.
                     if (!isEnabled) return@awaitEachGesture
+                    if (shootsBurst) {
+                        tell(Press.ON)
+                        startBurst()
+                        try {
+                            awaitRelease { isAway -> if (isAway) stopBurst() }
+                        } finally {
+                            // Also gets here when Android takes the touch away.
+                            tell(Press.NONE)
+                            stopBurst()
+                        }
+                        return@awaitEachGesture
+                    }
                     var away = false
                     var held = false
                     var shoots = false

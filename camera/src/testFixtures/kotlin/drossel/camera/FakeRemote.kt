@@ -66,6 +66,22 @@ class FakeRemote(private val model: Model) : AutoCloseable {
     /** The same with everything that was sent. */
     val requests = CopyOnWriteArrayList<String>()
 
+    /** Settings that it accepts without taking them over. */
+    val ignored = CopyOnWriteArrayList<String>()
+
+    /** Whether a reply gets lost, given the function and how often it was called. */
+    @Volatile var loses: (String, Int) -> Boolean = { _, _ -> false }
+
+    /** How long it focuses before a burst. If it's stopped by then, it takes no photo. */
+    @Volatile var focusTime = 0L
+
+    /** How long it's busy before it starts to focus, which is part of [focusTime]. */
+    @Volatile var idleTime = 0L
+    @Volatile private var burstStart: Long? = null
+
+    /** Whether the last burst has taken photos. */
+    @Volatile var hasShot = false
+
     @Volatile private var asleep = false
     @Volatile private var isShooting = model == Model.A6400
     @Volatile private var isFocusHeld = false
@@ -87,7 +103,9 @@ class FakeRemote(private val model: Model) : AutoCloseable {
                 val reply =
                     answers[method]?.invoke(calls.count { it == method })
                         ?: usualAnswer(method, request)
-                if (!asleep) exchange.send(reply.toByteArray())
+                if (reply == OK && method !in ignored) takeOver(method, request)
+                val isLost = loses(method, calls.count { it == method })
+                if (!asleep && !isLost) exchange.send(reply.toByteArray())
             }
             "/live" -> {
                 exchange.sendResponseHeaders(200, 0)
@@ -108,10 +126,38 @@ class FakeRemote(private val model: Model) : AutoCloseable {
                 if (model == Model.A5100 && "\"version\":\"1.0\"" !in request) {
                     """{"id":1,"error":[14,"1.1"]}"""
                 } else {
-                    if (isFocusHeld) statusWhileHeld() else status
+                    if (isFocusHeld) statusWhileHeld() else statusNow()
                 }
             "actHalfPressShutter" -> {
                 isFocusHeld = true
+                OK
+            }
+            "startContShooting" -> {
+                hasShot = false
+                burstStart = System.nanoTime() / 1_000_000
+                OK
+            }
+            "stopContShooting" -> {
+                burstStart?.let { hasShot = System.nanoTime() / 1_000_000 - it >= focusTime }
+                burstStart = null
+                OK
+            }
+            "setContShootingMode" -> {
+                val isBurst = "Continuous" in request
+                val [new, old] =
+                    if (isBurst) "startContShooting" to "actTakePicture"
+                    else "actTakePicture" to "startContShooting"
+                val timer = "\"setSelfTimer\","
+                val noTimer = "\"noSelfTimer\","
+                val mode = if (isBurst) "Continuous" else "Single"
+                status =
+                    status
+                        .replace("\"$old\"", "\"$new\"")
+                        .replace(if (isBurst) timer else noTimer, if (isBurst) noTimer else timer)
+                        .replace(
+                            Regex("\"contShootingMode\":\"(Single|Continuous)\""),
+                            "\"contShootingMode\":\"$mode\"",
+                        )
                 OK
             }
             "cancelHalfPressShutter" -> {
@@ -122,17 +168,56 @@ class FakeRemote(private val model: Model) : AutoCloseable {
                 isShooting = true
                 OK
             }
+            "getAvailableWhiteBalance" -> resource("${Model.A6400.folder}/white-balances.json")
             "startLiveview" -> """{"id":1,"result":["$address/live"]}"""
             "actTakePicture",
             "awaitTakePicture" -> """{"id":1,"result":[["$address/copy.jpg"]]}"""
             else -> OK
         }
 
+    private fun takeOver(method: String, request: String) {
+        val name =
+            when (method) {
+                "setExposureCompensation" -> "currentExposureCompensation"
+                "setSelfTimer" -> "currentSelfTimer"
+                "setFNumber" -> "currentFNumber"
+                "setShutterSpeed" -> "currentShutterSpeed"
+                "setIsoSpeedRate" -> "currentIsoSpeedRate"
+                "setWhiteBalance" -> "currentWhiteBalanceMode"
+                else -> return
+            }
+        val value = Regex("""\[($TEXT|-?\d+)""").find(request)!!.groupValues[1]
+        status =
+            status.replace(Regex("""("$name":\s*)($TEXT|-?\d+)""")) {
+                it.groupValues[1] + value
+            }
+    }
+
     @Volatile var status: String = resource("${model.folder}/status.json")
 
-    /** The a6400 then offers no settings, and doesn't report the self-timer. */
+    private fun statusNow(): String {
+        val start = burstStart ?: return status
+        val time = System.nanoTime() / 1_000_000 - start
+        val focus =
+            when {
+                time < idleTime -> "Not Focusing"
+                time < focusTime -> "Focusing"
+                else -> "Failed"
+            }
+        return status
+            .replace(Regex("(\"cameraStatus\":\\s*)\"IDLE\""), "$1\"StillCapturing\"")
+            .replace(
+                Regex("(\"focusStatus\":\\s*)\"[\\w ]+\""),
+                "$1\"$focus\"",
+            )
+    }
+
+    /** The a6400 then offers no settings, and leaves out the self-timer and the white balance. */
     private fun statusWhileHeld() =
         status
+            .replace(Regex("""("currentWhiteBalanceMode":\s*)"[^"]*"""")) {
+                it.groupValues[1] + "\"\""
+            }
             .replace(Regex(""""set\w+",\s*"""), "")
             .replace(Regex("""("\w+Candidates":\s*)\[[^]]*]""")) { it.groupValues[1] + "[]" }
             .replace(Regex("""\{[^{}]*"type":\s*"selfTimer"[^{}]*}"""), "null")
@@ -171,6 +256,9 @@ class FakeRemote(private val model: Model) : AutoCloseable {
     }
 
     companion object {
+        /** Also with quotes in it, as in `"2\""`. */
+        private const val TEXT = """"(?:[^"\\]|\\.)*""""
+
         const val OK = """{"id":1,"result":[0]}"""
 
         /** As large as the ones from both cameras. */

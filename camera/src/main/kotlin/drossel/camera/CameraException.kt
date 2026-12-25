@@ -5,6 +5,10 @@ import java.io.IOException
 public sealed class CameraException(message: String, cause: Throwable? = null) :
     Exception(message, cause) {
 
+    /** For a log: what went wrong, and what caused it. */
+    public val reason: String
+        get() = listOfNotNull(message, cause?.toString()).joinToString(": ")
+
     /** No answer: the camera is asleep, out of range, or not in the right mode. */
     public class Unreachable(cause: IOException) :
         CameraException("The camera isn't answering", cause)

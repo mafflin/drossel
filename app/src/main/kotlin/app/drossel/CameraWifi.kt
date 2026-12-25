@@ -4,11 +4,14 @@ import android.net.ConnectivityManager
 import android.net.Network
 import android.net.NetworkCapabilities
 import android.net.NetworkRequest
+import android.net.wifi.WifiInfo
+import android.net.wifi.WifiManager
 import android.net.wifi.WifiNetworkSpecifier
 import drossel.camera.CameraException
 import drossel.camera.SonyCamera
 import drossel.camera.SonyRemote
 import kotlin.coroutines.resume
+import kotlin.math.abs
 import kotlin.time.Duration
 import kotlin.time.Duration.Companion.seconds
 import kotlin.time.TimeSource
@@ -64,7 +67,22 @@ fun interface CameraWifi {
     suspend fun join(camera: SavedCamera): CameraLink?
 }
 
-class AndroidCameraWifi(private val connectivity: ConnectivityManager) : CameraWifi {
+/**
+ * Asks Android to answer faster and save less power. It only does so while the app is visible.
+ * Otherwise some phones lose touch with the camera for seconds, above all while Bluetooth is on. On
+ * a Pixel 10, about 7 requests a minute took over 3 seconds, while a Mac got every reply within
+ * 1.1.
+ */
+fun lowLatency(wifi: WifiManager): AutoCloseable {
+    val lock = wifi.createWifiLock(WifiManager.WIFI_MODE_FULL_LOW_LATENCY, "drossel:remote")
+    lock.acquire()
+    return AutoCloseable { if (lock.isHeld) lock.release() }
+}
+
+class AndroidCameraWifi(
+    private val connectivity: ConnectivityManager,
+    private val log: (String) -> Unit = {},
+) : CameraWifi {
 
     override suspend fun join(camera: SavedCamera): CameraLink? {
         val wifi =
@@ -83,11 +101,27 @@ class AndroidCameraWifi(private val connectivity: ConnectivityManager) : CameraW
             val callback =
                 object : ConnectivityManager.NetworkCallback() {
                     private var link: Link? = null
+                    private var signal: Int? = null
+
+                    /** At first and after larger changes. */
+                    private fun logSignal(capabilities: NetworkCapabilities) {
+                        val wifi = capabilities.transportInfo as? WifiInfo ?: return
+                        if (signal?.let { abs(it - wifi.rssi) < 10 } == true) return
+                        signal = wifi.rssi
+                        log(
+                            "Wi-Fi: ${wifi.rssi} dBm, ${wifi.linkSpeed} Mbps, ${wifi.frequency} MHz"
+                        )
+                    }
 
                     override fun onAvailable(network: Network) {
                         if (link != null || !waiting.isActive) return
                         link = Link(network, this).also { waiting.resume(it) }
                     }
+
+                    override fun onCapabilitiesChanged(
+                        network: Network,
+                        capabilities: NetworkCapabilities,
+                    ) = logSignal(capabilities)
 
                     override fun onUnavailable() {
                         if (waiting.isActive) waiting.resume(null)
@@ -123,7 +157,7 @@ class AndroidCameraWifi(private val connectivity: ConnectivityManager) : CameraW
         // camera's Wi-Fi has no internet.
         private val client = OkHttpClient.Builder().socketFactory(network.socketFactory).build()
         override val camera = SonyCamera(client)
-        override val remote = SonyRemote(client)
+        override val remote = SonyRemote(client, log = log)
 
         @Volatile
         override var isUp = true

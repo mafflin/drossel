@@ -3,6 +3,8 @@ package app.drossel.ui
 import androidx.compose.foundation.MutatePriority
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
+import androidx.compose.foundation.gestures.FlingBehavior
+import androidx.compose.foundation.gestures.ScrollScope
 import androidx.compose.foundation.gestures.snapping.SnapPosition
 import androidx.compose.foundation.gestures.snapping.rememberSnapFlingBehavior
 import androidx.compose.foundation.gestures.stopScroll
@@ -12,6 +14,8 @@ import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.PaddingValues
+import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
@@ -19,6 +23,9 @@ import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.layout.wrapContentSize
+import androidx.compose.foundation.lazy.LazyColumn
+import androidx.compose.foundation.lazy.LazyListScope
 import androidx.compose.foundation.lazy.LazyRow
 import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.foundation.shape.CircleShape
@@ -81,12 +88,19 @@ class DialState {
     fun stop() = onStop()
 }
 
-/** Leaves room for the text, also for a large one. */
-@Composable fun dialHeight(): Dp = 40.dp + 24.dp * LocalDensity.current.fontScale
+/** How high it is, or how wide if [isVertical]. Leaves room for the text, also for a large one. */
+@Composable
+fun dialThickness(isVertical: Boolean): Dp {
+    val fontScale = LocalDensity.current.fontScale
+    return if (isVertical) 34.dp + 58.dp * fontScale.coerceAtLeast(1f)
+    else 40.dp + 24.dp * fontScale
+}
 
 /**
  * A strip of [values] to swipe through. The one under the mark in the middle is chosen when the
- * strip stops. Tapping a value works too. The [current] one is -1 if it's not in the list.
+ * strip stops. Tapping a value works too. The [current] one is -1 if it's not in the list. If it's
+ * vertical, the first value is at the bottom. With a [ruler], the values are close together, so
+ * that one swipe gets far.
  */
 @Composable
 fun ValueDial(
@@ -97,13 +111,23 @@ fun ValueDial(
     /** For screen readers, because [current] may not be in the list. */
     currentText: String,
     enabled: Boolean,
+    isVertical: Boolean,
+    ruler: Ruler?,
+    /** Whether [values] are still the right ones when the dial goes away. */
+    isCurrent: () -> Boolean,
     onChoose: (Int) -> Unit,
-    modifier: Modifier = Modifier,
 ) {
     val list = rememberLazyListState(current.coerceAtLeast(0))
     val scope = rememberCoroutineScope()
     val haptics = LocalHapticFeedback.current
-    val stop = 64.dp * LocalDensity.current.fontScale.coerceAtLeast(1f)
+    val fontScale = LocalDensity.current.fontScale.coerceAtLeast(1f)
+    val spacing =
+        when {
+            ruler != null -> (if (isVertical) 48.dp else 60.dp) / ruler.gap
+            isVertical -> 44.dp
+            else -> 64.dp
+        }
+    val stop = spacing * fontScale
     val stopPx = with(LocalDensity.current) { stop.toPx() }
     // The padding puts the first visible item in the middle.
     val middle by
@@ -115,6 +139,7 @@ fun ValueDial(
         }
     val latest by rememberUpdatedState(current)
     val tell by rememberUpdatedState(onChoose)
+    val stillCurrent by rememberUpdatedState(isCurrent)
     val choose = { index: Int -> if (index != latest) tell(index) }
 
     // Set while the dial moves by itself.
@@ -143,7 +168,7 @@ fun ValueDial(
         snapshotFlow { list.isScrollInProgress }
             .collectLatest { isScrolling ->
                 if (isScrolling) return@collectLatest
-                delay(SETTLE_TIME) // Letting go is also a short stop, before it rolls on.
+                delay(PAUSE) // There may be another swipe.
                 choose(middle)
                 delay(SETTLE_TIME) // Until the new value has arrived here.
                 state.isMoving = false
@@ -178,6 +203,8 @@ fun ValueDial(
     }
     DisposableEffect(state) {
         onDispose {
+            // For example when the phone is rotated right after turning the dial.
+            if (state.isMoving && stillCurrent()) choose(middle)
             state.isMoving = false
             state.preview = null
             state.onStop = {}
@@ -185,41 +212,38 @@ fun ValueDial(
     }
 
     BoxWithConstraints(
-        modifier
-            .fillMaxWidth()
-            .height(dialHeight())
-            .alpha(if (enabled) 1f else 0.4f)
-            .clearAndSetSemantics {
-                contentDescription = name
-                stateDescription = currentText
-                progressBarRangeInfo =
-                    ProgressBarRangeInfo(
-                        current.coerceAtLeast(0).toFloat(),
-                        0f..values.lastIndex.toFloat(),
-                        steps = (values.size - 2).coerceAtLeast(0),
-                    )
-                if (!enabled) disabled()
-                setProgress { target ->
-                    val index = target.roundToInt().coerceIn(values.indices)
-                    val isNew = enabled && index != latest
-                    if (isNew) tell(index)
-                    isNew
-                }
+        Modifier.fillMaxSize().alpha(if (enabled) 1f else 0.4f).clearAndSetSemantics {
+            contentDescription = name
+            stateDescription = currentText
+            progressBarRangeInfo =
+                ProgressBarRangeInfo(
+                    current.coerceAtLeast(0).toFloat(),
+                    0f..values.lastIndex.toFloat(),
+                    steps = (values.size - 2).coerceAtLeast(0),
+                )
+            if (!enabled) disabled()
+            setProgress { target ->
+                val index = target.roundToInt().coerceIn(values.indices)
+                val isNew = enabled && index != latest
+                if (isNew) tell(index)
+                isNew
             }
+        }
     ) {
-        val side = ((maxWidth - stop) / 2).coerceAtLeast(0.dp)
-        LazyRow(
-            Modifier.fillMaxSize().fadeSides(),
-            state = list,
-            contentPadding = PaddingValues(horizontal = side),
-            flingBehavior = rememberSnapFlingBehavior(list, SnapPosition.Center),
-            userScrollEnabled = enabled,
-        ) {
+        val side = (((if (isVertical) maxHeight else maxWidth) - stop) / 2).coerceAtLeast(0.dp)
+        val snap = rememberSnapFlingBehavior(list, SnapPosition.Center)
+        // Otherwise an ordinary swipe would roll from one end of a ruler to the other.
+        val fling = remember(snap, ruler != null) { if (ruler == null) snap else Slower(snap) }
+        val stopSize =
+            if (isVertical) Modifier.height(stop).fillMaxWidth()
+            else Modifier.width(stop).fillMaxHeight()
+        val stops: LazyListScope.() -> Unit = {
             items(values.size) { index ->
                 Stop(
-                    values[index],
+                    values[index].takeIf { ruler == null || index in ruler.labels },
                     isChosen = index == middle && (current >= 0 || state.isMoving),
-                    Modifier.width(stop).fillMaxHeight().clickable(
+                    isVertical,
+                    stopSize.clickable(
                         interactionSource = null,
                         indication = null,
                         enabled = enabled,
@@ -230,48 +254,103 @@ fun ValueDial(
                 )
             }
         }
-        Box(
-            Modifier.align(Alignment.BottomCenter)
-                .padding(bottom = 6.dp)
-                .size(3.dp, 20.dp)
-                .background(MaterialTheme.colorScheme.primary, CircleShape)
-        )
+        val mark = Modifier.background(MaterialTheme.colorScheme.primary, CircleShape)
+        if (isVertical) {
+            LazyColumn(
+                Modifier.fillMaxSize().fadeEnds(isVertical = true),
+                state = list,
+                contentPadding = PaddingValues(vertical = side),
+                reverseLayout = true,
+                flingBehavior = fling,
+                userScrollEnabled = enabled,
+                content = stops,
+            )
+            Box(
+                Modifier.align(Alignment.CenterEnd).padding(end = 6.dp).size(20.dp, 3.dp).then(mark)
+            )
+        } else {
+            LazyRow(
+                Modifier.fillMaxSize().fadeEnds(isVertical = false),
+                state = list,
+                contentPadding = PaddingValues(horizontal = side),
+                flingBehavior = fling,
+                userScrollEnabled = enabled,
+                content = stops,
+            )
+            Box(
+                Modifier.align(Alignment.BottomCenter)
+                    .padding(bottom = 6.dp)
+                    .size(3.dp, 20.dp)
+                    .then(mark)
+            )
+        }
     }
 }
 
 @Composable
-private fun Stop(text: String, isChosen: Boolean, modifier: Modifier) =
-    Column(
-        modifier.padding(vertical = 8.dp),
-        horizontalAlignment = Alignment.CenterHorizontally,
-        verticalArrangement = Arrangement.SpaceBetween,
-    ) {
-        val colors = MaterialTheme.colorScheme
-        Text(
-            text,
-            style =
-                if (isChosen) MaterialTheme.typography.titleMedium
-                else MaterialTheme.typography.bodyMedium,
-            color = if (isChosen) colors.primary else colors.onSurfaceVariant,
-            softWrap = false,
-            maxLines = 1,
-        )
-        Box(Modifier.size(1.dp, 12.dp).background(Color.White.copy(alpha = 0.5f)))
+private fun Stop(text: String?, isChosen: Boolean, isVertical: Boolean, modifier: Modifier) {
+    // Without a text, it's one of the short lines of a ruler.
+    val length = if (text == null) 7.dp else 12.dp
+    val line = Modifier.background(Color.White.copy(alpha = if (text == null) 0.35f else 0.5f))
+    if (isVertical) {
+        Row(
+            modifier.padding(end = 10.dp),
+            horizontalArrangement = Arrangement.spacedBy(8.dp, Alignment.End),
+            verticalAlignment = Alignment.CenterVertically,
+        ) {
+            if (text != null) StopText(text, isChosen)
+            Box(Modifier.size(length, 1.dp).then(line))
+        }
+    } else {
+        Column(
+            modifier.padding(vertical = 8.dp),
+            horizontalAlignment = Alignment.CenterHorizontally,
+            verticalArrangement = Arrangement.SpaceBetween,
+        ) {
+            if (text != null) StopText(text, isChosen) else Spacer(Modifier)
+            Box(Modifier.size(1.dp, length).then(line))
+        }
     }
+}
 
-/** Shows that there's more on both sides. */
-private fun Modifier.fadeSides() =
+@Composable
+private fun StopText(text: String, isChosen: Boolean) {
+    val colors = MaterialTheme.colorScheme
+    Text(
+        text,
+        Modifier.wrapContentSize(unbounded = true), // On a ruler, it's wider than its stop.
+        style =
+            if (isChosen) MaterialTheme.typography.titleMedium
+            else MaterialTheme.typography.bodyMedium,
+        color = if (isChosen) colors.primary else colors.onSurfaceVariant,
+        softWrap = false,
+        maxLines = 1,
+    )
+}
+
+/** Shows that there's more at both ends. */
+private fun Modifier.fadeEnds(isVertical: Boolean) =
     graphicsLayer(compositingStrategy = CompositingStrategy.Offscreen).drawWithContent {
         drawContent()
-        drawRect(
-            Brush.horizontalGradient(
+        val fade =
+            arrayOf(
                 0f to Color.Transparent,
                 0.25f to Color.Black,
                 0.75f to Color.Black,
                 1f to Color.Transparent,
-            ),
+            )
+        drawRect(
+            if (isVertical) Brush.verticalGradient(*fade) else Brush.horizontalGradient(*fade),
             blendMode = BlendMode.DstIn,
         )
     }
 
+private class Slower(private val usual: FlingBehavior) : FlingBehavior {
+    override suspend fun ScrollScope.performFling(initialVelocity: Float): Float =
+        with(usual) { performFling(initialVelocity / 2) }
+}
+
 private val SETTLE_TIME = 50.milliseconds
+
+/** How long the dial has to stand still. */
+private val PAUSE = 500.milliseconds

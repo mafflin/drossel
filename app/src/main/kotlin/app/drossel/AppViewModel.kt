@@ -143,11 +143,17 @@ class AppViewModel(application: Application) : AndroidViewModel(application) {
 
     fun takePhoto() = app.remoteControl.takePhoto()
 
+    fun startBurst() = app.remoteControl.startBurst()
+
+    fun stopBurst() = app.remoteControl.stopBurst()
+
     fun holdFocus() = app.remoteControl.holdFocus()
 
     fun releaseFocus() = app.remoteControl.releaseFocus()
 
     fun changeSetting(change: SettingChange) = app.remoteControl.set(change)
+
+    fun loadWhiteBalances() = app.remoteControl.loadWhiteBalances()
 
     /** Stops saving and goes back to the photos, or to the start if the camera is gone. */
     fun cancelTransfer() {

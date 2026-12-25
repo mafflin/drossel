@@ -168,22 +168,25 @@ h1,h2{font-size:22px;line-height:28px;font-weight:400}
 #pill i{width:10px;height:10px;border-radius:50%;background:#fff}#pill.good i{background:#7ee095}#pill.bad i{background:#ffb4ab}#pill.busy i{animation:fade .7s infinite alternate}@keyframes fade{to{opacity:.2}}
 #count{position:absolute;inset:0;display:grid;place-items:center;font-size:110px;font-weight:300;text-shadow:0 2px 20px #000a}
 #read{grid-area:read;display:flex;padding:10px 6px 0;font-size:16px;line-height:1.25;font-variant-numeric:tabular-nums}
-#read>*{flex:1 1 0;min-width:0;padding:0;display:flex;flex-direction:column;align-items:center;justify-content:center;min-height:48px;white-space:nowrap}#read small{font-size:11px;color:#a9adb2}
-#read span,#read span small{color:#a9adb2}#read button:disabled{opacity:.6}#read .on,#read .on small{color:var(--acc)}
+#read>*{flex:1 1 0;min-width:0;padding:0;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:3px;min-height:48px;white-space:nowrap}
+#read .iso{font-size:14px;line-height:24px;font-weight:700;letter-spacing:.5px}
+#read span{color:#a9adb2}#read button:disabled{opacity:.6}#read .on{color:var(--acc)}
 #ctl{grid-area:ctl;padding:8px 20px 26px}
 /* Always takes its space, so nothing jumps when it opens. The line in the middle marks the chosen value. */
 #dial{grid-area:dial;position:relative;height:64px;min-width:0;transition:opacity .15s}#dial.locked{opacity:.4;pointer-events:none}
 #dial.open::after{content:"";position:absolute;left:50%;bottom:6px;width:3px;height:20px;margin-left:-1.5px;border-radius:2px;background:var(--acc);pointer-events:none}
 .strip{display:flex;height:100%;overflow-x:auto;scroll-snap-type:x mandatory;scrollbar-width:none;cursor:grab;-webkit-mask-image:linear-gradient(90deg,#0000,#000 25%,#000 75%,#0000);mask-image:linear-gradient(90deg,#0000,#000 25%,#000 75%,#0000)}
 .strip::-webkit-scrollbar{display:none}.strip:active{cursor:grabbing}
-.strip::before,.strip::after{content:"";flex:0 0 calc(50% - 32px)}
-.strip span{flex:0 0 64px;scroll-snap-align:center;display:flex;flex-direction:column;align-items:center;justify-content:space-between;padding:8px 0;font-size:15px;color:#a9adb2;font-variant-numeric:tabular-nums;white-space:nowrap}
+.strip::before,.strip::after{content:"";flex:0 0 calc(50% - var(--stop,64px)/2)}
+.strip span{flex:0 0 var(--stop,64px);min-width:0;min-height:0;scroll-snap-align:center;display:flex;flex-direction:column;align-items:center;justify-content:space-between;padding:8px 0;font-size:15px;color:#a9adb2;font-variant-numeric:tabular-nums;white-space:nowrap}
 .strip span::after{content:"";width:1px;height:12px;background:#ffffff80}
+/* A ruler has a number only at whole stops, so that one swipe gets far. */
+.strip span.minor{font-size:0}.strip span.minor::after{height:7px;background:#ffffff59;margin-top:auto}
 .strip .on{color:var(--acc);font-size:16px;font-weight:500}
 #shoot{display:grid;grid-template-columns:1fr auto 1fr;align-items:center}
 /* At the top, away from the controls, because only the camera can change it. */
-#mode{margin-left:auto;padding:0 16px;display:flex;flex-direction:column;align-items:center;font-size:16px;line-height:1.25;color:#a9adb2;white-space:nowrap}#mode small{font-size:11px}
-.land #mode{margin:auto 0 0;padding:0;font-size:15px}
+#mode{margin-left:auto;padding:0 20px;font-size:20px;line-height:24px;color:#a9adb2;white-space:nowrap}
+.land #mode{margin:auto 0 0;padding:0}
 /* Next to the shutter: single or burst on the left, the self-timer on the right. */
 .side{justify-self:center;min-width:54px;min-height:54px;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:3px;font-size:13px;color:#fff}
 .side svg{width:28px;height:28px}
@@ -208,9 +211,9 @@ h1,h2{font-size:22px;line-height:28px;font-weight:400}
 .land #dial{height:auto;min-height:0}
 .land #dial.open::after{left:auto;right:6px;top:50%;bottom:auto;width:20px;height:3px;margin:-1.5px 0 0}
 .land .strip{flex-direction:column-reverse;overflow:hidden auto;scroll-snap-type:y mandatory;-webkit-mask-image:linear-gradient(#0000,#000 25%,#000 75%,#0000);mask-image:linear-gradient(#0000,#000 25%,#000 75%,#0000)}
-.land .strip::before,.land .strip::after{flex-basis:calc(50% - 22px)}
-.land .strip span{flex-basis:44px;flex-direction:row;justify-content:flex-end;gap:8px;padding:0 6px 0 0}
-.land .strip span::after{width:12px;height:1px;margin-right:4px}.land .strip .on::after{visibility:hidden}
+.land .strip::before,.land .strip::after{flex-basis:calc(50% - var(--stop,44px)/2)}
+.land .strip span{flex-basis:var(--stop,44px);flex-direction:row;justify-content:flex-end;gap:8px;padding:0 6px 0 0}
+.land .strip span::after{width:12px;height:1px;margin-right:4px}.land .strip span.minor::after{width:7px;height:1px;margin-top:0}.land .strip .on::after{visibility:hidden}
 
 /* Sideways there's little height, so things sit next to each other instead of stretching. */
 .chips.in,.land .chips{display:none}.land .chips.in{display:flex;padding:0 8px}
@@ -313,6 +316,16 @@ const SYMBOLS={
   /* image */ single:"M200-120q-33 0-56.5-23.5T120-200v-560q0-33 23.5-56.5T200-840h560q33 0 56.5 23.5T840-760v560q0 33-23.5 56.5T760-120H200Zm0-80h560v-560H200v560Zm0 0v-560 560Zm80-80h400q12 0 18-11t-2-21L586-459q-6-8-16-8t-16 8L450-320l-74-99q-6-8-16-8t-16 8l-80 107q-8 10-2 21t18 11Z",
   /* photo_library */ burst:"m530-460-46-60q-6-8-16-8t-16 8l-67 88q-8 10-2.5 21t18.5 11h318q13 0 18.5-11t-2.5-21l-97-127q-6-8-16-8t-16 8l-76 99ZM320-240q-33 0-56.5-23.5T240-320v-480q0-33 23.5-56.5T320-880h480q33 0 56.5 23.5T880-800v480q0 33-23.5 56.5T800-240H320Zm0-80h480v-480H320v480ZM160-80q-33 0-56.5-23.5T80-160v-520q0-17 11.5-28.5T120-720q17 0 28.5 11.5T160-680v520h520q17 0 28.5 11.5T720-120q0 17-11.5 28.5T680-80H160Zm160-720v480-480Z",
   /* timer */ timer:"M400-840q-17 0-28.5-11.5T360-880q0-17 11.5-28.5T400-920h160q17 0 28.5 11.5T600-880q0 17-11.5 28.5T560-840H400Zm108.5 428.5Q520-423 520-440v-160q0-17-11.5-28.5T480-640q-17 0-28.5 11.5T440-600v160q0 17 11.5 28.5T480-400q17 0 28.5-11.5Zm-168 303Q275-137 226-186t-77.5-114.5Q120-366 120-440t28.5-139.5Q177-645 226-694t114.5-77.5Q406-800 480-800q62 0 119 20t107 58l28-28q11-11 28-11t28 11q11 11 11 28t-11 28l-28 28q38 50 58 107t20 119q0 74-28.5 139.5T734-186q-49 49-114.5 77.5T480-80q-74 0-139.5-28.5ZM678-242q82-82 82-198t-82-198q-82-82-198-82t-198 82q-82 82-82 198t82 198q82 82 198 82t198-82ZM480-440Z",
+  /* camera */ Aperture:"M491-600h285q-27-69-82.5-118.5T566-788l-92 158q-6 10 0 20t17 10Zm-144 50q6 10 17 10t17-10l143-246q-11-2-22-3t-22-1q-66 0-123 25t-101 67l91 158ZM170-400h183q11 0 17.5-10t.5-20L228-676q-32 41-50 90.5T160-480q0 21 2.5 40.5T170-400Zm224 228 91-158q6-10-.5-20T467-360H184q27 69 82.5 118.5T394-172Zm86 12q66 0 123-25t101-67l-91-158q-6-10-17-10t-17 10L436-164q11 2 21.5 3t22.5 1Zm252-124q32-41 50-90.5T800-480q0-21-2.5-40.5T790-560H607q-11 0-17.5 10t-.5 20l143 246ZM480-480Zm0 400q-82 0-155-31.5t-127.5-86Q143-252 111.5-325T80-480q0-83 31.5-155.5t86-127Q252-817 325-848.5T480-880q83 0 155.5 31.5t127 86q54.5 54.5 86 127T880-480q0 82-31.5 155t-86 127.5q-54.5 54.5-127 86T480-80Z",
+  /* shutter_speed */ Shutter:"M400-840q-17 0-28.5-11.5T360-880q0-17 11.5-28.5T400-920h160q17 0 28.5 11.5T600-880q0 17-11.5 28.5T560-840H400Zm80 760q-75 0-140.5-28.5T225-186q-49-49-77-114.5T120-440q0-74 28.5-139.5T226-694q49-49 114.5-77.5T480-800q63 0 120 21t104 59l30-30q11-11 27.5-11.5T790-750q11 11 11.5 27.5T791-694l-29 30q36 47 57 104t21 120q0 74-28 139.5T735-186q-49 49-114.5 77.5T480-80Zm0-360Zm35-80h204q11 0 17-8.5t2-18.5q-17-46-55-85.5T601-692q-7-3-14.5-1t-11.5 9l-78 134q-6 10 .5 20t17.5 10Zm-88 10 103-178q5-9 1-18t-15-11q-51-6-102 5.5T321-671q-6 5-8 12.5t2 14.5l78 134q6 10 17 10t17-10Zm-52 110q11 0 17.5-10t.5-20L291-607q-5-9-15.5-9.5T258-609q-29 41-45 90.5T202-418q1 8 6.5 13t13.5 5h153Zm88 70q6-10-.5-20T445-360H241q-11 0-17 8.5t-2 18.5q17 46 55 85.5t82 59.5q7 3 14.5 1t11.5-9l78-134Zm104-40q-6-10-17-10t-17 10L430-193q-5 9-1 18.5t15 11.5q49 9 102-4t93-42q6-5 8-12.5t-2-14.5l-78-134Zm0-80 102 177q5 9 15.5 9.5T702-271q31-38 46.5-90t9.5-101q-1-8-6.5-13t-13.5-5H585q-11 0-17.5 10t-.5 20Z",
+  /* exposure */ Exposure:"M200-120q-33 0-56.5-23.5T120-200v-560q0-33 23.5-56.5T200-840h560q33 0 56.5 23.5T840-760v560q0 33-23.5 56.5T760-120H200Zm0-80h560v-560L200-200Zm380-120h-50q-13 0-21.5-8.5T500-350q0-13 8.5-21.5T530-380h50v-50q0-13 8.5-21.5T610-460q13 0 21.5 8.5T640-430v50h50q13 0 21.5 8.5T720-350q0 13-8.5 21.5T690-320h-50v50q0 13-8.5 21.5T610-240q-13 0-21.5-8.5T580-270v-50ZM410-620q13 0 21.5-8.5T440-650q0-13-8.5-21.5T410-680H270q-13 0-21.5 8.5T240-650q0 13 8.5 21.5T270-620h140Z",
+  /* wb_auto */ wbAuto:"M267-432h112l21 57q2 7 8 11t13 4q12 0 18.5-9.5T442-390l-87-234q-3-8-9-12t-14-4h-18q-8 0-14 4t-9 12l-87 234q-4 11 2.5 20.5T225-360q8 0 13.5-4t7.5-11l21-57Zm14-40 40-116h4l40 116h-84Zm42 272q-117 0-198.5-81.5T43-480q0-117 81.5-198.5T323-760q78 0 144 40t102 109h-2q-3-11 4-20t18-9q8 0 14 4.5t8 12.5l44 187h2l54-189q2-7 7.5-11t12.5-4h12q7 0 12.5 4t7.5 11l54 189h4l44-187q2-8 8-12.5t14-4.5q11 0 18 9t4 20l-62 235q-2 8-7.5 12t-13.5 4h-12q-8 0-14-4.5t-8-11.5l-55-194h-2l-53 194q-2 8-8 12t-14 4h-11q-8 0-14-4.5t-8-12.5l-24-99q0 115-82 195.5T323-200Zm0-80q83 0 141.5-58.5T523-480q0-83-58.5-141.5T323-680q-83 0-141.5 58.5T123-480q0 83 58.5 141.5T323-280Zm0-200Z",
+  /* wb_sunny */ wbSun:"M440-840v-40q0-17 11.5-28.5T480-920q17 0 28.5 11.5T520-880v40q0 17-11.5 28.5T480-800q-17 0-28.5-11.5T440-840Zm0 760v-40q0-17 11.5-28.5T480-160q17 0 28.5 11.5T520-120v40q0 17-11.5 28.5T480-40q-17 0-28.5-11.5T440-80Zm440-360h-40q-17 0-28.5-11.5T800-480q0-17 11.5-28.5T840-520h40q17 0 28.5 11.5T920-480q0 17-11.5 28.5T880-440Zm-760 0H80q-17 0-28.5-11.5T40-480q0-17 11.5-28.5T80-520h40q17 0 28.5 11.5T160-480q0 17-11.5 28.5T120-440Zm670-293-14 14q-11 11-27.5 11T720-720q-11-11-11.5-27.5T719-776l15-15q11-12 28-12t29 12q12 12 11.5 29T790-733ZM241-184l-15 15q-11 12-28 12t-29-12q-12-12-11.5-29t12.5-29l14-14q11-11 27.5-11t28.5 12q11 11 11.5 27.5T241-184Zm492 14-14-14q-11-11-11-27.5t12-28.5q11-11 27.5-11.5T776-241l15 15q12 11 12 28t-12 29q-12 12-29 11.5T733-170ZM184-719l-15-15q-12-11-12-28t12-29q12-12 29-11.5t29 12.5l14 14q11 11 11 27.5T240-720q-11 11-27.5 11.5T184-719Zm126 409q-70-70-70-170t70-170q70-70 170-70t170 70q70 70 70 170t-70 170q-70 70-170 70t-170-70Zm283.5-56.5Q640-413 640-480t-46.5-113.5Q547-640 480-640t-113.5 46.5Q320-547 320-480t46.5 113.5Q413-320 480-320t113.5-46.5ZM480-480Z",
+  /* wb_shade */ wbShade:"M780-160 560-380v-52q0-14 12-19t22 5l252 252q10 10 5 22t-19 12h-52Zm-220-40v-80l120 120h-80q-17 0-28.5-11.5T560-200Zm-400 0v-360h-32q-14 0-19-12t5-22l178-178q12-12 28-12t28 12l178 178q10 10 5 22t-19 12h-32v360q0 17-11.5 28.5T440-160H200q-17 0-28.5-11.5T160-200Zm120-200h80v-160h-80v160Z",
+  /* cloud */ wbCloud:"M260-160q-91 0-155.5-63T40-377q0-78 47-139t123-78q25-92 100-149t170-57q117 0 198.5 81.5T760-520q69 8 114.5 59.5T920-340q0 75-52.5 127.5T740-160H260Zm0-80h480q42 0 71-29t29-71q0-42-29-71t-71-29h-60v-80q0-83-58.5-141.5T480-720q-83 0-141.5 58.5T280-520h-20q-58 0-99 41t-41 99q0 58 41 99t99 41Zm220-240Z",
+  /* wb_incandescent */ wbBulb:"M440-120v-40q0-17 11.5-28.5T480-200q17 0 28.5 11.5T520-160v40q0 17-11.5 28.5T480-80q-17 0-28.5-11.5T440-120ZM120-520h40q17 0 28.5 11.5T200-480q0 17-11.5 28.5T160-440h-40q-17 0-28.5-11.5T80-480q0-17 11.5-28.5T120-520Zm680 0h40q17 0 28.5 11.5T880-480q0 17-11.5 28.5T840-440h-40q-17 0-28.5-11.5T760-480q0-17 11.5-28.5T800-520ZM692-192l-28-28q-11-11-11-28t11-28q11-11 28-11t28 11l28 28q11 11 11 28t-11 28q-11 11-28 11t-28-11Zm-480-56 28-28q11-11 28-11t28 11q11 11 11 28t-11 28l-28 28q-11 11-28 11t-28-11q-11-11-11-28t11-28Zm126.500-90.500Q280-397 280-480q0-48 21.500-89.500T360-640v-120q0-33 23.500-56.500T440-840h80q33 0 56.500 23.500T600-760v120q37 29 58.500 70.500T680-480q0 83-58.500 141.500T480-280q-83 0-141.500-58.500ZM440-676q10-2 20-3t20-1q10 0 20 1t20 3v-84h-80v84Zm40 316q50 0 85-35t35-85q0-50-35-85t-85-35q-50 0-85 35t-35 85q0 50 35 85t85 35Zm0-120Z",
+  /* fluorescent */ wbTube:"M200-438v-80q0-33 23.5-56.5T280-598h400q33 0 56.5 23.5T760-518v80q0 33-23.5 56.5T680-358H280q-33 0-56.5-23.5T200-438Zm240-362v-40q0-17 11.5-28.5T480-880q17 0 28.5 11.5T520-840v40q0 17-11.5 28.5T480-760q-17 0-28.5-11.5T440-800Zm280 68 16-16q11-11 28-11t28 11q11 11 11 28t-11 28l-16 16q-11 11-28 11t-28-11q-11-11-11-28t11-28ZM440-120v-40q0-17 11.5-28.5T480-200q17 0 28.5 11.5T520-160v40q0 17-11.5 28.5T480-80q-17 0-28.5-11.5T440-120Zm296-88-16-16q-11-11-11-28t11-28q11-11 28-11t28 11l16 16q11 11 11 28t-11 28q-11 11-28 11t-28-11ZM184-676l-16-16q-11-11-11-28t11-28q11-11 28-11t28 11l16 16q11 11 11 28t-11 28q-11 11-28 11t-28-11Zm-16 412 16-16q11-11 28-11t28 11q11 11 11 28t-11 28l-16 16q-11 11-28 11t-28-11q-11-11-11-28t11-28Zm112-174h400v-80H280v80Zm200-40Z",
+  /* bolt */ wbFlash:"m422-232 207-248H469l29-227-185 267h139l-30 208Zm-62-128H236q-24 0-35.5-21.5T203-423l299-430q10-14 26-19.5t33 .5q17 6 25 21t6 32l-32 259h155q26 0 36.5 23t-6.500 43L416-100q-11 13-27 17t-31-3q-15-7-23.5-21.5T328-139l32-221Zm111-110Z",
   /* select_check_box */ sel:"M200-120q-33 0-56.5-23.5T120-200v-560q0-33 23.5-56.5T200-840h499q17 0 28.5 11.5T739-800q0 17-11.5 28.5T699-760H200v560h560v-260q0-17 11.5-28.5T800-500q17 0 28.5 11.5T840-460v260q0 33-23.5 56.5T760-120H200Zm261-272 340-340q11-11 27-11t28 11q12 11 12 28t-12 29L489-308q-12 12-28 12t-28-12L263-478q-11-11-11-28t11-28q11-11 28-11t28 11l142 142Z",
   /* logout */ logout:"M200-120q-33 0-56.5-23.5T120-200v-560q0-33 23.5-56.5T200-840h240q17 0 28.5 11.5T480-800q0 17-11.5 28.5T440-760H200v560h240q17 0 28.5 11.5T480-160q0 17-11.5 28.5T440-120H200Zm487-320H400q-17 0-28.5-11.5T360-480q0-17 11.5-28.5T400-520h287l-75-75q-11-11-11-27t11-28q11-12 28-12.5t29 11.5l143 143q12 12 12 28t-12 28L669-309q-12 12-28.5 11.5T612-310q-11-12-10.5-28.5T613-366l74-74Z",
   /* folder */ folder:"M160-160q-33 0-56.5-23.5T80-240v-480q0-33 23.5-56.5T160-800h207q16 0 30.5 6t25.5 17l57 57h320q33 0 56.5 23.5T880-640v400q0 33-23.5 56.5T800-160H160Zm0-80h640v-400H447l-80-80H160v480Zm0 0v-480 480Z",
@@ -351,6 +364,7 @@ const SCENARIOS={
     rlive:["Live view doesn't start","unexpected reply"],
     rfocus:["Focus fails","no photo"],
     rno:["Camera declines","no photo"],
+    rset:["Setting not accepted","after turning a dial"],
     rpause:["Live view pauses","for 3 seconds"],
     rcont:["Continuous shooting","set on the camera"],
     rlost:["Connection lost","after a few seconds"]}};
@@ -461,7 +475,7 @@ function help(){
   /* In the order of the buttons on a camera's card. */
   const parts=[["check","main","Get picked photos","Pick photos on the camera and save them here.",[...send,"Select on This Device"]],
     ["grid","","Browse all","See the whole card and choose here.",[...send,"Select on Smartphone"]],
-    ["remote","","Remote control","See through the camera and take photos. Close Send to Smartphone first.",REMOTE_PATHS[now]||["Network or Application","the camera's own remote control"]]];
+    ["remote","","Remote control","See through the camera and take photos. On some cameras, you can hold the shutter to focus. Close Send to Smartphone first.",REMOTE_PATHS[now]||["Network or Application","the camera's own remote control"]]];
   return `<div class="layer scrim" data-a="closehelp"><div class="sheet help" role="dialog" aria-modal="true" aria-label="Help" tabindex="-1" data-stop style="padding:0 0 24px">
    <div style="width:32px;height:4px;border-radius:2px;background:var(--dim);margin:22px auto 16px;flex:none"></div>
    <div class="scroll" style="padding:0 24px"><div class="hhead"><h2>Help</h2>${chips}</div>
@@ -927,10 +941,10 @@ app.addEventListener("keydown",e=>{
 
 /* ---------- remote control ---------- */
 /* What our cameras offered when probed. Others are assumed to work like the a6400. */
-const CAPS={"ILCE-5100":{half:false,timers:[0,2],ev:9,shot:2000,fps:19,read:[["Mode","S"],["Aperture","f/2.0"],["Shutter","1/30"],["ISO","Auto"]]},
-  "ILCE-6400":{half:true,burst:true,timers:[0,2,5,10],ev:15,shot:1400,fps:24,read:[["Mode","M"],["WB","Auto"],["Aperture","f/4.5"],["Shutter","1/80"],["ISO","Auto"]],
+const CAPS={"ILCE-5100":{half:false,timers:[0,2],ev:9,shot:2000,fps:19,read:[["Mode","S"],["ISO","Auto"],["Shutter","1/30"],["Aperture","F2"],["WB","Auto"]]},
+  "ILCE-6400":{half:true,burst:true,timers:[0,2,5,10],ev:15,shot:1400,fps:24,read:[["Mode","M"],["ISO","Auto"],["Shutter","1/80"],["Aperture","F4.5"],["WB","Auto"]],
     /* Values under the picture that can be changed from here. On the a5100 they're only text. */
-    set:{Aperture:"4.5 5.0 5.6 6.3 6.4 7.1 8.0 9.0 10 11 13 14 16 18 20 22".split(" ").map(v=>"f/"+v),
+    set:{Aperture:"4.5 5.0 5.6 6.3 6.4 7.1 8.0 9.0 10 11 13 14 16 18 20 22".split(" ").map(v=>"F"+v.replace(".0","")),
       Shutter:`30" 25" 20" 15" 13" 10" 8" 6" 5" 4" 3.2" 2.5" 2" 1.6" 1.3" 1" 0.8" 0.6" 0.5" 0.4" 1/3 1/4 1/5 1/6 1/8 1/10 1/13 1/15 1/20 1/25 1/30 1/40 1/50 1/60 1/80 1/100 1/125 1/160 1/200 1/250 1/320 1/400 1/500 1/640 1/800 1/1000 1/1250 1/1600 1/2000 1/2500 1/3200 1/4000`.split(" "),
       ISO:"Auto 100 125 160 200 250 320 400 500 640 800 1000 1250 1600 2000 2500 3200 4000 5000 6400 8000 10000 12800 16000 20000 25600 32000 40000 51200 64000 80000 102400".split(" "),
       WB:["Auto","Daylight","Shade","Cloudy","Incand.","Fluor −1","Fluor 0","Fluor +1","Fluor +2","Flash"]}}};
@@ -941,7 +955,7 @@ const caps=()=>CAPS[code(S.cam.ssid)]||CAPS["ILCE-6400"];
 /* The live view's own state. It repaints parts of the screen, because redrawing all would stop the picture. */
 let R={};
 function remote(){
-  return `<div id="live"><div class="top"><button class="ib" data-a="back" aria-label="Leave">${ic("x")}</button><div id="mode">${caps().read[0][1]}<small>Mode</small></div></div>
+  return `<div id="live"><div class="top"><button class="ib" data-a="back" aria-label="Leave">${ic("x")}</button><div id="mode" role="img" aria-label="Mode: ${caps().read[0][1]}">${caps().read[0][1]}</div></div>
    <div id="view"><div id="pic"><canvas width="640" height="424" role="img" aria-label="Live view from ${esc(nameOf(S.cam))}"></canvas><div id="flash"></div><div id="count" hidden></div></div><div id="pill" role="status" hidden></div><div id="warn" role="alert" hidden></div></div>
    <div id="read"></div><div id="dial"></div>
    <div id="ctl"><div id="lost" role="alert" hidden></div>
@@ -972,40 +986,51 @@ const valOf=k=>k=="Exposure"?R.ev:k=="Timer"?R.timer:R.read[k];
 const setVal=(k,v)=>{if(k=="Exposure")R.ev=v;else if(k=="Timer")R.timer=v;else R.read[k]=v};
 const valText=(k,v)=>k=="Exposure"?evText(v):k=="Timer"?(v?v+" s":"Off"):v;
 const longName=k=>({Exposure:"Exposure compensation",Timer:"Self-timer",WB:"White balance"}[k]||k);
-const label=k=>k=="Exposure"?"Exp. comp.":k;
+/* Google's icon for ISO is the same as for exposure, so ISO is written out, like on cameras. */
+const WB_ICONS={Auto:"wbAuto",Daylight:"wbSun",Shade:"wbShade",Cloudy:"wbCloud","Incand.":"wbBulb",Flash:"wbFlash"};
+const sign=k=>k=="ISO"?`<b class="iso">ISO</b>`:ic(k=="WB"?WB_ICONS[R.read.WB]||"wbTube":k);
+const ROW=["WB","Shutter","Aperture","Exposure","ISO"];
 /* One row: white can be changed, grey can't, and the open one is blue. The timer is next to the shutter, the mode at the top. */
 function paintRead(){
   const locked=R.busy||R.lost,m=$("#timer"),time=valText("Timer",R.timer);
   m.disabled=locked||!optionsFor("Timer");m.classList.toggle("on",R.drawer=="Timer");
   m.setAttribute("aria-label",`${longName("Timer")}: ${time}`);m.setAttribute("aria-expanded",R.drawer=="Timer");
   m.innerHTML=ic("timer")+time;
-  $("#read").innerHTML=[...caps().read.map(([k])=>k).filter(k=>k!="Mode"),"Exposure"].map(k=>{const v=esc(valText(k,valOf(k))),t=`${v}<small>${label(k)}</small>`;
-    return optionsFor(k)?`<button class="${R.drawer==k?"on":""}" data-d="${k}" aria-label="${longName(k)}: ${k=="WB"&&WB_NAMES[R.read.WB]||v}" aria-expanded="${R.drawer==k}"${locked?" disabled":""}>${t}</button>`:`<span>${t}</span>`}).join("");
+  $("#read").innerHTML=ROW.filter(k=>valOf(k)!=null).map(k=>{const v=esc(valText(k,valOf(k))),t=sign(k)+v;
+    return optionsFor(k)?`<button class="${R.drawer==k?"on":""}" data-d="${k}" aria-label="${longName(k)}: ${k=="WB"&&WB_NAMES[R.read.WB]||v}" aria-expanded="${R.drawer==k}"${locked?" disabled":""}>${t}</button>`:`<span role="img" aria-label="${longName(k)}: ${v}">${t}</span>`}).join("");
   $$("[data-d]").forEach(b=>b.onclick=()=>{
     const k=b.dataset.d,now=performance.now(),twice=R.tap?.k==k&&now-R.tap.at<350;R.tap={k,at:now};
-    if(twice&&k=="Exposure"){R.ev=0;R.drawer=k;$("#dial").dataset.for=""}else R.drawer=R.drawer==k?null:k;
+    if(twice&&k in USUAL){setVal(k,USUAL[k]);R.drawer=k;$("#dial").dataset.for=""}else R.drawer=R.drawer==k?null:k;
     rpaint();$(`[data-d=${k}]`).focus()});
 }
+/* What a double tap on a value sets. */
+const USUAL={Exposure:0,ISO:"Auto"};
+/* Long dials are rulers, with numbers only at these values. ISO 100 has no room next to Auto. */
+const FULL={Exposure:v=>v%3==0,Shutter:v=>`30" 15" 8" 4" 2" 1" 0.5" 1/4 1/8 1/15 1/30 1/60 1/125 1/250 1/500 1/1000 1/2000 1/4000`.split(" ").includes(v),
+  ISO:v=>v=="Auto"||v>100&&Number.isInteger(Math.log2(v/100))};
 /* The dial: the value under the mark is chosen. Swipe or drag it, tap a value, or use the arrow keys. */
 function dial(k){
   /* Upright it's horizontal, sideways vertical. The position counts from the first value either way. */
-  const d=$("#dial"),options=optionsFor(k),tall=$("#phone").classList.contains("land"),STOP=tall?44:64;
+  const d=$("#dial"),options=optionsFor(k),tall=$("#phone").classList.contains("land"),full=FULL[k],STOP=full?(tall?16:20):tall?44:64;
   const pos=()=>tall?-strip.scrollTop:strip.scrollLeft,put=p=>{if(tall)strip.scrollTop=-p;else strip.scrollLeft=p},along=e=>tall?-e.clientY:e.clientX;
-  d.innerHTML=`<div class="strip" role="slider" tabindex="0" aria-label="${longName(k)}" aria-valuemin="0" aria-valuemax="${options.length-1}">${options.map(v=>`<span>${esc(valText(k,v))}</span>`).join("")}</div>`;
+  d.innerHTML=`<div class="strip" style="--stop:${STOP}px" role="slider" tabindex="0" aria-label="${longName(k)}" aria-valuemin="0" aria-valuemax="${options.length-1}">${options.map(v=>full&&!full(v)?`<span class="minor"></span>`:`<span>${esc(valText(k,v))}</span>`).join("")}</div>`;
   const strip=$(".strip",d),stops=$$("span",strip),clamp=i=>Math.max(0,Math.min(options.length-1,i));
   let at=Math.max(0,options.indexOf(valOf(k))),drag=null,moved=false,snap=0;
   const mark=()=>{stops.forEach((s,i)=>s.classList.toggle("on",i==at));strip.setAttribute("aria-valuenow",at);strip.setAttribute("aria-valuetext",k=="WB"&&WB_NAMES[options[at]]||valText(k,options[at]))};
   const go=i=>strip.scrollTo({[tall?"top":"left"]:clamp(i)*STOP*(tall?-1:1),behavior:"smooth"});
   if(tall)strip.setAttribute("aria-orientation","vertical");
   mark();put(at*STOP);
-  strip.onscroll=()=>{if(!strip.isConnected)return;const i=clamp(Math.round(pos()/STOP));if(i==at||R.drawer!=k)return;at=i;setVal(k,options[i]);mark();paintRead();navigator.vibrate?.(5)};
+  /* The camera keeps its own value. */
+  const first=options[at];let refusal=0;
+  const refuse=()=>{if(R.drawer!=k||!strike("rset"))return;setVal(k,first);d.dataset.for="";const said=R.focus=["The camera didn't accept the change","bad"];rpaint();setTimeout(()=>{if(R.focus===said){R.focus=null;rpaint()}},3500)};
+  strip.onscroll=()=>{if(!strip.isConnected)return;const i=clamp(Math.round(pos()/STOP));if(i==at||R.drawer!=k)return;at=i;setVal(k,options[i]);mark();paintRead();navigator.vibrate?.(5);clearTimeout(refusal);refusal=setTimeout(refuse,900)};
   strip.onkeydown=e=>{const by={ArrowLeft:-1,ArrowDown:-1,ArrowRight:1,ArrowUp:1}[e.key];if(by){e.preventDefault();go(at+by)}};
   /* Fingers scroll it by themselves. This is only for the mouse. */
   strip.onpointerdown=e=>{moved=false;if(e.pointerType!="mouse"||e.button)return;clearTimeout(snap);strip.setPointerCapture(e.pointerId);strip.style.scrollSnapType="none";drag={x:along(e),from:pos(),lastX:along(e),lastT:e.timeStamp,speed:0}};
   strip.onpointermove=e=>{if(!drag)return;const x=along(e);if(Math.abs(x-drag.x)>4)moved=true;
     const dt=e.timeStamp-drag.lastT;if(dt>0)drag.speed=(x-drag.lastX)/dt;drag.lastX=x;drag.lastT=e.timeStamp;
     if(moved)put(drag.from+drag.x-x)};
-  strip.onpointerup=strip.onpointercancel=e=>{if(!drag)return;const flick=e.timeStamp-drag.lastT<60?drag.speed*250:0;drag=null;
+  strip.onpointerup=strip.onpointercancel=e=>{if(!drag)return;const flick=e.timeStamp-drag.lastT<60?drag.speed*(full?80:250):0;drag=null;
     if(moved)go(Math.round((pos()-flick)/STOP));
     snap=setTimeout(()=>strip.style.scrollSnapType="",700)};
   strip.onclick=e=>{if(moved)return;const r=strip.getBoundingClientRect();const middle=tall?-(r.top+r.height/2):r.left+r.width/2;go(Math.round((pos()+along(e)-middle)/STOP))};

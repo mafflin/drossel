@@ -5,6 +5,7 @@ import androidx.annotation.StringRes
 /**
  * The color of a camera's card, to tell cameras apart quickly. New cameras get them in this order,
  * so neighbors look different. Cameras are saved with these names, so renaming one would lose it.
+ * Red and green are left out, because they stand for problems and "Connected".
  */
 enum class CameraColor(@StringRes val label: Int) {
     GREY(R.string.color_grey),

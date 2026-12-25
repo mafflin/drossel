@@ -1,6 +1,7 @@
 package drossel.camera
 
 import drossel.camera.FakeRemote.Model
+import java.util.concurrent.CopyOnWriteArrayList
 import kotlin.test.AfterTest
 import kotlin.test.Test
 import kotlin.test.assertContentEquals
@@ -30,13 +31,21 @@ class RemoteTest {
 
     private fun fake(model: Model) = FakeRemote(model).also { fakes += it }
 
-    private fun remote(fake: FakeRemote, timeout: Duration = 1.seconds) =
+    private val log = CopyOnWriteArrayList<String>()
+
+    private fun remote(
+        fake: FakeRemote,
+        timeout: Duration = 1.seconds,
+        repeatTime: Duration = 100.milliseconds,
+    ) =
         SonyRemote(
             descriptions = fake.descriptions,
             timeout = timeout,
             shootingTimeout = 5.seconds,
             patience = 200.milliseconds,
             retryDelay = 10.milliseconds,
+            repeatTime = repeatTime,
+            log = { log += it },
         )
 
     private fun run(block: suspend () -> Unit) = runBlocking { withTimeout(20.seconds) { block() } }
@@ -103,6 +112,28 @@ class RemoteTest {
                 .replace("\"4.5\",\"fNumber", "\"--\",\"fNumber")
         assertEquals(Focus.FOCUSED, remote.status().focus)
         assertNull(remote.status().aperture)
+    }
+
+    @Test
+    fun `lists the white balances that need nothing else`() = run {
+        val fake = fake(Model.A6400)
+        val remote = remote(fake).apply { connect() }
+        assertTrue(remote.status().canSetWhiteBalance)
+        assertEquals("Auto WB", remote.status().whiteBalance)
+        // Without Underwater, Color Temperature and Custom, which the camera has too.
+        assertEquals(WhiteBalance.entries, remote.whiteBalances())
+        fake.status = fake.status.replace("\"Auto WB\"", "\"Custom 1\"")
+        assertEquals("Custom 1", remote.status().whiteBalance)
+        assertNull(WhiteBalance.of("Custom 1"))
+        fake.answers["getAvailableWhiteBalance"] = { FakeRemote.OK }
+        assertEquals(emptyList(), remote.whiteBalances())
+    }
+
+    @Test
+    fun `the a5100 only reports its white balance`() = run {
+        val status = remote(fake(Model.A5100)).apply { connect() }.status()
+        assertEquals("Auto WB", status.whiteBalance)
+        assertFalse(status.canSetWhiteBalance)
     }
 
     @Test
@@ -211,8 +242,13 @@ class RemoteTest {
         remote.setAperture("5.6")
         remote.setShutterSpeed("2\"")
         remote.setIso("AUTO")
+        remote.setWhiteBalance(WhiteBalance.SHADE)
         remote.holdFocus()
         remote.releaseFocus()
+        remote.setBurst(true)
+        remote.startBurst()
+        remote.stopBurst()
+        remote.setBurst(false)
         remote.status()
         assertEquals(
             listOf(
@@ -221,12 +257,61 @@ class RemoteTest {
                 """{"method":"setFNumber","params":["5.6"],"id":1,"version":"1.0"}""",
                 """{"method":"setShutterSpeed","params":["2\""],"id":1,"version":"1.0"}""",
                 """{"method":"setIsoSpeedRate","params":["AUTO"],"id":1,"version":"1.0"}""",
+                """{"method":"setWhiteBalance","params":["Shade",false,-1],"id":1,"version":"1.0"}""",
                 """{"method":"actHalfPressShutter","params":[],"id":1,"version":"1.0"}""",
                 """{"method":"cancelHalfPressShutter","params":[],"id":1,"version":"1.0"}""",
-                """{"method":"getEvent","params":[false],"id":1,"version":"1.1"}""",
+                """{"method":"setContShootingMode","params":[{"contShootingMode":"Continuous"}],"id":1,"version":"1.0"}""",
+                """{"method":"startContShooting","params":[],"id":1,"version":"1.0"}""",
+                """{"method":"stopContShooting","params":[],"id":1,"version":"1.0"}""",
+                """{"method":"setContShootingMode","params":[{"contShootingMode":"Single"}],"id":1,"version":"1.0"}""",
+                """{"method":"getEvent","params":[false],"id":1,"version":"1.2"}""",
             ),
             fake.requests.toList(),
         )
+    }
+
+    @Test
+    fun `knows whether the camera shoots bursts`() = run {
+        val remote = remote(fake(Model.A6400)).apply { connect() }
+        val single = remote.status()
+        assertEquals(false, single.isBurst)
+        assertTrue(single.canSetBurst)
+        remote.setBurst(true)
+        val burst = remote.status()
+        assertEquals(true, burst.isBurst)
+        assertFalse(burst.canShoot)
+        assertFalse(burst.canSetSelfTimer)
+        assertTrue(burst.isContinuous)
+        val old = remote(fake(Model.A5100)).apply { connect() }.status()
+        assertNull(old.isBurst)
+        assertFalse(old.canSetBurst)
+    }
+
+    @Test
+    fun `asks for an older status if the camera doesn't know the newest`() = run {
+        val fake = fake(Model.A6400)
+        fake.answers["getEvent"] = {
+            if (it == 1) """{"id":1,"error":[14,"Unsupported Version"]}""" else fake.status
+        }
+        val remote = remote(fake).apply { connect() }
+        fake.requests.clear()
+        assertTrue(remote.status().canShoot)
+        remote.status()
+        val versions =
+            fake.requests.map { it.substringAfter("\"version\":\"").substringBefore("\"") }
+        assertEquals(listOf("1.2", "1.1", "1.1"), versions)
+    }
+
+    @Test
+    fun `a busy camera is still asked for the newest status`() = run {
+        val fake = fake(Model.A6400)
+        fake.answers["getEvent"] = {
+            if (it == 1) """{"id":1,"error":[1,"Any"]}""" else fake.status
+        }
+        val remote = remote(fake).apply { connect() }
+        assertFailsWith<CameraException.Declined> { remote.status() }
+        remote.status()
+        assertTrue("\"version\":\"1.2\"" in fake.requests.last())
     }
 
     @Test
@@ -240,6 +325,7 @@ class RemoteTest {
         )
         assertTrue(held.isIdle && held.canShoot && held.isoChoices.isEmpty())
         assertNull(held.selfTimer)
+        assertNull(held.whiteBalance)
         remote.releaseFocus()
         assertEquals(before, remote.status())
     }
@@ -299,6 +385,61 @@ class RemoteTest {
     }
 
     @Test
+    fun `live view survives several failures in a row`() = run {
+        val fake = fake(Model.A6400)
+        var round = 0
+        fake.liveView = { if (++round > 6) picture(numbered(round)) }
+        val remote = remote(fake, repeatTime = 10.seconds).apply { connect() }
+        assertEquals(7, remote.liveView().first()[0].toInt())
+    }
+
+    @Test
+    fun `asks again if a reply gets lost, and logs it`() = run {
+        val fake = fake(Model.A6400)
+        val remote = remote(fake, repeatTime = 10.seconds).apply { connect() }
+        fake.loses = { method, time -> method == "getEvent" && time <= 5 }
+        assertEquals("Manual", remote.status().exposureMode)
+        assertEquals(6, fake.calls.count { it == "getEvent" })
+        assertEquals(5, log.count { "getEvent failed after" in it && "Exception" in it }, "$log")
+    }
+
+    @Test
+    fun `gives up early on settings, but not on photos, and logs slow requests`() = run {
+        val fake = fake(Model.A6400)
+        val remote =
+            SonyRemote(
+                descriptions = fake.descriptions,
+                quickTimeout = 500.milliseconds,
+                retryDelay = 10.milliseconds,
+                log = { log += it },
+            )
+        remote.connect()
+        for (method in listOf("setIsoSpeedRate", "actTakePicture")) {
+            fake.answers[method] = {
+                Thread.sleep(1_700)
+                FakeRemote.OK
+            }
+        }
+        assertFailsWith<CameraException.Unreachable> { remote.setIso("400") }
+        remote.takePhoto()
+        assertEquals(2, log.size, "$log")
+        assertTrue("setIsoSpeedRate failed after" in log[0])
+        assertTrue("actTakePicture took" in log[1])
+        assertTrue(log.all { "0 pictures meanwhile" in it }, "$log")
+    }
+
+    @Test
+    fun `never repeats what could take another photo`() = run {
+        val fake = fake(Model.A6400)
+        val remote = remote(fake, repeatTime = 10.seconds).apply { connect() }
+        fake.loses = { _, _ -> true }
+        assertFailsWith<CameraException.Unreachable> { remote.takePhoto() }
+        assertFailsWith<CameraException.Unreachable> { remote.startBurst() }
+        assertEquals(1, fake.calls.count { it == "actTakePicture" })
+        assertEquals(1, fake.calls.count { it == "startContShooting" })
+    }
+
+    @Test
     fun `live view waits for the end of an exposure`() = run {
         val fake = fake(Model.A6400)
         fake.liveView = { picture(numbered(1)) }
@@ -315,6 +456,7 @@ class RemoteTest {
             remote.liveView().first()
             assertTrue("startLiveview" in fake.calls)
             photo.await()
+            assertTrue(log.any { "actTakePicture took" in it }, "$log")
         }
         assertEquals(1, fake.calls.count { it == "startLiveview" })
     }

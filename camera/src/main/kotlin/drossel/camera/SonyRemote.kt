@@ -1,9 +1,11 @@
 package drossel.camera
 
 import java.io.IOException
+import java.util.concurrent.atomic.AtomicInteger
 import kotlin.time.Duration
 import kotlin.time.Duration.Companion.milliseconds
 import kotlin.time.Duration.Companion.seconds
+import kotlin.time.TimeMark
 import kotlin.time.TimeSource
 import kotlinx.coroutines.NonCancellable
 import kotlinx.coroutines.delay
@@ -48,20 +50,33 @@ public class SonyRemote(
     /** Where the camera may describe its remote control. */
     private val descriptions: List<HttpUrl> = DESCRIPTIONS,
     timeout: Duration = REQUEST_TIMEOUT,
+    /**
+     * How long a setting or the status may take, usually up to 1.3 seconds. Sometimes the camera
+     * never answers, and everything else has to wait for that.
+     */
+    quickTimeout: Duration = 3.seconds,
     /** How long the camera may take to answer while it's exposing. */
     shootingTimeout: Duration = 90.seconds,
     /** How long to wait until the camera is ready to shoot after connecting. */
     private val patience: Duration = 10.seconds,
     private val retryDelay: Duration = 500.milliseconds,
+    /** How long to repeat a failed request, if that can't take another photo. */
+    private val repeatTime: Duration = 10.seconds,
+    /** Is told about each request that failed or was slow. */
+    private val log: (String) -> Unit = {},
 ) {
-    // Never repeats a request by itself, because that could take a second photo.
+    // Only repeat() and liveView() repeat requests, because others could take a second photo.
     private val client =
         client.forCamera(timeout).newBuilder().retryOnConnectionFailure(false).build()
+    private val quickClient = this.client.forCamera(quickTimeout)
     private val patientClient = this.client.forCamera(shootingTimeout)
 
     private class Api(val url: HttpUrl, val statusVersion: String)
 
     @Volatile private var api: Api? = null
+
+    /** Counts those of the live view, to log whether they kept coming during a slow request. */
+    private val pictures = AtomicInteger()
 
     /** Requests take turns, because it's not known what the cameras do otherwise. */
     private val oneAtATime = Mutex()
@@ -73,12 +88,12 @@ public class SonyRemote(
     public suspend fun connect(): CameraInfo {
         val [url, model] = find()
         api = Api(url, statusVersion = FIRST_VERSION)
-        // The a5100 only has the first version. Later ones add the focus.
+        // The a5100 only has the first version.
         val versions = call(RemoteFunction.GET_VERSIONS).firstOrNull().texts()
         api =
             Api(
                 url,
-                statusVersion = if (FOCUS_VERSION in versions) FOCUS_VERSION else FIRST_VERSION,
+                statusVersion = STATUS_VERSIONS.firstOrNull { it in versions } ?: FIRST_VERSION,
             )
         waitUntilReady()
         return CameraInfo(model)
@@ -118,6 +133,7 @@ public class SonyRemote(
         while (true) {
             val functions = call(RemoteFunction.GET_AVAILABLE).firstOrNull().texts()
             if (RemoteFunction.START_LIVE_VIEW in functions) return
+            // The a5100 needs this first.
             if (!started && RemoteFunction.START_SHOOTING_MODE in functions) {
                 call(RemoteFunction.START_SHOOTING_MODE)
                 started = true
@@ -129,14 +145,20 @@ public class SonyRemote(
     }
 
     public suspend fun status(): RemoteStatus {
-        // "false" asks for the status right now, instead of waiting for the next change.
-        return parseStatus(
-            call(
-                RemoteFunction.GET_STATUS,
-                JsonPrimitive(false),
-                version = checkConnected().statusVersion,
+        val api = checkConnected()
+        try {
+            // "false" asks for the status right now, instead of waiting for the next change.
+            return parseStatus(
+                repeat(RemoteFunction.GET_STATUS, JsonPrimitive(false), version = api.statusVersion)
             )
-        )
+        } catch (e: CameraException.Declined) {
+            // The list of versions is about all functions, so this one may not have the newest.
+            val isUnknown = e.code == NO_SUCH_FUNCTION || e.code == NO_SUCH_VERSION
+            if (!isUnknown || api.statusVersion == FIRST_VERSION) throw e
+            val older = STATUS_VERSIONS.getOrNull(STATUS_VERSIONS.indexOf(api.statusVersion) + 1)
+            this.api = Api(api.url, statusVersion = older ?: FIRST_VERSION)
+            return status()
+        }
     }
 
     /**
@@ -144,12 +166,17 @@ public class SonyRemote(
      * collector is busy are skipped, so it always gets the newest one.
      *
      * There may be pauses of a few seconds, and longer ones during a long exposure. If the stream
-     * breaks off, this starts it again. It only fails if that doesn't work either.
+     * breaks off, this starts it again. It only fails if there's no picture for a while.
+     *
+     * Before each start it calls [awaitTurn], because other requests have to wait until the camera
+     * has answered.
      */
-    public fun liveView(): Flow<ByteArray> = channelFlow {
+    public fun liveView(awaitTurn: suspend () -> Unit = {}): Flow<ByteArray> = channelFlow {
         var failures = 0
+        var failingSince: TimeMark? = null
         try {
             while (true) {
+                awaitTurn()
                 val problem =
                     try {
                         // During an exposure, this waits for its end.
@@ -163,17 +190,21 @@ public class SonyRemote(
                             response.requireOk("live view")
                             readPictures(response.body.source()) {
                                 failures = 0
+                                failingSince = null
+                                pictures.incrementAndGet()
                                 trySend(it)
                             }
                         }
                     } catch (e: IOException) {
                         CameraException.Unreachable(e)
-                    } catch (e: CameraException.Declined) {
-                        e
-                    } catch (e: CameraException.Refused) {
+                    } catch (e: CameraException) {
                         e
                     }
-                if (++failures >= LIVE_VIEW_ATTEMPTS) throw problem
+                log("The live view broke off: ${problem.reason}")
+                val since = failingSince ?: TimeSource.Monotonic.markNow()
+                failingSince = since
+                if (++failures >= LIVE_VIEW_ATTEMPTS && since.elapsedNow() >= repeatTime)
+                    throw problem
                 delay(retryDelay)
             }
         } finally {
@@ -194,11 +225,11 @@ public class SonyRemote(
      * [releaseFocus] later.
      */
     public suspend fun holdFocus() {
-        call(RemoteFunction.HOLD_FOCUS)
+        callQuickly(RemoteFunction.HOLD_FOCUS)
     }
 
     public suspend fun releaseFocus() {
-        call(RemoteFunction.RELEASE_FOCUS)
+        repeat(RemoteFunction.RELEASE_FOCUS)
     }
 
     /**
@@ -232,32 +263,98 @@ public class SonyRemote(
         }
     }
 
+    /** Switches between bursts and single photos. */
+    public suspend fun setBurst(isBurst: Boolean) {
+        val mode = JsonPrimitive(if (isBurst) BURST else SINGLE)
+        callQuickly(RemoteFunction.SET_CONTINUOUS, JsonObject(mapOf("contShootingMode" to mode)))
+    }
+
+    /**
+     * Takes photos until [stopBurst], which always has to follow, also if this fails without an
+     * answer.
+     */
+    public suspend fun startBurst() {
+        callQuickly(RemoteFunction.START_CONTINUOUS)
+    }
+
+    public suspend fun stopBurst() {
+        repeat(RemoteFunction.STOP_CONTINUOUS)
+    }
+
     /** One of [RemoteStatus.selfTimerChoices]. */
     public suspend fun setSelfTimer(seconds: Int) {
-        call(RemoteFunction.SET_SELF_TIMER, JsonPrimitive(seconds))
+        callQuickly(RemoteFunction.SET_SELF_TIMER, JsonPrimitive(seconds))
     }
 
     /** One of [ExposureCompensation.steps]. */
     public suspend fun setExposureCompensation(step: Int) {
-        call(RemoteFunction.SET_EXPOSURE_COMPENSATION, JsonPrimitive(step))
+        callQuickly(RemoteFunction.SET_EXPOSURE_COMPENSATION, JsonPrimitive(step))
     }
 
     /** One of [RemoteStatus.apertureChoices]. */
     public suspend fun setAperture(value: String) {
-        call(RemoteFunction.SET_APERTURE, JsonPrimitive(value))
+        callQuickly(RemoteFunction.SET_APERTURE, JsonPrimitive(value))
     }
 
     /** One of [RemoteStatus.shutterSpeedChoices]. */
     public suspend fun setShutterSpeed(value: String) {
-        call(RemoteFunction.SET_SHUTTER_SPEED, JsonPrimitive(value))
+        callQuickly(RemoteFunction.SET_SHUTTER_SPEED, JsonPrimitive(value))
     }
 
     /** One of [RemoteStatus.isoChoices]. */
     public suspend fun setIso(value: String) {
-        call(RemoteFunction.SET_ISO, JsonPrimitive(value))
+        callQuickly(RemoteFunction.SET_ISO, JsonPrimitive(value))
+    }
+
+    /** The status only has the current one, so these have to be asked for. */
+    public suspend fun whiteBalances(): List<WhiteBalance> =
+        parseWhiteBalances(repeat(RemoteFunction.GET_WHITE_BALANCES))
+
+    /** One of [whiteBalances]. */
+    public suspend fun setWhiteBalance(value: WhiteBalance) {
+        // The other two are for a color temperature, which isn't used.
+        callQuickly(
+            RemoteFunction.SET_WHITE_BALANCE,
+            JsonPrimitive(value.sonyName),
+            JsonPrimitive(false),
+            JsonPrimitive(-1),
+        )
     }
 
     private fun checkConnected(): Api = checkNotNull(api) { "Call connect() first" }
+
+    /**
+     * For requests that may arrive twice. A single one can get lost although the camera is still
+     * there. In between, others get their turn.
+     */
+    private suspend fun repeat(
+        method: String,
+        vararg params: JsonElement,
+        version: String = FIRST_VERSION,
+    ): JsonArray {
+        var failingSince: TimeMark? = null
+        while (true) {
+            try {
+                return callQuickly(method, *params, version = version)
+            } catch (e: CameraException.Declined) {
+                throw e
+            } catch (e: CameraException) {
+                // Even if the first one took long to fail, there's always a second one.
+                val since = failingSince
+                if (since != null && since.elapsedNow() >= repeatTime) throw e
+                failingSince = since ?: TimeSource.Monotonic.markNow()
+            }
+            delay(retryDelay)
+        }
+    }
+
+    private suspend fun callQuickly(
+        method: String,
+        vararg params: JsonElement,
+        version: String = FIRST_VERSION,
+    ): JsonArray = oneAtATime.withLock {
+        send(method, *params, version = version, client = quickClient)
+    }
 
     private suspend fun call(
         method: String,
@@ -271,9 +368,30 @@ public class SonyRemote(
         version: String = FIRST_VERSION,
         client: OkHttpClient = this.client,
     ): JsonArray {
+        val start = TimeSource.Monotonic.markNow()
+        val before = pictures.get()
+        val details = {
+            "${start.elapsedNow().inWholeMilliseconds} ms, ${pictures.get() - before} pictures meanwhile"
+        }
+        try {
+            val result = post(method, params.toList(), version, client)
+            if (start.elapsedNow() >= SLOW) log("$method took ${details()}")
+            return result
+        } catch (e: CameraException) {
+            log("$method failed after ${details()}: ${e.reason}")
+            throw e
+        }
+    }
+
+    private suspend fun post(
+        method: String,
+        params: List<JsonElement>,
+        version: String,
+        client: OkHttpClient,
+    ): JsonArray {
         val body = buildJsonObject {
             put("method", method)
-            put("params", JsonArray(params.toList()))
+            put("params", JsonArray(params))
             put("id", 1)
             put("version", version)
         }
@@ -324,12 +442,15 @@ public class SonyRemote(
 
         private const val FIRST_VERSION = "1.0"
 
-        /** The first version whose status includes the focus. */
-        private const val FOCUS_VERSION = "1.1"
+        /** Since 1.1 the status includes the focus, since 1.2 also bursts. */
+        private val STATUS_VERSIONS = listOf("1.2", "1.1")
 
+        private const val NO_SUCH_FUNCTION = 12
+        private const val NO_SUCH_VERSION = 14
         private const val SHOOTING_FAILED = 40400
         private const val STILL_SHOOTING = 40403
         private const val LIVE_VIEW_ATTEMPTS = 3
+        private val SLOW = 1.5.seconds
         private val STOP_TIMEOUT = 500.milliseconds
         private val JSON = "application/json; charset=utf-8".toMediaType()
     }
