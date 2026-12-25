@@ -14,7 +14,7 @@ local.properties
 *.jks
 *.keystore
 
-# Icons, mockup and probes
+# Icons and probes
 extras/
 
 # Raw camera responses contain device IDs

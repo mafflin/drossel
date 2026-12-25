@@ -9,7 +9,7 @@ An Android app that copies photos from a Sony camera to your phone, and controls
   <img src="docs/screenshots/home-dark.png" width="24%" alt="Home screen in dark mode">
 </p>
 
-<sub>The remote control is from the real app, with the picture from another shot. The other screenshots are from the design mockup.</sub>
+<sub>The remote control is from the real app, with the picture from another shot. The other screenshots are from the <a href="docs/mockup/index.html">design mockup</a>.</sub>
 
 ## Features
 

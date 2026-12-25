@@ -1,0 +1,1027 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<title>Drossel mockup</title>
+<style>
+:root{--bg:#f9f9fa;--card:#eeeff1;--card2:#e2e4e7;--ink:#1b1c1e;--dim:#5b5f65;--line:#d1d4d8;--acc:#1f6488;--acctext:#1f6488;--onacc:#fff;--soft:#c9e5f4;--onsoft:#001e2d;--bad:#b3261e;--badbg:#f9dedc;--ok:#256b3a;--desk:#d7dade}
+[data-theme=dark]{--bg:#121315;--card:#1f2123;--card2:#2d3033;--ink:#e6e8ea;--dim:#a9adb2;--line:#3d4145;--acc:#93ceec;--acctext:#93ceec;--onacc:#00344a;--soft:#164c66;--onsoft:#cde6f3;--bad:#ffb4ab;--badbg:#55201c;--ok:#8fd8a0;--desk:#090a0b}
+*{box-sizing:border-box}
+html,body{margin:0;height:100%}
+[hidden]{display:none!important}
+body{font:16px/1.5 Roboto,system-ui,sans-serif;background:var(--desk);color:var(--ink);display:flex;gap:36px;align-items:center;justify-content:center;min-height:100%;padding:16px}
+button,input{font:inherit;color:inherit}
+button{border:0;background:none;cursor:pointer;-webkit-tap-highlight-color:transparent}
+button:disabled{cursor:default;opacity:.45}
+:focus-visible{outline:3px solid var(--acc);outline-offset:2px}
+svg.i{width:24px;height:24px;fill:currentColor;display:block;flex:none}
+h1,h2,p{margin:0}
+h1,h2{font-size:22px;line-height:28px;font-weight:400}
+.dim{color:var(--dim)}.sm{font-size:14px;line-height:20px}.ico.cam{width:60px;height:60px;background:none;border-radius:0}.ico.cam svg{width:100%;height:100%;display:block}
+/* Same recolouring as app/src/main/res/drawable-night/camera_*.xml. */
+[data-theme=dark] .cam [fill="#2b3432"]{fill:#66746f}[data-theme=dark] .cam [fill="#46524e"]{fill:#8f9c97}[data-theme=dark] .cam [fill="#171d1c"]{fill:#47544f}[data-theme=dark] .cam [fill="#1c2322"]{fill:#4e5b56}[data-theme=dark] .cam [stroke="#1c2322"]{stroke:#4e5b56}[data-theme=dark] .cam [fill="#59645f"]{fill:#a9b4af}[data-theme=dark] .cam [fill="#7d8984"]{fill:#a9b4af}
+.grow{flex:1;min-width:0}
+.row{display:flex;align-items:center;gap:12px}
+
+#phone{width:392px;height:min(840px,calc(100vh - 32px));background:var(--bg);border:9px solid #0c0a09;border-radius:44px;overflow:hidden;position:relative;display:flex;flex-direction:column;flex:none;box-shadow:0 20px 60px #0005}
+#status{height:32px;flex:none;display:flex;justify-content:space-between;align-items:center;padding:0 24px;font-size:13px}
+#app{flex:1;min-height:0;display:flex;flex-direction:column;position:relative}
+.top{height:64px;flex:none;display:flex;align-items:center;gap:4px;padding:0 4px}
+@font-face{font-family:Chewy;src:url(fonts/Chewy.woff2)}
+.brand{display:flex;align-items:center;gap:10px;font:400 26px/1.4 Chewy,sans-serif;letter-spacing:0}
+/* Once the content is scrolled, the bar above it gets a tint. */
+.top,.top~.chips,.top~.load{transition:background .2s}
+.under .top:not(.on),.under .top:not(.on)~.chips,.under .top:not(.on)~.load{background:var(--card)}
+/* The top bar reaches behind the status bar. */
+#status{transition:background .2s}
+#status:has(+#app.under .top:not(.on)){background:var(--card)}
+#status:has(+#app .top.on){background:var(--soft);color:var(--onsoft)}
+/* Leaves room at the end, so the floating button never covers the last card. */
+.pad.fabbed{padding-bottom:88px}
+.fab{position:absolute;z-index:5;right:16px;bottom:16px;height:56px;min-width:56px;padding:0 16px;border-radius:16px;background:var(--card2);color:var(--ink);font-size:14px;font-weight:500;display:flex;align-items:center;box-shadow:0 3px 10px #0004}
+.fab span{overflow:hidden;white-space:nowrap;max-width:110px;padding:0 4px 0 12px;transition:max-width .2s,padding .2s,opacity .15s}
+.fab.small span{max-width:0;padding:0;opacity:0}
+/* The screen that's being left, while it fades out. */
+#ghost{position:absolute;left:0;right:0;bottom:0;display:flex;flex-direction:column;pointer-events:none}
+/* Adding a camera: first find it, then its password. The buttons stay at the bottom. */
+.find,#addform{display:flex;flex-direction:column}
+.find .hero{flex:1;display:flex;flex-direction:column;align-items:center;justify-content:center;text-align:center;padding:16px}
+.find .art{width:168px;height:168px;border-radius:50%;background:var(--card);display:grid;place-items:center;margin-bottom:24px;flex:none}.find .art svg{width:128px;height:128px}
+.find h2{font-size:24px;line-height:32px;margin-bottom:8px}
+.find .acts{flex-direction:column;flex-wrap:nowrap;margin:0}.find .acts .btn{min-height:56px;font-size:16px}.find .err{text-align:center}
+.find .btn:disabled{opacity:1;background:var(--card2);color:var(--dim)}
+.spin{width:20px;height:20px;border-radius:50%;border:3px solid var(--line);border-top-color:var(--acc);animation:spin 1s linear infinite}
+#found{margin-bottom:24px}#found+p{margin-bottom:20px}#found:empty{margin:0}#found h2{font-size:16px;line-height:24px;font-weight:500}#savecam{margin-top:auto;min-height:56px;font-size:16px;flex:none}
+/* Rows of settings. A group has round outer corners and small gaps. */
+.set{display:flex;flex-direction:column;gap:2px;border-radius:20px;overflow:hidden;margin-bottom:12px}
+.set>*{display:flex;align-items:center;gap:16px;width:100%;min-height:72px;padding:12px 16px;border-radius:4px;background:var(--card);color:var(--ink);text-align:left;text-decoration:none}
+.set>:hover{background:var(--card2)}.set>:focus-visible{outline-offset:-3px;border-radius:20px}
+.set svg.i{color:var(--dim)}.set b{display:block;font-weight:400}.set .sm{display:block;overflow-wrap:anywhere}
+.top.on{background:var(--soft);color:var(--onsoft)}
+.ib{width:48px;height:48px;border-radius:50%;display:grid;place-items:center;flex:none}
+.ib:hover{background:#8882}
+.scroll{flex:1;overflow-y:auto;min-height:0}
+.pad{padding:16px}
+.btn{min-height:48px;padding:0 24px;border-radius:28px;font-size:14px;font-weight:500;background:var(--acc);color:var(--onacc);display:inline-flex;align-items:center;justify-content:center;gap:8px}
+.btn.t{background:var(--card2);color:var(--ink)}
+.btn.x{background:none;color:var(--acctext);padding:0 12px}
+.btn.w{width:100%}
+.go{display:flex;gap:8px;margin-top:14px}.go .btn{min-height:56px;border-radius:28px}.go .main{flex:1;min-width:0;padding:0 12px;font-size:16px}.go .round{width:56px;padding:0;flex:none}
+.card{background:var(--card);border-radius:20px;padding:16px;margin-bottom:12px}
+/* Camera cards that can be dragged into another order. */
+.card.move{position:relative;user-select:none;-webkit-user-select:none;-webkit-touch-callout:none;transition:transform .18s,box-shadow .18s}
+.card.move.lift{z-index:3;transition:box-shadow .18s;box-shadow:0 10px 28px #0005;cursor:grabbing}
+.ico{width:60px;height:60px;border-radius:16px;background:var(--soft);color:var(--onsoft);display:grid;place-items:center;flex:none}
+.how p{margin:0 0 6px}.inl svg{display:inline-block;width:20px;height:20px;vertical-align:-4px}.hd{display:block;font-size:14px;font-weight:500;margin-bottom:4px}
+/* An outlined text field, with its label inside until there's text. */
+.f{display:block;position:relative;margin:0 0 16px}
+.f input{display:block;width:100%;height:56px;padding:0 16px;border:1px solid var(--dim);border-radius:4px;background:none;font-size:16px}
+.f input:focus{outline:0;border:2px solid var(--acc);padding:0 15px}
+.f input::placeholder{color:var(--dim);opacity:0}.f input:focus::placeholder{opacity:1}
+.f b{position:absolute;left:12px;top:16px;padding:0 4px;font-weight:400;line-height:24px;color:var(--dim);background:var(--on,var(--bg));pointer-events:none;transition:.12s}
+.f input:focus~b,.f input:not(:placeholder-shown)~b{top:-9px;font-size:12px;line-height:18px}.f input:focus~b{color:var(--acc)}
+.f small{display:block;font-size:12px;color:var(--dim);padding:4px 16px 0}
+
+.step{display:flex;gap:14px;align-items:center;padding:0 0 20px}
+.dot{width:32px;height:32px;border-radius:50%;border:2px solid var(--line);display:grid;place-items:center;flex:none}
+.dot svg{width:18px;height:18px}
+.step.done .dot{background:var(--ok);border-color:var(--ok);color:var(--bg)}
+.step.now .dot{border-color:var(--card2);border-top-color:var(--acc);animation:spin 1s linear infinite}
+.step.fail .dot{background:var(--bad);border-color:var(--bad);color:var(--bg)}
+.step.wait{color:var(--dim)}
+@keyframes spin{to{transform:rotate(1turn)}}
+
+.chips{display:flex;gap:8px;padding:8px 16px;flex:none;overflow-x:auto}
+.chip{height:32px;padding:0 16px;border:1px solid var(--line);border-radius:8px;font-weight:500;white-space:nowrap;font-size:14px}
+.chip[aria-pressed=true]{background:var(--soft);color:var(--onsoft);border-color:transparent}
+.load{padding:0 16px 10px;font-size:14px;color:var(--dim)}
+.day{display:flex;justify-content:space-between;align-items:center;padding:4px 6px 4px 16px;min-height:48px;position:sticky;top:0;background:var(--bg);z-index:2;font-size:14px;font-weight:500}
+.grid{display:grid;grid-template-columns:repeat(3,1fr);gap:3px}
+.tile{position:relative;aspect-ratio:1;padding:0;overflow:hidden;background:var(--card2);touch-action:pan-y;user-select:none;-webkit-user-select:none;-webkit-touch-callout:none}
+.tile:focus-visible{outline-offset:-3px}
+.tile img{width:100%;height:100%;object-fit:cover;display:block;pointer-events:none;transition:.15s}
+.tile.saved img{opacity:.42}
+.tile.sel img{transform:scale(.8);border-radius:14px}
+.tile.sel{background:var(--soft)}
+.mk{position:absolute;width:24px;height:24px;border-radius:50%;display:none;place-items:center}
+.mk svg{width:18px;height:18px}
+.mk.s{right:6px;bottom:6px;background:var(--ok);color:var(--bg)}
+.mk.c{left:6px;top:6px;border:2px solid #fff;background:#0005}
+.tile.saved .mk.s{display:grid}
+.selecting .mk.c{display:grid}
+.mk.c svg{display:none}.tile.sel .mk.c{background:var(--acc);border-color:var(--acc);color:var(--onacc)}.tile.sel .mk.c svg{display:block}
+.fetch .tile img{opacity:.45}.fetch .tile.saved img{opacity:1}
+.mk.b{right:6px;bottom:6px;background:var(--bad);color:var(--bg)}.tile.bad .mk.b{display:grid}
+.mk.w{right:6px;bottom:6px;border:3px solid var(--card2);border-top-color:var(--acc);animation:spin 1s linear infinite}.tile.now .mk.w{display:grid}
+.err{color:var(--bad);margin-bottom:16px}
+.empty{text-align:center;padding:70px 32px;color:var(--dim)}.empty h2{color:var(--ink);margin-bottom:8px}
+
+/* Floats over the photos, which get as much room at the end. */
+#bars{position:absolute;left:0;right:0;bottom:0;z-index:4;pointer-events:none}
+#bars .xf{box-shadow:0 3px 12px #0004;pointer-events:auto}
+.cta{padding:8px 16px 16px;display:flex;flex-direction:column;align-items:center}
+.cta .btn{min-height:56px;padding:0 28px;box-shadow:0 3px 12px #0005;pointer-events:auto}
+.cta .btn:disabled{opacity:1;background:var(--card2);color:var(--dim)}
+.cta p{margin-bottom:8px;padding:4px 12px;border-radius:14px;background:var(--card);box-shadow:0 2px 8px #0003}
+.xf{margin:8px 12px;background:var(--card);border-radius:20px;padding:16px;text-align:left}.xf h2{margin-bottom:8px}.xf .how{margin-top:8px}
+.xf.bad{background:var(--badbg)}
+.xf.cl{position:relative}.xf.cl h2{padding-right:36px}.xf.cl>.ib{position:absolute;top:4px;right:4px}
+.prog{height:4px;border-radius:2px;background:var(--card2);overflow:hidden;margin:8px 0}
+.prog i{display:block;height:100%;background:var(--acc);width:0}
+.acts{display:flex;flex-wrap:wrap;gap:8px;margin-top:10px}
+.acts .btn{min-height:40px}
+
+.layer{position:absolute;inset:0;z-index:10}
+.scrim{background:#0008;display:flex;align-items:flex-end}
+.scrim.mid{align-items:center;justify-content:center;padding:24px}
+.sheet{background:var(--bg);border-radius:28px 28px 0 0;width:100%;max-height:82%;display:flex;flex-direction:column;padding:18px 0 10px}
+.dlg{background:var(--card);--on:var(--card);border-radius:28px;padding:24px;width:100%;max-width:400px}.dlg h2{font-size:24px;line-height:32px}
+.dlg p{margin:16px 0 24px;color:var(--dim);font-size:14px;line-height:20px}
+.dlg .acts{justify-content:flex-end}
+.sys{font-size:12px;color:var(--dim);border:1px dashed var(--dim);display:inline-block;padding:2px 8px;border-radius:8px;margin-bottom:12px}
+.menu{position:absolute;right:0;top:44px;z-index:6;min-width:140px;background:var(--card);border-radius:4px;padding:8px 0;box-shadow:0 3px 10px #0005}
+.menu button{display:block;width:100%;min-height:48px;padding:0 12px;text-align:left}.menu button:hover{background:#8882}
+#toast{position:absolute;left:16px;right:16px;bottom:96px;background:var(--ink);color:var(--bg);padding:13px 16px;border-radius:10px;z-index:30;opacity:0;pointer-events:none;transition:opacity .2s}
+#toast.on{opacity:1}
+
+/* The live view is always dark, so the picture can be judged and the screen doesn't glare at night. */
+#live{--acc:#93ceec;--acctext:#93ceec;--onacc:#00344a;--card2:#2d3033;flex:1;min-height:0;background:#000;color:#fff;display:grid;grid-template:"top" auto "view" 1fr "read" auto "dial" auto "ctl" auto/minmax(0,1fr);user-select:none;-webkit-user-select:none;-webkit-touch-callout:none}
+#live .top{grid-area:top}
+#view{container-type:size;grid-area:view;position:relative;min-height:0;min-width:0;display:grid;place-items:center;overflow:hidden}
+#pic{position:relative;width:min(100cqw,100cqh*640/424);aspect-ratio:640/424;overflow:hidden;background:#111}
+#pic canvas{width:100%;height:100%;display:block}
+#flash{position:absolute;inset:0;background:#000;opacity:0;pointer-events:none}
+#flash.on{animation:blink .22s}@keyframes blink{30%{opacity:1}}
+/* Just above the picture, or on it if there's no room. --gap is the space above the picture. */
+#pill{--gap:calc((100cqh - min(100cqh,100cqw*424/640))/2);position:absolute;z-index:2;left:50%;top:calc(var(--gap) + 10px - clamp(0px,(var(--gap) - 50px)*999,53px));height:33px;transform:translateX(-50%);background:#000b;padding:6px 14px;border-radius:18px;font-size:14px;white-space:nowrap;display:flex;align-items:center;gap:8px}
+#pill i{width:10px;height:10px;border-radius:50%;background:#fff}#pill.good i{background:#7ee095}#pill.bad i{background:#ffb4ab}#pill.busy i{animation:fade .7s infinite alternate}@keyframes fade{to{opacity:.2}}
+#count{position:absolute;inset:0;display:grid;place-items:center;font-size:110px;font-weight:300;text-shadow:0 2px 20px #000a}
+#read{grid-area:read;display:flex;padding:10px 6px 0;font-size:16px;line-height:1.25;font-variant-numeric:tabular-nums}
+#read>*{flex:1 1 0;min-width:0;padding:0;display:flex;flex-direction:column;align-items:center;justify-content:center;min-height:48px;white-space:nowrap}#read small{font-size:11px;color:#a9adb2}
+#read span,#read span small{color:#a9adb2}#read button:disabled{opacity:.6}#read .on,#read .on small{color:var(--acc)}
+#ctl{grid-area:ctl;padding:8px 20px 26px}
+/* Always takes its space, so nothing jumps when it opens. The line in the middle marks the chosen value. */
+#dial{grid-area:dial;position:relative;height:64px;min-width:0;transition:opacity .15s}#dial.locked{opacity:.4;pointer-events:none}
+#dial.open::after{content:"";position:absolute;left:50%;bottom:6px;width:3px;height:20px;margin-left:-1.5px;border-radius:2px;background:var(--acc);pointer-events:none}
+.strip{display:flex;height:100%;overflow-x:auto;scroll-snap-type:x mandatory;scrollbar-width:none;cursor:grab;-webkit-mask-image:linear-gradient(90deg,#0000,#000 25%,#000 75%,#0000);mask-image:linear-gradient(90deg,#0000,#000 25%,#000 75%,#0000)}
+.strip::-webkit-scrollbar{display:none}.strip:active{cursor:grabbing}
+.strip::before,.strip::after{content:"";flex:0 0 calc(50% - 32px)}
+.strip span{flex:0 0 64px;scroll-snap-align:center;display:flex;flex-direction:column;align-items:center;justify-content:space-between;padding:8px 0;font-size:15px;color:#a9adb2;font-variant-numeric:tabular-nums;white-space:nowrap}
+.strip span::after{content:"";width:1px;height:12px;background:#ffffff80}
+.strip .on{color:var(--acc);font-size:16px;font-weight:500}
+#shoot{display:grid;grid-template-columns:1fr auto 1fr;align-items:center}
+#shutter{width:84px;height:84px;border-radius:50%;border:5px solid #fff;display:grid;place-items:center;touch-action:none;position:relative}
+#shutter b{width:64px;height:64px;border-radius:50%;background:#fff;transition:.12s}
+#shutter.half b{transform:scale(.84);background:var(--acc)}#shutter.away b{background:#777}
+#shutter.busy{border-color:#444;border-top-color:#fff;animation:spin 1s linear infinite}#shutter.busy b{background:#777}
+#hint{font-size:13px;color:#a9adb2;text-align:center;margin-top:12px;min-height:20px;line-height:20px}
+#lost{background:#55201c;border-radius:20px;padding:10px 14px;font-size:14px}#lost b{font-size:16px;font-weight:500}.live #ctl{min-height:166px}
+#warn{position:absolute;left:10px;right:10px;bottom:10px;z-index:3;background:#55201c;border-radius:20px;padding:10px 14px;font-size:14px}
+.land #live{grid-template:"top view ctl" 1fr "read view ctl" auto "read dial ctl" 64px/auto minmax(0,1fr) 216px}
+.land #live .top{flex-direction:column;height:auto;padding:12px 6px;gap:8px;width:92px;align-items:center}.land #live .top h1{font-size:14px;line-height:20px;text-align:center}
+.land #read{flex-direction:column;padding:0 0 6px;font-size:15px}.land #read>*{flex:none;min-height:40px}
+.land #ctl{padding:14px 12px;display:flex;flex-direction:column;justify-content:center}.land #hint{min-height:40px}
+
+/* Sideways there's little height, so things sit next to each other instead of stretching. */
+.chips.in,.land .chips{display:none}.land .chips.in{display:flex;padding:0 8px}
+.land .grid{grid-template-columns:repeat(auto-fill,minmax(110px,1fr))}
+.land .cc{position:relative;display:flex;align-items:center;gap:8px;padding:12px 8px 12px 16px}
+.land .cc>.row,.land .cc .end{display:contents}.land .cc .grow{padding-left:4px}
+.land .cc [data-a=finish]{order:1}.land .cc .go{order:2;margin:0}.land .cc [data-a=menu]{order:3}
+.land .cc .main{flex:none;padding:0 24px}.land .cc .menu{right:8px;top:64px}
+.land .narrow>*{max-width:600px;margin-left:auto;margin-right:auto}.land .narrow>a{margin-left:max(0px,(100% - 600px)/2)}
+.top.on .chip{border-color:currentColor}.top.on .chip[aria-pressed=true]{background:var(--acc);color:var(--onacc);border-color:transparent}
+.land .xf{display:grid;grid-template-columns:1fr auto;column-gap:16px}.land .xf>*{grid-column:1}.land .xf h2{margin-bottom:2px}
+.land .xf .acts{grid-column:2;grid-row:1/span 4;align-self:center;margin:0}
+.land .xf.cl{grid-template-columns:1fr auto auto}.land .xf.cl h2{padding:0}.land .xf.cl>.ib{position:static;grid-column:3;grid-row:1/span 4;align-self:center}
+.land #bars{display:flex;align-items:center;justify-content:center}.land #bars .xf{flex:1;min-width:0;padding:10px 16px}
+.land #addform,.land .failed{display:grid;grid-template-columns:1fr 1fr;column-gap:16px;align-content:start}
+.land #addform{grid-template-rows:auto auto 1fr}.land #addform>.all,.land #found:empty+p{grid-column:1/-1}.land #found:empty{display:none}
+.land #found,.land #found+p{align-self:center;margin:0 0 16px}.land #savecam{grid-column:1/-1;align-self:end;margin:0}
+.land .find{display:grid;grid-template-columns:1fr 1fr;gap:16px;align-items:center}.land .find .art{width:112px;height:112px;margin-bottom:12px}.land .find .art svg{width:88px;height:88px}
+.land .failed .step{grid-column:1}.land .failed .xf{display:block;grid-column:2;grid-row:1/span 4}.land .failed .acts{margin-top:10px}
+.land .scrim:not(.mid){justify-content:center}.land .sheet{max-width:640px}
+
+/* Help: a part for each button on a camera's card, with the same icons. */
+.sheet.help{max-height:92%}.sheet:focus{outline:0}
+.hhead{margin-bottom:12px}
+/* Scrolls if there are many cameras. The padding leaves room for the focus ring. */
+.hchips{display:flex;gap:8px;margin:12px -24px 0;padding:5px 24px;overflow-x:auto;scrollbar-width:none}.hchips .chip{flex:none}
+.hparts section{display:flex;gap:12px;margin-top:24px}.hparts h3{margin:0;font-size:16px;line-height:24px;font-weight:500}
+.hico{width:36px;height:36px;border-radius:50%;background:var(--card2);display:grid;place-items:center;flex:none}.hico svg{width:20px;height:20px}.hico.main{background:var(--acc);color:var(--onacc)}
+.hpath{margin-top:6px;font-size:14px;line-height:22px;font-weight:500}.hpath span{white-space:nowrap}
+.land .sheet.help{max-width:760px}.land .hparts{display:grid;grid-template-columns:repeat(3,1fr);gap:20px}.land .hparts section{flex-direction:column;gap:4px;margin-top:8px}
+.land .hhead{display:flex;align-items:center;justify-content:space-between;gap:24px;margin-bottom:4px}.land .hchips{margin:0 -24px 0 0;min-width:0}
+
+#phone.land{width:min(840px,calc(100vw - 368px));height:392px}.land #status{display:none}
+.live #status{background:#000;color:#fff}
+
+#panel{width:300px;max-height:calc(100vh - 32px);overflow:auto;padding:4px}
+#panel h1{margin-bottom:4px}
+#panel fieldset{border:1px solid var(--line);border-radius:14px;margin:14px 0;padding:8px 14px 12px}
+#panel legend{padding:0 6px;font-weight:500}
+#panel label{display:flex;gap:9px;padding:5px 0;align-items:flex-start;cursor:pointer}
+#panel input{accent-color:var(--acc);margin-top:4px}
+#panel .acts .btn{font-size:14px;min-height:40px}
+#panel h3{font-size:13px;font-weight:500;color:var(--dim);margin:10px 0 2px}#panel .btn{font-size:14px}
+#gear{display:none}
+@media(max-width:780px),(max-height:500px){
+ body{padding:0;display:block;overflow:hidden}
+ .desk{display:none!important}
+ #phone,#phone.land{width:100%;height:100dvh;border:0;border-radius:0;box-shadow:none}
+ #status{display:none}
+ #panel{position:fixed;inset:0 0 0 auto;max-height:none;width:min(320px,88vw);background:var(--bg);z-index:50;padding:18px;transform:translateX(105%);visibility:hidden;transition:transform .2s,visibility .2s;box-shadow:0 0 40px #0006}
+ #panel.open{transform:none;visibility:visible}
+ #gear{display:grid;position:fixed;right:0;top:42%;z-index:51;width:38px;height:46px;place-items:center;background:var(--ink);color:var(--bg);border-radius:12px 0 0 12px;opacity:.75}
+}
+@media(prefers-reduced-motion:reduce){*{transition:none!important}#flash.on{animation:none}.step.now .dot{animation-duration:4s}}
+</style>
+</head>
+<body>
+<main id="phone">
+  <div id="status" aria-hidden="true"><span>14:30</span><span id="net"></span></div>
+  <div id="app"></div>
+  <div id="toast" role="status"></div>
+</main>
+<button id="gear" aria-label="Mockup controls">⚙</button>
+<aside id="panel">
+  <h1>Mockup controls</h1>
+  <p class="dim sm">Not part of the app. Photos and transfers are simulated.</p>
+  <fieldset id="scen"><legend>What goes wrong</legend></fieldset>
+  <fieldset><legend>Transfer speed</legend>
+    <label><input type="radio" name="speed" value="1">Realistic (3.3 MB/s)</label>
+    <label><input type="radio" name="speed" value="4" checked>4× faster</label>
+    <label><input type="radio" name="speed" value="20">20× faster</label>
+  </fieldset>
+  <label class="desk"><input type="checkbox" id="land">Phone sideways</label>
+  <label><input type="checkbox" id="dark">Dark mode</label>
+  <div class="acts">
+    <button class="btn t" id="sysback">Android back</button>
+    <button class="btn t" id="reset">Start over</button>
+    <button class="btn t" id="first">First launch</button>
+    <button class="btn t" id="three">Three cameras</button>
+  </div>
+  <p class="dim sm" style="margin-top:14px">Press and hold a camera to move it. Remote control: hold the shutter on the a6400 to focus, release to shoot, slide off to cancel.</p>
+</aside>
+
+<script>
+"use strict";
+/* Both skip the screen that's fading out. */
+const $$=(q,r=document)=>[...r.querySelectorAll(q)].filter(e=>!e.closest("#ghost")), $=(q,r)=>$$(q,r)[0]||null;
+const esc=s=>String(s).replace(/[&<>"']/g,c=>`&#${c.charCodeAt(0)};`);
+const plural=(n,w)=>`${n} ${w}${n===1?"":"s"}`;
+const mb=n=>n.toFixed(1)+" MB";
+/* From Google's Material Symbols (Rounded, Apache License 2.0). The comments are their names there. */
+const SYMBOLS={
+  /* arrow_back */ back:"m313-440 196 196q12 12 11.5 28T508-188q-12 11-28 11.5T452-188L188-452q-6-6-8.5-13t-2.5-15q0-8 2.5-15t8.5-13l264-264q11-11 27.5-11t28.5 11q12 12 12 28.5T508-715L313-520h447q17 0 28.5 11.5T800-480q0 17-11.5 28.5T760-440H313Z",
+  /* close */ x:"M480-424 284-228q-11 11-28 11t-28-11q-11-11-11-28t11-28l196-196-196-196q-11-11-11-28t11-28q11-11 28-11t28 11l196 196 196-196q11-11 28-11t28 11q11 11 11 28t-11 28L536-480l196 196q11 11 11 28t-11 28q-11 11-28 11t-28-11L480-424Z",
+  /* check */ check:"m382-354 339-339q12-12 28-12t28 12q12 12 12 28.5T777-636L410-268q-12 12-28 12t-28-12L182-440q-12-12-11.5-28.5T183-497q12-12 28.5-12t28.5 12l142 143Z",
+  /* add */ plus:"M440-440H240q-17 0-28.5-11.5T200-480q0-17 11.5-28.5T240-520h200v-200q0-17 11.5-28.5T480-760q17 0 28.5 11.5T520-720v200h200q17 0 28.5 11.5T760-480q0 17-11.5 28.5T720-440H520v200q0 17-11.5 28.5T480-200q-17 0-28.5-11.5T440-240v-200Z",
+  /* more_vert */ more:"M480-160q-33 0-56.5-23.5T400-240q0-33 23.5-56.5T480-320q33 0 56.5 23.5T560-240q0 33-23.5 56.5T480-160Zm0-240q-33 0-56.5-23.5T400-480q0-33 23.5-56.5T480-560q33 0 56.5 23.5T560-480q0 33-23.5 56.5T480-400Zm0-240q-33 0-56.5-23.5T400-720q0-33 23.5-56.5T480-800q33 0 56.5 23.5T560-720q0 33-23.5 56.5T480-640Z",
+  /* grid_view */ grid:"M200-520q-33 0-56.5-23.5T120-600v-160q0-33 23.5-56.5T200-840h160q33 0 56.5 23.5T440-760v160q0 33-23.5 56.5T360-520H200Zm0 400q-33 0-56.5-23.5T120-200v-160q0-33 23.5-56.5T200-440h160q33 0 56.5 23.5T440-360v160q0 33-23.5 56.5T360-120H200Zm400-400q-33 0-56.5-23.5T520-600v-160q0-33 23.5-56.5T600-840h160q33 0 56.5 23.5T840-760v160q0 33-23.5 56.5T760-520H600Zm0 400q-33 0-56.5-23.5T520-200v-160q0-33 23.5-56.5T600-440h160q33 0 56.5 23.5T840-360v160q0 33-23.5 56.5T760-120H600ZM200-600h160v-160H200v160Zm400 0h160v-160H600v160Zm0 400h160v-160H600v160Zm-400 0h160v-160H200v160Zm400-400Zm0 240Zm-240 0Zm0-240Z",
+  /* center_focus_strong */ remote:"M200-120q-33 0-56.5-23.5T120-200v-120q0-17 11.5-28.5T160-360q17 0 28.5 11.5T200-320v120h120q17 0 28.5 11.5T360-160q0 17-11.5 28.5T320-120H200Zm560 0H640q-17 0-28.5-11.5T600-160q0-17 11.5-28.5T640-200h120v-120q0-17 11.5-28.5T800-360q17 0 28.5 11.5T840-320v120q0 33-23.5 56.5T760-120ZM120-640v-120q0-33 23.5-56.5T200-840h120q17 0 28.5 11.5T360-800q0 17-11.5 28.5T320-760H200v120q0 17-11.5 28.5T160-600q-17 0-28.5-11.5T120-640Zm640 0v-120H640q-17 0-28.5-11.5T600-800q0-17 11.5-28.5T640-840h120q33 0 56.5 23.5T840-760v120q0 17-11.5 28.5T800-600q-17 0-28.5-11.5T760-640ZM338.5-338.5Q280-397 280-480t58.5-141.5Q397-680 480-680t141.5 58.5Q680-563 680-480t-58.5 141.5Q563-280 480-280t-141.5-58.5ZM565-395q35-35 35-85t-35-85q-35-35-85-35t-85 35q-35 35-35 85t35 85q35 35 85 35t85-35Zm-85-85Z",
+  /* select_check_box */ sel:"M200-120q-33 0-56.5-23.5T120-200v-560q0-33 23.5-56.5T200-840h499q17 0 28.5 11.5T739-800q0 17-11.5 28.5T699-760H200v560h560v-260q0-17 11.5-28.5T800-500q17 0 28.5 11.5T840-460v260q0 33-23.5 56.5T760-120H200Zm261-272 340-340q11-11 27-11t28 11q12 11 12 28t-12 29L489-308q-12 12-28 12t-28-12L263-478q-11-11-11-28t11-28q11-11 28-11t28 11l142 142Z",
+  /* logout */ logout:"M200-120q-33 0-56.5-23.5T120-200v-560q0-33 23.5-56.5T200-840h240q17 0 28.5 11.5T480-800q0 17-11.5 28.5T440-760H200v560h240q17 0 28.5 11.5T480-160q0 17-11.5 28.5T440-120H200Zm487-320H400q-17 0-28.5-11.5T360-480q0-17 11.5-28.5T400-520h287l-75-75q-11-11-11-27t11-28q11-12 28-12.5t29 11.5l143 143q12 12 12 28t-12 28L669-309q-12 12-28.5 11.5T612-310q-11-12-10.5-28.5T613-366l74-74Z",
+  /* folder */ folder:"M160-160q-33 0-56.5-23.5T80-240v-480q0-33 23.5-56.5T160-800h207q16 0 30.5 6t25.5 17l57 57h320q33 0 56.5 23.5T880-640v400q0 33-23.5 56.5T800-160H160Zm0-80h640v-400H447l-80-80H160v480Zm0 0v-480 480Z",
+  /* photo_camera */ cam:"M480-260q75 0 127.5-52.5T660-440q0-75-52.5-127.5T480-620q-75 0-127.5 52.5T300-440q0 75 52.5 127.5T480-260Zm0-80q-42 0-71-29t-29-71q0-42 29-71t71-29q42 0 71 29t29 71q0 42-29 71t-71 29ZM160-120q-33 0-56.5-23.5T80-200v-480q0-33 23.5-56.5T160-760h126l50-54q11-12 26.5-19t32.5-7h170q17 0 32.5 7t26.5 19l50 54h126q33 0 56.5 23.5T880-680v480q0 33-23.5 56.5T800-120H160Zm0-80h640v-480H638l-73-80H395l-73 80H160v480Zm320-240Z",
+  /* priority_high */ bang:"M480-120q-33 0-56.5-23.5T400-200q0-33 23.5-56.5T480-280q33 0 56.5 23.5T560-200q0 33-23.5 56.5T480-120Zm0-240q-33 0-56.5-23.5T400-440v-320q0-33 23.5-56.5T480-840q33 0 56.5 23.5T560-760v320q0 33-23.5 56.5T480-360Z",
+  /* undo */ undo:"M320-200q-17 0-28.5-11.5T280-240q0-17 11.5-28.5T320-280h244q63 0 109.5-40T720-420q0-60-46.5-100T564-560H312l76 76q11 11 11 28t-11 28q-11 11-28 11t-28-11L188-572q-6-6-8.5-13t-2.5-15q0-8 2.5-15t8.5-13l144-144q11-11 28-11t28 11q11 11 11 28t-11 28l-76 76h252q97 0 166.5 63T800-420q0 94-69.5 157T564-200H320Z",
+  /* shield */ shield:"M467-85q-6-1-12-3-135-45-215-166.5T160-516v-189q0-25 14.5-45t37.5-29l240-90q14-5 28-5t28 5l240 90q23 9 37.5 29t14.5 45v189q0 140-80 261.5T505-88q-6 2-12 3t-13 1q-7 0-13-1Zm13-79q104-33 172-132t68-220v-189l-240-90-240 90v189q0 121 68 220t172 132Zm0-316Z",
+  /* arrow_outward */ out:"M640-624 284-268q-11 11-28 11t-28-11q-11-11-11-28t11-28l356-356H280q-17 0-28.5-11.5T240-720q0-17 11.5-28.5T280-760h400q17 0 28.5 11.5T720-720v400q0 17-11.5 28.5T680-280q-17 0-28.5-11.5T640-320v-304Z",
+  /* settings */ gear:"M433-80q-27 0-46.5-18T363-142l-9-66q-13-5-24.5-12T307-235l-62 26q-25 11-50 2t-39-32l-47-82q-14-23-8-49t27-43l53-40q-1-7-1-13.5v-27q0-6.5 1-13.5l-53-40q-21-17-27-43t8-49l47-82q14-23 39-32t50 2l62 26q11-8 23-15t24-12l9-66q4-26 23.5-44t46.5-18h94q27 0 46.5 18t23.5 44l9 66q13 5 24.5 12t22.5 15l62-26q25-11 50-2t39 32l47 82q14 23 8 49t-27 43l-53 40q1 7 1 13.5v27q0 6.5-2 13.5l53 40q21 17 27 43t-8 49l-48 82q-14 23-39 32t-50-2l-60-26q-11 8-23 15t-24 12l-9 66q-4 26-23.5 44T527-80h-94Zm7-80h79l14-106q31-8 57.5-23.5T639-327l99 41 39-68-86-65q5-14 7-29.5t2-31.5q0-16-2-31.5t-7-29.5l86-65-39-68-99 42q-22-23-48.5-38.5T533-694l-13-106h-79l-14 106q-31 8-57.5 23.5T321-633l-99-41-39 68 86 64q-5 15-7 30t-2 32q0 16 2 31t7 30l-86 65 39 68 99-42q22 23 48.5 38.5T427-266l13 106Zm42-180q58 0 99-41t41-99q0-58-41-99t-99-41q-59 0-99.5 41T342-480q0 58 40.5 99t99.5 41Zm-2-140Z",
+  /* help */ help:"M513.5-254.5Q528-269 528-290t-14.5-35.5Q499-340 478-340t-35.5 14.5Q428-311 428-290t14.5 35.5Q457-240 478-240t35.5-14.5ZM480-80q-83 0-156-31.5T197-197q-54-54-85.5-127T80-480q0-83 31.5-156T197-763q54-54 127-85.5T480-880q83 0 156 31.5T763-763q54 54 85.5 127T880-480q0 83-31.5 156T763-197q-54 54-127 85.5T480-80Zm0-80q134 0 227-93t93-227q0-134-93-227t-227-93q-134 0-227 93t-93 227q0 134 93 227t227 93Zm0-320Zm4-172q25 0 43.5 16t18.5 40q0 22-13.5 39T502-525q-23 20-40.5 44T444-427q0 14 10.5 23.5T479-394q15 0 25.5-10t13.5-25q4-21 18-37.5t30-31.5q23-22 39.5-48t16.5-58q0-51-41.5-83.5T484-720q-38 0-72.5 16T359-655q-7 12-4.5 25.5T368-609q14 8 29 5t25-17q11-15 27.5-23t34.5-8Z"};
+const ic=n=>`<svg class="i" viewBox="0 -960 960 960" aria-hidden="true"><path d="${SYMBOLS[n]}"/></svg>`;
+
+const SCENARIOS={
+  "":{none:["Nothing","normal run"]},
+  "Connecting":{
+    nofind:["No camera found","after Choose camera"],
+    password:["Wi-Fi join fails","wrong password"],
+    asleep:["Camera asleep","found Wi-Fi, no answer"],
+    rmode:["Wrong mode","remote control not open"]},
+  "Photos":{
+    garbled:["Unreadable reply","instead of the photo list"],
+    lost:["Wi-Fi lost","during a transfer"],
+    fail:["One photo fails","during a transfer"],
+    folder:["Folder gone","before connecting"],
+    full:["Phone full","during a transfer"],
+    empty:["Empty card","nothing to show"],
+    big:["500-photo card","loads in steps"],
+    nopick:["Nothing picked","on the camera"],
+    onlyraw:["Only RAW photos","picked, or on the card"],
+    small:["Send size is 2M","camera offers no originals"]},
+  "Settings":{
+    sfolder:["Folder refused","after choosing one"],
+    snopicker:["No folder picker","after Save photos to"],
+    snobrowser:["No browser","after Privacy policy"]},
+  "Remote control":{
+    rlive:["Live view doesn't start","unexpected reply"],
+    rfocus:["Focus fails","no photo"],
+    rno:["Camera declines","no photo"],
+    rpause:["Live view pauses","for 3 seconds"],
+    rcont:["Continuous shooting","set on the camera"],
+    rlost:["Connection lost","after a few seconds"]}};
+$("#scen").insertAdjacentHTML("beforeend",Object.entries(SCENARIOS).map(([group,all])=>(group?`<h3>${group}</h3>`:"")+Object.entries(all).map(([k,[a,b]])=>
+  `<label><input type="radio" name="sc" value="${k}"><span>${a} <span class="dim sm">– ${b}</span></span></label>`).join("")).join("")+
+  `<p class="dim sm" style="margin-top:8px">Failures happen once, so you can try recovering.</p>`);
+const scenario=()=>$("[name=sc]:checked").value;
+const setScenario=k=>{$(`[name=sc][value=${k}]`).checked=true};
+/* True once if the given failure is armed; then disarms it. */
+const strike=k=>scenario()===k&&(setScenario("none"),true);
+
+/* ---------- placeholder data ---------- */
+const scenes={};
+function scene(n){
+  n%=30; if(scenes[n])return scenes[n];
+  const h=(n*47)%360,r=k=>((n*73+k*151)%100)/100;
+  const hill=(y,l,k)=>`<path fill="hsl(${(h+150+k*12)%360} 32% ${l}%)" d="M0 ${y+r(k)*30}Q${70+r(k+1)*60} ${y-45*r(k+2)} 150 ${y+12}T300 ${y-15+r(k+3)*35}V200H0z"/>`;
+  const svg=`<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 300 200"><defs><linearGradient id="g" x2="0" y2="1"><stop stop-color="hsl(${h} 55% 48%)"/><stop offset="1" stop-color="hsl(${(h+45)%360} 75% 80%)"/></linearGradient></defs><rect width="300" height="200" fill="url(#g)"/><circle cx="${40+r(5)*220}" cy="${35+r(6)*45}" r="${11+r(7)*15}" fill="#fff" opacity=".8"/>${hill(120,46,1)}${hill(145,32,2)}${hill(172,20,3)}</svg>`;
+  return scenes[n]="data:image/svg+xml,"+encodeURIComponent(svg);
+}
+const DAYS=["Today","Yesterday","Sun, 20 Dec","Sat, 12 Dec","Sun, 29 Nov","Sat, 14 Nov","Sat, 31 Oct"];
+function makePhotos(kind,offset){
+  const counts=kind==="empty"?[]:kind==="big"?[96,84,72,70,64,60,54]:[8,11,9,6];
+  let num=700+offset,k=offset,out=[];
+  counts.forEach((c,d)=>{for(let i=0;i<c;i++,k++){
+    const raw=k%9===4,min=18*60-i*7;
+    out.push({id:"p"+k,name:`DSC0${num--}.${raw?"ARW":"JPG"}`,day:DAYS[d],raw,
+      time:`${String(Math.floor(((min%1440)+1440)%1440/60)).padStart(2,"0")}:${String(((min%60)+60)%60).padStart(2,"0")}`,
+      size:4+(k*37%60)/10,picked:k%4===2,saved:kind!=="big"&&d>=2,img:scene(k)});
+  }});
+  return out;
+}
+
+/* ---------- state ---------- */
+let S,T,run=0;
+function reset(first){
+  run++;
+  S={screen:"home",cams:first?[]:[{id:1,ssid:"DIRECT-abE0:ILCE-5100",pw:"mockup12",known:true,last:"Last used yesterday",used:2},{id:2,ssid:"DIRECT-cdE1:ILCE-6400",pw:"mockup12",known:true,last:"Last used 3 days ago",used:1}],
+     cam:null,linked:false,photos:[],loaded:0,filter:"all",sel:new Set(),selecting:false,
+     dialog:null,step:0,err:null,store:{},draft:null,kept:[],mode:"pick",help:false,dir:0,picker:null,menu:null,rename:null};
+  T=null; setScenario("none"); render();
+}
+/* Camera art by body shape, the same as in app/src/main/res/drawable/camera_*.xml. Models not listed get the generic icon. */
+const SHAPES={"a5100": "<g transform=\"translate(54 54) scale(.88) translate(-54 -54)\"><rect x=\"27.5\" y=\"40\" width=\"9\" height=\"3.5\" rx=\"1\" fill=\"#7d8984\"/><rect x=\"28.8\" y=\"38\" width=\"6.4\" height=\"2.4\" rx=\"1.1\" fill=\"#bfc7c2\"/><rect x=\"43\" y=\"40\" width=\"12\" height=\"3\" rx=\"1\" fill=\"#1c2322\"/><rect x=\"24\" y=\"41.5\" width=\"60\" height=\"34\" rx=\"4.5\" fill=\"#2b3432\"/><path fill=\"#46524e\" d=\"M28.5 41.5H79.5A4.5 4.5 0 0 1 84 46V47H24V46A4.5 4.5 0 0 1 28.5 41.5Z\"/><rect x=\"24\" y=\"47\" width=\"60\" height=\"0.9\" rx=\"0\" fill=\"#1c2322\"/><path fill=\"#171d1c\" d=\"M27 47.9H32Q35 47.9 35 51.9Q32.5 58.94 34 71.5Q33.7 75.5 30.5 75.5H28Q24 75.5 24 71.5V50.9Q24 47.9 27 47.9Z\"/><circle cx=\"39\" cy=\"52\" r=\"1.3\" fill=\"#f2d43b\"/><circle cx=\"60\" cy=\"59.5\" r=\"17.5\" fill=\"#bfc7c2\"/><circle cx=\"60\" cy=\"59.5\" r=\"15\" fill=\"#151b1b\"/><circle cx=\"60\" cy=\"59.5\" r=\"8.84\" fill=\"#3f7fa6\"/><circle cx=\"60\" cy=\"59.5\" r=\"4.51\" fill=\"#101820\"/><circle cx=\"55.05\" cy=\"54.55\" r=\"2.65\" fill=\"#fff\"/></g>", "a6400": "<g transform=\"translate(54 54) scale(.88) translate(-54 -54)\"><rect x=\"25.75\" y=\"37\" width=\"8.5\" height=\"3.5\" rx=\"1\" fill=\"#7d8984\"/><rect x=\"27.05\" y=\"35\" width=\"5.9\" height=\"2.4\" rx=\"1.1\" fill=\"#bfc7c2\"/><rect x=\"37\" y=\"34.5\" width=\"9\" height=\"6\" rx=\"1.1\" fill=\"#7d8984\"/><path fill=\"none\" stroke=\"#1c2322\" stroke-width=\"0.65\" stroke-linecap=\"round\" d=\"M38.8 36.2V38.6M40.6 36.2V38.6M42.4 36.2V38.6M44.2 36.2V38.6\"/><rect x=\"50\" y=\"36.9\" width=\"10\" height=\"2.4\" rx=\"0.5\" fill=\"#7d8984\"/><rect x=\"52\" y=\"36.9\" width=\"6\" height=\"0.9\" rx=\"0\" fill=\"#1c2322\"/><rect x=\"65\" y=\"33.5\" width=\"17\" height=\"7\" rx=\"2\" fill=\"#1c2322\"/><rect x=\"67\" y=\"33.5\" width=\"13\" height=\"1.6\" rx=\"0.8\" fill=\"#59645f\"/><rect x=\"23\" y=\"38.5\" width=\"62\" height=\"36\" rx=\"5\" fill=\"#2b3432\"/><path fill=\"#46524e\" d=\"M28 38.5H80A5 5 0 0 1 85 43.5V44.5H23V43.5A5 5 0 0 1 28 38.5Z\"/><rect x=\"23\" y=\"44.5\" width=\"62\" height=\"0.9\" rx=\"0\" fill=\"#1c2322\"/><path fill=\"#171d1c\" d=\"M26 45.4H33Q36 45.4 36 49.4Q33.5 57.04 35 70.5Q34.7 74.5 31.5 74.5H27Q23 74.5 23 70.5V48.4Q23 45.4 26 45.4Z\"/><circle cx=\"39.5\" cy=\"50\" r=\"1.3\" fill=\"#f2d43b\"/><circle cx=\"60\" cy=\"58\" r=\"18\" fill=\"#e8662a\"/><circle cx=\"60\" cy=\"58\" r=\"16\" fill=\"#111615\"/><circle cx=\"60\" cy=\"58\" r=\"12.01\" fill=\"#39464a\"/><circle cx=\"60\" cy=\"58\" r=\"8.8\" fill=\"#3f7fa6\"/><circle cx=\"60\" cy=\"58\" r=\"4.49\" fill=\"#101820\"/><circle cx=\"55.07\" cy=\"53.07\" r=\"2.64\" fill=\"#fff\"/></g>", "a6600": "<g transform=\"translate(54 54) scale(.88) translate(-54 -54)\"><rect x=\"24\" y=\"36\" width=\"9\" height=\"3.5\" rx=\"1\" fill=\"#7d8984\"/><rect x=\"25.3\" y=\"34\" width=\"6.4\" height=\"2.4\" rx=\"1.1\" fill=\"#bfc7c2\"/><rect x=\"37\" y=\"34.5\" width=\"9\" height=\"6\" rx=\"1.1\" fill=\"#7d8984\"/><path fill=\"none\" stroke=\"#1c2322\" stroke-width=\"0.65\" stroke-linecap=\"round\" d=\"M38.8 36.2V38.6M40.6 36.2V38.6M42.4 36.2V38.6M44.2 36.2V38.6\"/><rect x=\"50\" y=\"36.9\" width=\"10\" height=\"2.4\" rx=\"0.5\" fill=\"#7d8984\"/><rect x=\"52\" y=\"36.9\" width=\"6\" height=\"0.9\" rx=\"0\" fill=\"#1c2322\"/><rect x=\"65\" y=\"33.5\" width=\"17\" height=\"7\" rx=\"2\" fill=\"#1c2322\"/><rect x=\"67\" y=\"33.5\" width=\"13\" height=\"1.6\" rx=\"0.8\" fill=\"#59645f\"/><rect x=\"23\" y=\"38.5\" width=\"62\" height=\"37\" rx=\"5\" fill=\"#2b3432\"/><path fill=\"#46524e\" d=\"M28 38.5H80A5 5 0 0 1 85 43.5V44.5H23V43.5A5 5 0 0 1 28 38.5Z\"/><rect x=\"23\" y=\"44.5\" width=\"62\" height=\"0.9\" rx=\"0\" fill=\"#1c2322\"/><path fill=\"#171d1c\" d=\"M23.5 40.5H35.5Q38.5 40.5 38.5 44.5Q35 54.9 37.5 72.5Q37.2 76.5 34 76.5H24.5Q20.5 76.5 20.5 72.5V43.5Q20.5 40.5 23.5 40.5Z\"/><circle cx=\"41.2\" cy=\"49\" r=\"1.3\" fill=\"#f2d43b\"/><circle cx=\"61.5\" cy=\"58.5\" r=\"17.5\" fill=\"#e8662a\"/><circle cx=\"61.5\" cy=\"58.5\" r=\"15.56\" fill=\"#111615\"/><circle cx=\"61.5\" cy=\"58.5\" r=\"11.67\" fill=\"#39464a\"/><circle cx=\"61.5\" cy=\"58.5\" r=\"8.56\" fill=\"#3f7fa6\"/><circle cx=\"61.5\" cy=\"58.5\" r=\"4.36\" fill=\"#101820\"/><circle cx=\"56.71\" cy=\"53.71\" r=\"2.57\" fill=\"#fff\"/></g>", "full-size": "<g transform=\"translate(54 54) scale(.88) translate(-54 -54)\"><rect x=\"37\" y=\"36.5\" width=\"7\" height=\"5.5\" rx=\"1.1\" fill=\"#7d8984\"/><path fill=\"none\" stroke=\"#1c2322\" stroke-width=\"0.65\" stroke-linecap=\"round\" d=\"M38.75 38.2V40.1M40.5 38.2V40.1M42.25 38.2V40.1\"/><path fill=\"#1c2322\" d=\"M42 43L48 29.5Q49 27 51.5 27H62.5Q65 27 66 29.5L72 43Z\"/><path fill=\"#46524e\" d=\"M51.5 27H62.5Q65 27 66 29.5L66.8 31.5H47.2L48 29.5Q49 27 51.5 27Z\"/><rect x=\"52.5\" y=\"25.4\" width=\"9\" height=\"2.4\" rx=\"0.5\" fill=\"#7d8984\"/><rect x=\"54.5\" y=\"25.4\" width=\"5\" height=\"0.9\" rx=\"0\" fill=\"#1c2322\"/><rect x=\"23\" y=\"40.5\" width=\"62\" height=\"39\" rx=\"5\" fill=\"#2b3432\"/><path fill=\"#46524e\" d=\"M28 40.5H80A5 5 0 0 1 85 45.5V46.5H23V45.5A5 5 0 0 1 28 40.5Z\"/><rect x=\"23\" y=\"46.5\" width=\"62\" height=\"0.9\" rx=\"0\" fill=\"#1c2322\"/><rect x=\"24\" y=\"39\" width=\"9\" height=\"3.5\" rx=\"1\" fill=\"#7d8984\"/><rect x=\"25.3\" y=\"37\" width=\"6.4\" height=\"2.4\" rx=\"1.1\" fill=\"#bfc7c2\"/><path fill=\"#171d1c\" d=\"M23.5 42.5H34.5Q37.5 42.5 37.5 46.5Q34 57.7 36.5 76.5Q36.2 80.5 33 80.5H24.5Q20.5 80.5 20.5 76.5V45.5Q20.5 42.5 23.5 42.5Z\"/><circle cx=\"40\" cy=\"50.5\" r=\"1.3\" fill=\"#f2d43b\"/><circle cx=\"58\" cy=\"61\" r=\"18\" fill=\"#e8662a\"/><circle cx=\"58\" cy=\"61\" r=\"16\" fill=\"#111615\"/><circle cx=\"58\" cy=\"61\" r=\"12.01\" fill=\"#39464a\"/><circle cx=\"58\" cy=\"61\" r=\"8.8\" fill=\"#3f7fa6\"/><circle cx=\"58\" cy=\"61\" r=\"4.49\" fill=\"#101820\"/><circle cx=\"53.07\" cy=\"56.07\" r=\"2.64\" fill=\"#fff\"/></g>", "full-size-first": "<g transform=\"translate(54 54) scale(.88) translate(-54 -54)\"><rect x=\"34\" y=\"38.5\" width=\"8\" height=\"3.5\" rx=\"1\" fill=\"#7d8984\"/><rect x=\"35.3\" y=\"36.5\" width=\"5.4\" height=\"2.4\" rx=\"1.1\" fill=\"#bfc7c2\"/><rect x=\"25.5\" y=\"37\" width=\"8\" height=\"5\" rx=\"1.1\" fill=\"#7d8984\"/><path fill=\"none\" stroke=\"#1c2322\" stroke-width=\"0.65\" stroke-linecap=\"round\" d=\"M27.5 38.7V40.1M29.5 38.7V40.1M31.5 38.7V40.1\"/><path fill=\"#1c2322\" d=\"M42 43L48 29.5Q49 27 51.5 27H62.5Q65 27 66 29.5L72 43Z\"/><path fill=\"#46524e\" d=\"M51.5 27H62.5Q65 27 66 29.5L66.8 31.5H47.2L48 29.5Q49 27 51.5 27Z\"/><rect x=\"52.5\" y=\"25.4\" width=\"9\" height=\"2.4\" rx=\"0.5\" fill=\"#7d8984\"/><rect x=\"54.5\" y=\"25.4\" width=\"5\" height=\"0.9\" rx=\"0\" fill=\"#1c2322\"/><rect x=\"23\" y=\"40.5\" width=\"62\" height=\"38\" rx=\"4\" fill=\"#2b3432\"/><path fill=\"#46524e\" d=\"M27 40.5H81A4 4 0 0 1 85 44.5V46.5H23V44.5A4 4 0 0 1 27 40.5Z\"/><rect x=\"23\" y=\"46.5\" width=\"62\" height=\"0.9\" rx=\"0\" fill=\"#1c2322\"/><path fill=\"#171d1c\" d=\"M26 47.4H32.5Q35.5 47.4 35.5 51.4Q33 59.84 34.5 74.5Q34.2 78.5 31 78.5H27Q23 78.5 23 74.5V50.4Q23 47.4 26 47.4Z\"/><circle cx=\"39\" cy=\"51\" r=\"1.3\" fill=\"#f2d43b\"/><circle cx=\"57\" cy=\"60.5\" r=\"18\" fill=\"#e8662a\"/><circle cx=\"57\" cy=\"60.5\" r=\"16\" fill=\"#111615\"/><circle cx=\"57\" cy=\"60.5\" r=\"12.01\" fill=\"#39464a\"/><circle cx=\"57\" cy=\"60.5\" r=\"8.8\" fill=\"#3f7fa6\"/><circle cx=\"57\" cy=\"60.5\" r=\"4.49\" fill=\"#101820\"/><circle cx=\"52.07\" cy=\"55.57\" r=\"2.64\" fill=\"#fff\"/></g>", "a7c": "<g transform=\"translate(54 54) scale(.88) translate(-54 -54)\"><rect x=\"25.5\" y=\"37\" width=\"9\" height=\"3.5\" rx=\"1\" fill=\"#7d8984\"/><rect x=\"26.8\" y=\"35\" width=\"6.4\" height=\"2.4\" rx=\"1.1\" fill=\"#bfc7c2\"/><rect x=\"39\" y=\"35.4\" width=\"8\" height=\"5.1\" rx=\"1.1\" fill=\"#7d8984\"/><path fill=\"none\" stroke=\"#1c2322\" stroke-width=\"0.65\" stroke-linecap=\"round\" d=\"M41 37.1V38.6M43 37.1V38.6M45 37.1V38.6\"/><rect x=\"51.5\" y=\"36.9\" width=\"11\" height=\"2.4\" rx=\"0.5\" fill=\"#7d8984\"/><rect x=\"53.5\" y=\"36.9\" width=\"7\" height=\"0.9\" rx=\"0\" fill=\"#1c2322\"/><rect x=\"23\" y=\"38.5\" width=\"62\" height=\"38\" rx=\"4.5\" fill=\"#2b3432\"/><path fill=\"#bfc7c2\" d=\"M27.5 38.5H80.5A4.500 4.500 0 0 1 85 43V46H23V43A4.500 4.500 0 0 1 27.500 38.500Z\"/><rect x=\"23\" y=\"46\" width=\"62\" height=\"0.9\" rx=\"0\" fill=\"#1c2322\"/><path fill=\"#171d1c\" d=\"M25 46.9H33Q36 46.9 36 50.9Q33.5 58.9 35 72.9Q34.7 76.9 31.5 76.9H26Q22 76.9 22 72.9V49.9Q22 46.9 25 46.9Z\"/><circle cx=\"39.5\" cy=\"51\" r=\"1.3\" fill=\"#f2d43b\"/><circle cx=\"59.5\" cy=\"59\" r=\"18.5\" fill=\"#e8662a\"/><circle cx=\"59.5\" cy=\"59\" r=\"16.45\" fill=\"#111615\"/><circle cx=\"59.5\" cy=\"59\" r=\"12.34\" fill=\"#39464a\"/><circle cx=\"59.5\" cy=\"59\" r=\"9.05\" fill=\"#3f7fa6\"/><circle cx=\"59.5\" cy=\"59\" r=\"4.61\" fill=\"#101820\"/><circle cx=\"54.43\" cy=\"53.93\" r=\"2.71\" fill=\"#fff\"/></g>", "a-mount": "<g transform=\"translate(54 54) scale(.88) translate(-54 -54)\"><rect x=\"72\" y=\"37\" width=\"10\" height=\"6.5\" rx=\"1.1\" fill=\"#7d8984\"/><path fill=\"none\" stroke=\"#1c2322\" stroke-width=\"0.65\" stroke-linecap=\"round\" d=\"M74 38.7V41.6M76 38.7V41.6M78 38.7V41.6M80 38.7V41.6\"/><path fill=\"#1c2322\" d=\"M38 44L45.5 27.5Q46.5 25 49 25H63Q65.5 25 66.5 27.5L74 44Z\"/><path fill=\"#46524e\" d=\"M49 25H63Q65.5 25 66.5 27.5L67.3 29.5H44.7L45.5 27.5Q46.5 25 49 25Z\"/><rect x=\"48\" y=\"24.5\" width=\"16\" height=\"1.5\" rx=\"0.7\" fill=\"#59645f\"/><rect x=\"22\" y=\"41\" width=\"63\" height=\"40\" rx=\"7\" fill=\"#2b3432\"/><path fill=\"#46524e\" d=\"M29 41H78A7 7 0 0 1 85 48V47.5H22V48A7 7 0 0 1 29 41Z\"/><rect x=\"22\" y=\"47.5\" width=\"63\" height=\"0.9\" rx=\"0\" fill=\"#1c2322\"/><rect x=\"24\" y=\"40\" width=\"9\" height=\"3.5\" rx=\"1\" fill=\"#7d8984\"/><rect x=\"25.3\" y=\"38\" width=\"6.4\" height=\"2.4\" rx=\"1.1\" fill=\"#bfc7c2\"/><path fill=\"#171d1c\" d=\"M23.3 43.5H35.3Q38.3 43.5 38.3 47.5Q34.3 59.1 37.3 78.5Q37 82.5 33.8 82.5H24.3Q20.3 82.5 20.3 78.5V46.5Q20.3 43.5 23.3 43.5Z\"/><circle cx=\"41\" cy=\"50\" r=\"1.3\" fill=\"#f2d43b\"/><circle cx=\"58.5\" cy=\"61.5\" r=\"19\" fill=\"#e8662a\"/><circle cx=\"58.5\" cy=\"61.5\" r=\"16.89\" fill=\"#111615\"/><circle cx=\"58.5\" cy=\"61.5\" r=\"12.67\" fill=\"#39464a\"/><circle cx=\"58.5\" cy=\"61.5\" r=\"9.29\" fill=\"#3f7fa6\"/><circle cx=\"58.5\" cy=\"61.5\" r=\"4.74\" fill=\"#101820\"/><circle cx=\"53.3\" cy=\"56.3\" r=\"2.79\" fill=\"#fff\"/></g>", "pocket": "<g transform=\"translate(54 54) scale(.88) translate(-54 -54)\"><rect x=\"31.5\" y=\"39\" width=\"9\" height=\"3.5\" rx=\"1\" fill=\"#7d8984\"/><rect x=\"32.8\" y=\"37\" width=\"6.4\" height=\"2.4\" rx=\"1.1\" fill=\"#bfc7c2\"/><rect x=\"44\" y=\"38\" width=\"9\" height=\"4.5\" rx=\"1.1\" fill=\"#7d8984\"/><path fill=\"none\" stroke=\"#1c2322\" stroke-width=\"0.65\" stroke-linecap=\"round\" d=\"M45.8 39.7V40.6M47.6 39.7V40.6M49.4 39.7V40.6M51.2 39.7V40.6\"/><rect x=\"66\" y=\"39\" width=\"11\" height=\"3\" rx=\"1\" fill=\"#1c2322\"/><rect x=\"27\" y=\"40.5\" width=\"54\" height=\"33\" rx=\"4\" fill=\"#2b3432\"/><path fill=\"#46524e\" d=\"M31 40.5H77A4 4 0 0 1 81 44.5V45H27V44.5A4 4 0 0 1 31 40.5Z\"/><rect x=\"27\" y=\"45\" width=\"54\" height=\"0.9\" rx=\"0\" fill=\"#1c2322\"/><circle cx=\"36\" cy=\"51\" r=\"1.3\" fill=\"#f2d43b\"/><circle cx=\"57\" cy=\"58\" r=\"16.5\" fill=\"#bfc7c2\"/><circle cx=\"57\" cy=\"58\" r=\"14.07\" fill=\"#7d8984\"/><circle cx=\"57\" cy=\"58\" r=\"12.13\" fill=\"#151b1b\"/><circle cx=\"57\" cy=\"58\" r=\"9.22\" fill=\"#39464a\"/><circle cx=\"57\" cy=\"58\" r=\"6.3\" fill=\"#3f7fa6\"/><circle cx=\"57\" cy=\"58\" r=\"3.21\" fill=\"#101820\"/><circle cx=\"53.47\" cy=\"54.47\" r=\"1.89\" fill=\"#fff\"/></g>", "travel": "<g transform=\"translate(54 54) scale(.88) translate(-54 -54)\"><rect x=\"29.5\" y=\"38.5\" width=\"9\" height=\"3.5\" rx=\"1\" fill=\"#7d8984\"/><rect x=\"30.8\" y=\"36.5\" width=\"6.4\" height=\"2.4\" rx=\"1.1\" fill=\"#bfc7c2\"/><rect x=\"42\" y=\"37.3\" width=\"9\" height=\"4.7\" rx=\"1.1\" fill=\"#7d8984\"/><path fill=\"none\" stroke=\"#1c2322\" stroke-width=\"0.65\" stroke-linecap=\"round\" d=\"M43.8 39V40.1M45.6 39V40.1M47.4 39V40.1M49.2 39V40.1\"/><rect x=\"26\" y=\"40\" width=\"56\" height=\"34\" rx=\"5\" fill=\"#2b3432\"/><path fill=\"#46524e\" d=\"M31 40H77A5 5 0 0 1 82 45V45H26V45A5 5 0 0 1 31 40Z\"/><rect x=\"26\" y=\"45\" width=\"56\" height=\"0.9\" rx=\"0\" fill=\"#1c2322\"/><path fill=\"#171d1c\" d=\"M30.5 48H32Q35 48 35 52Q33.5 57.6 34 68Q33.7 72 30.5 72H31.5Q27.5 72 27.5 68V51Q27.5 48 30.5 48Z\"/><rect x=\"38\" y=\"48.5\" width=\"7\" height=\"3.8\" rx=\"1\" fill=\"#fbf3df\"/><circle cx=\"61\" cy=\"58\" r=\"16\" fill=\"#bfc7c2\"/><circle cx=\"61\" cy=\"58\" r=\"13.65\" fill=\"#7d8984\"/><circle cx=\"61\" cy=\"58\" r=\"11.76\" fill=\"#151b1b\"/><circle cx=\"61\" cy=\"58\" r=\"8.94\" fill=\"#39464a\"/><circle cx=\"61\" cy=\"58\" r=\"6.11\" fill=\"#3f7fa6\"/><circle cx=\"61\" cy=\"58\" r=\"3.12\" fill=\"#101820\"/><circle cx=\"57.58\" cy=\"54.58\" r=\"1.83\" fill=\"#fff\"/></g>", "long-zoom": "<g transform=\"translate(54 54) scale(.88) translate(-54 -54)\"><rect x=\"74\" y=\"37\" width=\"9\" height=\"6.5\" rx=\"1.1\" fill=\"#7d8984\"/><path fill=\"none\" stroke=\"#1c2322\" stroke-width=\"0.65\" stroke-linecap=\"round\" d=\"M75.8 38.7V41.6M77.6 38.7V41.6M79.4 38.7V41.6M81.2 38.7V41.6\"/><path fill=\"#1c2322\" d=\"M42 45L48.5 29.5Q49.5 27 52 27H66Q68.5 27 69.5 29.5L76 45Z\"/><path fill=\"#46524e\" d=\"M52 27H66Q68.5 27 69.5 29.5L70.3 31.5H47.7L48.5 29.5Q49.5 27 52 27Z\"/><rect x=\"54.5\" y=\"25.6\" width=\"9\" height=\"2.4\" rx=\"0.5\" fill=\"#7d8984\"/><rect x=\"56.5\" y=\"25.6\" width=\"5\" height=\"0.9\" rx=\"0\" fill=\"#1c2322\"/><rect x=\"23\" y=\"41.5\" width=\"62\" height=\"37\" rx=\"6\" fill=\"#2b3432\"/><path fill=\"#46524e\" d=\"M29 41.5H79A6 6 0 0 1 85 47.5V48H23V47.5A6 6 0 0 1 29 41.5Z\"/><rect x=\"23\" y=\"48\" width=\"62\" height=\"0.9\" rx=\"0\" fill=\"#1c2322\"/><rect x=\"24\" y=\"40\" width=\"9\" height=\"3.5\" rx=\"1\" fill=\"#7d8984\"/><rect x=\"25.3\" y=\"38\" width=\"6.4\" height=\"2.4\" rx=\"1.1\" fill=\"#bfc7c2\"/><path fill=\"#171d1c\" d=\"M23.3 43H33.8Q36.8 43 36.8 47Q33.8 58.2 35.8 77Q35.5 81 32.3 81H24.3Q20.3 81 20.3 77V46Q20.3 43 23.3 43Z\"/><circle cx=\"60\" cy=\"60\" r=\"23.5\" fill=\"#111615\"/><circle cx=\"60\" cy=\"60\" r=\"21.55\" fill=\"#59645f\"/><circle cx=\"60\" cy=\"60\" r=\"19.09\" fill=\"#111615\"/><circle cx=\"60\" cy=\"60\" r=\"16.16\" fill=\"#39464a\"/><circle cx=\"60\" cy=\"60\" r=\"12.74\" fill=\"#3f7fa6\"/><circle cx=\"60\" cy=\"60\" r=\"6.5\" fill=\"#101820\"/><circle cx=\"52.87\" cy=\"52.87\" r=\"3.82\" fill=\"#fff\"/></g>", "rx1": "<g transform=\"translate(54 54) scale(.88) translate(-54 -54)\"><rect x=\"28\" y=\"39\" width=\"8\" height=\"3.5\" rx=\"1\" fill=\"#7d8984\"/><rect x=\"29.3\" y=\"37\" width=\"5.4\" height=\"2.4\" rx=\"1.1\" fill=\"#bfc7c2\"/><rect x=\"39\" y=\"37\" width=\"8\" height=\"5.5\" rx=\"1.1\" fill=\"#7d8984\"/><path fill=\"none\" stroke=\"#1c2322\" stroke-width=\"0.65\" stroke-linecap=\"round\" d=\"M41 38.7V40.6M43 38.7V40.6M45 38.7V40.6\"/><rect x=\"49.5\" y=\"38.9\" width=\"11\" height=\"2.4\" rx=\"0.5\" fill=\"#7d8984\"/><rect x=\"51.5\" y=\"38.9\" width=\"7\" height=\"0.9\" rx=\"0\" fill=\"#1c2322\"/><rect x=\"69\" y=\"38.5\" width=\"12\" height=\"3\" rx=\"1\" fill=\"#1c2322\"/><rect x=\"25\" y=\"40.5\" width=\"58\" height=\"34\" rx=\"3.5\" fill=\"#2b3432\"/><path fill=\"#46524e\" d=\"M28.5 40.5H79.5A3.5 3.5 0 0 1 83 44V46H25V44A3.5 3.5 0 0 1 28.5 40.5Z\"/><rect x=\"25\" y=\"46\" width=\"58\" height=\"0.9\" rx=\"0\" fill=\"#1c2322\"/><circle cx=\"35\" cy=\"51\" r=\"1.3\" fill=\"#f2d43b\"/><circle cx=\"57\" cy=\"59\" r=\"18.5\" fill=\"#7d8984\"/><circle cx=\"57\" cy=\"59\" r=\"16.45\" fill=\"#111615\"/><circle cx=\"57\" cy=\"59\" r=\"12.34\" fill=\"#39464a\"/><circle cx=\"57\" cy=\"59\" r=\"9.05\" fill=\"#3f7fa6\"/><circle cx=\"57\" cy=\"59\" r=\"4.61\" fill=\"#101820\"/><circle cx=\"51.93\" cy=\"53.93\" r=\"2.71\" fill=\"#fff\"/></g>", "rx0": "<g transform=\"translate(54 54) scale(.88) translate(-54 -54)\"><rect x=\"37\" y=\"36.5\" width=\"9\" height=\"3.5\" rx=\"1\" fill=\"#bfc7c2\"/><rect x=\"49\" y=\"37.2\" width=\"6\" height=\"2.5\" rx=\"0.8\" fill=\"#7d8984\"/><rect x=\"30\" y=\"38.5\" width=\"48\" height=\"34\" rx=\"3.5\" fill=\"#2b3432\"/><path fill=\"#46524e\" d=\"M33.5 38.5H74.5A3.5 3.5 0 0 1 78 42V43H30V42A3.5 3.5 0 0 1 33.5 38.5Z\"/><rect x=\"30\" y=\"43\" width=\"48\" height=\"0.9\" rx=\"0\" fill=\"#1c2322\"/><circle cx=\"33.5\" cy=\"46.5\" r=\"0.9\" fill=\"#59645f\"/><circle cx=\"33.5\" cy=\"69\" r=\"0.9\" fill=\"#59645f\"/><circle cx=\"74.5\" cy=\"46.5\" r=\"0.9\" fill=\"#59645f\"/><circle cx=\"74.5\" cy=\"69\" r=\"0.9\" fill=\"#59645f\"/><rect x=\"46.5\" y=\"46\" width=\"23\" height=\"23\" rx=\"4\" fill=\"#171d1c\"/><circle cx=\"58\" cy=\"57.5\" r=\"10\" fill=\"#7d8984\"/><circle cx=\"58\" cy=\"57.5\" r=\"9\" fill=\"#111615\"/><circle cx=\"58\" cy=\"57.5\" r=\"6.4\" fill=\"#3f7fa6\"/><circle cx=\"58\" cy=\"57.5\" r=\"3.26\" fill=\"#101820\"/><circle cx=\"54.42\" cy=\"53.92\" r=\"1.92\" fill=\"#fff\"/><circle cx=\"39\" cy=\"51\" r=\"1.3\" fill=\"#f2d43b\"/></g>", "zv-1": "<g transform=\"translate(54 54) scale(.88) translate(-54 -54)\"><rect x=\"28\" y=\"39\" width=\"8\" height=\"3.5\" rx=\"1\" fill=\"#7d8984\"/><rect x=\"29.3\" y=\"37\" width=\"5.4\" height=\"2.4\" rx=\"1.1\" fill=\"#bfc7c2\"/><rect x=\"42\" y=\"38.4\" width=\"16\" height=\"4\" rx=\"1.6\" fill=\"#1c2322\"/><circle cx=\"44.2\" cy=\"40\" r=\"0.6\" fill=\"#59645f\"/><circle cx=\"46.4\" cy=\"40\" r=\"0.6\" fill=\"#59645f\"/><circle cx=\"48.6\" cy=\"40\" r=\"0.6\" fill=\"#59645f\"/><circle cx=\"50.8\" cy=\"40\" r=\"0.6\" fill=\"#59645f\"/><circle cx=\"53\" cy=\"40\" r=\"0.6\" fill=\"#59645f\"/><circle cx=\"55.2\" cy=\"40\" r=\"0.6\" fill=\"#59645f\"/><rect x=\"63\" y=\"38.7\" width=\"6\" height=\"3\" rx=\"1\" fill=\"#c8402f\"/><rect x=\"26\" y=\"40.5\" width=\"56\" height=\"34\" rx=\"4.5\" fill=\"#2b3432\"/><path fill=\"#46524e\" d=\"M30.5 40.5H77.5A4.5 4.5 0 0 1 82 45V45H26V45A4.5 4.5 0 0 1 30.5 40.5Z\"/><rect x=\"26\" y=\"45\" width=\"56\" height=\"0.9\" rx=\"0\" fill=\"#1c2322\"/><path fill=\"#171d1c\" d=\"M29 46H33Q36 46 36 50Q33.5 57.4 35 70.5Q34.7 74.5 31.5 74.5H30Q26 74.5 26 70.5V49Q26 46 29 46Z\"/><circle cx=\"40\" cy=\"50\" r=\"1.3\" fill=\"#f2d43b\"/><circle cx=\"58.5\" cy=\"58.5\" r=\"16.5\" fill=\"#bfc7c2\"/><circle cx=\"58.5\" cy=\"58.5\" r=\"14.07\" fill=\"#7d8984\"/><circle cx=\"58.5\" cy=\"58.5\" r=\"12.13\" fill=\"#151b1b\"/><circle cx=\"58.5\" cy=\"58.5\" r=\"9.22\" fill=\"#39464a\"/><circle cx=\"58.5\" cy=\"58.5\" r=\"6.3\" fill=\"#3f7fa6\"/><circle cx=\"58.5\" cy=\"58.5\" r=\"3.21\" fill=\"#101820\"/><circle cx=\"54.97\" cy=\"54.97\" r=\"1.89\" fill=\"#fff\"/></g>", "zv-e10": "<g transform=\"translate(54 54) scale(.88) translate(-54 -54)\"><rect x=\"25.5\" y=\"38\" width=\"9\" height=\"3.5\" rx=\"1\" fill=\"#7d8984\"/><rect x=\"26.8\" y=\"36\" width=\"6.4\" height=\"2.4\" rx=\"1.1\" fill=\"#bfc7c2\"/><rect x=\"39.5\" y=\"37.4\" width=\"15\" height=\"4\" rx=\"1.6\" fill=\"#1c2322\"/><circle cx=\"41.7\" cy=\"39\" r=\"0.6\" fill=\"#59645f\"/><circle cx=\"43.9\" cy=\"39\" r=\"0.6\" fill=\"#59645f\"/><circle cx=\"46.1\" cy=\"39\" r=\"0.6\" fill=\"#59645f\"/><circle cx=\"48.3\" cy=\"39\" r=\"0.6\" fill=\"#59645f\"/><circle cx=\"50.5\" cy=\"39\" r=\"0.6\" fill=\"#59645f\"/><rect x=\"57\" y=\"37.9\" width=\"10\" height=\"2.4\" rx=\"0.5\" fill=\"#7d8984\"/><rect x=\"59\" y=\"37.9\" width=\"6\" height=\"0.9\" rx=\"0\" fill=\"#1c2322\"/><rect x=\"72\" y=\"37.8\" width=\"6\" height=\"3\" rx=\"1\" fill=\"#c8402f\"/><rect x=\"23\" y=\"39.5\" width=\"62\" height=\"36\" rx=\"5\" fill=\"#2b3432\"/><path fill=\"#46524e\" d=\"M28 39.5H80A5 5 0 0 1 85 44.5V45H23V44.5A5 5 0 0 1 28 39.5Z\"/><rect x=\"23\" y=\"45\" width=\"62\" height=\"0.9\" rx=\"0\" fill=\"#1c2322\"/><path fill=\"#171d1c\" d=\"M25 41.5H33.5Q36.5 41.5 36.5 45.5Q33.5 55.3 35.5 72Q35.2 76 32 76H26Q22 76 22 72V44.5Q22 41.5 25 41.5Z\"/><circle cx=\"39.7\" cy=\"50\" r=\"1.3\" fill=\"#f2d43b\"/><circle cx=\"60\" cy=\"58.5\" r=\"17.5\" fill=\"#bfc7c2\"/><circle cx=\"60\" cy=\"58.5\" r=\"15.56\" fill=\"#111615\"/><circle cx=\"60\" cy=\"58.5\" r=\"11.67\" fill=\"#39464a\"/><circle cx=\"60\" cy=\"58.5\" r=\"8.56\" fill=\"#3f7fa6\"/><circle cx=\"60\" cy=\"58.5\" r=\"4.36\" fill=\"#101820\"/><circle cx=\"55.21\" cy=\"53.71\" r=\"2.57\" fill=\"#fff\"/></g>"};
+const SHAPE_OF=[[/^(ILCE-5[01]00)$/,"a5100"],[/^(ILCE-6[0134]00A?)$/,"a6400"],[/^(ILCE-6[56]00)$/,"a6600"],[/^(ILCE-(7M[23]|7RM[234]A?|7SM2|9|9M2))$/,"full-size"],[/^(ILCE-7[RS]?)$/,"full-size-first"],[/^(ILCE-7C)$/,"a7c"],[/^(ILCA-(77|99)M2)$/,"a-mount"],[/^(DSC-RX100M[2-7]A?)$/,"pocket"],[/^(DSC-(HX[569]0V?|HX80|HX9[59]|WX220|WX3[05]0|WX500))$/,"travel"],[/^(DSC-(RX10(M[234])?|HX400V?))$/,"long-zoom"],[/^(DSC-RX1RM2)$/,"rx1"],[/^(DSC-RX0(M2)?)$/,"rx0"],[/^(ZV-1A?)$/,"zv-1"],[/^(ZV-E10)$/,"zv-e10"]];
+const code=ssid=>(ssid.split(":")[1]||"").trim().toUpperCase();
+const shape=ssid=>(SHAPE_OF.find(([re])=>re.test(code(ssid)))||[])[1];
+const camIcon=ssid=>{const k=shape(ssid);return `<div class="ico ${k?"cam":""}" data-shape="${k||"generic"}">${k?`<svg viewBox="24 24 60 60" aria-hidden="true">${SHAPES[k]}</svg>`:ic("cam")}</div>`};
+/* ILCE-7RM3 -> Sony a7R III, DSC-RX100M7 -> Sony RX100 VII */
+const model=c=>{const m=code(c.ssid).match(/^(ILCE|ILCA|DSC|ZV)-(\w+?)(?:M(\d)(A?))?$/);
+  return m?`Sony ${{DSC:"",ZV:"ZV-"}[m[1]]??"a"}${m[2]}${m[3]?" "+["","I","II","III","IV","V","VI","VII","VIII","IX"][m[3]]+m[4]:""}`:c.ssid};
+/* What the user calls the camera, or its model. */
+const nameOf=c=>c.name||model(c);
+const menuFor=c=>{const k=c&&code(c.ssid);return k==="ILCE-5100"?"Wireless":k==="ILCE-6400"?"Network":"Network or Wireless"};
+/* Folder choices: label, full path. The first is the default and needs no extra access. */
+const DIRS=[["Pictures/Drossel","/storage/emulated/0/Pictures/Drossel"],["DCIM/Drossel","/storage/emulated/0/DCIM/Drossel"],["Pictures/Sony","/storage/emulated/0/Pictures/Sony"],["SD card/Drossel","/storage/1A2B-3C4D/Drossel"]];
+const dir=()=>DIRS[S.dir][0];
+const wait=ms=>new Promise(r=>setTimeout(r,ms));
+const byId=id=>S.photos.find(p=>p.id===id);
+const job=id=>T&&T.q.find(j=>j.id===id&&(j.st==="wait"||j.st==="now"));
+const listed=()=>S.photos.slice(0,S.loaded);
+const shown=()=>listed().filter(p=>S.filter==="all"||!p.saved);
+const fresh=()=>shown().filter(p=>!p.saved&&!job(p.id));
+const busy=()=>T&&["run","lost","joining","full"].includes(T.st);
+let toastTimer;
+function toast(t){const e=$("#toast");e.textContent=t;e.classList.add("on");clearTimeout(toastTimer);toastTimer=setTimeout(()=>e.classList.remove("on"),2800)}
+
+/* ---------- screens ---------- */
+const steps=()=>["Join the camera's Wi-Fi","Find the camera",{pick:"Find your picked photos",browse:"Load photos",remote:"Start live view"}[S.mode]];
+const REMOTE_STEPS={"ILCE-5100":["Press MENU, then open Application","Open Application List","Start Smart Remote Embedded"],
+  "ILCE-6400":["Press MENU, then open Network","Set Ctrl w/ Smartphone to On","Open Connection"]};
+const REMOTE_PATHS={"ILCE-5100":["Application","Application List","Smart Remote Embedded"],"ILCE-6400":["Network","Ctrl w/ Smartphone","On","Connection"]};
+const how=(c,mode)=>{
+  const list=mode==="remote"?REMOTE_STEPS[code(c.ssid)]||["Press MENU, then open Network or Application","Open the camera's own remote control"]
+    :[`Press MENU, then open ${menuFor(c)}`,"Choose Send to Smartphone",mode==="pick"?"Choose Select on This Device and pick your photos":"Choose Select on Smartphone"];
+  return `<div class="how">${list.map((t,i)=>`<p>${i+1}. ${t}</p>`).join("")}</div>`};
+
+/* The same as in docs/icon.svg, cropped like a launcher does. */
+const APP_ICON=`<svg viewBox="18 18 72 72" width="36" height="36" style="border-radius:50%;display:block" aria-hidden="true"><path fill="#bcd9e4" d="M0 0h108v108H0z"/><g transform="translate(-5 1)"><path fill="#f2a51a" d="M70 41Q82 43 92 53.500L70 54Z"/><path fill="#d98a10" d="M70 54L92 53.500Q82 62 70 63Z"/><path fill="#1d1d20" d="M4 108V62C4 36 24 21 44 21C64 21 76 36 76 54C76 74 84 88 86 108Z"/><circle cx="50" cy="50" r="18" fill="#f2a51a"/><circle cx="50" cy="50" r="15" fill="#0c0c0e"/><circle cx="50" cy="50" r="11.500" fill="#39464a"/><circle cx="50" cy="50" r="8.500" fill="#3f7fa6"/><circle cx="50" cy="50" r="4.300" fill="#101820"/><circle cx="45" cy="45" r="2.700" fill="#fff"/></g></svg>`;
+function home(){
+  const cards=S.cams.map(c=>{
+    const mine=S.cam===c,on=S.linked&&mine;
+    const sub=S.finishing===c.id?"Disconnecting…":on?"Connected":esc(c.last),off=S.finishing?"disabled":"";
+    const move=S.cams.length>1?`class="card cc move" data-cam="${c.id}" tabindex="0" role="group" aria-label="${esc(nameOf(c))}" aria-keyshortcuts="Alt+ArrowUp Alt+ArrowDown"`:`class="card cc"`;
+    return `<div ${move}><div class="row">${camIcon(c.ssid)}<div class="grow"><h2>${esc(nameOf(c))}</h2><p class="dim sm"${on?' style="color:var(--ok)"':""}>${sub}</p></div>
+      <div class="row end" style="position:relative;gap:0">${on?`<button class="ib" data-a="finish" aria-label="Disconnect">${ic("logout")}</button>`:""}<button class="ib" data-a="menu" data-v="${c.id}" aria-haspopup="menu" aria-expanded="${S.menu===c.id}" aria-label="More options for ${esc(nameOf(c))}">${ic("more")}</button>
+      ${S.menu===c.id?`<div class="menu" role="menu"><button role="menuitem" data-a="rename" data-v="${c.id}">Rename</button><button role="menuitem" data-a="forget" data-v="${c.id}">Forget</button></div>`:""}</div></div>
+      <div class="go"><button class="btn main" data-a="pick" data-v="${c.id}" ${off}>Get picked photos</button>
+      <button class="btn t round" data-a="${on?"photos":"connect"}" data-v="${c.id}" aria-label="Browse all" title="Browse all" ${off}>${ic("grid")}</button>
+      <button class="btn t round" data-a="remote" data-v="${c.id}" aria-label="Remote control" title="Remote control" ${off}>${ic("remote")}</button></div></div>`}).join("");
+  return `<div class="top" style="padding-left:16px"><h1 class="grow brand">${APP_ICON}<span>Drossel</span></h1><button class="ib" data-a="help" aria-label="Help">${ic("help")}</button><button class="ib" data-a="settings" aria-label="Settings">${ic("gear")}</button></div>
+  <div class="scroll pad ${cards?"fabbed":""}">${cards||`<div class="empty" style="padding:36px 16px"><h2>Add your first camera</h2><p>You'll need the Wi-Fi name and password from its screen.</p><button class="btn" style="margin-top:24px" data-a="add">${ic("plus")}Add camera</button></div>`}
+   ${S.cams.length>1&&!S.tipped?`<div class="row" style="padding-left:16px;margin-bottom:12px"><p class="dim sm grow">Press and hold a camera to move it.</p><button class="btn x" data-a="tipped">Got it</button></div>`:""}</div>${cards?`<button class="fab ${fabSmall?"small":""}" data-a="add" aria-label="Add camera">${ic("plus")}<span>Add camera</span></button>`:""}`;
+}
+function used(cam){cam.last="Last used today";cam.used=Date.now()}
+function help(){
+  if(!S.help)return "";
+  /* One of each model, because the menus are the same. Starts with the camera used last. */
+  const cams=[...new Map(S.cams.map(c=>[code(c.ssid),c])).values()],ids=cams.map(c=>code(c.ssid));
+  const last=S.cams.reduce((a,c)=>(c.used||0)>(a.used||0)?c:a,S.cams[0]);
+  const now=[S.helpCam,last&&code(last.ssid)].find(k=>ids.includes(k)),cam=cams[ids.indexOf(now)];
+  const chips=cams.length>1?`<div class="hchips">${cams.map((c,i)=>`<button class="chip" data-a="helpcam" data-v="${esc(ids[i])}" aria-pressed="${ids[i]===now}">${esc(model(c))}</button>`).join("")}</div>`:"";
+  const send=[menuFor(cam),"Send to Smartphone"];
+  /* In the order of the buttons on a camera's card. */
+  const parts=[["check","main","Get picked photos","Pick photos on the camera and save them here.",[...send,"Select on This Device"]],
+    ["grid","","Browse all","See the whole card and choose here.",[...send,"Select on Smartphone"]],
+    ["remote","","Remote control","See through the camera and take photos. Close Send to Smartphone first.",REMOTE_PATHS[now]||["Network or Application","the camera's own remote control"]]];
+  return `<div class="layer scrim" data-a="closehelp"><div class="sheet help" role="dialog" aria-modal="true" aria-label="Help" tabindex="-1" data-stop style="padding:0 0 24px">
+   <div style="width:32px;height:4px;border-radius:2px;background:var(--dim);margin:22px auto 16px;flex:none"></div>
+   <div class="scroll" style="padding:0 24px"><div class="hhead"><h2>Help</h2>${chips}</div>
+    <p class="dim">On the camera, press MENU and open what's shown. Then tap the button here.</p>
+    <div class="hparts">${parts.map(([icon,cls,title,text,path])=>`<section><span class="hico ${cls}">${ic(icon)}</span><div><h3>${title}</h3><p class="dim sm">${text}</p><p class="hpath">${path.map(p=>`<span>${p}</span>`).join(" › ")}</p></div></section>`).join("")}</div></div></div></div>`;
+}
+function settings(){
+  const [n,full]=DIRS[S.dir];
+  return `<div class="top"><button class="ib" data-a="back" aria-label="Back">${ic("back")}</button><h1>Settings</h1></div>
+  <div class="scroll pad narrow"><div class="set"><button data-a="choosedir">${ic("folder")}<span class="grow"><b>Save photos to</b><span class="dim sm">${n}</span><span class="dim sm">${full}</span></span></button>
+   ${S.dir?`<button data-a="resetdir">${ic("undo")}<span class="grow"><b>Use default folder</b><span class="dim sm">${DIRS[0][0]}</span></span></button>`:""}</div>
+   ${S.folderErr?`<p class="err" role="status" style="padding:0 16px;margin-bottom:12px">${S.folderErr}</p>`:""}
+   <p class="dim sm" style="padding:0 16px;margin-bottom:24px">Applies to photos you save from now on. Photos you've already saved stay where they are.</p>
+   <div class="set"><a href="https://mafflin.github.io/drossel/privacy.html" target="_blank" rel="noopener" data-privacy>${ic("shield")}<b class="grow">Privacy policy</b>${ic("out")}</a></div>
+   ${S.noBrowser?`<p class="err" role="status" style="padding:0 16px;overflow-wrap:anywhere">This phone has no browser. The privacy policy is at https://mafflin.github.io/drossel/privacy.html</p>`:""}</div>`;
+}
+/* Picked photos: one tap, no choosing. */
+function fetching(){
+  return `<div class="top"><button class="ib" data-a="back" aria-label="Back">${ic("back")}</button><h1 class="grow">${esc(nameOf(S.cam))}</h1></div>
+   <div class="scroll fetch"><div id="fetchbox"></div><div class="grid">${T.ids.map(id=>tile(byId(id),true)).join("")}</div></div>`;
+}
+function fetchBox(){
+  const s=stats();
+  const box=(title,lines,acts,bad)=>`<div class="xf ${bad?"bad":""}" role="status"><h2>${title}</h2><p>${lines.filter(Boolean).join("<br>")}</p><div class="acts">${acts}</div></div>`;
+  const problem=(title,text)=>box(title,[`Saved: ${s.ok} of ${s.n}`,text],`<button class="btn" data-a="retry">Try again</button>`,true);
+  if(T.st==="run")return `<div class="xf"><h2>Saving ${Math.min(s.ok+s.bad+1,s.n)} of ${s.n}</h2><p class="dim" id="eta">${note(s)}</p><div class="prog"><i id="bp" style="width:${s.pct}%"></i></div><div class="acts"><button class="btn x" data-a="cancel">Cancel</button></div></div>`;
+  if(T.st==="lost")return problem("Camera disconnected","Reopen Send to Smartphone on the camera and pick the photos again. Photos you already have are skipped.");
+  if(T.st==="full")return problem(...NO_ROOM);
+  if(s.bad)return problem("Some photos didn't arrive","The camera is still ready to send.");
+  return box(s.ok?plural(s.ok,"photo")+" saved":"Already on your phone",[s.ok&&`In ${dir()}.`,
+    s.ok&&T.skip&&`${T.skip} ${T.skip===1?"was":"were"} already on your phone.`,
+    T.raw&&`${plural(T.raw,"RAW photo")} skipped, because the camera can't send RAW.`],
+    `<button class="btn" data-a="gallery">Open gallery</button><button class="btn x" data-a="dismiss">Done</button>`);
+}
+const validDraft=d=>!!d.ssid.trim()&&d.pw.trim().length>=8;
+function add(){
+  const d=S.draft,top=`<div class="top"><button class="ib" data-a="back" aria-label="Back">${ic("back")}</button><h1>${d.id?"Wi-Fi details":"Add camera"}</h1></div>`;
+  if(!d.step)return top+`<div class="scroll pad find"><div class="hero"><div class="art cam"><svg viewBox="24 24 60 60" aria-hidden="true">${SHAPES.a6400}</svg></div>
+    <h2>Connect your camera</h2><p class="dim">Open Send to Smartphone on the camera.</p></div>
+   <div>${d.notfound?`<p class="err sm" role="status">No camera found. Check that Send to Smartphone is open on the camera, and that Wi-Fi and location are on in your phone.</p>`:""}
+    <div class="acts"><button class="btn w" data-a="choosecam" ${d.looking?"disabled":""}>${d.looking?`<span class="spin"></span>Looking for cameras…`:"Choose camera"}</button>
+    <button class="btn x w" data-a="manual">Enter manually</button></div></div></div>`;
+  const manual=d.step==="manual";
+  return top+`<form class="scroll pad" id="addform"><div id="found">${found(d)}</div>
+   <p class="dim">${manual?"Enter the Wi-Fi name and password shown on the camera's screen.":"Enter the password shown on the camera's screen."}</p>
+   ${manual?`<label class="f"><input name="ssid" autocomplete="off" autocapitalize="off" spellcheck="false" placeholder="DIRECT-xxE0:ILCE-5100" value="${esc(d.ssid)}"><b>Wi-Fi name (SSID)</b></label>`:""}
+   <label class="f ${manual?"":"all"}"><input name="pw" autocomplete="off" autocapitalize="off" spellcheck="false" placeholder=" " value="${esc(d.pw)}"><b>Password</b><small>At least 8 characters. You only need to enter it once.</small></label>
+   <button class="btn w" id="savecam" ${validDraft(d)?"":"disabled"}>Save</button></form>`;
+}
+/* The camera's picture and name. Nothing while a typed Wi-Fi name isn't recognized. */
+const found=d=>d.step==="manual"&&!shape(d.ssid)&&model(d)===d.ssid?"":`<div class="row">${camIcon(d.ssid)}<h2>${esc(model(d))}</h2></div>`;
+function connecting(){
+  const e=S.err;
+  return `<div class="top"><button class="ib" data-a="back" aria-label="Back">${ic("back")}</button><h1>${esc(nameOf(S.cam))}</h1></div>
+  <div class="scroll pad ${e&&!e.folder?"failed":"narrow"}" aria-live="polite">${(e&&e.folder?[]:steps()).map((t,i)=>{
+    const st=i<S.step?"done":i>S.step?"wait":e?"fail":"now";
+    return `<div class="step ${st}"><span class="dot">${st==="done"?ic("check"):st==="fail"?ic("bang"):""}</span><span>${t}</span></div>`}).join("")}
+   ${e?`<div class="xf bad" style="margin:0"><h2>${e.title}</h2><p>${e.text}</p>${e.how?how(S.cam,S.mode):""}
+     <div class="acts">${e.folder?`<button class="btn" data-a="fixfolder">Open settings</button><button class="btn x" data-a="retry">Try again</button>`:`<button class="btn" data-a="retry">Try again</button>`}${e.edit?`<button class="btn x" data-a="edit">Check password</button>`:""}${e.all?`<button class="btn x" data-a="browseall">Browse all</button>`:""}</div></div>`
+     :`<p class="dim sm">${S.mode==="remote"?"Keep the remote control open on the camera.":"Keep Send to Smartphone open on the camera."}</p>`}</div>`;
+}
+function photos(){
+  const n=S.sel.size,all=shown();
+  const chips=[["all","All"],["new","Not saved"]].map(([k,t])=>`<button class="chip" data-a="filter" data-v="${k}" aria-pressed="${S.filter===k}">${t}</button>`).join("");
+  /* Sideways, the filter is in the top bar. */
+  const inTop=S.photos.length?`<div class="chips in">${chips}</div>`:"";
+  const top=S.selecting
+   ?`<div class="top on"><button class="ib" data-a="unselect" aria-label="Stop selecting">${ic("x")}</button><h1 class="grow" id="cnt">${n} selected</h1>${inTop}<button class="btn x" data-a="all" style="color:inherit">Select all</button></div>`
+   :`<div class="top"><button class="ib" data-a="back" aria-label="Back to cameras">${ic("back")}</button><h1 class="grow">${esc(nameOf(S.cam))}</h1>${inTop}<button class="ib" data-a="select" aria-label="Select photos" ${all.length?"":"disabled"}>${ic("sel")}</button><button class="ib" data-a="finish" aria-label="Disconnect" ${S.linked&&S.loaded===S.photos.length?"":"disabled"}>${ic("logout")}</button></div>`;
+  return top+(S.photos.length?`<div class="chips">${chips}</div>`:"")+
+   (S.loaded<S.photos.length?`<div class="load">Loading photos: ${S.loaded} so far</div>`:"")+
+   `<div class="scroll ${S.selecting?"selecting":""}" id="grid">${grid(all)}</div><div id="bars"></div>`;
+}
+function grid(all){
+  if(!S.photos.length&&S.hidden)return `<div class="empty"><h2>No JPEG photos on this card</h2><p>The camera can't send RAW photos. To save new photos with Drossel, set the camera to JPEG or RAW &amp; JPEG.</p></div>`;
+  if(!S.photos.length)return `<div class="empty"><h2>No photos on this card</h2><p>If you expected some, check that the right card is in the camera.</p></div>`;
+  if(!all.length)return `<div class="empty"><h2>Everything is saved</h2><p>All JPEG photos from this card are on your phone.</p></div>`;
+  return [...new Set(all.map(p=>p.day))].map(d=>`<section><div class="day"><span>${d}</span><button class="btn x" data-a="day" data-v="${d}">Select</button></div><div class="grid">${
+    all.filter(p=>p.day===d).map(p=>tile(p)).join("")}</div></section>`).join("");
+}
+/* Picked photos (still) can't be opened, so they aren't buttons. */
+const tile=(p,still)=>`<${still?'div role="img"':"button"} class="tile" data-id="${p.id}"><img loading="lazy" alt="" src="${p.img}"><span class="mk c">${ic("check")}</span><span class="mk s">${ic("check")}</span><span class="mk b">${ic("bang")}</span><span class="mk w"></span></${still?"div":"button"}>`;
+function tiles(){
+  $$(".tile").forEach(e=>{
+    const p=byId(e.dataset.id),j=job(p.id),sel=S.sel.has(p.id);
+    e.classList.toggle("saved",p.saved);e.classList.toggle("sel",sel);e.classList.toggle("q",!!j);
+    const bad=!!T&&T.q.some(x=>x.id===p.id&&x.st==="bad");
+    e.classList.toggle("now",!!j&&j.st==="now");e.classList.toggle("bad",bad);
+    e.setAttribute("aria-label",[p.name,p.time,p.saved&&"saved",j&&"in transfer",bad&&"failed"].filter(Boolean).join(", "));
+    S.selecting?e.setAttribute("aria-pressed",sel):e.removeAttribute("aria-pressed");
+  });
+  $$(".day").forEach(e=>{const b=$("button",e),ps=shown().filter(p=>p.day===b.dataset.v);
+    b.textContent=ps.length&&ps.every(p=>S.sel.has(p.id))?"Clear":"Select";b.setAttribute("aria-label",b.textContent+" "+b.dataset.v)});
+  if($("#cnt"))$("#cnt").textContent=S.sel.size+" selected";
+}
+
+/* ---------- transfer bar and save button ---------- */
+function stats(){
+  const q=T.q,c=s=>q.filter(j=>j.st===s).length,now=q.find(j=>j.st==="now");
+  const left=q.filter(j=>j.st==="wait"||j.st==="now").reduce((a,j)=>a+byId(j.id).size*(1-j.p),0);
+  return {ok:c("ok"),bad:c("bad"),n:q.length,now,left,pct:(c("ok")+c("bad")+(now?now.p:0))/q.length*100};
+}
+const eta=l=>{const s=l/3.3;return s>90?`about ${Math.round(s/60)} min left`:`about ${Math.max(1,Math.ceil(s))} s left`};
+/* The app shows the size of the current photo. Browse all shows the time left. */
+const note=s=>T.pick?(s.now?`${(byId(s.now.id).size*s.now.p).toFixed(1)} of ${mb(byId(s.now.id).size)}`:"&nbsp;"):eta(s.left);
+const NO_ROOM=["Couldn't save to your phone","Check that there's enough free space, then try again."];
+function xferBar(){
+  if(!T)return "";
+  const s=stats();
+  const box=(title,text,acts,bad,close)=>`<div class="xf ${bad?"bad":""} ${close?"cl":""}" role="status"><h2>${title}</h2><p>${text}</p><div class="acts">${acts}</div>${close?`<button class="ib" data-a="dismiss" aria-label="Close">${ic("x")}</button>`:""}</div>`;
+  if(T.st==="run")return box(`Saving ${Math.min(s.ok+s.bad+1,s.n)} of ${s.n}`,`<span class="dim" id="eta">${eta(s.left)}</span><span class="prog" style="display:block"><i id="bp" style="width:${s.pct}%"></i></span>`,`<button class="btn x" data-a="cancel">Cancel transfer</button>`);
+  if(T.st==="joining")return box("Reconnecting…",`Saved: ${s.ok} of ${s.n}`,`<button class="btn x" data-a="cancel">Cancel transfer</button>`);
+  if(T.st==="lost")return box("Camera disconnected",`Saved: ${s.ok} of ${s.n}<br>Reopen Send to Smartphone on the camera, then try again.`,`<button class="btn" data-a="rejoin">Try again</button><button class="btn x" data-a="cancel">Cancel transfer</button>`,true);
+  if(T.st==="full")return box(NO_ROOM[0],`Saved: ${s.ok} of ${s.n}<br>${NO_ROOM[1]}`,`<button class="btn" data-a="resume">Try again</button><button class="btn x" data-a="cancel">Cancel transfer</button>`,true);
+  if(s.bad)return box("Some photos didn't arrive",`Saved: ${s.ok} of ${s.n}<br>The camera is still ready to send.`,`<button class="btn" data-a="refail">Try again</button>`,true,true);
+  return box(`${plural(s.ok,"photo")} saved`,`In ${dir()}.`,`<button class="btn" data-a="gallery">Open gallery</button>`,false,true);
+}
+function cta(){
+  if(!S.photos.length)return "";
+  /* Not while there's a problem, or while connecting again. */
+  if(T&&(["lost","joining","full"].includes(T.st)||T.st==="end"&&stats().bad))return "";
+  if(S.selecting){
+    const ps=[...S.sel].map(byId),todo=ps.filter(p=>!p.saved&&!job(p.id)),skip=ps.length-todo.length;
+    const notes=[skip&&`${skip} already saved or in transfer`].filter(Boolean);
+    return `<div class="cta">${notes.length?`<p class="dim sm">${notes.join("<br>")}</p>`:""}<button class="btn" data-a="savesel" ${todo.length&&S.loaded===S.photos.length?"":"disabled"}>${!ps.length?"Select photos to save":!todo.length?"Nothing to save":busy()?`Add ${todo.length} to transfer`:`Save ${todo.length}`}</button></div>`;
+  }
+  if(T&&!["run"].includes(T.st))return "";
+  if(S.loaded<S.photos.length)return `<div class="cta"><button class="btn" disabled>Save all</button></div>`;
+  const n=fresh().length;
+  return n?`<div class="cta"><button class="btn ${busy()?"t":""}" data-a="savenew">${busy()?`Add remaining ${n} to transfer`:n===shown().length?`Save all ${n}`:`Save remaining ${n}`}</button></div>`:"";
+}
+function bars(){const f=$("#fetchbox");if(f&&T)f.innerHTML=fetchBox();const b=$("#bars");if(b){b.innerHTML=xferBar()+cta();$("#grid").style.paddingBottom=b.offsetHeight+"px"}}
+
+/* ---------- overlays ---------- */
+function dialog(){
+  const d=S.dialog;if(!d)return "";
+  return `<div class="layer scrim mid" style="z-index:20"><div class="dlg" role="alertdialog" aria-modal="true" aria-labelledby="dt">${d.sys?`<span class="sys">Android system dialog</span>`:""}<h2 id="dt">${d.title}</h2><p>${d.text}</p><div class="acts"><button class="btn x" data-a="dno">${d.no||"Cancel"}</button><button class="btn x" data-a="dyes">${d.yes}</button></div></div></div>`;
+}
+function rename(){
+  const c=S.cams.find(c=>c.id===S.rename);if(!c)return "";
+  return `<div class="layer scrim mid" style="z-index:19"><form class="dlg" id="renameform" role="dialog" aria-modal="true" aria-labelledby="rt"><h2 id="rt" style="margin-bottom:22px">Rename camera</h2>
+   <label class="f"><input name="camname" maxlength="30" autocomplete="off" placeholder="${esc(model(c))}" value="${esc(nameOf(c))}"><b>Name</b></label>
+   <div class="acts" style="margin-top:24px"><button type="button" class="btn x" data-a="norename">Cancel</button><button class="btn x">Save</button></div></form></div>`;
+}
+function picker(){
+  if(S.picker===null)return "";
+  return `<div class="layer scrim mid" style="z-index:19"><div class="dlg" role="dialog" aria-modal="true" aria-label="Choose a folder"><span class="sys">Android folder picker, simplified</span><h2>Choose a folder</h2>
+   <div style="margin:14px 0">${DIRS.map(([n],i)=>`<label class="row" style="min-height:48px"><input type="radio" name="dir" value="${i}" ${i===S.picker?"checked":""}><span>${n}${i?"":` <span class="dim sm">(default)</span>`}</span></label>`).join("")}</div>
+   <div class="acts"><button class="btn x" data-a="nodir">Cancel</button><button class="btn" data-a="usedir">Use this folder</button></div></div></div>`;
+}
+const ask=d=>new Promise(r=>{S.dialog={...d,r};render();$("[data-a=dyes]").focus()});
+/* Saving goes on while this is open. If it ends first, the question closes. */
+const askStop=()=>ask({title:"Stop the transfer?",text:"Photos already saved stay on your phone.",yes:"Stop",no:"Keep going",live:1});
+const closeStop=()=>{if(S.dialog&&S.dialog.live)answer(false)};
+function answer(v){const d=S.dialog;S.dialog=null;render();d.r(v)}
+
+/* The screen drawn last, and whether the floating button is only an icon. */
+let drawn=null,fabSmall=false,lastTop=0;
+/* The second step of adding a camera counts as a screen of its own, one level deeper. */
+const screenKey=()=>S.screen==="add"&&S.draft.step?"add2":S.screen;
+const depth=k=>k==="home"?0:k==="add2"?2:1;
+const tint=()=>{const b=$("#app .scroll");$("#app").classList.toggle("under",!!b&&b.scrollTop>0)};
+/* Moves the old screen into a layer that fades out while the next one comes in. */
+function leaveScreen(){
+  document.querySelector("#ghost")?.remove();
+  if(!drawn||drawn===screenKey()||matchMedia("(prefers-reduced-motion:reduce)").matches)return;
+  const a=$("#app"),way=Math.sign(depth(screenKey())-depth(drawn)),tops=$$(".scroll",a).map(e=>[e,e.scrollTop]);
+  const g=document.createElement("div");
+  g.id="ghost";g.inert=true;g.className=a.className;g.style.top=a.offsetTop+"px";
+  g.append(...a.childNodes);$("#phone").append(g);
+  tops.forEach(([e,y])=>e.scrollTop=y);
+  g.animate([{opacity:1,transform:"none"},{opacity:0,transform:`translateX(${-32*way}px)`}],{duration:120,easing:"ease-in",fill:"forwards"}).onfinish=()=>g.remove();
+  a.getAnimations().forEach(x=>x.cancel());
+  a.animate([{opacity:0,transform:`translateX(${32*way}px)`},{opacity:1,transform:"none"}],{duration:240,delay:60,easing:"cubic-bezier(.05,.7,.1,1)",fill:"backwards"});
+}
+function render(){
+  const box=$("#app .scroll"),at=box&&drawn===screenKey()&&S.screen!=="fetching"?box.scrollTop:0;
+  if(drawn!==screenKey())fabSmall=false;
+  const old=$("#grid"),y=old&&old.dataset.k===S.filter?old.scrollTop:0;
+  /* Hidden layers are inert, so keyboard and screen readers stay on the top one. */
+  const layers=[{home,add,connecting,photos,settings,fetching,remote}[S.screen](),help(),rename(),picker(),dialog()],top=layers.findLastIndex(x=>x);
+  leaveScreen();drawn=screenKey();
+  $("#app").innerHTML=layers.map((h,i)=>`<div style="display:contents" ${i<top?"inert":""}>${h}</div>`).join("");
+  const g=$("#grid");
+  if($("#fetchbox")){tiles();bars()}
+  const chosen=$(".hchips [aria-pressed=true]");if(chosen)chosen.scrollIntoView({block:"nearest",inline:"center"});
+  if(g){g.dataset.k=S.filter;tiles();bars();g.scrollTop=y}
+  else if(at)$("#app .scroll").scrollTop=at;
+  lastTop=$("#app .scroll")?.scrollTop||0;tint();
+  $("#phone").classList.toggle("live",S.screen==="remote");
+  $("#net").textContent=S.linked?"Camera Wi-Fi ▮▮▮":"Home Wi-Fi ▮▮▮";
+}
+
+/* ---------- connecting ---------- */
+const NO_WIFI={title:"Couldn't join the camera's Wi-Fi",text:"Check that Send to Smartphone is open and the password matches the one on the camera's screen.",edit:1};
+/* again: a retry. Photos saved before it still count, and an open connection is reused. */
+async function connect(cam,mode,again){
+  const me=++run,alive=()=>me===run;
+  const linked=!!again&&S.linked;
+  S.kept=!again?[]:T&&T.pick?T.q.filter(j=>j.st==="ok"):S.kept;
+  T=null;S.mode=mode;
+  Object.assign(S,{cam,screen:"connecting",step:0,err:null,linked,sel:new Set(),selecting:false,filter:"all"});
+  const fail=e=>{S.err=e;S.linked=false;render()};
+  render();
+  const off=mode==="remote",noWifi=off?{...NO_WIFI,text:"Check that the remote control is open on the camera and the password matches the one on its screen.",how:1}:NO_WIFI;
+  if(!off&&strike("folder"))return fail({title:"Can't save to your folder",text:`${dir()} is missing, or Drossel no longer has access to it. Choose a folder in Settings. If it's on an SD card, check that the card is in your phone.`,folder:1});
+  if(!linked){
+    if(!cam.known){
+      if(!await ask({sys:1,title:"Connect to device?",text:`Drossel wants to use a temporary Wi-Fi network: ${esc(cam.ssid)}`,yes:"Connect"}))
+        return alive()&&fail(noWifi);
+      if(!alive())return;
+    }
+    await wait(1100);if(!alive())return;
+    if(strike("password"))return fail(noWifi);
+  }
+  S.step=1;S.linked=true;cam.known=true;render();
+  await wait(900);if(!alive())return;
+  if(strike("asleep"))return fail({title:"The camera isn't answering",text:off?"It may have gone to sleep. Wake it and open its remote control again.":"It may have gone to sleep. Wake it and open Send to Smartphone again.",how:1});
+  if(off&&strike("rmode"))return fail({title:"The camera is in another mode",text:"Close Send to Smartphone on the camera and open its remote control:",how:1});
+  S.step=2;render();
+  await wait(700);if(!alive())return;
+  if(off&&strike("rlive"))return fail({title:"Couldn't start live view",text:"The camera sent something unexpected. Close and reopen its remote control, then try again."});
+  if(off){used(cam);S.screen="remote";render();return live(me)}
+  if(strike("garbled"))return fail({title:"Couldn't read the photo list",text:"The camera sent something unexpected. Close and reopen Send to Smartphone, then try again."});
+  if(strike("small"))return fail({title:"The camera is set to send small copies",text:"Drossel only saves full-size photos. In the camera's Send to Smartphone settings, set the image size to <b>Original</b>, then try again."});
+  const kind=["big","empty"].includes(scenario())?scenario():"normal",key=cam.id+kind;
+  /* The camera can't send RAW photos, so they're never shown. */
+  const card=S.store[key]||(S.store[key]=makePhotos(kind,cam.id*50)),onlyRaw=strike("onlyraw");
+  S.photos=onlyRaw?[]:card.filter(p=>!p.raw);S.hidden=onlyRaw||card.length>S.photos.length;
+  S.loaded=Math.min(60,S.photos.length);
+  if(mode==="pick"){
+    S.loaded=S.photos.length;
+    const ps=S.photos.filter(p=>p.picked);
+    if(onlyRaw)return fail({title:"Only RAW photos picked",text:"The camera can't send RAW photos. Pick JPEG photos instead:",how:1,all:1});
+    if(strike("nopick")||!ps.length)return fail({title:"No photos picked on the camera",text:"Pick some photos first:",how:1,all:1});
+    const todo=ps.filter(p=>!p.saved),kept=S.kept.filter(j=>ps.some(p=>p.id===j.id));
+    T={st:"run",q:[...kept,...todo.map(p=>({id:p.id,p:0,st:"wait"}))],pick:true,ids:ps.map(p=>p.id),skip:ps.length-todo.length-kept.length,raw:card.filter(p=>p.raw&&p.picked).length};
+    if(!todo.length)endPick();
+    S.screen="fetching";return render();
+  }
+  used(cam);S.screen="photos";render();
+  while(S.loaded<S.photos.length){await wait(650);if(!alive())return;S.loaded=Math.min(S.loaded+60,S.photos.length);
+    /* Don't redraw under a finger: a press in progress would be lost. */
+    while(press){await wait(80);if(!alive())return}
+    render()}
+}
+const forgetLink=()=>{run++;S.linked=false;T=null;S.screen="home";S.selecting=false;S.sel.clear()};
+
+/* ---------- transfer ---------- */
+/* Everything arrived, so close the camera's transfer mode. After a failure it stays open. */
+function endPick(){T.st="end";if(!T.q.some(j=>j.st==="bad")){S.linked=false;used(S.cam)}}
+function save(ps){
+  ps=ps.filter(p=>!p.saved&&!job(p.id));if(!ps.length)return;
+  const js=ps.map(p=>({id:p.id,p:0,st:"wait"}));
+  if(busy())T.q.push(...js);else T={st:"run",q:js,hit:0};
+  S.selecting=false;S.sel.clear();render();
+}
+function interrupt(st){const j=T.q.find(j=>j.st==="now");if(j){j.st="wait";j.p=0}T.st=st;if(st==="lost")S.linked=false;render();closeStop()}
+let lastTick=performance.now();
+setInterval(()=>{
+  const t=performance.now(),dt=Math.min(.5,(t-lastTick)/1000);lastTick=t;
+  if(!T||T.st!=="run"||(S.dialog&&!S.dialog.live))return;
+  let j=T.q.find(j=>j.st==="now");
+  if(!j){
+    j=T.q.find(j=>j.st==="wait");
+    if(!j){T.pick?endPick():T.st="end";render();return closeStop()}
+    j.st="now";tiles();bars()
+  }
+  const p=byId(j.id);
+  j.p=Math.min(1,j.p+dt*3.3*$("[name=speed]:checked").value/p.size);
+  if(j.p>.4){
+    if(strike("lost"))return interrupt("lost");
+    if(strike("full"))return interrupt("full");
+    if(strike("fail")){j.st="bad";j.p=0;tiles();return bars()}
+  }
+  if(j.p>=1){j.st="ok";p.saved=true;tiles();
+    if(!press)bars();return}
+  const s=stats();
+  if($("#bp")){$("#bp").style.width=s.pct+"%";$("#eta").innerHTML=note(s)}
+},120);
+
+/* ---------- actions ---------- */
+async function goBack(){
+  if(S.dialog)return answer(false);
+  if(S.rename){S.rename=null;return render()}
+  if(S.menu){S.menu=null;return render()}
+  if(S.help){S.help=false;return render()}
+  if(S.screen==="remote"&&R.drawer){R.drawer=null;return rpaint()}
+  if(S.selecting){S.selecting=false;S.sel.clear();return render()}
+  if(S.picker!==null){S.picker=null;return render()}
+  if(["fetching","photos"].includes(S.screen)&&busy()&&(!T.pick||T.st==="run")){
+    const t=T;
+    if(await askStop()&&T===t){forgetLink();render()}
+    return}
+  /* Leaves the camera, also while its photos are still loading. */
+  if(["connecting","fetching","remote"].includes(S.screen)||S.screen==="photos"&&S.loaded<S.photos.length){forgetLink();return render()}
+  /* Back to finding a camera. A chosen one is forgotten, but typed text stays. */
+  if(S.screen==="add"&&S.draft.step&&!S.draft.id){const d=S.draft;if(d.step==="password")d.ssid=d.pw="";d.step=null;return render()}
+  if(S.screen!=="home"){S.screen="home";S.draft=null;render()}
+}
+const camById=v=>S.cams.find(c=>c.id==v);
+const A={
+  back:goBack,
+  add(){S.draft={ssid:"",pw:""};S.screen="add";render()},
+  async choosecam(){const d=S.draft;d.looking=true;d.notfound=false;render();
+    await wait(1200);if(S.draft!==d||!d.looking)return;
+    d.looking=false;
+    if(strike("nofind")){d.notfound=true;return render()}
+    const ssid=S.cams.some(c=>/6400/.test(c.ssid))?"DIRECT-abE0:ILCE-5100":"DIRECT-cdE1:ILCE-6400";
+    if(!await ask({sys:1,title:"Choose a device for Drossel",text:ssid,yes:"Choose"})||S.draft!==d)return;
+    /* The app leaves the password empty. Filled in here to save typing. */
+    d.ssid=ssid;d.pw=d.pw||"mockup12";d.step="password";render();$("[name=pw]").focus()},
+  manual(){const d=S.draft;d.looking=d.notfound=false;d.step="manual";render();$("[name=ssid]").focus()},
+  edit(){const c=S.cam;forgetLink();S.draft={id:c.id,ssid:c.ssid,pw:c.pw,step:"manual"};S.screen="add";render();$("[name=pw]").focus()},
+  connect(v){connect(camById(v),"browse")},
+  pick(v){connect(camById(v),"pick")},
+  remote(v){connect(camById(v),"remote")},
+  menu(v){S.menu=S.menu===+v?null:+v;render();const m=$(".menu button");if(m)m.focus()},
+  rename(v){S.menu=null;S.rename=+v;render();$("[name=camname]").select()},
+  norename(){S.rename=null;render()},
+  browseall(){connect(S.cam,"browse")},
+  help(){S.help=true;render();$(".sheet").focus()},closehelp(){S.help=false;render()},
+  helpcam(v){S.helpCam=v;render();$(".help [aria-pressed=true]").focus()},
+  tipped(){S.tipped=true;render()},
+  settings(){S.folderErr=null;S.noBrowser=false;S.screen="settings";render()},
+  fixfolder(){forgetLink();A.settings()},
+  choosedir(){S.folderErr=strike("snopicker")?"This phone has no folder picker.":null;if(S.folderErr)return render();
+    S.picker=S.dir;render();$("[name=dir]:checked").focus()},
+  nodir(){S.picker=null;render()},
+  resetdir(){S.folderErr=null;S.dir=0;render()},
+  async usedir(){const i=+$("[name=dir]:checked").value;S.picker=null;
+    if(i&&i!==S.dir&&!await ask({sys:1,title:`Allow Drossel to access ${DIRS[i][0]}?`,text:"Drossel can add photos to this folder.",yes:"Allow"}))return;
+    if(strike("sfolder"))S.folderErr="Photos can't be saved there. Choose a folder on your phone or its SD card.";else S.dir=i;
+    render()},
+  retry(){connect(S.cam,S.mode,true)},
+  photos(){S.screen="photos";render()},
+  async forget(v){S.menu=null;const c=camById(v);
+    if(await ask({title:`Forget ${esc(nameOf(c))}?`,text:"You'll need its Wi-Fi password to connect again. Saved photos stay on your phone.",yes:"Forget"})){if(S.cam===c){forgetLink();S.cam=null}S.cams=S.cams.filter(x=>x!==c);render()}},
+  filter(v){S.filter=v;S.sel.clear();render()},
+  select(){S.selecting=true;render()},
+  unselect(){S.selecting=false;S.sel.clear();render()},
+  all(){shown().forEach(p=>S.sel.add(p.id));tiles();bars()},
+  day(d){const ps=shown().filter(p=>p.day===d),on=ps.every(p=>S.sel.has(p.id));ps.forEach(p=>on?S.sel.delete(p.id):S.sel.add(p.id));S.selecting=S.sel.size>0;render()},
+  savenew(){save(fresh())},
+  savesel(){save([...S.sel].map(byId))},
+  async cancel(){const t=T;if(!await askStop()||T!==t)return;
+    const leave=t.pick||["lost","joining"].includes(t.st);T=null;if(leave)forgetLink();render()},
+  async rejoin(){const t=T;t.st="joining";render();await wait(1600);if(T===t&&t.st==="joining"){t.st="run";S.linked=true;render()}},
+  resume(){T.st="run";render()},
+  refail(){T.q.forEach(j=>{if(j.st==="bad")j.st="wait"});T.st="run";render()},
+  dismiss(){if(T.pick)forgetLink();T=null;render()},
+  gallery(){toast("Opens your gallery app")},
+  async finish(){const b=busy();if(await ask({title:"Disconnect",text:(b?"This stops the current transfer. It also":"This")+" closes Send to Smartphone on the camera and disconnects your phone from it.",yes:"Disconnect"})){const s=S;s.finishing=s.cam.id;forgetLink();render();setTimeout(()=>{s.finishing=null;if(S===s&&s.screen==="home")render()},1500)}},
+  dyes(){answer(true)},dno(){answer(false)}
+};
+const app=$("#app");
+let press=null,ignoreClick=false;
+/* Scrolling tints the top bar. Scrolling down shrinks the floating button, and up brings its label back. */
+app.addEventListener("scroll",e=>{
+  if(e.target!==$("#app .scroll"))return;
+  tint();
+  const y=e.target.scrollTop,by=y-lastTop,fab=$(".fab");
+  if(Math.abs(by)<4&&y)return;
+  lastTop=y;
+  if(fab){fabSmall=by>0;fab.classList.toggle("small",fabSmall)}},true);
+app.addEventListener("click",e=>{
+  if(ignoreClick){ignoreClick=false;return}
+  const t=e.target.closest(".tile");
+  if(t&&S.screen==="fetching")return;
+  if(t){const id=t.dataset.id;
+    if(S.selecting){S.sel.has(id)?S.sel.delete(id):S.sel.add(id);tiles();bars()}
+    else{S.selecting=true;S.sel.add(id);render()}
+    return}
+  const b=e.target.closest("[data-a],[data-stop]");
+  if(S.menu&&!(b&&["menu","rename","forget"].includes(b.dataset.a))){S.menu=null;return render()}
+  if(b&&b.dataset.a&&!b.disabled)A[b.dataset.a](b.dataset.v);
+});
+app.addEventListener("click",e=>{
+  if(!e.target.closest("[data-privacy]"))return;
+  S.noBrowser=strike("snobrowser");if(S.noBrowser)e.preventDefault();
+  render()});
+app.addEventListener("input",e=>{
+  if(S.draft&&["ssid","pw"].includes(e.target.name)){S.draft[e.target.name]=e.target.value;$("#savecam").disabled=!validDraft(S.draft)}
+  if(e.target.name==="ssid")$("#found").innerHTML=found(S.draft)});
+app.addEventListener("submit",e=>{e.preventDefault();
+  if(e.target.id==="renameform"){const c=S.cams.find(c=>c.id===S.rename),n=e.target.camname.value.trim();c.name=n===model(c)?"":n;S.rename=null;return render()}
+  const d=S.draft;if(!validDraft(d))return;
+  const ssid=d.ssid.trim(),pw=d.pw.trim();
+  let c=S.cams.find(c=>c.id===d.id)||S.cams.find(c=>c.ssid===ssid);
+  if(c){if(c.ssid!==ssid)c.known=false;c.ssid=ssid;c.pw=pw}
+  else S.cams.push({id:Math.max(0,...S.cams.map(c=>c.id))+1,ssid,pw,last:"Not used yet"});
+  S.draft=null;S.screen="home";render()});
+app.addEventListener("pointerdown",e=>{
+  ignoreClick=false;
+  const t=e.target.closest(".tile");press={x:e.clientX,y:e.clientY};
+  if(t&&!S.selecting&&S.screen==="photos")press.timer=setTimeout(()=>{S.selecting=true;S.sel.add(t.dataset.id);ignoreClick=true;render()},450);
+});
+addEventListener("pointermove",e=>{if(press&&Math.hypot(e.clientX-press.x,e.clientY-press.y)>10)clearTimeout(press.timer)});
+addEventListener("pointerup",e=>{if(!press)return;clearTimeout(press.timer);press=null;
+  if(ignoreClick)setTimeout(()=>ignoreClick=false,50)});
+addEventListener("pointercancel",()=>{if(press)clearTimeout(press.timer);press=null});
+app.addEventListener("contextmenu",e=>{if(e.target.closest(".tile"))e.preventDefault()});
+addEventListener("keydown",e=>{if(e.key==="Escape")goBack()});
+
+/* ---------- reordering cameras ---------- */
+function moveCam(from,to){if(from!==to)S.tipped=true;S.cams.splice(to,0,...S.cams.splice(from,1))}
+let hold=null,drag=null;
+function lift(card,id,y){
+  hold=null;
+  const cards=$$(".card.move"),from=cards.indexOf(card),box=$(".scroll");
+  /* The distance between two cards, including the gap. */
+  const slot=Math.abs(cards[from?0:1].offsetTop-card.offsetTop)/(from||1);
+  drag={card,cards,from,to:from,id,y,slot,box,top:box.scrollTop};
+  ignoreClick=true;card.classList.add("lift");card.style.transform="scale(1.03)";
+  if(navigator.vibrate)navigator.vibrate(15)}
+function dragTo(y){
+  const {card,cards,from,slot,box}=drag,last=cards.length-1;
+  const d=Math.max(-from*slot,Math.min((last-from)*slot,y-drag.y+box.scrollTop-drag.top)),to=from+Math.round(d/slot);
+  drag.to=to;card.style.transform=`translateY(${d}px) scale(1.03)`;
+  cards.forEach((c,i)=>{if(c!==card)c.style.transform=i>from&&i<=to?`translateY(${-slot}px)`:i<from&&i>=to?`translateY(${slot}px)`:""})}
+function drop(keep){
+  clearTimeout(hold&&hold.timer);hold=null;
+  if(!drag)return;
+  const {card,cards,from,slot}=drag,to=keep?drag.to:from;
+  drag=null;setTimeout(()=>ignoreClick=false,50);
+  if(!card.isConnected)return;
+  if(!keep)cards.forEach(c=>c.style.transform="");
+  card.classList.remove("lift");card.style.transform=`translateY(${(to-from)*slot}px)`;
+  moveCam(from,to);
+  /* Draw the new order once the card has settled, unless something else was drawn meanwhile. */
+  setTimeout(()=>{if(card.isConnected)render()},190)}
+app.addEventListener("pointerdown",e=>{
+  const card=e.target.closest(".card.move");
+  if(!card||drag||hold||e.button||e.target.closest("button"))return;
+  hold={id:e.pointerId,x:e.clientX,y:e.clientY,timer:setTimeout(()=>{if(card.isConnected)lift(card,e.pointerId,e.clientY);else hold=null},400)}});
+addEventListener("pointermove",e=>{
+  if(hold&&e.pointerId===hold.id&&Math.hypot(e.clientX-hold.x,e.clientY-hold.y)>10)drop(false);
+  if(drag&&e.pointerId===drag.id)dragTo(e.clientY)});
+addEventListener("pointerup",e=>{if((drag||hold||{}).id===e.pointerId)drop(true)});
+addEventListener("pointercancel",e=>{if((drag||hold||{}).id===e.pointerId)drop(false)});
+/* Otherwise the list would scroll under the finger that holds the card. */
+app.addEventListener("touchmove",e=>{if(drag)e.preventDefault()},{passive:false});
+app.addEventListener("contextmenu",e=>{if(e.target.closest(".card.move"))e.preventDefault()});
+app.addEventListener("keydown",e=>{
+  const card=e.target.closest(".card.move"),by={ArrowUp:-1,ArrowDown:1}[e.key];
+  if(!card||!by||!e.altKey||drag)return;
+  e.preventDefault();
+  const from=S.cams.findIndex(c=>c.id==card.dataset.cam),to=from+by;
+  if(to<0||to>=S.cams.length)return;
+  moveCam(from,to);render();$(`[data-cam="${card.dataset.cam}"]`).focus();
+  toast(`${nameOf(S.cams[to])}: ${to+1} of ${S.cams.length}`)});
+
+/* ---------- remote control ---------- */
+/* What our cameras offered when probed. Others are assumed to work like the a6400. */
+const CAPS={"ILCE-5100":{half:false,timers:[0,2],ev:9,shot:2000,fps:19,read:[["Mode","S"],["Aperture","f/2.0"],["Shutter","1/30"],["ISO","Auto"]]},
+  "ILCE-6400":{half:true,timers:[0,2,5,10],ev:15,shot:1400,fps:24,read:[["Mode","M"],["Aperture","f/4.5"],["Shutter","1/80"],["ISO","Auto"]],
+    /* Values under the picture that can be changed from here. On the a5100 they're only text. */
+    set:{Aperture:"4.5 5.0 5.6 6.3 6.4 7.1 8.0 9.0 10 11 13 14 16 18 20 22".split(" ").map(v=>"f/"+v),
+      Shutter:`30" 25" 20" 15" 13" 10" 8" 6" 5" 4" 3.2" 2.5" 2" 1.6" 1.3" 1" 0.8" 0.6" 0.5" 0.4" 1/3 1/4 1/5 1/6 1/8 1/10 1/13 1/15 1/20 1/25 1/30 1/40 1/50 1/60 1/80 1/100 1/125 1/160 1/200 1/250 1/320 1/400 1/500 1/640 1/800 1/1000 1/1250 1/1600 1/2000 1/2500 1/3200 1/4000`.split(" "),
+      ISO:"Auto 100 125 160 200 250 320 400 500 640 800 1000 1250 1600 2000 2500 3200 4000 5000 6400 8000 10000 12800 16000 20000 25600 32000 40000 51200 64000 80000 102400".split(" ")}}};
+const caps=()=>CAPS[code(S.cam.ssid)]||CAPS["ILCE-6400"];
+/* The live view's own state. It repaints parts of the screen, because redrawing all would stop the picture. */
+let R={};
+function remote(){
+  return `<div id="live"><div class="top"><button class="ib" data-a="back" aria-label="Leave">${ic("x")}</button><h1>${esc(nameOf(S.cam))}</h1></div>
+   <div id="view"><div id="pic"><canvas width="640" height="424" role="img" aria-label="Live view"></canvas><div id="flash"></div><div id="count" hidden></div></div><div id="pill" role="status" hidden></div><div id="warn" role="alert" hidden></div></div>
+   <div id="read"></div><div id="dial"></div>
+   <div id="ctl"><div id="lost" role="alert" hidden></div>
+   <div id="shoot"><span></span><button id="shutter" aria-label="Take a photo"><b></b></button><span></span></div><p id="hint"></p></div></div>`;
+}
+function live(me){
+  const c=caps();
+  R={timer:0,ev:0,read:Object.fromEntries(c.read),drawer:null,busy:false,focus:null,blur:1.6,frozen:false,lost:false};
+  $("#pic canvas").onclick=()=>{R.drawer=null;rpaint()};
+  shutter(me);rpaint();
+  let t0=performance.now(),next=0;const started=t0;let paused=false;
+  const frame=t=>{if(me!=run)return;requestAnimationFrame(frame);
+    if(scenario()==="rlost"&&t-started>3500&&!R.lost){R.lost=true;R.focus=null;R.drawer=null;rpaint()}
+    if(scenario()==="rpause"&&!paused){paused=true;R.frozen=true;setTimeout(()=>{if(me==run){R.wait=true;rpaint()}},1000);setTimeout(()=>{if(me==run){R.frozen=R.wait=false;setScenario("none");paused=false;rpaint()}},3000)}
+    if(scenario()==="rcont"!=!!R.cont){R.cont=scenario()==="rcont";rpaint()}
+    if(t<next||R.frozen||R.lost||R.exposing)return;next=t+1000/c.fps;liveScene($("#pic canvas"),t)};
+  requestAnimationFrame(frame);
+}
+const evText=n=>{if(!n)return"0";const a=Math.abs(n),w=Math.floor(a/3),f=["","⅓","⅔"][a%3];return(n>0?"+":"−")+(w||"")+f};
+/* What a value can be changed to, or nothing if only the camera itself can change it. */
+const optionsFor=k=>{const c=caps();return k=="Exposure"?Array.from({length:2*c.ev+1},(_,i)=>i-c.ev):k=="Timer"?c.timers:c.set?.[k]};
+const valOf=k=>k=="Exposure"?R.ev:k=="Timer"?R.timer:R.read[k];
+const setVal=(k,v)=>{if(k=="Exposure")R.ev=v;else if(k=="Timer")R.timer=v;else R.read[k]=v};
+const valText=(k,v)=>k=="Exposure"?evText(v):k=="Timer"?(v?v+" s":"Off"):v;
+const longName=k=>({Exposure:"Exposure compensation",Timer:"Self-timer"}[k]||k);
+/* One row for everything: white can be changed, grey can't, and the open one is blue. */
+function paintRead(){
+  const locked=R.busy||R.lost;
+  $("#read").innerHTML=[...caps().read.map(([k])=>k),"Exposure","Timer"].map(k=>{const v=esc(valText(k,valOf(k))),t=`${v}<small>${k}</small>`;
+    return optionsFor(k)?`<button class="${R.drawer==k?"on":""}" data-d="${k}" aria-label="${longName(k)}: ${v}" aria-expanded="${R.drawer==k}"${locked?" disabled":""}>${t}</button>`:`<span>${t}</span>`}).join("");
+  $$("[data-d]").forEach(b=>b.onclick=()=>{
+    const k=b.dataset.d,now=performance.now(),twice=R.tap?.k==k&&now-R.tap.at<350;R.tap={k,at:now};
+    if(twice&&k=="Exposure"){R.ev=0;R.drawer=k;$("#dial").dataset.for=""}else R.drawer=R.drawer==k?null:k;
+    rpaint();$(`[data-d=${k}]`).focus()});
+}
+/* The dial: the value under the mark is chosen. Swipe or drag it, tap a value, or use the arrow keys. */
+const STOP=64;
+function dial(k){
+  const d=$("#dial"),options=optionsFor(k);
+  d.innerHTML=`<div class="strip" role="slider" tabindex="0" aria-label="${longName(k)}" aria-valuemin="0" aria-valuemax="${options.length-1}">${options.map(v=>`<span>${esc(valText(k,v))}</span>`).join("")}</div>`;
+  const strip=$(".strip",d),stops=$$("span",strip),clamp=i=>Math.max(0,Math.min(options.length-1,i));
+  let at=Math.max(0,options.indexOf(valOf(k))),drag=null,moved=false,snap=0;
+  const mark=()=>{stops.forEach((s,i)=>s.classList.toggle("on",i==at));strip.setAttribute("aria-valuenow",at);strip.setAttribute("aria-valuetext",valText(k,options[at]))};
+  const go=i=>strip.scrollTo({left:clamp(i)*STOP,behavior:"smooth"});
+  mark();strip.scrollLeft=at*STOP;
+  strip.onscroll=()=>{const i=clamp(Math.round(strip.scrollLeft/STOP));if(i==at||R.drawer!=k)return;at=i;setVal(k,options[i]);mark();paintRead();navigator.vibrate?.(5)};
+  strip.onkeydown=e=>{const by={ArrowLeft:-1,ArrowDown:-1,ArrowRight:1,ArrowUp:1}[e.key];if(by){e.preventDefault();go(at+by)}};
+  /* Fingers scroll it by themselves. This is only for the mouse. */
+  strip.onpointerdown=e=>{moved=false;if(e.pointerType!="mouse"||e.button)return;clearTimeout(snap);strip.setPointerCapture(e.pointerId);strip.style.scrollSnapType="none";drag={x:e.clientX,left:strip.scrollLeft,lastX:e.clientX,lastT:e.timeStamp,speed:0}};
+  strip.onpointermove=e=>{if(!drag)return;if(Math.abs(e.clientX-drag.x)>4)moved=true;
+    const dt=e.timeStamp-drag.lastT;if(dt>0)drag.speed=(e.clientX-drag.lastX)/dt;drag.lastX=e.clientX;drag.lastT=e.timeStamp;
+    if(moved)strip.scrollLeft=drag.left+drag.x-e.clientX};
+  strip.onpointerup=strip.onpointercancel=e=>{if(!drag)return;const flick=e.timeStamp-drag.lastT<60?drag.speed*250:0;drag=null;
+    if(moved)go(Math.round((strip.scrollLeft-flick)/STOP));
+    snap=setTimeout(()=>strip.style.scrollSnapType="",700)};
+  strip.onclick=e=>{if(moved)return;const r=strip.getBoundingClientRect();go(Math.round((strip.scrollLeft+e.clientX-r.left-r.width/2)/STOP))};
+}
+function rpaint(){
+  if(S.screen!=="remote")return;const c=caps(),locked=R.busy||R.lost;
+  paintRead();
+  const d=$("#dial");d.classList.toggle("locked",locked);d.classList.toggle("open",!!R.drawer);
+  if(!R.drawer)d.innerHTML="";else if(d.dataset.for!=R.drawer)dial(R.drawer);
+  d.dataset.for=R.drawer||"";
+  const p=$("#pill"),msg=R.lost?null:R.wait?["Waiting for picture…","busy"]:R.focus;p.hidden=!msg;if(msg){p.className=msg[1];p.innerHTML=`<i></i>${msg[0]}`}
+  const w=$("#warn");w.hidden=!R.cont||R.lost;const l=$("#lost");l.hidden=!R.lost;
+  if(R.lost){l.innerHTML=`<b>Camera disconnected</b><br>Open the remote control on the camera again.<div class="acts" style="margin-top:6px"><button class="btn" style="min-height:40px">Connect again</button></div>`;$("button",l).onclick=()=>{setScenario("none");connect(S.cam,"remote")}}
+  else if(R.cont)w.textContent="The camera is set to continuous shooting. Choose single shooting on the camera to take photos from here.";
+  for(const e of["#shoot","#hint"])$(e).style.display=R.lost?"none":"";
+  $("#shutter").disabled=!!R.cont;$("#shutter").classList.toggle("busy",R.busy);
+  $("#pic").style.opacity=R.lost?.35:1;
+  $("#hint").textContent=R.lost||R.cont?"":R.busy?(R.counting?"":"Taking photo…"):R.away?"Release to cancel":R.half?"Release to shoot":c.half?"Tap to shoot, hold to focus":"Tap to focus and shoot";
+}
+function shutter(me){
+  const b=$("#shutter"),c=caps();let timer=0,down=false;
+  const press=()=>{if(R.busy||R.lost||R.cont||down)return;down=true;R.away=false;R.focus=null;rpaint();
+    b.classList.add("half");
+    if(c.half)timer=setTimeout(async()=>{R.half=true;R.focus=["Focusing…","busy"];rpaint();await wait(600);if(me!=run||!R.half)return;
+      if(scenario()==="rfocus"){R.focus=["Can't focus","bad"];R.blur=5}else{R.focus=["Focused","good"];R.blur=0}rpaint()},300)};
+  const up=cancel=>{if(!down)return;down=false;clearTimeout(timer);b.classList.remove("half","away");const half=R.half,away=R.away||cancel;R.half=R.away=false;
+    if(away){R.focus=null;rpaint();return}shoot(me,half)};
+  b.onpointerdown=e=>{if(e.button)return;b.setPointerCapture(e.pointerId);press()};
+  b.onpointermove=e=>{if(!down)return;const r=b.getBoundingClientRect(),out=Math.hypot(e.clientX-r.x-r.width/2,e.clientY-r.y-r.height/2)>r.width*.85;if(out!=!!R.away){R.away=out;b.classList.toggle("away",out);rpaint()}};
+  b.onpointerup=()=>up(false);b.onpointercancel=()=>up(true);b.oncontextmenu=e=>e.preventDefault();
+  b.onkeydown=e=>{if((e.key==" "||e.key=="Enter")&&!e.repeat){e.preventDefault();press()}};b.onkeyup=e=>{if(e.key==" "||e.key=="Enter"){e.preventDefault();up(false)}};b.onblur=()=>up(true);
+}
+async function shoot(me,focused){
+  const c=caps();R.busy=true;
+  if(R.timer){R.counting=true;R.focus=null;rpaint();for(let n=R.timer;n;n--){$("#count").hidden=false;$("#count").textContent=n;await wait(1000);if(me!=run)return}$("#count").hidden=true;R.counting=false}
+  rpaint();
+  if(scenario()==="rfocus"){R.blur=5;await wait(900);if(me!=run)return;R.busy=false;R.focus=["Couldn't focus, no photo taken","bad"];setScenario("none");rpaint();setTimeout(()=>{if(me==run&&!R.busy&&R.focus?.[1]=="bad"){R.focus=null;R.blur=1.6;rpaint()}},3500);return}
+  if(strike("rno")){await wait(500);if(me!=run)return;R.busy=false;R.focus=["The camera didn't take the photo","bad"];rpaint();setTimeout(()=>{if(me==run&&!R.busy&&R.focus?.[1]=="bad"){R.focus=null;rpaint()}},3500);return}
+  if(!focused){R.blur=0;await wait(500);if(me!=run)return}
+  liveScene($("#pic canvas"),performance.now());
+  R.exposing=true;R.focus=null;const f=$("#flash");f.classList.remove("on");void f.offsetWidth;f.classList.add("on");rpaint();
+  await wait(c.shot-500);if(me!=run)return;
+  R.exposing=R.busy=false;const done=R.focus=["Photo taken","good"];
+  setTimeout(()=>{if(me==run&&R.focus===done){R.focus=null;rpaint()}},2000);
+  rpaint();
+}
+/* A blackbird on a branch, swaying a little, so it's clear that the picture is live. */
+function liveScene(cv,t){
+  const g=cv.getContext("2d"),s=Math.sin(t/900),q=Math.sin(t/310);
+  g.filter=`blur(${R.blur}px) brightness(${Math.pow(2,R.ev/3*.55)})`;
+  const sky=g.createLinearGradient(0,0,0,424);sky.addColorStop(0,"#7fb7d6");sky.addColorStop(1,"#f2dfc0");g.fillStyle=sky;g.fillRect(-20,-20,680,464);
+  g.fillStyle="#f8efd2";g.beginPath();g.arc(505,110,34,0,7);g.fill();
+  const hill=(y,h,col)=>{g.fillStyle=col;g.beginPath();g.moveTo(-20,460);for(let x=-20;x<=660;x+=20)g.lineTo(x,y+Math.sin(x/110+h)*h);g.lineTo(660,460);g.fill()};
+  hill(300,22,"#8fae9b");hill(350,14,"#5f8268");
+  g.strokeStyle="#4a3527";g.lineCap="round";g.lineWidth=13;g.beginPath();g.moveTo(-20,300);g.quadraticCurveTo(250,262+s*4,660,318+s*9);g.stroke();
+  g.lineWidth=6;g.beginPath();g.moveTo(420,284+s*6);g.quadraticCurveTo(470,240,520,232+s*8);g.stroke();
+  g.fillStyle="#6d9a4a";for(const[x,y,r]of[[520,228,.4],[495,236,-.5],[70,284,.3],[600,300,-.4],[560,296,.6]]){g.save();g.translate(x,y+s*7);g.rotate(r+q*.12);g.beginPath();g.ellipse(0,-13,8,17,0,0,7);g.fill();g.restore()}
+  g.save();g.translate(280,222+s*4);g.strokeStyle="#c98a2b";g.lineWidth=4;g.beginPath();g.moveTo(-6,38);g.lineTo(-6,56);g.moveTo(10,38);g.lineTo(10,56);g.stroke();
+  g.fillStyle="#1d1f23";g.beginPath();g.moveTo(-50,16);g.lineTo(-122,46);g.lineTo(-112,58);g.lineTo(-30,38);g.fill();
+  g.beginPath();g.ellipse(-4,6,62,38,-.22,0,7);g.fill();g.translate(50,-34+q*1.5);g.rotate(q*.05);g.beginPath();g.arc(0,0,27,0,7);g.fill();
+  g.fillStyle="#f2a21c";g.beginPath();g.moveTo(22,-7);g.lineTo(56,2);g.lineTo(22,9);g.fill();
+  g.beginPath();g.arc(8,-6,6.500,0,7);g.fill();g.fillStyle="#000";g.beginPath();g.arc(8,-6,4,0,7);g.fill();g.restore();g.filter="none";
+}
+
+/* ---------- mockup controls ---------- */
+$("#three").onclick=()=>{reset(false);S.cams.push(
+  {id:3,ssid:"DIRECT-pXE2:DSC-RX100M7",pw:"mockup12",known:true,last:"Not used yet"});render()};
+const theme=d=>{document.documentElement.dataset.theme=d?"dark":"light";$("#dark").checked=d};
+$("#dark").onchange=e=>theme(e.target.checked);
+$("#sysback").onclick=goBack;
+const small=matchMedia("(max-width:780px),(max-height:500px)");
+const turn=()=>$("#phone").classList.toggle("land",small.matches?innerWidth>innerHeight:$("#land").checked);
+$("#land").onchange=turn;addEventListener("resize",turn);turn();
+$("#reset").onclick=()=>reset(false);
+$("#first").onclick=()=>reset(true);
+$("#gear").onclick=()=>$("#panel").classList.toggle("open");
+theme(matchMedia("(prefers-color-scheme:dark)").matches);
+reset(false);
+</script>
+</body>
+</html>

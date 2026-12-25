@@ -8,7 +8,7 @@ own Wi-Fi, using "Send to Smartphone" mode. The remote control comes after the f
 - [x] Camera check script: `extras/probes/probe_camera.py`
 - [x] a5100 checked with one photo
 - [x] App icon chosen: "Lens eye", a blackbird with a camera lens for an eye
-- [x] App UX agreed using the clickable mockup: `extras/mockup/index.html`
+- [x] App UX agreed using the clickable mockup: `docs/mockup/index.html`
 - [x] a5100 rechecked with 29 photos and 2 videos
 - [x] a6400 checked through the app with 6 picked JPEGs, and a recording of its lists
 - [x] 1. `:camera` protocol module, tested against a fake camera
