@@ -208,6 +208,24 @@ class PickedPhotosTest {
     }
 
     @Test
+    fun `a single photo without its original doesn't stop the others`() {
+        pick("DSC1.JPG")
+        fake.folder(
+            "PushRoot",
+            listOf(
+                fake.photo("1", "DSC1.JPG"),
+                fake.photo("2", "DSC2.JPG", original = null),
+                fake.photo("3", "DSC3.ARW", original = null),
+            ),
+        )
+        val result = fetch()
+        assertEquals(Step.DONE to null, result.step to result.problem)
+        assertEquals(1 to 1, result.skippedRaw to result.skippedSmall)
+        assertEquals(setOf("DSC1.JPG"), library.files.keys)
+        assertTrue(closedOnCamera)
+    }
+
+    @Test
     fun `one failed photo doesn't stop the others and can be retried`() {
         pick("DSC1.JPG", "DSC2.JPG", "DSC3.JPG")
         fake.photos["ORG_DSC2.JPG"] = { Reply(500) }

@@ -34,7 +34,7 @@ class CameraOrderTest {
 
     @Before
     fun start() = screen.runOnUiThread {
-        for (camera in store.cameras.value) store.forget(camera.ssid)
+        store.forgetAll()
         for (code in listOf("ILCE-5100", "ILCE-6400", "DSC-RX100M7")) store.save(
             SavedCamera("DIRECT-xxE0:$code", "12345678")
         )

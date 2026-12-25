@@ -102,7 +102,7 @@ class RemoteScreenTest {
     private val model by lazy { screen.newViewModel() }
 
     private fun start(kind: Model) {
-        for (camera in app.cameras.cameras.value) app.cameras.forget(camera.ssid)
+        app.cameras.forgetAll()
         app.fake = FakeRemote(kind)
         screen.runOnUiThread {
             val code = if (kind == Model.A5100) "ILCE-5100" else "ILCE-6400"
@@ -403,7 +403,7 @@ class RemoteScreenTest {
     @Test
     fun `a declined value goes back to the camera's`() {
         startLive(Model.A6400)
-        fake.answers["setExposureCompensation"] = { """{"id":1,"error":[40000,"Not available"]}""" }
+        fake.answers["setExposureCompensation"] = { FakeRemote.error(40000, "Not available") }
         tapValue("Exposure compensation")
         turnTo(11)
         waitForSetting("setExposureCompensation", "-4")
@@ -535,7 +535,7 @@ class RemoteScreenTest {
     fun `the white balance closes if the camera won't say what there is, and can be tried again`() {
         startLive(Model.A6400)
         fake.answers["getAvailableWhiteBalance"] = {
-            """{"id":1,"error":[1,"Not Available Now"]}"""
+            FakeRemote.error(1, "Not Available Now")
         }
         tapValue("White balance")
         screen.waitFor { model.remote.value?.whiteBalances?.isEmpty() == true }

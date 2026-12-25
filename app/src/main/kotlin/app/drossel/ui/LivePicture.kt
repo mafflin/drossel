@@ -112,7 +112,7 @@ fun BoxScope.LiveMessage(remote: Remote, pictures: StateFlow<ByteArray?>) {
             focus == Focus.FOCUSED -> R.string.focused to RemoteColors.good
             focus == Focus.FAILED -> R.string.cannot_focus to bad
             focus != null -> R.string.focusing to Color.White
-            remote.isSlow -> R.string.slow_bluetooth to Color.White
+            remote.showsBluetoothTip -> R.string.slow_bluetooth to Color.White
             else -> return
         }
     Row(

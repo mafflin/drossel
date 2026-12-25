@@ -34,7 +34,7 @@ class RenameCameraTest {
 
     @Before
     fun start() = screen.runOnUiThread {
-        for (camera in store.cameras.value) store.forget(camera.ssid)
+        store.forgetAll()
         store.save(SavedCamera(ssid, "12345678"))
         screen.activity.setContent { DrosselRoot(model) }
     }

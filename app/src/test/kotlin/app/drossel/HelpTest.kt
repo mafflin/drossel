@@ -28,7 +28,7 @@ class HelpTest {
 
     private fun openHelp(vararg cameras: SavedCamera) {
         screen.runOnUiThread {
-            for (camera in store.cameras.value) store.forget(camera.ssid)
+            store.forgetAll()
             for (camera in cameras) store.save(camera)
             screen.activity.setContent { DrosselRoot(model) }
         }

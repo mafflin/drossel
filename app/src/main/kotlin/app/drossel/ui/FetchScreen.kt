@@ -42,7 +42,7 @@ fun FetchScreen(
     actions: ProblemActions,
     onLeave: () -> Unit,
     isAskedToStop: Boolean = false,
-    onAskedToStop: () -> Unit = {},
+    onStopQuestionShown: () -> Unit = {},
 ) {
     if (fetch.isRunning && fetch.step < Step.SAVE) KeepScreenOn()
 
@@ -52,7 +52,7 @@ fun FetchScreen(
     LaunchedEffect(isAskedToStop) {
         if (!isAskedToStop) return@LaunchedEffect
         if (saving) asking = true
-        onAskedToStop()
+        onStopQuestionShown()
     }
     val onBack = { if (saving) asking = true else onLeave() }
     val isLeaving = LocalIsLeaving.current
@@ -161,6 +161,14 @@ private fun DoneCard(fetch: Fetch, folderName: String, onLeave: () -> Unit) {
             Text(pluralStringResource(R.plurals.already_saved, already, already))
         if (fetch.skippedRaw > 0)
             Text(pluralStringResource(R.plurals.raw_skipped, fetch.skippedRaw, fetch.skippedRaw))
+        if (fetch.skippedSmall > 0)
+            Text(
+                pluralStringResource(
+                    R.plurals.small_skipped,
+                    fetch.skippedSmall,
+                    fetch.skippedSmall,
+                )
+            )
     }
 }
 

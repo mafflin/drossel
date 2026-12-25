@@ -230,6 +230,10 @@
         <item quantity="one">%d RAW photo skipped, because the camera can\'t send RAW.</item>
         <item quantity="other">%d RAW photos skipped, because the camera can\'t send RAW.</item>
     </plurals>
+    <plurals name="small_skipped">
+        <item quantity="one">%d photo skipped, because the camera only offers a small copy.</item>
+        <item quantity="other">%d photos skipped, because the camera only offers small copies.</item>
+    </plurals>
     <string name="photo_waiting">%s, waiting</string>
     <string name="photo_saving">%s, saving</string>
     <string name="photo_saved">%s, saved</string>

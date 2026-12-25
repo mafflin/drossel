@@ -38,7 +38,7 @@ class NavigationTest {
 
     @Before
     fun start() = screen.runOnUiThread {
-        for (camera in store.cameras.value) store.forget(camera.ssid)
+        store.forgetAll()
         screen.activity.setContent { DrosselRoot(model) }
     }
 

@@ -20,6 +20,8 @@ data class Fetch(
     val items: List<PhotoItem> = emptyList(),
     /** Picked RAW photos, which the camera can't send. */
     val skippedRaw: Int = 0,
+    /** Other picked photos that the camera only offers as small copies. */
+    val skippedSmall: Int = 0,
     val received: Long = 0,
     val total: Long? = null,
 ) {
@@ -96,8 +98,8 @@ class PickedPhotos(
         change { it.copy(step = Step.LIST) }
         val picked = session.camera.pickedPhotos().sortedByDescending { it.takenAt }
         if (picked.isEmpty()) return stop(Problem.NOTHING_PICKED)
-        if (picked.any { it.isOriginalWithheld }) return stop(Problem.SMALL_COPIES)
-        val photos = picked.filter { it.original != null }
+        if (picked.areSmallCopies()) return stop(Problem.SMALL_COPIES)
+        val [photos, skipped] = picked.partition { it.original != null }
         if (photos.isEmpty()) return stop(Problem.ONLY_RAW)
 
         val items = photos.map { photo ->
@@ -109,7 +111,15 @@ class PickedPhotos(
                 }
             PhotoItem(photo, status)
         }
-        change { it.copy(step = Step.SAVE, items = items, skippedRaw = picked.size - photos.size) }
+        val [raw, small] = skipped.partition { it.isRaw }
+        change {
+            it.copy(
+                step = Step.SAVE,
+                items = items,
+                skippedRaw = raw.size,
+                skippedSmall = small.size,
+            )
+        }
         if (items.any { it.status == PhotoStatus.WAITING }) session.camera.startTransfer()
 
         coroutineScope {

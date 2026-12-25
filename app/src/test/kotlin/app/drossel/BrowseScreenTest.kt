@@ -50,7 +50,7 @@ class BrowseScreenTest {
 
     @Before
     fun start() {
-        for (camera in app.cameras.cameras.value) app.cameras.forget(camera.ssid)
+        app.cameras.forgetAll()
         app.fake.folder(
             "PhotoRoot",
             (1..3).map { app.fake.photo("$it", "DSC$it.JPG", date = "2020-01-0${it}T12:00:00") },
@@ -72,11 +72,11 @@ class BrowseScreenTest {
         screen.onAllNodes(what).fetchSemanticsNodes().isNotEmpty()
     }
 
-    /** Until the camera has answered and the app has left its Wi-Fi. */
     /** The question has the same title as its button. */
     private fun confirmDisconnect() =
         screen.onNode(hasText("Disconnect") and hasClickAction()).performClick()
 
+    /** Until the camera has answered and the app has left its Wi-Fi. */
     private fun waitUntilDisconnected() = screen.waitFor { app.browsePhotos.state.value == null }
 
     private fun waitFor(text: String) = waitFor(hasText(text))

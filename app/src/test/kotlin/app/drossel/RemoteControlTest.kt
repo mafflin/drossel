@@ -216,14 +216,14 @@ class RemoteControlTest {
         coroutineScope {
             val watching = launch {
                 control.state
-                    .map { it?.isSlow == true }
+                    .map { it?.showsBluetoothTip == true }
                     .distinctUntilChanged()
                     .collect { tips += it }
             }
             loseReplies(2)
-            until { it.isSlow }
+            until { it.showsBluetoothTip }
             assertTrue(now.canShoot)
-            until { !it.isSlow }
+            until { !it.showsBluetoothTip }
             loseReplies(2)
             delay(100.milliseconds)
             watching.cancelAndJoin()
@@ -237,7 +237,7 @@ class RemoteControlTest {
         delay(700.milliseconds) // Longer than the time in which two count.
         loseReplies(1)
         delay(100.milliseconds)
-        assertFalse(now.isSlow)
+        assertFalse(now.showsBluetoothTip)
         assertEquals(emptyList(), log.toList())
     }
 
@@ -246,7 +246,7 @@ class RemoteControlTest {
         hasBluetooth = false
         loseReplies(2)
         delay(100.milliseconds)
-        assertFalse(now.isSlow)
+        assertFalse(now.showsBluetoothTip)
         assertEquals("The connection is slow, Bluetooth is off", log.first())
     }
 
@@ -255,7 +255,7 @@ class RemoteControlTest {
         fake.stopAnswering()
         until { it.problem != null }
         assertTrue("The connection is slow, Bluetooth is on" in log)
-        assertFalse(now.isSlow)
+        assertFalse(now.showsBluetoothTip)
     }
 
     @Test
@@ -324,7 +324,7 @@ class RemoteControlTest {
 
     @Test
     fun `says for a moment that it couldn't focus`() = live {
-        fake.answers["actTakePicture"] = { """{"id":1,"error":[40400,"Shooting Fail"]}""" }
+        fake.answers["actTakePicture"] = { FakeRemote.error(40400, "Shooting Fail") }
         control.takePhoto()
         until { it.result == Outcome.NO_FOCUS }
         until { it.result == null }
@@ -334,7 +334,7 @@ class RemoteControlTest {
 
     @Test
     fun `says when the camera declines`() = live {
-        fake.answers["actTakePicture"] = { """{"id":1,"error":[1,"Any"]}""" }
+        fake.answers["actTakePicture"] = { FakeRemote.error(1, "Any") }
         control.takePhoto()
         until { it.result == Outcome.DECLINED }
     }
@@ -408,7 +408,7 @@ class RemoteControlTest {
     @Test
     fun `has no white balances if the camera declines`() = live {
         fake.answers["getAvailableWhiteBalance"] = {
-            """{"id":1,"error":[1,"Not Available Now"]}"""
+            FakeRemote.error(1, "Not Available Now")
         }
         control.loadWhiteBalances()
         until { it.whiteBalances?.isEmpty() == true }
@@ -427,7 +427,7 @@ class RemoteControlTest {
         assertEquals("Auto WB", now.status?.whiteBalance)
     }
 
-    private val declined = """{"id":1,"error":[1,"Not Available Now"]}"""
+    private val declined = FakeRemote.error(1, "Not Available Now")
 
     private val step
         get() = now.status?.exposureCompensation?.step
@@ -1117,7 +1117,7 @@ class RemoteControlTest {
     @Test
     fun `goes back to the camera's value if it declines a setting`() = live {
         val before = now.status!!.selfTimer
-        fake.answers["setSelfTimer"] = { """{"id":1,"error":[40000,"Not available"]}""" }
+        fake.answers["setSelfTimer"] = { FakeRemote.error(40000, "Not available") }
         control.set(SettingChange.Timer(10))
         assertEquals(10, now.status?.selfTimer)
         until { it.status?.selfTimer == before }
@@ -1181,7 +1181,7 @@ class RemoteControlTest {
 
     @Test
     fun `can still shoot if the camera won't focus separately`() = live {
-        fake.answers["actHalfPressShutter"] = { """{"id":1,"error":[1,"Any"]}""" }
+        fake.answers["actHalfPressShutter"] = { FakeRemote.error(1, "Any") }
         control.holdFocus()
         until { !it.isFocusHeld }
         control.takePhoto()

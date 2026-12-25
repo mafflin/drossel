@@ -303,7 +303,7 @@ class RemoteTest {
     @Test
     fun `a long exposure is waited for, without taking another photo`() = run {
         val fake = fake(Model.A6400)
-        val still = """{"id":1,"error":[40403,"Still Capturing Not Finished"]}"""
+        val still = FakeRemote.error(40403, "Still Capturing Not Finished")
         fake.answers["actTakePicture"] = {
             Thread.sleep(1_500) // Longer than other requests may take.
             still
@@ -320,7 +320,7 @@ class RemoteTest {
     @Test
     fun `a lost reply during a long exposure doesn't end the wait`() = run {
         val fake = fake(Model.A6400)
-        val still = """{"id":1,"error":[40403,"Still Capturing Not Finished"]}"""
+        val still = FakeRemote.error(40403, "Still Capturing Not Finished")
         fake.answers["actTakePicture"] = { still }
         fake.answers["awaitTakePicture"] = { n -> if (n < 5) still else FakeRemote.OK }
         fake.loses = { method, time -> method == "awaitTakePicture" && time in 2..3 }
@@ -337,7 +337,7 @@ class RemoteTest {
     @Test
     fun `doesn't wait twice as long if the camera hangs during a long exposure`() = run {
         val fake = fake(Model.A6400)
-        fake.answers["actTakePicture"] = { """{"id":1,"error":[40403,"Still Capturing"]}""" }
+        fake.answers["actTakePicture"] = { FakeRemote.error(40403, "Still Capturing") }
         fake.answers["awaitTakePicture"] = {
             Thread.sleep(3_000)
             FakeRemote.OK
@@ -360,8 +360,8 @@ class RemoteTest {
     fun `doesn't say that a long exposure failed if only its reply got lost`() = run {
         for (code in listOf(1, 40400)) {
             val fake = fake(Model.A6400)
-            fake.answers["actTakePicture"] = { """{"id":1,"error":[40403,"Still Capturing"]}""" }
-            fake.answers["awaitTakePicture"] = { """{"id":1,"error":[$code,"No photo"]}""" }
+            fake.answers["actTakePicture"] = { FakeRemote.error(40403, "Still Capturing") }
+            fake.answers["awaitTakePicture"] = { FakeRemote.error(code, "No photo") }
             fake.loses = { method, time -> method == "awaitTakePicture" && time == 1 }
             val remote = remote(fake, repeatTime = 1.seconds).apply { connect() }
             assertFailsWith<CameraException.Unreachable> { remote.takePhoto() }
@@ -374,7 +374,7 @@ class RemoteTest {
         val fake = fake(Model.A5100)
         fake.loses = { method, time -> method == "startRecMode" && time == 1 }
         fake.answers["startRecMode"] = {
-            if (it == 1) FakeRemote.OK else """{"id":1,"error":[1,"Not Available Now"]}"""
+            if (it == 1) FakeRemote.OK else FakeRemote.error(1, "Not Available Now")
         }
         fake.answers["getAvailableApiList"] = { time ->
             resource("a5100-remote/${if (time < 4) "functions-before" else "functions"}.json")
@@ -383,7 +383,7 @@ class RemoteTest {
         assertTrue(fake.calls.count { it == "startRecMode" } > 1)
         // Without a lost reply, it's a real refusal.
         val other = fake(Model.A5100)
-        other.answers["startRecMode"] = { """{"id":1,"error":[1,"Not Available Now"]}""" }
+        other.answers["startRecMode"] = { FakeRemote.error(1, "Not Available Now") }
         assertFailsWith<CameraException.Declined> { remote(other).connect() }
     }
 
@@ -407,9 +407,9 @@ class RemoteTest {
     fun `failed focus and other refusals`() = run {
         val fake = fake(Model.A6400)
         val remote = remote(fake).apply { connect() }
-        fake.answers["actTakePicture"] = { """{"id":1,"error":[40400,"Shooting Fail"]}""" }
+        fake.answers["actTakePicture"] = { FakeRemote.error(40400, "Shooting Fail") }
         assertFailsWith<CameraException.NoPhotoTaken> { remote.takePhoto() }
-        fake.answers["actTakePicture"] = { """{"id":1,"error":[1,"Not Available Now"]}""" }
+        fake.answers["actTakePicture"] = { FakeRemote.error(1, "Not Available Now") }
         assertEquals(1, assertFailsWith<CameraException.Declined> { remote.takePhoto() }.code)
         fake.answers["getEvent"] = { "<html>" }
         assertFailsWith<CameraException.BadReply> { remote.status() }
@@ -488,7 +488,7 @@ class RemoteTest {
     fun `asks for an older status if the camera doesn't know the newest`() = run {
         val fake = fake(Model.A6400)
         fake.answers["getEvent"] = {
-            if (it == 1) """{"id":1,"error":[14,"Unsupported Version"]}""" else fake.status
+            if (it == 1) FakeRemote.error(14, "Unsupported Version") else fake.status
         }
         val remote = remote(fake).apply { connect() }
         fake.requests.clear()
@@ -503,7 +503,7 @@ class RemoteTest {
     fun `a busy camera is still asked for the newest status`() = run {
         val fake = fake(Model.A6400)
         fake.answers["getEvent"] = {
-            if (it == 1) """{"id":1,"error":[1,"Any"]}""" else fake.status
+            if (it == 1) FakeRemote.error(1, "Any") else fake.status
         }
         val remote = remote(fake).apply { connect() }
         assertFailsWith<CameraException.Declined> { remote.status() }

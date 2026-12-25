@@ -79,7 +79,7 @@ class AppViewModel(application: Application) : AndroidViewModel(application) {
         _isAskedToStop.value = true
     }
 
-    fun onAskedToStop() {
+    fun onStopQuestionShown() {
         _isAskedToStop.value = false
     }
 
@@ -196,7 +196,7 @@ class AppViewModel(application: Application) : AndroidViewModel(application) {
         val known = cameras.value.find { it.ssid == (old?.ssid ?: ssid) }
         val color = known?.color ?: CameraColor.next(cameras.value)
         if (old != null && old.ssid != ssid) app.cameras.forget(old.ssid)
-        app.cameras.save(SavedCamera(ssid, password, old?.lastUsed, known?.customName, color))
+        app.cameras.save(SavedCamera(ssid, password, known?.lastUsed, known?.customName, color))
         if (place >= 0) app.cameras.move(ssid, place)
         _screen.value = Screen.Home
     }

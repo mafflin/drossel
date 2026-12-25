@@ -148,8 +148,7 @@ class BrowsePhotos(
     }
 
     private fun refuseSmallCopies(photos: List<Photo>) {
-        if (photos.any { it.isOriginalWithheld } && photos.none { it.original != null })
-            throw SmallCopies()
+        if (photos.areSmallCopies()) throw SmallCopies()
     }
 
     private suspend fun status(camera: SavedCamera, photo: Photo) =

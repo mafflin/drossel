@@ -130,7 +130,7 @@ class FakeRemote(private val model: Model) : AutoCloseable {
                 )
             "getEvent" ->
                 if (model == Model.A5100 && "\"version\":\"1.0\"" !in request) {
-                    """{"id":1,"error":[14,"1.1"]}"""
+                    error(14, "1.1")
                 } else {
                     if (isFocusHeld) statusWhileHeld() else statusNow()
                 }
@@ -272,6 +272,9 @@ class FakeRemote(private val model: Model) : AutoCloseable {
         private const val TEXT = """"(?:[^"\\]|\\.)*""""
 
         const val OK = """{"id":1,"result":[0]}"""
+
+        /** How the camera declines something. */
+        fun error(code: Int, text: String) = """{"id":1,"error":[$code,"$text"]}"""
 
         /** As large as the ones from both cameras. */
         val picture: ByteArray by lazy {

@@ -359,7 +359,8 @@ const SCENARIOS={
     big:["500-photo card","loads in steps"],
     nopick:["Nothing picked","on the camera"],
     onlyraw:["Only RAW photos","picked, or on the card"],
-    small:["Send size is 2M","camera offers no originals"]},
+    small:["Send size is 2M","camera offers no originals"],
+    onesmall:["One small copy","among the picked photos"]},
   "Settings":{
     sfolder:["Folder refused","after choosing one"],
     snopicker:["No folder picker","after Save photos to"],
@@ -514,7 +515,8 @@ function fetchBox(){
   if(s.bad)return problem("Some photos didn't arrive","The camera is still ready to send.");
   return box(s.ok?plural(s.ok,"photo")+" saved":"Already on your phone",[s.ok&&`In ${dir()}.`,
     s.ok&&T.skip&&`${T.skip} ${T.skip===1?"was":"were"} already on your phone.`,
-    T.raw&&`${plural(T.raw,"RAW photo")} skipped, because the camera can't send RAW.`],
+    T.raw&&`${plural(T.raw,"RAW photo")} skipped, because the camera can't send RAW.`,
+    T.small&&"1 photo skipped, because the camera only offers a small copy."],
     `<button class="btn" data-a="gallery">Open gallery</button><button class="btn x" data-a="dismiss">Done</button>`);
 }
 const validDraft=d=>!!d.ssid.trim()&&d.pw.trim().length>=8;
@@ -722,11 +724,11 @@ async function connect(cam,mode,again){
   S.loaded=Math.min(60,S.photos.length);
   if(mode==="pick"){
     S.loaded=S.photos.length;
-    const ps=S.photos.filter(p=>p.picked);
+    const all=S.photos.filter(p=>p.picked),small=all.length>1&&strike("onesmall")?1:0,ps=all.slice(small);
     if(onlyRaw)return fail({title:"Only RAW photos picked",text:"The camera can't send RAW photos. Pick JPEG photos instead:",how:1,all:1});
     if(strike("nopick")||!ps.length)return fail({title:"No photos picked on the camera",text:"Pick some photos first:",how:1,all:1});
     const todo=ps.filter(p=>!p.saved),kept=S.kept.filter(j=>ps.some(p=>p.id===j.id));
-    T={st:"run",q:[...kept,...todo.map(p=>({id:p.id,p:0,st:"wait"}))],pick:true,ids:ps.map(p=>p.id),skip:ps.length-todo.length-kept.length,raw:card.filter(p=>p.raw&&p.picked).length};
+    T={st:"run",q:[...kept,...todo.map(p=>({id:p.id,p:0,st:"wait"}))],pick:true,ids:ps.map(p=>p.id),skip:ps.length-todo.length-kept.length,raw:card.filter(p=>p.raw&&p.picked).length,small};
     if(!todo.length)endPick();
     S.screen="fetching";return render();
   }

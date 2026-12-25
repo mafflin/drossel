@@ -94,7 +94,7 @@ fun BrowseScreen(
     /** Shows the home screen while swiping back, when that's all Back does. */
     swipe: BackSwipe,
     isAskedToStop: Boolean,
-    onAskedToStop: () -> Unit,
+    onStopQuestionShown: () -> Unit,
 ) {
     // Also while a lost camera is being connected again.
     val saving = browse.isSaving || browse.isReconnecting
@@ -110,7 +110,7 @@ fun BrowseScreen(
     LaunchedEffect(isAskedToStop) {
         if (!isAskedToStop) return@LaunchedEffect
         if (saving) question = Question.CANCEL
-        onAskedToStop()
+        onStopQuestionShown()
     }
     val isLeaving = LocalIsLeaving.current
     val onlyGoesHome =

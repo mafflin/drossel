@@ -5,12 +5,14 @@ import java.io.OutputStream
 import java.time.LocalDate
 import kotlin.time.Duration
 import kotlin.time.Duration.Companion.seconds
+import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.flow
 import kotlinx.coroutines.flow.toList
 import kotlinx.coroutines.sync.Mutex
 import kotlinx.coroutines.sync.withLock
+import kotlinx.coroutines.withContext
 import okhttp3.HttpUrl
 import okhttp3.HttpUrl.Companion.toHttpUrl
 import okhttp3.MediaType.Companion.toMediaType
@@ -195,7 +197,10 @@ public class SonyCamera(
                         if (isOptional && folder == root && start == 0) return@flow
                         throw e
                     }
-                val page = parseBrowsePage(reply, address.host, picked)
+                val page =
+                    withContext(Dispatchers.Default) {
+                        parseBrowsePage(reply, address.host, picked)
+                    }
                 if (page.photos.isNotEmpty()) emit(page.photos)
                 found += page.folders.filter { seen.add(it.id) }
                 // Step by what was returned: the camera may send fewer than requested.

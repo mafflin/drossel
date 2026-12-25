@@ -77,7 +77,7 @@ fun DrosselRoot(model: AppViewModel) = DrosselTheme {
                             ),
                         onLeave = { model.leaveCamera() },
                         isAskedToStop = isAskedToStop && !isLeaving,
-                        onAskedToStop = model::onAskedToStop,
+                        onStopQuestionShown = model::onStopQuestionShown,
                     )
                 }
             Place.BROWSE ->
@@ -106,7 +106,7 @@ fun DrosselRoot(model: AppViewModel) = DrosselTheme {
                             ),
                         swipe = swipe,
                         isAskedToStop = isAskedToStop && !isLeaving,
-                        onAskedToStop = model::onAskedToStop,
+                        onStopQuestionShown = model::onStopQuestionShown,
                     )
                 }
             Place.REMOTE ->

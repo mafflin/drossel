@@ -39,7 +39,7 @@ class SidewaysTest {
 
     @Before
     fun start() {
-        for (camera in app.cameras.cameras.value) app.cameras.forget(camera.ssid)
+        app.cameras.forgetAll()
         app.fake.folder("PhotoRoot", (1..3).map { app.fake.photo("$it", "DSC$it.JPG") })
         for (i in 1..3) app.fake.photos["ORG_DSC$i.JPG"] = { Reply(200, ByteArray(1000)) }
         screen.runOnUiThread {

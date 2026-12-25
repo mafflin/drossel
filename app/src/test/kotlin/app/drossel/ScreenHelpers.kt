@@ -31,3 +31,8 @@ fun MainScreen.swipeBack(progress: Float = 0.4f) = runOnUiThread {
     back.dispatchOnBackStarted(BackEventCompat(0f, 0f, 0f, BackEventCompat.EDGE_LEFT))
     back.dispatchOnBackProgressed(BackEventCompat(0f, 0f, progress, BackEventCompat.EDGE_LEFT))
 }
+
+/** Cameras from earlier tests may still be stored. */
+fun CameraStore.forgetAll() {
+    for (camera in cameras.value) forget(camera.ssid)
+}

@@ -8,6 +8,13 @@ import kotlin.time.Duration
 import kotlin.time.Duration.Companion.milliseconds
 import kotlin.time.TimeSource
 
+/**
+ * Whether the camera is set to send small copies. That affects all photos, so it isn't the reason
+ * if only some lack their original.
+ */
+fun List<Photo>.areSmallCopies(): Boolean =
+    any { it.isOriginalWithheld } && none { it.original != null }
+
 /** What picked photos and Browse all share: the connection to a camera, and saving from it. */
 class CameraSession(
     private val wifi: CameraWifi,

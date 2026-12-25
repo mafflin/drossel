@@ -67,7 +67,7 @@ data class Remote(
     /** Set for a moment after each photo, and if a setting couldn't be changed. */
     val result: Outcome? = null,
     /** Set for a while if Bluetooth may be slowing down the connection. */
-    val isSlow: Boolean = false,
+    val showsBluetoothTip: Boolean = false,
 ) {
     val isLive: Boolean
         get() = step == Step.DONE
@@ -323,10 +323,10 @@ class RemoteControl(
     private fun showTipIfDue() {
         if (tip != Tip.DUE) return
         tip = Tip.SHOWN
-        change { it.copy(isSlow = true) }
+        change { it.copy(showsBluetoothTip = true) }
         session?.launch {
             delay(tipTime)
-            change { it.copy(isSlow = false) }
+            change { it.copy(showsBluetoothTip = false) }
         }
     }
 
@@ -379,8 +379,8 @@ class RemoteControl(
                 whiteBalance = status.whiteBalance ?: last?.whiteBalance,
                 // It doesn't apply to bursts, whatever it was before.
                 selfTimer =
-                    (status.selfTimer ?: last?.selfTimer)?.takeIf { status.isBurst != true }
-                        ?: last?.selfTimer?.let { 0 },
+                    if (status.isBurst == true) last?.selfTimer?.let { 0 }
+                    else status.selfTimer ?: last?.selfTimer,
                 exposureCompensation =
                     exposure(status.exposureCompensation, last?.exposureCompensation),
                 apertureChoices =

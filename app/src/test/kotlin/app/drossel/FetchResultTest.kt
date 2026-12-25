@@ -23,7 +23,7 @@ import org.robolectric.RobolectricTestRunner
 class FetchResultTest {
     @get:Rule val screen = createAndroidComposeRule<MainActivity>()
 
-    private fun show(vararg statuses: PhotoStatus, skippedRaw: Int = 0) {
+    private fun show(vararg statuses: PhotoStatus, skippedRaw: Int = 0, skippedSmall: Int = 0) {
         val items = statuses.mapIndexed { i, status ->
             PhotoItem(Photo("$i", "DSC$i.JPG", null, true, null, emptyList()), status)
         }
@@ -33,12 +33,22 @@ class FetchResultTest {
                 Step.DONE,
                 items = items,
                 skippedRaw = skippedRaw,
+                skippedSmall = skippedSmall,
             )
         screen.runOnUiThread {
             screen.activity.setContent {
                 FetchScreen(fetch, "Pictures/Sony", ProblemActions({}, {}, {}), onLeave = {})
             }
         }
+    }
+
+    @Test
+    fun `says if a photo was skipped because there's only a small copy`() {
+        show(PhotoStatus.SAVED, skippedSmall = 1)
+        screen
+            .onNodeWithText("1 photo skipped, because the camera only offers a small copy.")
+            .assertIsDisplayed()
+        screen.onNodeWithText("RAW", substring = true).assertDoesNotExist()
     }
 
     @Test

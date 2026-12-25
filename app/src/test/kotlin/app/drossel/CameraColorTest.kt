@@ -17,6 +17,7 @@ import app.drossel.CameraColor.PURPLE
 import app.drossel.CameraColor.TEAL
 import app.drossel.ui.DrosselRoot
 import kotlin.test.assertEquals
+import kotlin.test.assertNotNull
 import org.json.JSONArray
 import org.junit.Before
 import org.junit.Rule
@@ -40,7 +41,7 @@ class CameraColorTest {
 
     @Before
     fun start() = screen.runOnUiThread {
-        for (camera in store.cameras.value) store.forget(camera.ssid)
+        store.forgetAll()
         for (code in listOf("ILCE-5100", "ILCE-6400", "DSC-RX100M7")) add(code)
         screen.activity.setContent { DrosselRoot(model) }
     }
@@ -119,7 +120,7 @@ class CameraColorTest {
     }
 
     @Test
-    fun `a camera keeps its color`() {
+    fun `a camera keeps its color and when it was last used`() {
         screen.runOnUiThread {
             // As after a problem, which still knows the camera by its old color.
             val old = store.cameras.value.first()
@@ -133,6 +134,7 @@ class CameraColorTest {
             model.moveCamera(ssid("ILCE-5000"), 2)
         }
         assertEquals(listOf(BLUE, ORANGE, PURPLE), colors)
+        assertNotNull(store.cameras.value.last().lastUsed)
     }
 
     @Test
