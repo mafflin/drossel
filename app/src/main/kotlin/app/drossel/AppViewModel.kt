@@ -186,10 +186,11 @@ class AppViewModel(application: Application) : AndroidViewModel(application) {
 
     fun saveCamera(old: SavedCamera?, ssid: String, password: String) {
         val place = cameras.value.indexOfFirst { it.ssid == old?.ssid }
-        // Not from [old], which may be from before the camera was renamed.
-        val customName = cameras.value.find { it.ssid == (old?.ssid ?: ssid) }?.customName
+        // Not [old], which may be from before the camera got another name or color.
+        val known = cameras.value.find { it.ssid == (old?.ssid ?: ssid) }
+        val color = known?.color ?: CameraColor.next(cameras.value)
         if (old != null && old.ssid != ssid) app.cameras.forget(old.ssid)
-        app.cameras.save(SavedCamera(ssid, password, old?.lastUsed, customName))
+        app.cameras.save(SavedCamera(ssid, password, old?.lastUsed, known?.customName, color))
         if (place >= 0) app.cameras.move(ssid, place)
         _screen.value = Screen.Home
     }
@@ -199,6 +200,8 @@ class AppViewModel(application: Application) : AndroidViewModel(application) {
         app.cameras.rename(ssid, name)
         app.browsePhotos.rename(ssid, name)
     }
+
+    fun setCameraColor(ssid: String, color: CameraColor) = app.cameras.setColor(ssid, color)
 
     fun moveCamera(ssid: String, index: Int) {
         app.cameras.move(ssid, index)

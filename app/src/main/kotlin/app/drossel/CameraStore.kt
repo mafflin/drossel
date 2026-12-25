@@ -15,6 +15,7 @@ data class SavedCamera(
     val lastUsed: Long? = null,
     /** What the user calls it, or null to go by its model. */
     val customName: String? = null,
+    val color: CameraColor = CameraColor.GREY,
 ) {
     val model: CameraModel
         get() = CameraModel.fromSsid(ssid)
@@ -74,6 +75,10 @@ class CameraStore(context: Context) {
         cameras.map { if (it.ssid == ssid) it.renamed(name) else it }
     }
 
+    fun setColor(ssid: String, color: CameraColor) = change { cameras ->
+        cameras.map { if (it.ssid == ssid) it.copy(color = color) else it }
+    }
+
     fun setKnowsMoving() {
         preferences.edit { putBoolean(KNOWS_MOVING, true) }
         _knowsMoving.value = true
@@ -87,6 +92,11 @@ class CameraStore(context: Context) {
 
     private fun change(edit: (List<SavedCamera>) -> List<SavedCamera>) {
         val cameras = edit(_cameras.value)
+        write(cameras)
+        _cameras.value = cameras
+    }
+
+    private fun write(cameras: List<SavedCamera>) {
         val json =
             JSONArray(
                 cameras.map {
@@ -95,23 +105,32 @@ class CameraStore(context: Context) {
                         .put(PASSWORD, it.password)
                         .putOpt(LAST_USED, it.lastUsed)
                         .putOpt(NAME, it.customName)
+                        .put(COLOR, it.color.name)
                 }
             )
         preferences.edit { putString(KEY, json.toString()) }
-        _cameras.value = cameras
     }
 
     private fun load(): List<SavedCamera> {
         val json = JSONArray(preferences.getString(KEY, null) ?: return emptyList())
-        return List(json.length()) { index ->
+        val cameras = mutableListOf<SavedCamera>()
+        var isColorMissing = false
+        for (index in 0 until json.length()) {
             val camera = json.getJSONObject(index)
-            SavedCamera(
-                ssid = camera.getString(SSID),
-                password = camera.getString(PASSWORD),
-                lastUsed = if (camera.has(LAST_USED)) camera.getLong(LAST_USED) else null,
-                customName = if (camera.has(NAME)) camera.getString(NAME) else null,
-            )
+            val color = CameraColor.entries.find { it.name == camera.optString(COLOR) }
+            if (color == null) isColorMissing = true
+            cameras +=
+                SavedCamera(
+                    ssid = camera.getString(SSID),
+                    password = camera.getString(PASSWORD),
+                    lastUsed = if (camera.has(LAST_USED)) camera.getLong(LAST_USED) else null,
+                    customName = if (camera.has(NAME)) camera.getString(NAME) else null,
+                    color = color ?: CameraColor.next(cameras),
+                )
         }
+        // Cameras from before version 5 keep the color they get here, even if they're moved.
+        if (isColorMissing) write(cameras)
+        return cameras
     }
 
     private companion object {
@@ -123,5 +142,6 @@ class CameraStore(context: Context) {
         const val PASSWORD = "password"
         const val LAST_USED = "lastUsed"
         const val NAME = "name"
+        const val COLOR = "color"
     }
 }

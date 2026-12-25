@@ -52,6 +52,7 @@ import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.compose.ui.zIndex
+import app.drossel.CameraColor
 import app.drossel.R
 import app.drossel.SavedCamera
 
@@ -71,6 +72,7 @@ fun HomeScreen(
     onDisconnect: () -> Unit,
     onAdd: () -> Unit,
     onRename: (ssid: String, name: String) -> Unit,
+    onColor: (ssid: String, color: CameraColor) -> Unit,
     onForget: (SavedCamera) -> Unit,
     onMove: (ssid: String, index: Int) -> Unit,
     showMoveTip: Boolean,
@@ -79,6 +81,7 @@ fun HomeScreen(
 ) {
     var showHelp by rememberSaveable { mutableStateOf(false) }
     var renaming by rememberSaveable { mutableStateOf<String?>(null) }
+    var coloring by rememberSaveable { mutableStateOf<String?>(null) }
     var forgetting by remember { mutableStateOf<SavedCamera?>(null) }
     // Losing the camera also closes the question.
     var isAskingToDisconnect by remember(connected) { mutableStateOf(false) }
@@ -139,6 +142,7 @@ fun HomeScreen(
                     onRemote = { onRemote(camera) },
                     onDisconnect = { isAskingToDisconnect = true },
                     onRename = { renaming = camera.ssid },
+                    onColor = { coloring = camera.ssid },
                     onForget = { forgetting = camera },
                 )
             }
@@ -158,6 +162,19 @@ fun HomeScreen(
                     renaming = null
                 },
                 onDismiss = { renaming = null },
+            )
+        }
+
+    cameras
+        .find { it.ssid == coloring }
+        ?.let { camera ->
+            ColorDialog(
+                camera.color,
+                onChoose = {
+                    onColor(camera.ssid, it)
+                    coloring = null
+                },
+                onDismiss = { coloring = null },
             )
         }
 

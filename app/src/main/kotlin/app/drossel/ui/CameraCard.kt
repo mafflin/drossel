@@ -23,6 +23,7 @@ import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.FilledTonalIconButton
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
+import androidx.compose.material3.IconButtonDefaults
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.PlainTooltip
 import androidx.compose.material3.Text
@@ -37,6 +38,7 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.CustomAccessibilityAction
@@ -62,12 +64,14 @@ fun CameraCard(
     onRemote: () -> Unit,
     onDisconnect: () -> Unit,
     onRename: () -> Unit,
+    onColor: () -> Unit,
     onForget: () -> Unit,
-) =
+) {
+    val colors = cameraColors(camera.color)
     Card(
         modifier,
         shape = CardShape,
-        colors = CardDefaults.cardColors(MaterialTheme.colorScheme.surfaceContainer),
+        colors = CardDefaults.cardColors(colors.card, MaterialTheme.colorScheme.onSurface),
     ) {
         val moves =
             listOf(R.string.move_up to onMoveUp, R.string.move_down to onMoveDown).mapNotNull {
@@ -137,8 +141,9 @@ fun CameraCard(
         }
         val roundButtons =
             @Composable {
-                RoundButton(R.string.browse_all, R.drawable.ic_grid, canUse, onBrowseAll)
-                RoundButton(R.string.remote_control, R.drawable.ic_remote, canUse, onRemote)
+                val color = colors.button
+                RoundButton(R.string.browse_all, R.drawable.ic_grid, color, canUse, onBrowseAll)
+                RoundButton(R.string.remote_control, R.drawable.ic_remote, color, canUse, onRemote)
             }
 
         if (isSideways()) {
@@ -152,7 +157,7 @@ fun CameraCard(
                 disconnectButton()
                 getPicked(Modifier.widthIn(min = 176.dp))
                 roundButtons()
-                CardMenu(camera.name, onRename, onForget)
+                CardMenu(camera.name, onRename, onColor, onForget)
             }
         } else {
             Column(Modifier.padding(16.dp)) {
@@ -160,7 +165,7 @@ fun CameraCard(
                     CameraIcon(camera.model)
                     name(Modifier.weight(1f).padding(horizontal = 12.dp))
                     disconnectButton()
-                    CardMenu(camera.name, onRename, onForget)
+                    CardMenu(camera.name, onRename, onColor, onForget)
                 }
                 Spacer(Modifier.height(14.dp))
                 Row(
@@ -173,15 +178,27 @@ fun CameraCard(
             }
         }
     }
+}
 
 @Composable
-private fun CardMenu(name: String, onRename: () -> Unit, onForget: () -> Unit) = Box {
+private fun CardMenu(
+    name: String,
+    onRename: () -> Unit,
+    onColor: () -> Unit,
+    onForget: () -> Unit,
+) = Box {
     var isOpen by remember { mutableStateOf(false) }
     IconButton({ isOpen = true }) {
         Icon(painterResource(R.drawable.ic_more), stringResource(R.string.more_label, name))
     }
     DropdownMenu(isOpen, { isOpen = false }) {
-        for ([label, action] in listOf(R.string.rename to onRename, R.string.forget to onForget)) {
+        val items =
+            listOf(
+                R.string.rename to onRename,
+                R.string.color to onColor,
+                R.string.forget to onForget,
+            )
+        for ([label, action] in items) {
             DropdownMenuItem(
                 text = { Text(stringResource(label)) },
                 onClick = {
@@ -198,6 +215,7 @@ private fun CardMenu(name: String, onRename: () -> Unit, onForget: () -> Unit) =
 private fun RoundButton(
     @StringRes label: Int,
     @DrawableRes icon: Int,
+    color: Color,
     enabled: Boolean,
     onClick: () -> Unit,
 ) {
@@ -208,7 +226,16 @@ private fun RoundButton(
         tooltip = { PlainTooltip { Text(name) } },
         state = rememberTooltipState(),
     ) {
-        FilledTonalIconButton(onClick, Modifier.size(56.dp), enabled) {
+        FilledTonalIconButton(
+            onClick,
+            Modifier.size(56.dp),
+            enabled,
+            colors =
+                IconButtonDefaults.filledTonalIconButtonColors(
+                    containerColor = color,
+                    contentColor = MaterialTheme.colorScheme.onSecondaryContainer,
+                ),
+        ) {
             Icon(painterResource(icon), contentDescription = name)
         }
     }

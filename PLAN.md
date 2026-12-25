@@ -53,7 +53,8 @@ are hidden. If none are left, say the card has no JPEG photos.
 
 On a camera's card, both flows share one row: a wide **Get picked photos** button, then a round
 button with a grid icon for Browse all (named for screen readers, with a long-press tooltip).
-A third round button opens the [remote control](#remote-control). The ⋮ menu has Rename and Forget.
+A third round button opens the [remote control](#remote-control). The ⋮ menu has Rename, Color and
+Forget.
 While the camera is still connected after Browse all, the card also has Disconnect, next to ⋮.
 Until the camera answers, the card says "Disconnecting…" and no camera can be used.
 
@@ -89,6 +90,10 @@ width, more with larger text; otherwise the upright layout is used. The remote c
   password is missing. **Enter manually** asks for the Wi-Fi name, too. Phones without such a list
   start there.
 - Rename a camera from the menu on its card. An empty name brings back the model name.
+- Each camera's card has a color, to tell cameras apart quickly: grey, blue, orange, purple, teal or
+  yellow. A new camera gets the first one that the fewest cameras have, so a single camera is grey.
+  **Color** in the menu on its card changes it. Red and green are left out, because they stand for
+  problems and "Connected".
 - **Save photos to:** `Pictures/Drossel` by default (`/storage/emulated/0/Pictures/Drossel`).
   Tapping it opens Android's folder picker. With another folder, there's also **Use default
   folder**. A change applies to new photos only.

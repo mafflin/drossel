@@ -24,6 +24,14 @@
     <string name="rename">Rename</string>
     <string name="rename_title">Rename camera</string>
     <string name="camera_name">Name</string>
+    <string name="color">Color</string>
+    <string name="color_title">Card color</string>
+    <string name="color_grey">Grey</string>
+    <string name="color_blue">Blue</string>
+    <string name="color_orange">Orange</string>
+    <string name="color_purple">Purple</string>
+    <string name="color_teal">Teal</string>
+    <string name="color_yellow">Yellow</string>
     <string name="forget_title">Forget %s?</string>
     <string name="forget_text">You\'ll need its Wi-Fi password to connect again. Saved photos stay on your phone.</string>
     <string name="forget">Forget</string>

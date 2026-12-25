@@ -7,6 +7,9 @@
 <style>
 :root{--bg:#f9f9fa;--card:#eeeff1;--card2:#e2e4e7;--ink:#1b1c1e;--dim:#5b5f65;--line:#d1d4d8;--acc:#1f6488;--acctext:#1f6488;--onacc:#fff;--soft:#c9e5f4;--onsoft:#001e2d;--bad:#b3261e;--badbg:#f9dedc;--ok:#256b3a;--desk:#d7dade}
 [data-theme=dark]{--bg:#121315;--card:#1f2123;--card2:#2d3033;--ink:#e6e8ea;--dim:#a9adb2;--line:#3d4145;--acc:#93ceec;--acctext:#93ceec;--onacc:#00344a;--soft:#164c66;--onsoft:#cde6f3;--bad:#ffb4ab;--badbg:#55201c;--ok:#8fd8a0;--desk:#090a0b}
+/* Colors for camera cards, and a stronger shade for their round buttons. Made with Material's tones: 92 and 84, or 20 and 32 in dark mode. */
+:root{--blue:#d8ebfa;--blue2:#b1d6f2;--orange:#ffe3d4;--orange2:#ffc5a4;--purple:#f2e3fc;--purple2:#e1c9f4;--teal:#d2eee8;--teal2:#a7dcd2;--yellow:#f6e7c1;--yellow2:#e5d192}
+[data-theme=dark]{--blue:#1e3340;--blue2:#2a4f66;--orange:#452a1a;--orange2:#6b4126;--purple:#372c42;--purple2:#564468;--teal:#183531;--teal2:#1f544c;--yellow:#383012;--yellow2:#584a19}
 *{box-sizing:border-box}
 html,body{margin:0;height:100%}
 [hidden]{display:none!important}
@@ -69,6 +72,13 @@ h1,h2{font-size:22px;line-height:28px;font-weight:400}
 .btn.w{width:100%}
 .go{display:flex;gap:8px;margin-top:14px}.go .btn{min-height:56px;border-radius:28px}.go .main{flex:1;min-width:0;padding:0 12px;font-size:16px}.go .round{width:56px;padding:0;flex:none}
 .card{background:var(--card);border-radius:20px;padding:16px;margin-bottom:12px}
+/* Each camera's card has a color. Grey is the usual one. */
+.cc{background:var(--tint,var(--card))}.cc .round{background:var(--tint2,var(--card2))}
+[data-color=blue]{--tint:var(--blue);--tint2:var(--blue2)}[data-color=orange]{--tint:var(--orange);--tint2:var(--orange2)}[data-color=purple]{--tint:var(--purple);--tint2:var(--purple2)}[data-color=teal]{--tint:var(--teal);--tint2:var(--teal2)}[data-color=yellow]{--tint:var(--yellow);--tint2:var(--yellow2)}
+.colors{display:grid;grid-template-columns:repeat(3,1fr);gap:8px 0;margin:16px 0}.land .colors{grid-template-columns:repeat(6,1fr)}
+.colors button{display:flex;flex-direction:column;align-items:center;gap:6px;padding:8px 0;border-radius:16px;font-size:14px;line-height:20px}.colors button:hover{background:#8882}
+.colors i{width:48px;height:48px;border-radius:50%;background:var(--tint2,var(--card2));border:1px solid var(--line);display:grid;place-items:center}.colors svg{display:none}
+.colors [aria-pressed=true] i{border:2px solid var(--ink)}.colors [aria-pressed=true] svg{display:block}
 /* Camera cards that can be dragged into another order. */
 .card.move{position:relative;user-select:none;-webkit-user-select:none;-webkit-touch-callout:none;transition:transform .18s,box-shadow .18s}
 .card.move.lift{z-index:3;transition:box-shadow .18s;box-shadow:0 10px 28px #0005;cursor:grabbing}
@@ -356,9 +366,9 @@ function makePhotos(kind,offset){
 let S,T,run=0;
 function reset(first){
   run++;
-  S={screen:"home",cams:first?[]:[{id:1,ssid:"DIRECT-abE0:ILCE-5100",pw:"mockup12",known:true,last:"Last used yesterday",used:2},{id:2,ssid:"DIRECT-cdE1:ILCE-6400",pw:"mockup12",known:true,last:"Last used 3 days ago",used:1}],
+  S={screen:"home",cams:first?[]:[{id:1,ssid:"DIRECT-abE0:ILCE-5100",pw:"mockup12",known:true,last:"Last used yesterday",used:2,color:"grey"},{id:2,ssid:"DIRECT-cdE1:ILCE-6400",pw:"mockup12",known:true,last:"Last used 3 days ago",used:1,color:"blue"}],
      cam:null,linked:false,photos:[],loaded:0,filter:"all",sel:new Set(),selecting:false,
-     dialog:null,step:0,err:null,store:{},draft:null,kept:[],mode:"pick",help:false,dir:0,picker:null,menu:null,rename:null};
+     dialog:null,step:0,err:null,store:{},draft:null,kept:[],mode:"pick",help:false,dir:0,picker:null,menu:null,rename:null,coloring:null};
   T=null; setScenario("none"); render();
 }
 /* Camera art by body shape, the same as in app/src/main/res/drawable/camera_*.xml. Models not listed get the generic icon. */
@@ -370,6 +380,10 @@ const camIcon=ssid=>{const k=shape(ssid);return `<div class="ico ${k?"cam":""}" 
 /* ILCE-7RM3 -> Sony a7R III, DSC-RX100M7 -> Sony RX100 VII */
 const model=c=>{const m=code(c.ssid).match(/^(ILCE|ILCA|DSC|ZV)-(\w+?)(?:M(\d)(A?))?$/);
   return m?`Sony ${{DSC:"",ZV:"ZV-"}[m[1]]??"a"}${m[2]}${m[3]?" "+["","I","II","III","IV","V","VI","VII","VIII","IX"][m[3]]+m[4]:""}`:c.ssid};
+/* In the order new cameras get them, so that neighbours look different. */
+const COLORS=["grey","blue","orange","purple","teal","yellow"];
+/* The first color that the fewest cameras have. */
+const nextColor=()=>{const uses=COLORS.map(k=>S.cams.filter(c=>c.color===k).length);return COLORS[uses.indexOf(Math.min(...uses))]};
 /* What the user calls the camera, or its model. */
 const nameOf=c=>c.name||model(c);
 const menuFor=c=>{const k=c&&code(c.ssid);return k==="ILCE-5100"?"Wireless":k==="ILCE-6400"?"Network":"Network or Wireless"};
@@ -403,9 +417,9 @@ function home(){
     const mine=S.cam===c,on=S.linked&&mine;
     const sub=S.finishing===c.id?"Disconnecting…":on?"Connected":esc(c.last),off=S.finishing?"disabled":"";
     const move=S.cams.length>1?`class="card cc move" data-cam="${c.id}" tabindex="0" role="group" aria-label="${esc(nameOf(c))}" aria-keyshortcuts="Alt+ArrowUp Alt+ArrowDown"`:`class="card cc"`;
-    return `<div ${move}><div class="row">${camIcon(c.ssid)}<div class="grow"><h2>${esc(nameOf(c))}</h2><p class="dim sm"${on?' style="color:var(--ok)"':""}>${sub}</p></div>
+    return `<div ${move} data-color="${c.color}"><div class="row">${camIcon(c.ssid)}<div class="grow"><h2>${esc(nameOf(c))}</h2><p class="dim sm"${on?' style="color:var(--ok)"':""}>${sub}</p></div>
       <div class="row end" style="position:relative;gap:0">${on?`<button class="ib" data-a="finish" aria-label="Disconnect">${ic("logout")}</button>`:""}<button class="ib" data-a="menu" data-v="${c.id}" aria-haspopup="menu" aria-expanded="${S.menu===c.id}" aria-label="More options for ${esc(nameOf(c))}">${ic("more")}</button>
-      ${S.menu===c.id?`<div class="menu" role="menu"><button role="menuitem" data-a="rename" data-v="${c.id}">Rename</button><button role="menuitem" data-a="forget" data-v="${c.id}">Forget</button></div>`:""}</div></div>
+      ${S.menu===c.id?`<div class="menu" role="menu"><button role="menuitem" data-a="rename" data-v="${c.id}">Rename</button><button role="menuitem" data-a="color" data-v="${c.id}">Color</button><button role="menuitem" data-a="forget" data-v="${c.id}">Forget</button></div>`:""}</div></div>
       <div class="go"><button class="btn main" data-a="pick" data-v="${c.id}" ${off}>Get picked photos</button>
       <button class="btn t round" data-a="${on?"photos":"connect"}" data-v="${c.id}" aria-label="Browse all" title="Browse all" ${off}>${ic("grid")}</button>
       <button class="btn t round" data-a="remote" data-v="${c.id}" aria-label="Remote control" title="Remote control" ${off}>${ic("remote")}</button></div></div>`}).join("");
@@ -570,6 +584,13 @@ function rename(){
    <label class="f"><input name="camname" maxlength="30" autocomplete="off" placeholder="${esc(model(c))}" value="${esc(nameOf(c))}"><b>Name</b></label>
    <div class="acts" style="margin-top:24px"><button type="button" class="btn x" data-a="norename">Cancel</button><button class="btn x">Save</button></div></form></div>`;
 }
+/* Tapping a color applies it right away. */
+function coloring(){
+  const c=S.cams.find(c=>c.id===S.coloring);if(!c)return "";
+  return `<div class="layer scrim mid" style="z-index:19"><div class="dlg" role="dialog" aria-modal="true" aria-labelledby="ct"><h2 id="ct">Card color</h2>
+   <div class="colors">${COLORS.map(k=>`<button data-a="setcolor" data-v="${k}" data-color="${k}" aria-pressed="${c.color===k}"><i>${ic("check")}</i>${k[0].toUpperCase()+k.slice(1)}</button>`).join("")}</div>
+   <div class="acts"><button class="btn x" data-a="nocolor">Cancel</button></div></div></div>`;
+}
 function picker(){
   if(S.picker===null)return "";
   return `<div class="layer scrim mid" style="z-index:19"><div class="dlg" role="dialog" aria-modal="true" aria-label="Choose a folder"><span class="sys">Android folder picker, simplified</span><h2>Choose a folder</h2>
@@ -606,7 +627,7 @@ function render(){
   if(drawn!==screenKey())fabSmall=false;
   const old=$("#grid"),y=old&&old.dataset.k===S.filter?old.scrollTop:0;
   /* Hidden layers are inert, so keyboard and screen readers stay on the top one. */
-  const layers=[{home,add,connecting,photos,settings,fetching,remote}[S.screen](),help(),rename(),picker(),dialog()],top=layers.findLastIndex(x=>x);
+  const layers=[{home,add,connecting,photos,settings,fetching,remote}[S.screen](),help(),rename(),coloring(),picker(),dialog()],top=layers.findLastIndex(x=>x);
   leaveScreen();drawn=screenKey();
   $("#app").innerHTML=layers.map((h,i)=>`<div style="display:contents" ${i<top?"inert":""}>${h}</div>`).join("");
   const g=$("#grid");
@@ -711,6 +732,7 @@ setInterval(()=>{
 async function goBack(){
   if(S.dialog)return answer(false);
   if(S.rename){S.rename=null;return render()}
+  if(S.coloring){S.coloring=null;return render()}
   if(S.menu){S.menu=null;return render()}
   if(S.help){S.help=false;return render()}
   if(S.screen==="remote"&&R.drawer){R.drawer=null;return rpaint()}
@@ -746,6 +768,9 @@ const A={
   menu(v){S.menu=S.menu===+v?null:+v;render();const m=$(".menu button");if(m)m.focus()},
   rename(v){S.menu=null;S.rename=+v;render();$("[name=camname]").select()},
   norename(){S.rename=null;render()},
+  color(v){S.menu=null;S.coloring=+v;render();$(".colors [aria-pressed=true]").focus()},
+  setcolor(v){camById(S.coloring).color=v;A.nocolor()},
+  nocolor(){S.coloring=null;render()},
   browseall(){connect(S.cam,"browse")},
   help(){S.help=true;render();$(".sheet").focus()},closehelp(){S.help=false;render()},
   helpcam(v){S.helpCam=v;render();$(".help [aria-pressed=true]").focus()},
@@ -800,7 +825,7 @@ app.addEventListener("click",e=>{
     else{S.selecting=true;S.sel.add(id);render()}
     return}
   const b=e.target.closest("[data-a],[data-stop]");
-  if(S.menu&&!(b&&["menu","rename","forget"].includes(b.dataset.a))){S.menu=null;return render()}
+  if(S.menu&&!(b&&["menu","rename","color","forget"].includes(b.dataset.a))){S.menu=null;return render()}
   if(b&&b.dataset.a&&!b.disabled)A[b.dataset.a](b.dataset.v);
 });
 app.addEventListener("click",e=>{
@@ -816,7 +841,7 @@ app.addEventListener("submit",e=>{e.preventDefault();
   const ssid=d.ssid.trim(),pw=d.pw.trim();
   let c=S.cams.find(c=>c.id===d.id)||S.cams.find(c=>c.ssid===ssid);
   if(c){if(c.ssid!==ssid)c.known=false;c.ssid=ssid;c.pw=pw}
-  else S.cams.push({id:Math.max(0,...S.cams.map(c=>c.id))+1,ssid,pw,last:"Not used yet"});
+  else S.cams.push({id:Math.max(0,...S.cams.map(c=>c.id))+1,ssid,pw,last:"Not used yet",color:nextColor()});
   S.draft=null;S.screen="home";render()});
 app.addEventListener("pointerdown",e=>{
   ignoreClick=false;
@@ -1010,7 +1035,7 @@ function liveScene(cv,t){
 
 /* ---------- mockup controls ---------- */
 $("#three").onclick=()=>{reset(false);S.cams.push(
-  {id:3,ssid:"DIRECT-pXE2:DSC-RX100M7",pw:"mockup12",known:true,last:"Not used yet"});render()};
+  {id:3,ssid:"DIRECT-pXE2:DSC-RX100M7",pw:"mockup12",known:true,last:"Not used yet",color:nextColor()});render()};
 const theme=d=>{document.documentElement.dataset.theme=d?"dark":"light";$("#dark").checked=d};
 $("#dark").onchange=e=>theme(e.target.checked);
 $("#sysback").onclick=goBack;

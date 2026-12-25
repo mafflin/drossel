@@ -169,6 +169,7 @@ fun DrosselRoot(model: AppViewModel) = DrosselTheme {
                         model.open(Screen.Details(null))
                     },
                     onRename = model::renameCamera,
+                    onColor = model::setCameraColor,
                     onForget = model::forget,
                     onMove = model::moveCamera,
                     showMoveTip = !knowsMoving && cameras.size > 1,
