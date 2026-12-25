@@ -144,9 +144,10 @@ private fun LiveScreen(
     }
 
     val isLost = remote.problem != null
+    val isLoading = remote.isLoadingSettings && !isLost
     val isLocked = remote.isShooting || remote.isFocusHeld || isLost
     // It stays open while a photo is taken.
-    val isOffered = !isLost && opened?.let { it in changeable || isLocked } == true
+    val isOffered = !isLost && !isLoading && opened?.let { it in changeable || isLocked } == true
     LaunchedEffect(isOffered) { if (!isOffered) opened = null }
     LaunchedEffect(remote.whiteBalances) {
         val hasNone = remote.whiteBalances?.isEmpty() == true
@@ -278,12 +279,14 @@ private fun LiveScreen(
                 onStopBurst = actions.stopBurst,
             )
         }
+    // They all appear at once, because only some of them would look as if the others didn't work.
+    val loaded = remote.status.takeIf { !isLoading }
     val beside: @Composable (RemoteSetting) -> Unit = { setting ->
-        readingOf(setting, remote.status)?.let {
+        readingOf(setting, loaded)?.let {
             reading(it, Modifier.widthIn(min = 54.dp).heightIn(min = 54.dp))
         }
     }
-    val allReadings = readings(remote.status)
+    val allReadings = readings(loaded)
 
     Surface(Modifier.fillMaxSize(), color = Color.Black, contentColor = Color.White) {
         BoxWithConstraints(Modifier.windowInsetsPadding(WindowInsets.safeDrawing)) {
@@ -301,7 +304,7 @@ private fun LiveScreen(
                         verticalArrangement = Arrangement.SpaceBetween,
                     ) {
                         LeaveButton(actions.leave)
-                        ModeText(remote.status, isNarrow = true)
+                        ModeText(loaded, isNarrow = true)
                     }
                     Box(Modifier.weight(1f).fillMaxHeight()) {
                         view(Modifier.fillMaxSize())
@@ -321,6 +324,7 @@ private fun LiveScreen(
                             .heightIn(min = height),
                         verticalArrangement = Arrangement.SpaceEvenly,
                     ) {
+                        if (isLoading) LoadingReadings(isVertical = true)
                         for (one in allReadings.asReversed()) reading(
                             one,
                             Modifier.fillMaxWidth().heightIn(min = 52.dp),
@@ -345,10 +349,11 @@ private fun LiveScreen(
                         verticalAlignment = Alignment.CenterVertically,
                     ) {
                         LeaveButton(actions.leave)
-                        ModeText(remote.status, isNarrow = false)
+                        ModeText(loaded, isNarrow = false)
                     }
                     view(Modifier.weight(1f).fillMaxWidth())
-                    ReadingRows(allReadings, reading)
+                    if (isLoading) LoadingReadings(isVertical = false)
+                    else ReadingRows(allReadings, reading)
                     dial(false)
                     // Keeps its place, so the picture doesn't jump.
                     Column(

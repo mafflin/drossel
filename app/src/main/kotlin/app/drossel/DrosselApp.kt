@@ -4,6 +4,7 @@ import android.app.Application
 import android.content.pm.ApplicationInfo
 import android.net.ConnectivityManager
 import android.net.wifi.WifiManager
+import android.provider.Settings
 import android.util.Log
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
@@ -28,9 +29,15 @@ open class DrosselApp : Application() {
         RemoteControl(
             wifi,
             speedUp = { lowLatency(getSystemService(WifiManager::class.java)) },
+            isBluetoothOn = ::isBluetoothOn,
             log = log,
         )
     }
+
+    /** Needs no permission, unlike asking for connected devices. */
+    protected fun isBluetoothOn(): Boolean =
+        Settings.Global.getInt(contentResolver, Settings.Global.BLUETOOTH_ON, 0) != 0
+
     val work by lazy {
         CameraWork(CoroutineScope(SupervisorJob() + Dispatchers.Main.immediate)) {
             TransferService.start(this)

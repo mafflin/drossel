@@ -79,13 +79,9 @@ public class SonyCamera(
         val picked = pickedPhotos()
         if (picked.isNotEmpty()) emit(picked)
         val seen = picked.mapTo(HashSet()) { it.id }
-        try {
-            browse(WHOLE_CARD, picked = false).collect { page ->
-                val new = page.filter { seen.add(it.id) }
-                if (new.isNotEmpty()) emit(new)
-            }
-        } catch (e: CameraException.Refused) {
-            if (picked.isEmpty()) throw e
+        browse(WHOLE_CARD, picked = false, isOptional = picked.isNotEmpty()).collect { page ->
+            val new = page.filter { seen.add(it.id) }
+            if (new.isNotEmpty()) emit(new)
         }
     }
 
@@ -176,8 +172,15 @@ public class SonyCamera(
             throw CameraException.CannotSave(e)
         }
 
-    /** Lists a folder and everything below it, starting with the newest day. */
-    private fun browse(root: String, picked: Boolean): Flow<List<Photo>> = flow {
+    /**
+     * Lists a folder and everything below it, starting with the newest day. If [isOptional], the
+     * camera may refuse [root], but not what's below it, because then photos would be missing.
+     */
+    private fun browse(
+        root: String,
+        picked: Boolean,
+        isOptional: Boolean = false,
+    ): Flow<List<Photo>> = flow {
         val seen = hashSetOf(root)
         val folders = ArrayDeque(listOf(root))
         while (folders.isNotEmpty()) {
@@ -185,7 +188,14 @@ public class SonyCamera(
             val found = mutableListOf<Folder>()
             var start = 0
             do {
-                val page = parseBrowsePage(fetchPage(folder, start), address.host, picked)
+                val reply =
+                    try {
+                        fetchPage(folder, start)
+                    } catch (e: CameraException.Refused) {
+                        if (isOptional && folder == root && start == 0) return@flow
+                        throw e
+                    }
+                val page = parseBrowsePage(reply, address.host, picked)
                 if (page.photos.isNotEmpty()) emit(page.photos)
                 found += page.folders.filter { seen.add(it.id) }
                 // Step by what was returned: the camera may send fewer than requested.

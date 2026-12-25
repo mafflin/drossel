@@ -99,8 +99,11 @@
     <string name="cannot_focus">Can\'t focus</string>
     <string name="no_focus">Couldn\'t focus, no photo taken</string>
     <string name="no_photo">The camera didn\'t take the photo</string>
+    <string name="unsure_photo">Photo may not have been taken</string>
     <string name="not_changed">The camera didn\'t accept the change</string>
     <string name="waiting_for_picture">Waiting for picture…</string>
+    <string name="slow_bluetooth">Slow? Try turning Bluetooth off</string>
+    <string name="loading_settings">Loading settings…</string>
     <string name="continuous">The camera is set to continuous shooting. Choose single shooting on the camera to take photos from here.</string>
     <string name="lost_remote">Open the remote control on the camera again.</string>
     <string name="connect_again">Connect again</string>

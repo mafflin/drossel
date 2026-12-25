@@ -171,6 +171,10 @@ h1,h2{font-size:22px;line-height:28px;font-weight:400}
 #read>*{flex:1 1 0;min-width:0;padding:0;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:3px;min-height:48px;white-space:nowrap}
 #read .iso{font-size:14px;line-height:24px;font-weight:700;letter-spacing:.5px}
 #read span{color:#a9adb2}#read button:disabled{opacity:.6}#read .on{color:var(--acc)}
+/* Takes the place of the values until the camera has sent all of them. */
+#read>.load{flex-direction:row;gap:12px;font-size:14px}.land #read>.load{flex-direction:column;gap:8px;white-space:normal;text-align:center}
+.load .spin{flex:none;border-color:#444;border-top-color:#fff}
+.loading #mode,.loading .side{visibility:hidden}
 #ctl{grid-area:ctl;padding:8px 20px 26px}
 /* Always takes its space, so nothing jumps when it opens. The line in the middle marks the chosen value. */
 #dial{grid-area:dial;position:relative;height:64px;min-width:0;transition:opacity .15s}#dial.locked{opacity:.4;pointer-events:none}
@@ -364,6 +368,9 @@ const SCENARIOS={
     rlive:["Live view doesn't start","unexpected reply"],
     rfocus:["Focus fails","no photo"],
     rno:["Camera declines","no photo"],
+    runsure:["Shutter reply lost","maybe a photo"],
+    rload:["Settings load slowly","for 3 seconds"],
+    rslow:["Slow connection","while Bluetooth is on"],
     rset:["Setting not accepted","after turning a dial"],
     rpause:["Live view pauses","for 3 seconds"],
     rcont:["Continuous shooting","set on the camera"],
@@ -966,6 +973,9 @@ function live(me){
   R={timer:0,ev:0,read:Object.fromEntries(c.read),drawer:null,busy:false,focus:null,blur:1.6,frozen:false,lost:false};
   $("#pic canvas").onclick=()=>{R.drawer=null;rpaint()};
   if(c.burst)$("#burst").onclick=()=>{setBurst(!R.burst);rpaint()};
+  if(scenario()==="rload"){R.loading=true;setTimeout(()=>{if(me==run){R.loading=false;setScenario("none");rpaint()}},3000)}
+  /* The picture stutters, then a tip. It gives way to every other message. */
+  if(scenario()==="rslow"){R.slow=true;setTimeout(()=>{if(me==run){R.tip=["Slow? Try turning Bluetooth off",""];rpaint()}},3000);setTimeout(()=>{if(me==run){R.slow=false;R.tip=null;setScenario("none");rpaint()}},13000)}
   shutter(me);rpaint();
   let t0=performance.now(),next=0;const started=t0;let paused=false;
   const frame=t=>{if(me!=run)return;requestAnimationFrame(frame);
@@ -974,7 +984,7 @@ function live(me){
     /* Where the app can change it, continuous shooting is just burst. */
     if(scenario()==="rcont"&&c.burst){if(!R.busy){setBurst(true);setScenario("none");rpaint()}}
     else if(scenario()==="rcont"!=!!R.cont){R.cont=scenario()==="rcont";rpaint()}
-    if(t<next||R.frozen||R.lost||R.exposing)return;next=t+1000/c.fps;liveScene($("#pic canvas"),t)};
+    if(t<next||R.frozen||R.lost||R.exposing)return;next=t+(R.slow?450:1000/c.fps);liveScene($("#pic canvas"),t)};
   requestAnimationFrame(frame);
 }
 const evText=n=>{if(!n)return"0";const a=Math.abs(n),w=Math.floor(a/3),f=["","⅓","⅔"][a%3];return(n>0?"+":"−")+(w||"")+f};
@@ -996,7 +1006,8 @@ function paintRead(){
   m.disabled=locked||!optionsFor("Timer");m.classList.toggle("on",R.drawer=="Timer");
   m.setAttribute("aria-label",`${longName("Timer")}: ${time}`);m.setAttribute("aria-expanded",R.drawer=="Timer");
   m.innerHTML=ic("timer")+time;
-  $("#read").innerHTML=ROW.filter(k=>valOf(k)!=null).map(k=>{const v=esc(valText(k,valOf(k))),t=sign(k)+v;
+  const loading=R.loading&&!R.lost;$("#live").classList.toggle("loading",!!loading);
+  $("#read").innerHTML=loading?`<span class="load" role="status"><i class="spin"></i>Loading settings…</span>`:ROW.filter(k=>valOf(k)!=null).map(k=>{const v=esc(valText(k,valOf(k))),t=sign(k)+v;
     return optionsFor(k)?`<button class="${R.drawer==k?"on":""}" data-d="${k}" aria-label="${longName(k)}: ${k=="WB"&&WB_NAMES[R.read.WB]||v}" aria-expanded="${R.drawer==k}"${locked?" disabled":""}>${t}</button>`:`<span role="img" aria-label="${longName(k)}: ${v}">${t}</span>`}).join("");
   $$("[data-d]").forEach(b=>b.onclick=()=>{
     const k=b.dataset.d,now=performance.now(),twice=R.tap?.k==k&&now-R.tap.at<350;R.tap={k,at:now};
@@ -1041,7 +1052,7 @@ function rpaint(){
   const d=$("#dial");d.classList.toggle("locked",locked);d.classList.toggle("open",!!R.drawer);
   if(!R.drawer)d.innerHTML="";else if(d.dataset.for!=R.drawer)dial(R.drawer);
   d.dataset.for=R.drawer||"";
-  const p=$("#pill"),msg=R.lost?null:R.wait?["Waiting for picture…","busy"]:R.focus;p.hidden=!msg;if(msg){p.className=msg[1];p.innerHTML=`<i></i>${msg[0]}`}
+  const p=$("#pill"),msg=R.lost?null:R.wait?["Waiting for picture…","busy"]:R.focus||R.tip;p.hidden=!msg;if(msg){p.className=msg[1];p.innerHTML=`<i></i>${msg[0]}`}
   const w=$("#warn");w.hidden=!R.cont||R.lost;const l=$("#lost");l.hidden=!R.lost;
   if(R.lost){l.innerHTML=`<b>Camera disconnected</b><br>Open the remote control on the camera again.<div class="acts" style="margin-top:6px"><button class="btn" style="min-height:40px">Connect again</button></div>`;$("button",l).onclick=()=>{setScenario("none");connect(S.cam,"remote")}}
   else if(R.cont)w.textContent="The camera is set to continuous shooting. Choose single shooting on the camera to take photos from here.";
@@ -1081,7 +1092,8 @@ async function shoot(me,focused){
   if(R.timer){R.counting=true;R.focus=null;rpaint();for(let n=R.timer;n;n--){$("#count").hidden=false;$("#count").textContent=n;await wait(1000);if(me!=run)return}$("#count").hidden=true;R.counting=false}
   rpaint();
   if(scenario()==="rfocus"){R.blur=5;await wait(900);if(me!=run)return;R.busy=false;R.focus=["Couldn't focus, no photo taken","bad"];setScenario("none");rpaint();setTimeout(()=>{if(me==run&&!R.busy&&R.focus?.[1]=="bad"){R.focus=null;R.blur=1.6;rpaint()}},3500);return}
-  if(strike("rno")){await wait(500);if(me!=run)return;R.busy=false;R.focus=["The camera didn't take the photo","bad"];rpaint();setTimeout(()=>{if(me==run&&!R.busy&&R.focus?.[1]=="bad"){R.focus=null;rpaint()}},3500);return}
+  const failed=strike("rno")?"The camera didn't take the photo":strike("runsure")?"Photo may not have been taken":null;
+  if(failed){await wait(500);if(me!=run)return;R.busy=false;R.focus=[failed,"bad"];rpaint();setTimeout(()=>{if(me==run&&!R.busy&&R.focus?.[1]=="bad"){R.focus=null;rpaint()}},3500);return}
   if(!focused){R.blur=0;await wait(500);if(me!=run)return}
   liveScene($("#pic canvas"),performance.now());
   R.exposing=true;R.focus=null;const f=$("#flash");f.classList.remove("on");void f.offsetWidth;f.classList.add("on");rpaint();

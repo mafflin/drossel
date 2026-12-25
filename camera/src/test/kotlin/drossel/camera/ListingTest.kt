@@ -86,6 +86,9 @@ class ListingTest {
     fun `day that can't be read is an error, not a shorter card`() {
         fake.playA6400Card()
         assertFailsWith<CameraException.Refused> { runBlocking { camera.allPhotos().toList() } }
+        // Also if there are picked photos.
+        fake.folder("PushRoot", listOf(fake.photo("1", "DSC1.JPG")))
+        assertFailsWith<CameraException.Refused> { runBlocking { camera.allPhotos().toList() } }
     }
 
     // Made up, until real recordings replace them

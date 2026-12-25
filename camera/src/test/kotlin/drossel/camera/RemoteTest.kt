@@ -1,7 +1,11 @@
 package drossel.camera
 
 import drossel.camera.FakeRemote.Model
+import java.net.InetAddress
+import java.net.Socket
+import java.net.SocketAddress
 import java.util.concurrent.CopyOnWriteArrayList
+import javax.net.SocketFactory
 import kotlin.test.AfterTest
 import kotlin.test.Test
 import kotlin.test.assertContentEquals
@@ -13,6 +17,7 @@ import kotlin.test.assertTrue
 import kotlin.time.Duration
 import kotlin.time.Duration.Companion.milliseconds
 import kotlin.time.Duration.Companion.seconds
+import kotlin.time.measureTime
 import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.async
@@ -25,6 +30,7 @@ import kotlinx.coroutines.flow.toList
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.runBlocking
 import kotlinx.coroutines.withTimeout
+import okhttp3.OkHttpClient
 
 class RemoteTest {
     private val fakes = mutableListOf<FakeRemote>()
@@ -182,6 +188,111 @@ class RemoteTest {
     }
 
     @Test
+    fun `connects soon even if a request is never answered`() = run {
+        val other = fake(Model.A5100).apply { description = null }
+        for (silent in listOf("description", "getVersions", "getAvailableApiList")) {
+            val fake = fake(Model.A6400)
+            var isFirst = true
+            val hang = {
+                if (isFirst) {
+                    isFirst = false
+                    Thread.sleep(3_000)
+                }
+            }
+            if (silent == "description") fake.beforeDescription = hang
+            fake.loses = { method, _ ->
+                if (method == silent) hang()
+                false
+            }
+            val remote =
+                SonyRemote(
+                    descriptions = other.descriptions + fake.descriptions,
+                    quickTimeout = 500.milliseconds,
+                    retryDelay = 10.milliseconds,
+                )
+            val time = measureTime { assertEquals("ILCE-6400", remote.connect().model) }
+            assertTrue(time < 2.seconds, "$silent: $time")
+        }
+    }
+
+    @Test
+    fun `a camera that's slow to describe itself isn't in the wrong mode`() = run {
+        val other = fake(Model.A6400).apply { description = null }
+        val fake = fake(Model.A5100).apply { beforeDescription = { Thread.sleep(1_000) } }
+        val remote =
+            SonyRemote(
+                descriptions = other.descriptions + fake.descriptions,
+                quickTimeout = 200.milliseconds,
+            )
+        assertFailsWith<CameraException.Unreachable> { remote.connect() }
+    }
+
+    @Test
+    fun `starts the shooting mode again only if the request got lost`() = run {
+        for (isLost in listOf(true, false)) {
+            val fake = fake(Model.A5100)
+            fake.answers["startRecMode"] = { time ->
+                if (time == 1) Thread.sleep(3_000)
+                FakeRemote.OK
+            }
+            fake.answers["getAvailableApiList"] = {
+                val isStarted = fake.calls.count { it == "startRecMode" } >= if (isLost) 2 else 1
+                resource("a5100-remote/${if (isStarted) "functions" else "functions-before"}.json")
+            }
+            val remote =
+                SonyRemote(
+                    descriptions = fake.descriptions,
+                    quickTimeout = 500.milliseconds,
+                    retryDelay = 10.milliseconds,
+                )
+            val time = measureTime { remote.connect() }
+            assertTrue(time < 2.seconds, "$time")
+            assertEquals(if (isLost) 2 else 1, fake.calls.count { it == "startRecMode" })
+        }
+    }
+
+    @Test
+    fun `waits long for a photo, but not for the connection`() = run {
+        val timeouts = CopyOnWriteArrayList<Int>()
+        val sockets =
+            object : SocketFactory() {
+                override fun createSocket() =
+                    object : Socket() {
+                        override fun connect(endpoint: SocketAddress, timeout: Int) {
+                            timeouts += timeout
+                            super.connect(endpoint, timeout)
+                        }
+                    }
+
+                override fun createSocket(host: String, port: Int) = error("Not used")
+
+                override fun createSocket(host: InetAddress, port: Int) = error("Not used")
+
+                override fun createSocket(
+                    host: String,
+                    port: Int,
+                    localHost: InetAddress,
+                    localPort: Int,
+                ) = error("Not used")
+
+                override fun createSocket(
+                    host: InetAddress,
+                    port: Int,
+                    localHost: InetAddress,
+                    localPort: Int,
+                ) = error("Not used")
+            }
+        val client = OkHttpClient.Builder().socketFactory(sockets).build()
+        val remote =
+            SonyRemote(client, fake(Model.A6400).descriptions, timeout = 5.seconds).apply {
+                connect()
+            }
+        timeouts.clear()
+        remote.takePhoto()
+        assertEquals(listOf(5_000), timeouts.toList())
+    }
+
+    @Test
     fun `takes one photo`() = run {
         val fake = fake(Model.A5100)
         val remote = remote(fake).apply { connect() }
@@ -204,6 +315,92 @@ class RemoteTest {
         remote.takePhoto()
         assertEquals(1, fake.calls.count { it == "actTakePicture" })
         assertEquals(3, fake.calls.count { it == "awaitTakePicture" })
+    }
+
+    @Test
+    fun `a lost reply during a long exposure doesn't end the wait`() = run {
+        val fake = fake(Model.A6400)
+        val still = """{"id":1,"error":[40403,"Still Capturing Not Finished"]}"""
+        fake.answers["actTakePicture"] = { still }
+        fake.answers["awaitTakePicture"] = { n -> if (n < 5) still else FakeRemote.OK }
+        fake.loses = { method, time -> method == "awaitTakePicture" && time in 2..3 }
+        val remote = remote(fake, repeatTime = 1.seconds).apply { connect() }
+        remote.takePhoto()
+        assertEquals(1, fake.calls.count { it == "actTakePicture" })
+        assertEquals(5, fake.calls.count { it == "awaitTakePicture" })
+        // But not forever.
+        fake.loses = { method, _ -> method == "awaitTakePicture" }
+        assertFailsWith<CameraException.Unreachable> { remote.takePhoto() }
+        assertEquals(2, fake.calls.count { it == "actTakePicture" })
+    }
+
+    @Test
+    fun `doesn't wait twice as long if the camera hangs during a long exposure`() = run {
+        val fake = fake(Model.A6400)
+        fake.answers["actTakePicture"] = { """{"id":1,"error":[40403,"Still Capturing"]}""" }
+        fake.answers["awaitTakePicture"] = {
+            Thread.sleep(3_000)
+            FakeRemote.OK
+        }
+        val remote =
+            SonyRemote(
+                descriptions = fake.descriptions,
+                shootingTimeout = 1.seconds,
+                retryDelay = 10.milliseconds,
+                repeatTime = 1.seconds,
+            )
+        remote.connect()
+        val time = measureTime {
+            assertFailsWith<CameraException.Unreachable> { remote.takePhoto() }
+        }
+        assertTrue(time < 1_800.milliseconds, "$time")
+    }
+
+    @Test
+    fun `doesn't say that a long exposure failed if only its reply got lost`() = run {
+        for (code in listOf(1, 40400)) {
+            val fake = fake(Model.A6400)
+            fake.answers["actTakePicture"] = { """{"id":1,"error":[40403,"Still Capturing"]}""" }
+            fake.answers["awaitTakePicture"] = { """{"id":1,"error":[$code,"No photo"]}""" }
+            fake.loses = { method, time -> method == "awaitTakePicture" && time == 1 }
+            val remote = remote(fake, repeatTime = 1.seconds).apply { connect() }
+            assertFailsWith<CameraException.Unreachable> { remote.takePhoto() }
+            assertEquals(2, fake.calls.count { it == "awaitTakePicture" })
+        }
+    }
+
+    @Test
+    fun `goes on connecting if the camera declines to start twice`() = run {
+        val fake = fake(Model.A5100)
+        fake.loses = { method, time -> method == "startRecMode" && time == 1 }
+        fake.answers["startRecMode"] = {
+            if (it == 1) FakeRemote.OK else """{"id":1,"error":[1,"Not Available Now"]}"""
+        }
+        fake.answers["getAvailableApiList"] = { time ->
+            resource("a5100-remote/${if (time < 4) "functions-before" else "functions"}.json")
+        }
+        remote(fake).connect()
+        assertTrue(fake.calls.count { it == "startRecMode" } > 1)
+        // Without a lost reply, it's a real refusal.
+        val other = fake(Model.A5100)
+        other.answers["startRecMode"] = { """{"id":1,"error":[1,"Not Available Now"]}""" }
+        assertFailsWith<CameraException.Declined> { remote(other).connect() }
+    }
+
+    @Test
+    fun `says which values the camera hasn't sent yet`() = run {
+        for (model in Model.entries) {
+            val fake = fake(model)
+            val remote = remote(fake).apply { connect() }
+            assertEquals(emptyList(), remote.status().missing)
+            fake.leaveOut("isoSpeedRate", "whiteBalance", "exposureCompensation")
+            assertEquals(listOf("isoSpeedRate", "whiteBalance"), remote.status().missing)
+        }
+        // A lens that doesn't report its aperture isn't something to wait for.
+        val fake = fake(Model.A6400)
+        fake.status = fake.status.replace(Regex("(\"currentFNumber\":\\s*)\"[^\"]*\""), "$1\"--\"")
+        val status = remote(fake).apply { connect() }.status()
+        assertEquals(null to emptyList(), status.aperture to status.missing)
     }
 
     @Test

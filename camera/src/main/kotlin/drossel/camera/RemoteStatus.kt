@@ -41,6 +41,12 @@ public data class RemoteStatus(
     /** Without BULB, which would expose until told to stop. */
     val shutterSpeedChoices: List<String>,
     val isoChoices: List<String>,
+    /**
+     * Sony's names of the usual values that the camera hasn't sent. In the first seconds, the a6400
+     * doesn't have all of them yet. The exposure compensation doesn't count, because it's also left
+     * out with a fixed ISO.
+     */
+    val missing: List<String>,
 ) {
     val canShoot: Boolean
         get() = RemoteFunction.TAKE_PHOTO in functions
@@ -146,6 +152,16 @@ public data class ExposureCompensation(
 private const val NO_APERTURE = "--"
 private const val BULB = "BULB"
 
+/** The types of the values that every camera has, and what they're called within their entries. */
+private val USUAL_VALUES =
+    mapOf(
+        "exposureMode" to "currentExposureMode",
+        "fNumber" to "currentFNumber",
+        "shutterSpeed" to "currentShutterSpeed",
+        "isoSpeedRate" to "currentIsoSpeedRate",
+        "whiteBalance" to "currentWhiteBalanceMode",
+    )
+
 internal const val SINGLE = "Single"
 internal const val BURST = "Continuous"
 
@@ -188,6 +204,7 @@ internal fun parseStatus(result: JsonArray): RemoteStatus {
         apertureChoices = entries["fNumber"]?.get("fNumberCandidates").texts() - NO_APERTURE,
         shutterSpeedChoices = entries["shutterSpeed"]?.get("shutterSpeedCandidates").texts() - BULB,
         isoChoices = entries["isoSpeedRate"]?.get("isoSpeedRateCandidates").texts(),
+        missing = USUAL_VALUES.filter { entries[it.key]?.text(it.value) == null }.keys.toList(),
     )
 }
 

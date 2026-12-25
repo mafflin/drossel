@@ -38,6 +38,8 @@ enum class Outcome {
     TAKEN,
     NO_FOCUS,
     DECLINED,
+    /** The reply got lost, so there may be a photo or not. */
+    UNSURE,
     NOT_CHANGED,
     BURST_TAKEN,
 }
@@ -51,6 +53,8 @@ data class Remote(
     val problem: Problem? = null,
     /** Null until the camera has said something. */
     val status: RemoteStatus? = null,
+    /** Whether [status] may still lack some values, because the camera has only just started. */
+    val isLoadingSettings: Boolean = false,
     /** From pressing the shutter until the photo is done, including the self-timer. */
     val isShooting: Boolean = false,
     /** Seconds until the self-timer goes off, while it's running. */
@@ -62,6 +66,8 @@ data class Remote(
     val whiteBalances: List<WhiteBalance>? = null,
     /** Set for a moment after each photo, and if a setting couldn't be changed. */
     val result: Outcome? = null,
+    /** Set for a while if Bluetooth may be slowing down the connection. */
+    val isSlow: Boolean = false,
 ) {
     val isLive: Boolean
         get() = step == Step.DONE
@@ -88,6 +94,8 @@ class RemoteControl(
     private val patience: Duration = PATIENCE,
     private val retryDelay: Duration = RETRY_DELAY,
     private val statusDelay: Duration = 1.seconds,
+    /** The same until the camera has sent all settings. */
+    private val loadingDelay: Duration = 300.milliseconds,
     private val focusStatusDelay: Duration = 200.milliseconds,
     /** How long to say that a photo was taken, and why it wasn't. */
     private val takenTime: Duration = 2.seconds,
@@ -104,9 +112,14 @@ class RemoteControl(
     private val savingTime: Duration = 30.seconds,
     /** Rotating the phone closes the screen for less than this. */
     private val hiddenDelay: Duration = 1.seconds,
+    /** The connection is slow if two requests get no answer within this time. */
+    private val slowTime: Duration = 30.seconds,
+    /** How long to suggest turning off Bluetooth then. */
+    private val tipTime: Duration = 10.seconds,
     /** Makes the phone's Wi-Fi answer faster until the result is closed. */
     private val speedUp: () -> AutoCloseable = { AutoCloseable {} },
-    /** Is told why a connection ended, and when a setting is sent again. */
+    private val isBluetoothOn: () -> Boolean = { false },
+    /** Is told why a connection ended or is slow, and if a setting is sent again or came late. */
     private val log: (String) -> Unit = {},
 ) {
     private val _state = MutableStateFlow<Remote?>(null)
@@ -131,7 +144,7 @@ class RemoteControl(
     /** Whether the camera still has to be told to end a burst. */
     private val needsStop = MutableStateFlow(false)
 
-    /** Completed when the shutter is let go. */
+    /** Completed when the shutter is let go. Null once the burst is saved. */
     private var burst: CompletableDeferred<Unit>? = null
 
     /** Counts what was changed here, to recognise a status from before that. */
@@ -146,8 +159,31 @@ class RemoteControl(
     /** What the camera itself has said last. */
     private var reported: RemoteStatus? = null
 
+    /** Waiting for the camera to send all settings. */
+    private class Loading {
+        val start = TimeSource.Monotonic.markNow()
+        var replies = 0
+
+        /** What the first status lacked. */
+        var late: List<String>? = null
+    }
+
+    private var loading: Loading? = null
+
+    private enum class Tip {
+        /** Shown once the camera answers again. Otherwise it may just be switched off. */
+        DUE,
+        SHOWN,
+    }
+
+    /** The one about Bluetooth, at most once per connection. */
+    private var tip: Tip? = null
+
     /** Since when the shutter waits for the settings. */
     private var urgentSince: TimeMark? = null
+
+    /** How many wait for that, for example a photo while the focus still does. */
+    private var waiting = 0
 
     /** Settings are sent one at a time, in order. */
     private val sending = Mutex()
@@ -160,7 +196,7 @@ class RemoteControl(
     /** Connects to [camera] and stays connected until there's a problem or this is cancelled. */
     suspend fun open(camera: SavedCamera, onLive: () -> Unit = {}) {
         close()
-        _state.value = Remote(camera)
+        _state.value = Remote(camera, isLoadingSettings = true)
         try {
             run(camera, onLive)
         } catch (e: CameraException) {
@@ -177,6 +213,8 @@ class RemoteControl(
         pending.clear()
         reported = null
         urgentSince = null
+        burst = null
+        loading = null
         _state.value = null
         _picture.value = null
     }
@@ -204,6 +242,9 @@ class RemoteControl(
         try {
             coroutineScope {
                 session = this
+                loading = Loading()
+                tip = null
+                launch { watchForSlowness(remote) }
                 launch {
                     lost.await()
                     throw CameraException.Unreachable(IOException("The Wi-Fi is gone"))
@@ -216,10 +257,11 @@ class RemoteControl(
                 change { it.copy(step = Step.DONE) }
                 onLive()
                 while (true) {
-                    delay(statusDelay)
+                    delay(if (loading == null) statusDelay else loadingDelay)
                     watchers.first { it > 0 }
-                    // That can take a second during a burst, and stopping it would have to wait.
-                    if (!needsStop.value) refresh(remote)
+                    // Bursts and settings ask for the status themselves. Another request would only
+                    // make them wait, and with them the stop or the next photo.
+                    if (burst == null && !sending.isLocked) refresh(remote)
                 }
             }
         } finally {
@@ -265,16 +307,62 @@ class RemoteControl(
             }
     }
 
-    private suspend fun refresh(remote: SonyRemote) {
+    /** On many phones, Bluetooth and the camera's Wi-Fi share the antenna. */
+    private suspend fun watchForSlowness(remote: SonyRemote) {
+        var last: TimeMark? = null
+        remote.unanswered.collect {
+            if (tip == null && last?.let { it.elapsedNow() <= slowTime } == true) {
+                val isOn = isBluetoothOn()
+                log("The connection is slow, Bluetooth is ${if (isOn) "on" else "off"}")
+                if (isOn) tip = Tip.DUE
+            }
+            last = TimeSource.Monotonic.markNow()
+        }
+    }
+
+    private fun showTipIfDue() {
+        if (tip != Tip.DUE) return
+        tip = Tip.SHOWN
+        change { it.copy(isSlow = true) }
+        session?.launch {
+            delay(tipTime)
+            change { it.copy(isSlow = false) }
+        }
+    }
+
+    /** Shows what the camera says now, and returns it. */
+    private suspend fun refresh(remote: SonyRemote): RemoteStatus? {
         val before = changes
-        val status = statusOrNull(remote) ?: return
-        if (before != changes) return
+        val status = statusOrNull(remote)
+        checkLoaded(status)
+        if (status != null) showTipIfDue()
+        if (status == null || before != changes) return status
         // While the focus is held, the a6400 leaves out what can be changed. That says nothing new.
         if (needsRelease && !status.isContinuous) {
             reported = reported?.copy(focus = status.focus) ?: status
             show()
         } else {
             take(status)
+        }
+        return status
+    }
+
+    /** Some cameras may never send everything, so this only waits for a few replies. */
+    private fun checkLoaded(status: RemoteStatus?) {
+        val loading = loading ?: return
+        if (needsRelease) return // Then some are always missing.
+        loading.replies++
+        if (loading.late == null) loading.late = status?.missing
+        val missing = status?.missing
+        if (missing?.isEmpty() != true && loading.replies < MOST_LOADING) return
+        this.loading = null
+        change { it.copy(isLoadingSettings = false) }
+        if (loading.replies > 1) {
+            val time = loading.start.elapsedNow().inWholeMilliseconds
+            log(
+                "Settings took $time ms, ${loading.replies} replies. " +
+                    "Late: ${loading.late}, missing: $missing"
+            )
         }
     }
 
@@ -391,6 +479,10 @@ class RemoteControl(
                 say(Outcome.NO_FOCUS)
             } catch (_: CameraException.Declined) {
                 say(Outcome.DECLINED)
+            } catch (_: CameraException) {
+                // It isn't sent again, because that could take another photo. If the camera is
+                // gone, the status finds out.
+                say(Outcome.UNSURE)
             } finally {
                 change { it.copy(isShooting = false) }
             }
@@ -403,11 +495,11 @@ class RemoteControl(
      * that's never answered makes it a few seconds, because the photo has to wait for its end too.
      */
     private suspend fun waitForSettings() {
-        if (urgentSince == null) urgentSince = TimeSource.Monotonic.markNow()
+        if (waiting++ == 0) urgentSince = TimeSource.Monotonic.markNow()
         try {
             sending.withLock {}
         } finally {
-            urgentSince = null
+            if (--waiting == 0) urgentSince = null
         }
     }
 
@@ -428,6 +520,7 @@ class RemoteControl(
             } catch (_: CameraException.Declined) {
                 say(Outcome.DECLINED)
             } finally {
+                burst = null
                 change { it.copy(isShooting = false, isBursting = false) }
             }
         }
@@ -474,7 +567,7 @@ class RemoteControl(
         endBurst(remote)
         withTimeoutOrNull(savingTime) {
             while (true) {
-                val status = statusOrNull(remote)
+                val status = refresh(remote)
                 if (status?.isIdle == true) break
                 if (status != null && status.focus != Focus.FOCUSING) hasShot = true
                 delay(focusStatusDelay)
@@ -651,6 +744,9 @@ class RemoteControl(
     private fun change(edit: (Remote) -> Remote) = _state.update { it?.let(edit) }
 
     private companion object {
+        /** After this many replies, what's still missing won't come. */
+        const val MOST_LOADING = 10
+
         /** After this many failures, a change gets no more time than others. */
         const val MOST_LOST = 3
 

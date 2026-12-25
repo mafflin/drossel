@@ -1,6 +1,8 @@
 package drossel.camera
 
 import java.io.IOException
+import java.net.SocketTimeoutException
+import java.util.concurrent.TimeUnit
 import java.util.concurrent.atomic.AtomicInteger
 import kotlin.time.Duration
 import kotlin.time.Duration.Companion.milliseconds
@@ -10,6 +12,9 @@ import kotlin.time.TimeSource
 import kotlinx.coroutines.NonCancellable
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.Flow
+import kotlinx.coroutines.flow.MutableSharedFlow
+import kotlinx.coroutines.flow.SharedFlow
+import kotlinx.coroutines.flow.asSharedFlow
 import kotlinx.coroutines.flow.channelFlow
 import kotlinx.coroutines.flow.conflate
 import kotlinx.coroutines.sync.Mutex
@@ -51,12 +56,12 @@ public class SonyRemote(
     private val descriptions: List<HttpUrl> = DESCRIPTIONS,
     timeout: Duration = REQUEST_TIMEOUT,
     /**
-     * How long a setting or the status may take, usually up to 1.3 seconds. Sometimes the camera
-     * never answers, and everything else has to wait for that.
+     * How long a setting, the status or a step of [connect] may take, usually up to 1.3 seconds.
+     * Sometimes the camera never answers, and everything else has to wait for that.
      */
     quickTimeout: Duration = 3.seconds,
     /** How long the camera may take to answer while it's exposing. */
-    shootingTimeout: Duration = 90.seconds,
+    private val shootingTimeout: Duration = 90.seconds,
     /** How long to wait until the camera is ready to shoot after connecting. */
     private val patience: Duration = 10.seconds,
     private val retryDelay: Duration = 500.milliseconds,
@@ -65,11 +70,15 @@ public class SonyRemote(
     /** Is told about each request that failed or was slow. */
     private val log: (String) -> Unit = {},
 ) {
-    // Only repeat() and liveView() repeat requests, because others could take a second photo.
+    // OkHttp must not repeat requests by itself, because some could take a second photo.
     private val client =
         client.forCamera(timeout).newBuilder().retryOnConnectionFailure(false).build()
     private val quickClient = this.client.forCamera(quickTimeout)
-    private val patientClient = this.client.forCamera(shootingTimeout)
+    private val patientClient =
+        this.client
+            .newBuilder()
+            .readTimeout(shootingTimeout.inWholeMilliseconds, TimeUnit.MILLISECONDS)
+            .build()
 
     private class Api(val url: HttpUrl, val statusVersion: String)
 
@@ -77,6 +86,11 @@ public class SonyRemote(
 
     /** Counts those of the live view, to log whether they kept coming during a slow request. */
     private val pictures = AtomicInteger()
+
+    private val _unanswered = MutableSharedFlow<Unit>(extraBufferCapacity = 8)
+
+    /** Emits each time a request got no answer, also if it's repeated and nothing else fails. */
+    public val unanswered: SharedFlow<Unit> = _unanswered.asSharedFlow()
 
     /** Requests take turns, because it's not known what the cameras do otherwise. */
     private val oneAtATime = Mutex()
@@ -89,7 +103,7 @@ public class SonyRemote(
         val [url, model] = find()
         api = Api(url, statusVersion = FIRST_VERSION)
         // The a5100 only has the first version.
-        val versions = call(RemoteFunction.GET_VERSIONS).firstOrNull().texts()
+        val versions = repeat(RemoteFunction.GET_VERSIONS).firstOrNull().texts()
         api =
             Api(
                 url,
@@ -101,15 +115,19 @@ public class SonyRemote(
 
     private suspend fun find(): Pair<HttpUrl, String?> {
         var answered = false
+        var timedOut = false
         var lastError: IOException? = null
         for (address in descriptions) {
             val description =
                 try {
-                    client.fetch(request(address).build()) {
-                        if (it.isOk) it.body.string() else null
+                    try {
+                        describe(address)
+                    } catch (_: SocketTimeoutException) {
+                        describe(address) // A single request can get lost.
                     }
                 } catch (e: IOException) {
                     lastError = e
+                    if (e is SocketTimeoutException) timedOut = true
                     continue
                 }
             answered = true
@@ -122,21 +140,34 @@ public class SonyRemote(
             val url = root.text("X_ScalarWebAPI_ActionList_URL")?.let(::cameraUrl) ?: continue
             return url.newBuilder().addPathSegment("camera").build() to findModel(root)
         }
-        if (answered) throw CameraException.NotInRemoteMode()
+        // After a timeout, the remote control may be open, but slow.
+        if (answered && !timedOut) throw CameraException.NotInRemoteMode()
         throw CameraException.Unreachable(lastError ?: IOException("No address to try"))
     }
+
+    /** Null if the camera has nothing at [address]. */
+    private suspend fun describe(address: HttpUrl): String? =
+        quickClient.fetch(request(address).build()) { if (it.isOk) it.body.string() else null }
 
     /** The camera offers more and more functions in the first seconds. */
     private suspend fun waitUntilReady() {
         val start = TimeSource.Monotonic.markNow()
         var started = false
+        var isUnsure = false
         while (true) {
-            val functions = call(RemoteFunction.GET_AVAILABLE).firstOrNull().texts()
+            val functions = repeat(RemoteFunction.GET_AVAILABLE).firstOrNull().texts()
             if (RemoteFunction.START_LIVE_VIEW in functions) return
             // The a5100 needs this first.
             if (!started && RemoteFunction.START_SHOOTING_MODE in functions) {
-                call(RemoteFunction.START_SHOOTING_MODE)
-                started = true
+                try {
+                    callQuickly(RemoteFunction.START_SHOOTING_MODE)
+                    started = true
+                } catch (_: CameraException.Unreachable) {
+                    // It may have started anyway. The functions tell.
+                    isUnsure = true
+                } catch (e: CameraException.Declined) {
+                    if (!isUnsure) throw e // Otherwise it may be starting already.
+                }
             }
             // Not a problem by itself: the status says what works.
             if (start.elapsedNow() + retryDelay > patience) return
@@ -248,18 +279,53 @@ public class SonyRemote(
     }
 
     private suspend fun shoot() {
-        var method = RemoteFunction.TAKE_PHOTO
+        try {
+            send(RemoteFunction.TAKE_PHOTO, client = patientClient)
+            return
+        } catch (e: CameraException.Declined) {
+            if (e.code != STILL_SHOOTING) throw e
+        }
+        awaitPhoto()
+    }
+
+    /**
+     * Asking to take the picture again would take another, but this can be repeated. If a reply got
+     * lost, the photo may be done, so a refusal after that doesn't mean that there's none.
+     */
+    private suspend fun awaitPhoto() {
+        // When the first lost request was sent, and when it failed.
+        var lost: TimeMark? = null
+        var failed: TimeMark? = null
         while (true) {
-            try {
-                send(method, client = patientClient)
-                return
-            } catch (e: CameraException.Declined) {
-                if (e.code != STILL_SHOOTING) throw e
-                method =
-                    RemoteFunction
-                        .AWAIT_PHOTO // Asking to take the picture again would take another.
-                delay(retryDelay)
-            }
+            delay(retryDelay)
+            val sent = TimeSource.Monotonic.markNow()
+            val left = shootingTimeout - (lost?.elapsedNow() ?: Duration.ZERO)
+            val problem =
+                try {
+                    withTimeoutOrNull(left) {
+                            send(RemoteFunction.AWAIT_PHOTO, client = patientClient)
+                        }
+                        ?.let {
+                            return
+                        }
+                    CameraException.Unreachable(SocketTimeoutException("No photo in time"))
+                } catch (e: CameraException.Declined) {
+                    if (e.code == STILL_SHOOTING) {
+                        lost = null
+                        failed = null
+                        continue
+                    }
+                    if (lost == null) throw e
+                    throw CameraException.Unreachable(IOException("Lost the reply", e))
+                } catch (e: CameraException) {
+                    e
+                }
+            val since = lost ?: sent
+            val failing = failed ?: TimeSource.Monotonic.markNow()
+            if (since.elapsedNow() >= shootingTimeout || failing.elapsedNow() >= repeatTime)
+                throw problem
+            lost = since
+            failed = failing
         }
     }
 
@@ -379,6 +445,7 @@ public class SonyRemote(
             return result
         } catch (e: CameraException) {
             log("$method failed after ${details()}: ${e.reason}")
+            if (e is CameraException.Unreachable) _unanswered.tryEmit(Unit)
             throw e
         }
     }

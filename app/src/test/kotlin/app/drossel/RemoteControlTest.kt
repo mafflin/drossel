@@ -6,6 +6,7 @@ import drossel.camera.Focus
 import drossel.camera.SonyRemote
 import drossel.camera.WhiteBalance
 import java.util.concurrent.CopyOnWriteArrayList
+import java.util.concurrent.atomic.AtomicInteger
 import kotlin.test.AfterTest
 import kotlin.test.Test
 import kotlin.test.assertContentEquals
@@ -22,7 +23,9 @@ import kotlin.time.measureTime
 import kotlinx.coroutines.cancelAndJoin
 import kotlinx.coroutines.coroutineScope
 import kotlinx.coroutines.delay
+import kotlinx.coroutines.flow.distinctUntilChanged
 import kotlinx.coroutines.flow.first
+import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.runBlocking
 import kotlinx.coroutines.withTimeout
@@ -47,6 +50,7 @@ class RemoteControlTest {
 
     /** How often the phone's Wi-Fi was sped up and not slowed down again. */
     private var fast = 0
+    private var hasBluetooth = true
     private val control =
         RemoteControl(
             wifi,
@@ -62,10 +66,13 @@ class RemoteControlTest {
             shortestBurst = 400.milliseconds,
             focusStartTime = 200.milliseconds,
             hiddenDelay = 50.milliseconds,
+            slowTime = 500.milliseconds,
+            tipTime = 200.milliseconds,
             speedUp = {
                 fast++
                 AutoCloseable { fast-- }
             },
+            isBluetoothOn = { hasBluetooth },
             log = { log += it },
         )
     private val now
@@ -152,6 +159,106 @@ class RemoteControlTest {
     }
 
     @Test
+    fun `waits until the camera has sent all settings`() {
+        val whole = fake.status
+        fake.leaveOut("whiteBalance", "fNumber", "isoSpeedRate")
+        val partial = fake.status
+        fake.answers["getEvent"] = { if (it < 3) partial else whole }
+        live {
+            assertTrue(now.isLoadingSettings)
+            assertTrue(now.canShoot)
+            until { !it.isLoadingSettings }
+            assertEquals("AUTO", now.status?.iso)
+            assertEquals(3, fake.calls.count { it == "getEvent" })
+            val line = log.single()
+            assertTrue("3 replies. Late: [fNumber, isoSpeedRate, whiteBalance]" in line, line)
+        }
+    }
+
+    @Test
+    fun `doesn't wait for settings that never come`() {
+        fake.leaveOut("whiteBalance")
+        live {
+            assertTrue(now.isLoadingSettings)
+            until { !it.isLoadingSettings }
+            assertEquals(10, fake.calls.count { it == "getEvent" })
+            assertTrue("missing: [whiteBalance]" in log.single(), "$log")
+        }
+    }
+
+    @Test
+    fun `settings that are there at once don't need loading`() = live {
+        assertFalse(now.isLoadingSettings)
+        assertEquals(emptyList(), log.toList())
+    }
+
+    @Test
+    fun `takes a photo while the settings load`() {
+        fake.leaveOut("whiteBalance")
+        live {
+            control.takePhoto()
+            until { it.result == Outcome.TAKEN }
+            assertTrue(now.isLoadingSettings)
+        }
+    }
+
+    /** Loses the next replies to status requests, and waits until the camera answers again. */
+    private suspend fun loseReplies(count: Int) {
+        val lost = AtomicInteger()
+        val before = fake.calls.count { it == "getEvent" }
+        fake.loses = { method, _ -> method == "getEvent" && lost.getAndIncrement() < count }
+        untilCalled("getEvent", times = before + count + 3)
+    }
+
+    @Test
+    fun `suggests turning off Bluetooth once if the connection is slow`() = live {
+        val tips = CopyOnWriteArrayList<Boolean>()
+        coroutineScope {
+            val watching = launch {
+                control.state
+                    .map { it?.isSlow == true }
+                    .distinctUntilChanged()
+                    .collect { tips += it }
+            }
+            loseReplies(2)
+            until { it.isSlow }
+            assertTrue(now.canShoot)
+            until { !it.isSlow }
+            loseReplies(2)
+            delay(100.milliseconds)
+            watching.cancelAndJoin()
+        }
+        assertEquals(listOf(false, true, false), tips.toList())
+    }
+
+    @Test
+    fun `one lost reply doesn't mean that the connection is slow`() = live {
+        loseReplies(1)
+        delay(700.milliseconds) // Longer than the time in which two count.
+        loseReplies(1)
+        delay(100.milliseconds)
+        assertFalse(now.isSlow)
+        assertEquals(emptyList(), log.toList())
+    }
+
+    @Test
+    fun `doesn't suggest turning off Bluetooth if it's off`() = live {
+        hasBluetooth = false
+        loseReplies(2)
+        delay(100.milliseconds)
+        assertFalse(now.isSlow)
+        assertEquals("The connection is slow, Bluetooth is off", log.first())
+    }
+
+    @Test
+    fun `doesn't blame Bluetooth if the camera is gone`() = live {
+        fake.stopAnswering()
+        until { it.problem != null }
+        assertTrue("The connection is slow, Bluetooth is on" in log)
+        assertFalse(now.isSlow)
+    }
+
+    @Test
     fun `takes a photo and says so for a moment`() = live {
         control.takePhoto()
         assertTrue(now.isShooting)
@@ -230,6 +337,20 @@ class RemoteControlTest {
         fake.answers["actTakePicture"] = { """{"id":1,"error":[1,"Any"]}""" }
         control.takePhoto()
         until { it.result == Outcome.DECLINED }
+    }
+
+    @Test
+    fun `stays connected if only the reply to the shutter got lost`() = live {
+        fake.loses = { method, _ -> method == "actTakePicture" }
+        control.holdFocus()
+        untilCalled("actHalfPressShutter")
+        control.takePhoto()
+        until { it.result == Outcome.UNSURE }
+        untilCalled("cancelHalfPressShutter")
+        until { it.result == null }
+        assertTrue(now.canShoot)
+        assertNull(now.problem)
+        assertEquals(1, fake.calls.count { it == "actTakePicture" })
     }
 
     @Test
@@ -479,7 +600,7 @@ class RemoteControlTest {
         fake.stopAnswering()
         withTimeout(10.seconds) { job.join() }
         assertEquals(Problem.DISCONNECTED, now.problem)
-        assertTrue(log.single().startsWith("Disconnected: The camera isn't answering"), "$log")
+        assertTrue(log.last().startsWith("Disconnected: The camera isn't answering"), "$log")
     }
 
     @Test
@@ -521,6 +642,17 @@ class RemoteControlTest {
         until { !it.isShooting }
         assertEquals(before, now.status)
         assertEquals(Outcome.NOT_CHANGED, now.result) // Rather than that the photo was taken.
+    }
+
+    @Test
+    fun `a photo doesn't wait longer for a setting changed while holding the shutter`() = live {
+        fake.ignored += everyFunction
+        control.set(SettingChange.Exposure(6))
+        control.holdFocus()
+        control.set(SettingChange.Iso("400"))
+        control.takePhoto()
+        untilCalled("actTakePicture")
+        assertEquals(listOf("400"), sentIsos)
     }
 
     @Test
@@ -626,6 +758,48 @@ class RemoteControlTest {
         until { it.result == null }
         control.takePhoto()
         untilCalled("actTakePicture")
+    }
+
+    @Test
+    fun `a photo waits for only one status after a setting`() = live {
+        fake.answers["setExposureCompensation"] = {
+            Thread.sleep(200) // Long enough for the regular status to be due.
+            FakeRemote.OK
+        }
+        control.set(SettingChange.Exposure(6))
+        control.takePhoto()
+        untilCalled("actTakePicture")
+        val calls = fake.calls.dropWhile { it != "setExposureCompensation" }
+        assertEquals(
+            listOf("setExposureCompensation", "getEvent", "actTakePicture"),
+            calls.take(3),
+        )
+    }
+
+    @Test
+    fun `asks for the status one at a time while a burst is saved, and shows it`() = live {
+        switchToBurst()
+        val idle = fake.status
+        control.startBurst()
+        delay(100.milliseconds)
+        control.stopBurst()
+        val pauses = CopyOnWriteArrayList<Long>()
+        var end: Long? = null
+        fake.answers["stopContShooting"] = {
+            fake.answers["getEvent"] = {
+                end?.let { pauses += System.nanoTime() / 1_000_000 - it }
+                Thread.sleep(50)
+                end = System.nanoTime() / 1_000_000
+                idle.replace("\"IDLE\"", "\"StillCapturing\"")
+            }
+            FakeRemote.OK
+        }
+        until { it.status?.isIdle == false }
+        delay(400.milliseconds)
+        assertTrue(pauses.size > 2 && pauses.all { it >= 15 }, "$pauses")
+        fake.answers["getEvent"] = { idle }
+        until { it.result == Outcome.BURST_TAKEN }
+        assertEquals(true, now.status?.isIdle)
     }
 
     @Test

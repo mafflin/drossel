@@ -48,6 +48,9 @@ class FakeRemote(private val model: Model) : AutoCloseable {
         resource("${model.folder}/description.xml")
             .replace(Regex("http://192\\.168\\.122\\.1:\\d+/sony"), "$address/sony")
 
+    /** Runs before sending the description, to make the camera slow. */
+    @Volatile var beforeDescription: () -> Unit = {}
+
     /** Replaces the answer to a function, given how often it was called, starting at 1. */
     val answers = mutableMapOf<String, (Int) -> String>()
 
@@ -94,7 +97,10 @@ class FakeRemote(private val model: Model) : AutoCloseable {
     private fun answer(exchange: HttpExchange) {
         if (asleep) return
         when (exchange.requestURI.path) {
-            "/description.xml" -> exchange.send(description?.toByteArray())
+            "/description.xml" -> {
+                beforeDescription()
+                exchange.send(description?.toByteArray())
+            }
             "/sony/camera" -> {
                 val request = exchange.requestBody.readBytes().decodeToString()
                 val method = Regex("\"method\":\"(\\w+)\"").find(request)!!.groupValues[1]
@@ -194,6 +200,12 @@ class FakeRemote(private val model: Model) : AutoCloseable {
     }
 
     @Volatile var status: String = resource("${model.folder}/status.json")
+
+    /** Leaves entries out of the status, like the a6400 in the first seconds. */
+    fun leaveOut(vararg types: String) {
+        for (type in types) status =
+            status.replace(Regex("""\{[^{}]*"type":\s*"$type"[^{}]*}"""), "null")
+    }
 
     private fun statusNow(): String {
         val start = burstStart ?: return status

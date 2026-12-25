@@ -104,6 +104,7 @@ fun BoxScope.LiveMessage(remote: Remote, pictures: StateFlow<ByteArray?>) {
             remote.result == Outcome.TAKEN -> R.string.photo_taken to RemoteColors.good
             remote.result == Outcome.NO_FOCUS -> R.string.no_focus to bad
             remote.result == Outcome.DECLINED -> R.string.no_photo to bad
+            remote.result == Outcome.UNSURE -> R.string.unsure_photo to bad
             remote.result == Outcome.BURST_TAKEN -> R.string.photos_taken to RemoteColors.good
             remote.result == Outcome.NOT_CHANGED -> R.string.not_changed to bad
             remote.isShooting && remote.isBurst -> R.string.taking_photos to Color.White
@@ -111,6 +112,7 @@ fun BoxScope.LiveMessage(remote: Remote, pictures: StateFlow<ByteArray?>) {
             focus == Focus.FOCUSED -> R.string.focused to RemoteColors.good
             focus == Focus.FAILED -> R.string.cannot_focus to bad
             focus != null -> R.string.focusing to Color.White
+            remote.isSlow -> R.string.slow_bluetooth to Color.White
             else -> return
         }
     Row(

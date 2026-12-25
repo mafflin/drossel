@@ -15,6 +15,7 @@ import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
@@ -35,6 +36,7 @@ import androidx.compose.ui.semantics.customActions
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.semantics.stateDescription
 import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import app.drossel.R
@@ -73,6 +75,41 @@ fun ReadingRows(readings: List<Reading>, reading: @Composable (Reading, Modifier
             }
         }
     }
+
+/** Takes the place of the values, and as much space as one row or column of them. */
+@Composable
+fun LoadingReadings(isVertical: Boolean) {
+    val content: @Composable () -> Unit = {
+        CircularProgressIndicator(
+            Modifier.size(20.dp),
+            color = Color.White,
+            strokeWidth = 3.dp,
+            trackColor = RemoteColors.track,
+        )
+        Text(
+            stringResource(R.string.loading_settings),
+            color = MaterialTheme.colorScheme.outline,
+            style = MaterialTheme.typography.bodyMedium,
+            textAlign = TextAlign.Center,
+        )
+    }
+    if (isVertical)
+        Column(
+            Modifier.fillMaxWidth().announced(),
+            horizontalAlignment = Alignment.CenterHorizontally,
+            verticalArrangement = Arrangement.spacedBy(8.dp),
+        ) {
+            content()
+        }
+    else
+        Row(
+            Modifier.fillMaxWidth().padding(top = 10.dp).heightIn(min = 52.dp).announced(),
+            horizontalArrangement = Arrangement.spacedBy(12.dp, Alignment.CenterHorizontally),
+            verticalAlignment = Alignment.CenterVertically,
+        ) {
+            content()
+        }
+}
 
 @Composable
 fun FixedReading(reading: Reading, modifier: Modifier) {

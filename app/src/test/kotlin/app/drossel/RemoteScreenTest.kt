@@ -1,6 +1,7 @@
 package app.drossel
 
 import android.os.SystemClock
+import android.provider.Settings
 import androidx.activity.compose.setContent
 import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.getValue
@@ -43,6 +44,9 @@ import drossel.camera.ExposureCompensation
 import drossel.camera.FakeRemote
 import drossel.camera.FakeRemote.Model
 import drossel.camera.SonyRemote
+import java.util.concurrent.CountDownLatch
+import java.util.concurrent.TimeUnit
+import java.util.concurrent.atomic.AtomicInteger
 import kotlin.test.assertEquals
 import kotlin.test.assertFalse
 import kotlin.test.assertNull
@@ -82,6 +86,7 @@ class RemoteScreenTest {
                 patience = 5.seconds,
                 retryDelay = 10.milliseconds,
                 statusDelay = 50.milliseconds,
+                isBluetoothOn = ::isBluetoothOn,
             )
         }
     }
@@ -625,6 +630,43 @@ class RemoteScreenTest {
     private val shutterPlace
         get() = place("Take a photo")
 
+    /** Checks what shows while the camera has only sent some settings, and then all. */
+    private fun checkLoading() {
+        start(Model.A6400)
+        val whole = fake.status
+        fake.leaveOut("whiteBalance", "isoSpeedRate")
+        val partial = fake.status
+        val isReady = CountDownLatch(1)
+        fake.answers["getEvent"] = {
+            if (it > 1) isReady.await(10, TimeUnit.SECONDS)
+            if (it > 1) whole else partial
+        }
+        screen.onNodeWithContentDescription("Remote control").performClick()
+        waitFor(hasContentDescription("Live view"))
+        screen.onNodeWithText("Loading settings…").assertIsFullyVisible()
+        val others = listOf("Mode", "Self-timer", "Shooting")
+        for (name in inTheRow + others) {
+            screen.onNodeWithContentDescription(name).assertDoesNotExist()
+        }
+        shutter.assertIsEnabled()
+        val places = listOf("Live view", "Take a photo").map(::place)
+        isReady.countDown()
+        waitFor(hasContentDescription("ISO"))
+        screen.onNodeWithText("Loading settings…").assertDoesNotExist()
+        for (name in inTheRow + others) {
+            screen.onNodeWithContentDescription(name).assertIsFullyVisible()
+        }
+        assertEquals(places, listOf("Live view", "Take a photo").map(::place))
+    }
+
+    @Test
+    @Config(qualifiers = "w360dp-h780dp")
+    fun `all settings appear together, and nothing moves`() = checkLoading()
+
+    @Test
+    @Config(qualifiers = "w740dp-h360dp-land")
+    fun `all settings appear together in landscape too`() = checkLoading()
+
     @Test
     @Config(qualifiers = "w360dp-h780dp")
     fun `everything fits in one row on a narrow phone`() {
@@ -938,6 +980,20 @@ class RemoteScreenTest {
         screen.waitFor { model.remote.value?.status?.exposureCompensation?.canChange == true }
         screen.mainClock.advanceTimeBy(3_000)
         dial.assertIsEnabled()
+    }
+
+    @Test
+    @Config(qualifiers = "w360dp-h780dp")
+    fun `suggests turning off Bluetooth if the connection is slow`() {
+        startLive(Model.A6400)
+        Settings.Global.putInt(app.contentResolver, Settings.Global.BLUETOOTH_ON, 1)
+        val lost = AtomicInteger()
+        fake.loses = { method, _ -> method == "getEvent" && lost.getAndIncrement() < 2 }
+        waitFor("Slow? Try turning Bluetooth off")
+        val tip = place(hasText("Slow? Try turning Bluetooth off"))
+        shutter.assertIsEnabled().performClick()
+        waitFor("Photo taken")
+        assertEquals(place(hasText("Photo taken")).height, tip.height, "It should fit on one line")
     }
 
     @Test
