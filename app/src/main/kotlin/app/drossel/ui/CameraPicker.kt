@@ -113,6 +113,9 @@ fun rememberCameraPicker(onPicked: (ssid: String) -> Unit, onNotFound: () -> Uni
             picker.giveUp()
         }
     }
+    // Not only once it's gone: the list must not open while the screen fades out either.
+    val isLeaving = LocalIsLeaving.current
+    LaunchedEffect(picker, isLeaving) { if (isLeaving) picker.forget() }
     DisposableEffect(picker) { onDispose { picker.forget() } }
     return picker
 }

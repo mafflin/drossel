@@ -3,22 +3,30 @@ package app.drossel.ui
 import android.text.format.DateFormat
 import androidx.activity.compose.BackHandler
 import androidx.annotation.StringRes
+import androidx.compose.animation.animateColorAsState
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.combinedClickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.WindowInsetsSides
+import androidx.compose.foundation.layout.calculateEndPadding
+import androidx.compose.foundation.layout.calculateStartPadding
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.only
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.windowInsetsPadding
+import androidx.compose.foundation.lazy.grid.LazyGridState
 import androidx.compose.foundation.lazy.grid.items
+import androidx.compose.foundation.lazy.grid.rememberLazyGridState
+import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.CircleShape
+import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.FilterChip
 import androidx.compose.material3.FilterChipDefaults
@@ -41,6 +49,7 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.asImageBitmap
+import androidx.compose.ui.platform.LocalLayoutDirection
 import androidx.compose.ui.platform.LocalLocale
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.res.stringResource
@@ -62,7 +71,7 @@ class BrowseActions(
     val problem: ProblemActions,
     val save: (ids: Set<String>) -> Unit,
     val cancelTransfer: () -> Unit,
-    val finish: () -> Unit,
+    val disconnect: () -> Unit,
     /** Leaves the screen, but not the camera. */
     val goHome: () -> Unit,
     /** Stops everything and leaves the camera. */
@@ -82,6 +91,8 @@ fun BrowseScreen(
     choice: PhotoChoice,
     thumbnails: Thumbnails,
     actions: BrowseActions,
+    /** Shows the home screen while swiping back, when that's all Back does. */
+    swipe: BackSwipe,
     isAskedToStop: Boolean,
     onAskedToStop: () -> Unit,
 ) {
@@ -95,22 +106,27 @@ fun BrowseScreen(
 
     // Not saved for later: a question must not turn up again out of nowhere.
     var question by remember(saving) { mutableStateOf<Question?>(null) }
-    var finishing by remember { mutableStateOf(false) }
+    var isAskingToDisconnect by remember { mutableStateOf(false) }
     LaunchedEffect(isAskedToStop) {
         if (!isAskedToStop) return@LaunchedEffect
         if (saving) question = Question.CANCEL
         onAskedToStop()
     }
+    val isLeaving = LocalIsLeaving.current
+    val onlyGoesHome =
+        !choice.isSelecting && !saving && browse.step == Step.DONE && browse.problem == null
     val onBack = {
         when {
             choice.isSelecting -> choice.stop()
             saving -> question = Question.LEAVE
-            browse.step == Step.DONE && browse.problem == null -> actions.goHome()
+            onlyGoesHome -> actions.goHome()
             else -> actions.leave()
         }
     }
-    BackHandler(onBack = onBack)
-    if (saving && question != null) {
+    BackHandler(!onlyGoesHome && !isLeaving, onBack)
+    // Not just `goHome`: the camera may be lost, for example, before the finger lifts.
+    SwipeBackHandler(swipe, onlyGoesHome, onBack)
+    if (saving && question != null && !isLeaving) {
         StopDialog(
             onStop = {
                 val leave = question == Question.LEAVE
@@ -120,8 +136,12 @@ fun BrowseScreen(
             onKeepGoing = { question = null },
         )
     }
-    if (finishing)
-        FinishDialog(saving, onFinish = actions.finish, onDismiss = { finishing = false })
+    if (isAskingToDisconnect && !isLeaving)
+        DisconnectDialog(
+            saving,
+            onDisconnect = actions.disconnect,
+            onDismiss = { isAskingToDisconnect = false },
+        )
 
     if (browse.items.isEmpty() && browse.step != Step.DONE) {
         Scaffold(
@@ -152,6 +172,8 @@ fun BrowseScreen(
 
     val isSideways = isSideways()
     val hasFilter = browse.items.isNotEmpty()
+    val grid = rememberLazyGridState()
+    val isScrolled = shown.isNotEmpty() && grid.canScrollBackward
     Scaffold(
         topBar = {
             if (choice.isSelecting) {
@@ -175,7 +197,7 @@ fun BrowseScreen(
                     }
                 }
             } else {
-                TopBar(browse.camera.name, onBack) {
+                TopBar(browse.camera.name, onBack, isScrolled) {
                     if (isSideways && hasFilter) Filter(choice, Modifier.padding(horizontal = 8.dp))
                     IconButton(choice::start, enabled = shown.isNotEmpty()) {
                         Icon(
@@ -184,14 +206,18 @@ fun BrowseScreen(
                         )
                     }
                     IconButton(
-                        { finishing = true },
+                        { isAskingToDisconnect = true },
                         enabled = browse.step == Step.DONE && browse.isConnected,
                     ) {
-                        Icon(painterResource(R.drawable.ic_finish), stringResource(R.string.finish))
+                        Icon(
+                            painterResource(R.drawable.ic_disconnect),
+                            stringResource(R.string.disconnect),
+                        )
                     }
                 }
             }
         },
+        // Has no background, so it floats over the photos.
         bottomBar = {
             val newestBar =
                 @Composable {
@@ -202,7 +228,6 @@ fun BrowseScreen(
                         onCancel = {
                             if (saving) question = Question.CANCEL else actions.cancelTransfer()
                         },
-                        onFinish = { finishing = true },
                     )
                 }
             val currentBar by rememberUpdatedState(newestBar)
@@ -235,24 +260,50 @@ fun BrowseScreen(
         },
         contentWindowInsets = ScreenInsets,
     ) { insets ->
-        Column(Modifier.fillMaxSize().padding(insets)) {
-            if (!isSideways && hasFilter) Filter(choice, Modifier.padding(horizontal = 16.dp))
-            if (browse.isLoading && !browse.isReconnecting) {
-                Text(
-                    stringResource(R.string.loading, browse.items.size),
-                    Modifier.padding(horizontal = 16.dp, vertical = 4.dp),
-                    style = MaterialTheme.typography.bodyMedium,
-                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+        val direction = LocalLayoutDirection.current
+        // What the bars at the bottom cover. The photos can be scrolled out from behind them.
+        val covered = PaddingValues(bottom = insets.calculateBottomPadding())
+        // Changes together with the top bar.
+        val tint by
+            animateColorAsState(
+                barColor(isScrolled && !choice.isSelecting),
+                MaterialTheme.motionScheme.defaultEffectsSpec(),
+            )
+        Column(Modifier.fillMaxSize().padding(top = insets.calculateTopPadding())) {
+            val sides =
+                Modifier.padding(
+                    start = insets.calculateStartPadding(direction),
+                    end = insets.calculateEndPadding(direction),
                 )
+            Column(Modifier.fillMaxWidth().background(tint).then(sides)) {
+                if (!isSideways && hasFilter) Filter(choice, Modifier.padding(horizontal = 16.dp))
+                if (browse.isLoading && !browse.isReconnecting) {
+                    Text(
+                        stringResource(R.string.loading, browse.items.size),
+                        Modifier.padding(horizontal = 16.dp, vertical = 4.dp),
+                        style = MaterialTheme.typography.bodyMedium,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant,
+                    )
+                }
             }
-            when {
-                shown.isNotEmpty() ->
-                    Photos(shown, choice.ids.takeIf { choice.isSelecting }, thumbnails, choice::set)
-                browse.isLoading -> Unit
-                browse.items.isEmpty() && browse.hasHidden ->
-                    Message(R.string.no_jpeg_title, R.string.no_jpeg_text)
-                browse.items.isEmpty() -> Message(R.string.empty_title, R.string.empty_text)
-                else -> Message(R.string.all_saved_title, R.string.all_saved_text)
+            Box(sides) {
+                when {
+                    shown.isNotEmpty() ->
+                        Photos(
+                            shown,
+                            choice.ids.takeIf { choice.isSelecting },
+                            thumbnails,
+                            grid,
+                            covered,
+                            choice::set,
+                        )
+                    browse.isLoading -> Unit
+                    browse.items.isEmpty() && browse.hasHidden ->
+                        Message(R.string.no_jpeg_title, R.string.no_jpeg_text, covered)
+                    browse.items.isEmpty() ->
+                        Message(R.string.empty_title, R.string.empty_text, covered)
+                    else -> Message(R.string.all_saved_title, R.string.all_saved_text, covered)
+                }
             }
         }
     }
@@ -303,10 +354,12 @@ private fun Photos(
     photos: List<PhotoItem>,
     chosen: Set<String>?,
     thumbnails: Thumbnails,
+    grid: LazyGridState,
+    padding: PaddingValues,
     onToggle: (ids: Set<String>, on: Boolean) -> Unit,
 ) {
     val days = remember(photos) { photos.groupBy { it.photo.takenAt?.toLocalDate() } }
-    PhotoGrid(Modifier.fillMaxSize()) {
+    PhotoGrid(Modifier.fillMaxSize(), grid, padding) {
         for ([day, items] in days) {
             stickyHeader(key = "day $day") {
                 val ids = remember(items) { items.ids() }
@@ -402,9 +455,12 @@ private fun BrowseTile(
 }
 
 @Composable
-private fun Message(@StringRes title: Int, @StringRes text: Int) =
+private fun Message(@StringRes title: Int, @StringRes text: Int, padding: PaddingValues) =
     Column(
-        Modifier.fillMaxWidth().padding(horizontal = 32.dp, vertical = 64.dp),
+        Modifier.fillMaxSize()
+            .verticalScroll(rememberScrollState())
+            .padding(padding)
+            .padding(horizontal = 32.dp, vertical = 64.dp),
         verticalArrangement = Arrangement.spacedBy(8.dp),
         horizontalAlignment = Alignment.CenterHorizontally,
     ) {

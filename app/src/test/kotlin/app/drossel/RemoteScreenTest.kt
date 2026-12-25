@@ -4,7 +4,6 @@ import androidx.activity.compose.setContent
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.geometry.Rect
 import androidx.compose.ui.semantics.SemanticsActions
-import androidx.compose.ui.test.ExperimentalTestApi
 import androidx.compose.ui.test.ScrollWheel
 import androidx.compose.ui.test.SemanticsMatcher
 import androidx.compose.ui.test.SemanticsNodeInteraction
@@ -280,7 +279,6 @@ class RemoteScreenTest {
     }
 
     @Test
-    @OptIn(ExperimentalTestApi::class)
     fun `a mouse wheel turns the dial too`() {
         startLive(Model.A6400)
         tapValue("Shutter")

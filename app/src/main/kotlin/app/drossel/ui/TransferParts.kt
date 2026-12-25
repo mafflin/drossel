@@ -31,6 +31,7 @@ import androidx.compose.material3.Card
 import androidx.compose.material3.CardDefaults
 import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.Icon
+import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
@@ -173,7 +174,7 @@ fun Mark(
         Icon(
             painterResource(icon),
             contentDescription = null,
-            Modifier.size((size * 0.62f).dp),
+            Modifier.size((size * 0.75f).dp),
             tint,
         )
     }
@@ -181,11 +182,15 @@ fun Mark(
 /** Whether a [StatusCard] has the whole width of the screen, or most of it. */
 private val LocalHasWideCards = staticCompositionLocalOf { true }
 
-/** Sideways, the buttons are next to the text to save height. */
+/**
+ * Sideways, the buttons are next to the text to save height. [onClose] adds a button in the corner
+ * that only closes the card.
+ */
 @Composable
 fun StatusCard(
     title: String,
     isProblem: Boolean = false,
+    onClose: (() -> Unit)? = null,
     buttons: @Composable () -> Unit,
     content: @Composable () -> Unit,
 ) =
@@ -209,14 +214,29 @@ fun StatusCard(
                     content()
                 }
                 Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) { buttons() }
+                if (onClose != null) CloseButton(onClose)
             }
         } else {
-            Column(Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                Text(title, style = MaterialTheme.typography.titleLarge)
-                content()
-                FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) { buttons() }
+            Box(Modifier.fillMaxWidth()) {
+                Column(Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                    Text(
+                        title,
+                        Modifier.padding(end = if (onClose != null) 36.dp else 0.dp),
+                        style = MaterialTheme.typography.titleLarge,
+                    )
+                    content()
+                    FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) { buttons() }
+                }
+                if (onClose != null)
+                    CloseButton(onClose, Modifier.align(Alignment.TopEnd).padding(4.dp))
             }
         }
+    }
+
+@Composable
+private fun CloseButton(onClose: () -> Unit, modifier: Modifier = Modifier) =
+    IconButton(onClose, modifier) {
+        Icon(painterResource(R.drawable.ic_close), stringResource(R.string.close))
     }
 
 /**
@@ -231,6 +251,7 @@ fun ProblemCard(
     folderName: String,
     actions: ProblemActions,
     saved: String? = null,
+    onClose: (() -> Unit)? = null,
     moreButtons: @Composable () -> Unit = {},
 ) {
     val isRemote = mode == CameraMode.REMOTE
@@ -256,6 +277,7 @@ fun ProblemCard(
             else problem.title
         ),
         isProblem = true,
+        onClose = onClose,
         buttons = {
             if (problem == Problem.FOLDER) {
                 Button(actions.openSettings) { Text(stringResource(R.string.open_settings)) }
@@ -357,6 +379,8 @@ private val CropBars =
  */
 @Composable
 fun KeepScreenOn() {
+    // Otherwise it would switch this off again for the next screen.
+    if (LocalIsLeaving.current) return
     val view = LocalView.current
     DisposableEffect(view) {
         view.keepScreenOn = true

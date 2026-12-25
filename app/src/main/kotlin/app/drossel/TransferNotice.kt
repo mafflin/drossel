@@ -45,10 +45,8 @@ private fun Context.saving(progress: SavingProgress, text: String) =
 fun Context.resultNotice(fetch: Fetch?, browse: Browse?): TransferNotice? {
     val camera = fetch?.camera ?: browse?.camera ?: return null
     val problem = if (fetch != null) fetch.problem else browse?.problem
-    val saved =
-        (if (fetch != null) fetch.count(PhotoStatus.SAVED) else browse?.count(PhotoStatus.SAVED))
-            ?: 0
-    val total = if (fetch != null) fetch.wanted else browse?.transfer?.ids?.size ?: 0
+    val saved = fetch?.count(PhotoStatus.SAVED) ?: browse?.count(PhotoStatus.SAVED) ?: 0
+    val total = fetch?.wanted ?: browse?.transfer?.ids?.size ?: 0
     return when {
         problem != null ->
             TransferNotice(

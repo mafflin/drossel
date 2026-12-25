@@ -18,6 +18,7 @@ import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.key
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.produceState
 import androidx.compose.runtime.saveable.rememberSaveable
@@ -54,9 +55,11 @@ fun FetchScreen(
         onAskedToStop()
     }
     val onBack = { if (saving) asking = true else onLeave() }
-    BackHandler(onBack = onBack)
+    val isLeaving = LocalIsLeaving.current
+    BackHandler(!isLeaving, onBack)
     // Also check `saving`: a restored `asking` may be left over from an earlier transfer.
-    if (saving && asking) StopDialog(onStop = onLeave, onKeepGoing = { asking = false })
+    if (saving && asking && !isLeaving)
+        StopDialog(onStop = onLeave, onKeepGoing = { asking = false })
 
     val problemCard: @Composable () -> Unit = {
         fetch.problem?.let { problem ->
@@ -80,13 +83,16 @@ fun FetchScreen(
         }
     }
 
-    Scaffold(topBar = { TopBar(fetch.camera.name, onBack) }, contentWindowInsets = ScreenInsets) {
-        insets ->
+    // Connecting again starts at the top again, where the card is.
+    val grid = key(fetch.step < Step.SAVE) { rememberLazyGridState() }
+    Scaffold(
+        topBar = { TopBar(fetch.camera.name, onBack, isScrolled = grid.canScrollBackward) },
+        contentWindowInsets = ScreenInsets,
+    ) { insets ->
         Column(Modifier.fillMaxSize().padding(insets)) {
             if (fetch.step < Step.SAVE) {
                 Connecting(fetch.step, R.string.step_list, fetch.problem, problemCard = problemCard)
             } else {
-                val grid = rememberLazyGridState()
                 // The card scrolls with the photos, so bring it back when there's news.
                 LaunchedEffect(saving) { if (!saving) grid.animateScrollToItem(0) }
                 PhotoGrid(state = grid) {
@@ -102,7 +108,7 @@ fun FetchScreen(
                     items(fetch.items, key = { it.photo.id }) { item ->
                         val image by
                             produceState<ImageBitmap?>(null, item.thumbnail) {
-                                value = item.thumbnail?.let { decodePicture(it) }
+                                value = item.thumbnail?.let { decodePicture(it.jpeg) }
                             }
                         PhotoTile(item, image, faded = !item.isSaved)
                     }

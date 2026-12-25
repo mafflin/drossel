@@ -1,14 +1,14 @@
 package app.drossel.ui
 
+import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
-import androidx.compose.foundation.layout.size
-import androidx.compose.foundation.layout.widthIn
-import androidx.compose.foundation.lazy.grid.items
+import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.material3.Button
-import androidx.compose.material3.FilledTonalButton
+import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.LinearProgressIndicator
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
@@ -16,11 +16,11 @@ import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.shadow
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.pluralStringResource
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.clearAndSetSemantics
-import androidx.compose.ui.semantics.selected
 import androidx.compose.ui.unit.dp
 import app.drossel.Browse
 import app.drossel.PhotoItem
@@ -37,18 +37,17 @@ fun TransferBar(
     folderName: String,
     actions: BrowseActions,
     onCancel: () -> Unit,
-    onFinish: () -> Unit,
 ) {
     val transfer = browse.transfer
     if (transfer == null && browse.problem == null) return
     val context = LocalContext.current
     val saved = browse.count(PhotoStatus.SAVED)
+    // Nothing is left to stop then.
+    val canClose = browse.problem == Problem.SOME_FAILED
     val soFar = transfer?.let { stringResource(R.string.saved_so_far, saved, it.ids.size) }
     val cancelButton =
         @Composable { TextButton(onCancel) { Text(stringResource(R.string.cancel_transfer)) } }
-    val closeButton =
-        @Composable { TextButton(actions.cancelTransfer) { Text(stringResource(R.string.close)) } }
-    Box(Modifier.padding(horizontal = 12.dp, vertical = 8.dp).announced()) {
+    Box(Modifier.padding(horizontal = 12.dp, vertical = 8.dp).shadow(6.dp, CardShape).announced()) {
         when {
             browse.problem != null ->
                 ProblemCard(
@@ -58,10 +57,8 @@ fun TransferBar(
                     folderName,
                     actions.problem,
                     soFar,
-                    moreButtons = {
-                        if (browse.problem == Problem.SOME_FAILED) closeButton()
-                        else if (transfer != null) cancelButton()
-                    },
+                    onClose = actions.cancelTransfer.takeIf { canClose },
+                    moreButtons = { if (transfer != null && !canClose) cancelButton() },
                 )
             transfer == null -> Unit
             browse.isReconnecting ->
@@ -72,14 +69,11 @@ fun TransferBar(
             else ->
                 StatusCard(
                     pluralStringResource(R.plurals.photos_saved, saved, saved),
+                    onClose = actions.cancelTransfer,
                     buttons = {
                         Button({ openGallery(context) }) {
                             Text(stringResource(R.string.open_gallery))
                         }
-                        // Closing the app during a transfer leaves the camera afterwards.
-                        if (browse.isConnected)
-                            FilledTonalButton(onFinish) { Text(stringResource(R.string.finish)) }
-                        closeButton()
                     },
                 ) {
                     Text(stringResource(R.string.saved_where, folderName))
@@ -106,7 +100,7 @@ private fun Saving(browse: Browse, transfer: Transfer, cancelButton: @Composable
     }
 }
 
-/** The button that saves. [selected] is null while not selecting. */
+/** The button that saves, floating over the photos. [selected] is null while not selecting. */
 @Composable
 fun SaveBar(
     browse: Browse,
@@ -131,32 +125,41 @@ fun SaveBar(
             browse.isSaving -> stringResource(R.string.add_count, open.size)
             else -> stringResource(R.string.save_count, open.size)
         }
-    val onClick = { onSave(open.ids()) }
-    val enabled = open.isNotEmpty() && !browse.isLoading
-    val width =
-        when {
-            !isSideways() -> Modifier.fillMaxWidth()
-            browse.isSaving -> Modifier
-            else -> Modifier.widthIn(min = 300.dp)
-        }
-    val modifier = width.mainButtonHeight()
+    // Adding to a transfer isn't as important as the transfer itself.
+    val isExtra = selected == null && browse.isSaving
+    val scheme = MaterialTheme.colorScheme
     Column(
-        Modifier.padding(horizontal = 16.dp, vertical = 10.dp),
+        Modifier.padding(start = 16.dp, top = 8.dp, end = 16.dp, bottom = 16.dp),
         horizontalAlignment = Alignment.CenterHorizontally,
     ) {
         val already = if (selected == null) 0 else selected.size - open.size
         if (already > 0) {
             Text(
                 stringResource(R.string.already_count, already),
-                Modifier.padding(bottom = 8.dp),
+                Modifier.padding(bottom = 8.dp)
+                    .shadow(3.dp, CircleShape)
+                    .background(scheme.surfaceContainer)
+                    .padding(horizontal = 12.dp, vertical = 4.dp),
                 style = MaterialTheme.typography.bodyMedium,
-                color = MaterialTheme.colorScheme.onSurfaceVariant,
+                color = scheme.onSurfaceVariant,
             )
         }
-        if (selected == null && browse.isSaving) {
-            FilledTonalButton(onClick, modifier, enabled) { Text(label) }
-        } else {
-            Button(onClick, modifier, enabled) { Text(label) }
+        Button(
+            { onSave(open.ids()) },
+            Modifier.shadow(6.dp, CircleShape).mainButtonHeight(),
+            enabled = open.isNotEmpty() && !browse.isLoading,
+            shape = CircleShape,
+            colors =
+                ButtonDefaults.buttonColors(
+                    containerColor = if (isExtra) scheme.secondaryContainer else scheme.primary,
+                    contentColor = if (isExtra) scheme.onSecondaryContainer else scheme.onPrimary,
+                    // The usual ones let the photos shine through.
+                    disabledContainerColor = scheme.secondaryContainer,
+                    disabledContentColor = scheme.onSurfaceVariant,
+                ),
+            contentPadding = PaddingValues(horizontal = 28.dp, vertical = 8.dp),
+        ) {
+            Text(label)
         }
     }
 }

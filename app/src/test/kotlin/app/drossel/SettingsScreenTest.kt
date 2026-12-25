@@ -89,16 +89,16 @@ class SettingsScreenTest {
         }
     }
 
-    private fun change() = screen.onNodeWithText("Change folder").performClick()
+    private fun change() = screen.onNodeWithText("Save photos to").performClick()
 
     @Test
     fun `choose a folder, then go back to the default`() {
         show(sony)
         screen.onNodeWithText("Pictures/Drossel").assertIsDisplayed()
-        screen.onNodeWithText("Use default").assertDoesNotExist()
+        screen.onNodeWithText("Use default folder").assertDoesNotExist()
         change()
         screen.onNodeWithText("Pictures/Sony").assertIsDisplayed()
-        screen.onNodeWithText("Use default").performClick()
+        screen.onNodeWithText("Use default folder").performClick()
         screen.onNodeWithText("Pictures/Drossel").assertIsDisplayed()
     }
 

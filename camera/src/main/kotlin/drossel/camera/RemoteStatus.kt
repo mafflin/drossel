@@ -91,10 +91,7 @@ public enum class Focus {
 }
 
 /** The camera counts in steps of a third or half a stop (EV). */
-public data class ExposureCompensation(val step: Int, val steps: IntRange, val stepsPerStop: Int) {
-    val stops: Double
-        get() = step.toDouble() / stepsPerStop
-}
+public data class ExposureCompensation(val step: Int, val steps: IntRange, val stepsPerStop: Int)
 
 /** What the camera says without a lens that reports its aperture. */
 private const val NO_APERTURE = "--"

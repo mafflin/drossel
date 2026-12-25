@@ -4,26 +4,25 @@ import android.content.ActivityNotFoundException
 import android.net.Uri
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts.OpenDocumentTree
+import androidx.annotation.DrawableRes
 import androidx.annotation.StringRes
 import androidx.compose.foundation.background
+import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
-import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.ColumnScope
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
-import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
-import androidx.compose.material3.Button
-import androidx.compose.material3.Card
-import androidx.compose.material3.CardDefaults
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Scaffold
 import androidx.compose.material3.Text
-import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
@@ -31,10 +30,12 @@ import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
 import androidx.compose.ui.platform.LocalResources
 import androidx.compose.ui.platform.LocalUriHandler
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.unit.dp
 import app.drossel.R
 import app.drossel.SaveFolder
@@ -61,42 +62,53 @@ fun SettingsScreen(
             if (uri != null) problem = if (onChoose(uri)) null else FolderProblem.REFUSED
         }
 
+    val scroll = rememberScrollState()
     Scaffold(
-        topBar = { TopBar(stringResource(R.string.settings), onBack) },
+        topBar = {
+            TopBar(
+                stringResource(R.string.settings),
+                onBack,
+                isScrolled = scroll.canScrollBackward,
+            )
+        },
         contentWindowInsets = ScreenInsets,
     ) { insets ->
         Column(
             Modifier.fillMaxSize()
                 .padding(insets)
-                .verticalScroll(rememberScrollState())
+                .verticalScroll(scroll)
                 .padding(16.dp)
                 .then(if (isSideways()) Centered else Modifier),
             verticalArrangement = Arrangement.spacedBy(12.dp),
         ) {
-            FolderCard(
-                folder,
-                onChange = {
+            Group {
+                SettingRow(
+                    R.drawable.ic_folder,
+                    stringResource(R.string.save_to),
+                    details = listOf(folder.name(LocalResources.current), folder.path),
+                ) {
                     problem = null
                     try {
                         picker.launch(null)
                     } catch (_: ActivityNotFoundException) {
                         problem = FolderProblem.NO_PICKER
                     }
-                },
-                onUseDefault = {
-                    problem = null
-                    onUseDefault()
-                },
-            )
-            problem?.let {
-                Text(
-                    stringResource(it.message),
-                    Modifier.announced(),
-                    color = MaterialTheme.colorScheme.error,
-                )
+                }
+                if (folder != SaveFolder.Default) {
+                    SettingRow(
+                        R.drawable.ic_undo,
+                        stringResource(R.string.use_default),
+                        details = listOf(SaveFolder.Default.relativePath),
+                    ) {
+                        problem = null
+                        onUseDefault()
+                    }
+                }
             }
+            problem?.let { Problem(stringResource(it.message)) }
             Text(
                 stringResource(R.string.folder_note),
+                Modifier.padding(start = 16.dp, end = 16.dp, bottom = 12.dp),
                 style = MaterialTheme.typography.bodyMedium,
                 color = MaterialTheme.colorScheme.onSurfaceVariant,
             )
@@ -109,73 +121,78 @@ fun SettingsScreen(
 private fun PrivacyPolicy() {
     val browser = LocalUriHandler.current
     var noBrowser by rememberSaveable { mutableStateOf(false) }
-    TextButton({
-        noBrowser =
-            try {
-                browser.openUri(PRIVACY_POLICY)
-                false
-            } catch (_: IllegalArgumentException) {
-                true // How Compose reports that no app can open it.
-            }
-    }) {
-        Text(stringResource(R.string.privacy_policy))
+    Group {
+        SettingRow(
+            R.drawable.ic_shield,
+            stringResource(R.string.privacy_policy),
+            opensElsewhere = true,
+        ) {
+            noBrowser =
+                try {
+                    browser.openUri(PRIVACY_POLICY)
+                    false
+                } catch (_: IllegalArgumentException) {
+                    true // How Compose reports that no app can open it.
+                }
+        }
     }
-    if (noBrowser) {
-        Text(
-            stringResource(R.string.no_browser, PRIVACY_POLICY),
-            Modifier.announced(),
-            color = MaterialTheme.colorScheme.error,
-        )
-    }
+    if (noBrowser) Problem(stringResource(R.string.no_browser, PRIVACY_POLICY))
 }
 
 @Composable
-private fun FolderCard(folder: SaveFolder, onChange: () -> Unit, onUseDefault: () -> Unit) =
-    Card(
-        shape = CardShape,
-        colors = CardDefaults.cardColors(MaterialTheme.colorScheme.surfaceContainer),
+private fun Problem(text: String) =
+    Text(
+        text,
+        Modifier.padding(horizontal = 16.dp).announced(),
+        color = MaterialTheme.colorScheme.error,
+    )
+
+/** Rows that belong together. They look like one card that's cut into slices. */
+@Composable
+private fun Group(rows: @Composable ColumnScope.() -> Unit) =
+    Column(
+        Modifier.fillMaxWidth().clip(CardShape),
+        verticalArrangement = Arrangement.spacedBy(2.dp),
+        content = rows,
+    )
+
+/** [opensElsewhere] is for rows that lead out of the app. */
+@Composable
+private fun SettingRow(
+    @DrawableRes icon: Int,
+    title: String,
+    details: List<String> = emptyList(),
+    opensElsewhere: Boolean = false,
+    onClick: () -> Unit,
+) {
+    val colors = MaterialTheme.colorScheme
+    Row(
+        Modifier.fillMaxWidth()
+            .clip(RoundedCornerShape(4.dp))
+            .background(colors.surfaceContainer)
+            .clickable(role = Role.Button, onClick = onClick)
+            .heightIn(min = 72.dp)
+            .padding(horizontal = 16.dp, vertical = 12.dp),
+        horizontalArrangement = Arrangement.spacedBy(16.dp),
+        verticalAlignment = Alignment.CenterVertically,
     ) {
-        Column(Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
-            Row(
-                verticalAlignment = Alignment.CenterVertically,
-                horizontalArrangement = Arrangement.spacedBy(12.dp),
-            ) {
-                Box(
-                    Modifier.size(48.dp)
-                        .background(
-                            MaterialTheme.colorScheme.primaryContainer,
-                            RoundedCornerShape(14.dp),
-                        ),
-                    contentAlignment = Alignment.Center,
-                ) {
-                    Icon(
-                        painterResource(R.drawable.ic_folder),
-                        contentDescription = null,
-                        tint = MaterialTheme.colorScheme.onPrimaryContainer,
-                    )
-                }
-                Column(Modifier.weight(1f)) {
-                    Text(
-                        stringResource(R.string.save_to),
-                        style = MaterialTheme.typography.bodyMedium,
-                        color = MaterialTheme.colorScheme.onSurfaceVariant,
-                    )
-                    Text(
-                        folder.name(LocalResources.current),
-                        style = MaterialTheme.typography.titleLarge,
-                    )
-                }
-            }
-            Text(
-                folder.path,
-                style = MaterialTheme.typography.bodyMedium,
-                color = MaterialTheme.colorScheme.onSurfaceVariant,
-            )
-            Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                Button(onChange) { Text(stringResource(R.string.change_folder)) }
-                if (folder != SaveFolder.Default) {
-                    TextButton(onUseDefault) { Text(stringResource(R.string.use_default)) }
-                }
+        Icon(painterResource(icon), contentDescription = null, tint = colors.onSurfaceVariant)
+        Column(Modifier.weight(1f)) {
+            Text(title, style = MaterialTheme.typography.bodyLarge)
+            for (detail in details) {
+                Text(
+                    detail,
+                    style = MaterialTheme.typography.bodyMedium,
+                    color = colors.onSurfaceVariant,
+                )
             }
         }
+        if (opensElsewhere) {
+            Icon(
+                painterResource(R.drawable.ic_open),
+                contentDescription = null,
+                tint = colors.onSurfaceVariant,
+            )
+        }
     }
+}

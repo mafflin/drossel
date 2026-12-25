@@ -143,7 +143,7 @@ class PickedPhotos(
     private fun CoroutineScope.loadThumbnails(photos: List<Photo>) = launch {
         for (photo in photos) {
             try {
-                val thumbnail = session.thumbnail(photo) ?: continue
+                val thumbnail = Thumbnail(session.thumbnail(photo) ?: continue)
                 changeItem(photo) { it.copy(thumbnail = thumbnail) }
             } catch (_: CameraException) {
                 return@launch // Nice to have. A real problem shows up in the downloads.

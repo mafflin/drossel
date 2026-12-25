@@ -59,6 +59,7 @@ import androidx.compose.ui.semantics.stateDescription
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import kotlin.math.roundToInt
+import kotlin.time.Duration.Companion.milliseconds
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.collectLatest
 import kotlinx.coroutines.flow.drop
@@ -142,16 +143,16 @@ fun ValueDial(
         snapshotFlow { list.isScrollInProgress }
             .collectLatest { isScrolling ->
                 if (isScrolling) return@collectLatest
-                delay(SETTLE_MS) // Letting go is also a short stop, before it rolls on.
+                delay(SETTLE_TIME) // Letting go is also a short stop, before it rolls on.
                 choose(middle)
-                delay(SETTLE_MS) // Until the new value has arrived here.
+                delay(SETTLE_TIME) // Until the new value has arrived here.
                 state.isMoving = false
             }
     }
     // Follows the camera, for example back to the old value if it declined the new one.
     LaunchedEffect(list, current, state.isMoving) {
         if (state.isMoving || current < 0) return@LaunchedEffect
-        delay(SETTLE_MS)
+        delay(SETTLE_TIME)
         if (middle != current || list.firstVisibleItemScrollOffset != 0)
             follow { list.animateScrollToItem(current) }
     }
@@ -273,4 +274,4 @@ private fun Modifier.fadeSides() =
         )
     }
 
-private const val SETTLE_MS = 50L
+private val SETTLE_TIME = 50.milliseconds

@@ -11,10 +11,8 @@ import androidx.compose.foundation.layout.BoxScope
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.aspectRatio
 import androidx.compose.foundation.layout.fillMaxSize
-import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
-import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
@@ -33,7 +31,6 @@ import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.layout.layout
 import androidx.compose.ui.res.stringResource
-import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
@@ -43,6 +40,7 @@ import app.drossel.R
 import app.drossel.Remote
 import drossel.camera.Focus
 import kotlin.math.roundToInt
+import kotlin.time.Duration.Companion.seconds
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.StateFlow
 
@@ -91,7 +89,7 @@ fun BoxScope.LiveMessage(remote: Remote, pictures: StateFlow<ByteArray?>) {
     val isLate by
         produceState(false, picture) {
             value = false
-            delay(LATE_MS)
+            delay(LATE)
             value = true
         }
     val focus = remote.status?.focus.takeIf { remote.isFocusHeld }
@@ -132,4 +130,4 @@ private fun Modifier.abovePicture() = layout { content, space ->
     }
 }
 
-private const val LATE_MS = 1_000L
+private val LATE = 1.seconds

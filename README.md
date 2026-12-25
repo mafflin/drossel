@@ -3,11 +3,10 @@
 An Android app that copies photos from a Sony camera to your phone, and controls the camera, over its own Wi-Fi.
 
 <p>
-  <img src="docs/screenshots/home.png" width="19%" alt="Home screen with two cameras">
-  <img src="docs/screenshots/browse.png" width="19%" alt="Photo grid with five photos selected">
-  <img src="docs/screenshots/transfer.png" width="19%" alt="Saving photo 5 of 12">
-  <img src="docs/screenshots/remote.png" width="19%" alt="Remote control with live view, camera settings and shutter button">
-  <img src="docs/screenshots/home-dark.png" width="19%" alt="Home screen in dark mode">
+  <img src="docs/screenshots/home.png" width="24%" alt="Home screen with two cameras">
+  <img src="docs/screenshots/browse.png" width="24%" alt="Photo grid with five photos selected">
+  <img src="docs/screenshots/remote.png" width="24%" alt="Remote control with live view, camera settings and shutter button">
+  <img src="docs/screenshots/home-dark.png" width="24%" alt="Home screen in dark mode">
 </p>
 
 <sub>The remote control is from the real app, with the picture from another shot. The other screenshots are from the design mockup.</sub>
@@ -27,7 +26,7 @@ RAW photos and videos aren't supported.
 ## Usage
 
 1. On the camera, open **Send to Smartphone**.
-2. In the app, tap **Add camera** and enter the Wi-Fi name and password from the camera's screen.
+2. In the app, tap **Add camera**, choose your camera and enter the password from its screen.
 3. Choose what to send:
    - **Select on This Device** on the camera, pick photos, then tap **Get picked photos** in the app.
    - **Select on Smartphone** on the camera, then tap the grid button (**Browse all**) in the app.

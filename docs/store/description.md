@@ -18,7 +18,8 @@ Drossel copies photos from your Sony camera to your phone over Wi-Fi.
 • Control the camera from your phone: live view, shutter, self-timer and exposure compensation
 • Change aperture, shutter speed and ISO, if your camera allows it
 
-Works with cameras that have Send to Smartphone.
+Tested with the Sony a5100 and a6400. Other Sony cameras with Send to Smartphone may work.
+Remote control needs Smart Remote Embedded or Ctrl w/ Smartphone on the camera.
 
 RAW photos and videos aren't supported.
 

@@ -55,12 +55,12 @@ fun CameraCard(
     onMoveUp: (() -> Unit)?,
     onMoveDown: (() -> Unit)?,
     isConnected: Boolean,
-    isFinishing: Boolean,
+    isDisconnecting: Boolean,
     canUse: Boolean,
     onGetPicked: () -> Unit,
     onBrowseAll: () -> Unit,
     onRemote: () -> Unit,
-    onFinish: () -> Unit,
+    onDisconnect: () -> Unit,
     onRename: () -> Unit,
     onForget: () -> Unit,
 ) =
@@ -85,7 +85,7 @@ fun CameraCard(
                 Text(camera.name, style = MaterialTheme.typography.titleLarge)
                 Text(
                     when {
-                        isFinishing -> stringResource(R.string.finishing)
+                        isDisconnecting -> stringResource(R.string.disconnecting)
                         isConnected -> stringResource(R.string.connected)
                         else ->
                             camera.lastUsed?.let {
@@ -105,16 +105,19 @@ fun CameraCard(
                     style = MaterialTheme.typography.bodyMedium,
                     color =
                         MaterialTheme.colorScheme.run {
-                            if (isConnected && !isFinishing) tertiary else onSurfaceVariant
+                            if (isConnected && !isDisconnecting) tertiary else onSurfaceVariant
                         },
                 )
             }
         }
-        val finish =
+        val disconnectButton =
             @Composable {
-                if (isConnected && !isFinishing) {
-                    IconButton(onFinish) {
-                        Icon(painterResource(R.drawable.ic_finish), stringResource(R.string.finish))
+                if (isConnected && !isDisconnecting) {
+                    IconButton(onDisconnect) {
+                        Icon(
+                            painterResource(R.drawable.ic_disconnect),
+                            stringResource(R.string.disconnect),
+                        )
                     }
                 }
             }
@@ -146,7 +149,7 @@ fun CameraCard(
             ) {
                 CameraIcon(camera.model)
                 name(Modifier.weight(1f).padding(start = 4.dp))
-                finish()
+                disconnectButton()
                 getPicked(Modifier.widthIn(min = 176.dp))
                 roundButtons()
                 CardMenu(camera.name, onRename, onForget)
@@ -156,7 +159,7 @@ fun CameraCard(
                 Row(verticalAlignment = Alignment.CenterVertically) {
                     CameraIcon(camera.model)
                     name(Modifier.weight(1f).padding(horizontal = 12.dp))
-                    finish()
+                    disconnectButton()
                     CardMenu(camera.name, onRename, onForget)
                 }
                 Spacer(Modifier.height(14.dp))

@@ -4,18 +4,17 @@ import android.graphics.BitmapFactory
 import androidx.annotation.DrawableRes
 import androidx.annotation.StringRes
 import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.RowScope
 import androidx.compose.foundation.layout.WindowInsetsSides
 import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.only
-import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.lazy.grid.GridCells
 import androidx.compose.foundation.lazy.grid.LazyGridScope
 import androidx.compose.foundation.lazy.grid.LazyGridState
 import androidx.compose.foundation.lazy.grid.LazyVerticalGrid
 import androidx.compose.foundation.lazy.grid.rememberLazyGridState
 import androidx.compose.foundation.shape.RoundedCornerShape
-import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
@@ -40,10 +39,11 @@ import kotlinx.coroutines.withContext
 fun TopBar(
     title: String,
     onBack: (() -> Unit)? = null,
+    isScrolled: Boolean = false,
     actions: @Composable RowScope.() -> Unit = {},
-) = TopBar({ Text(title) }, onBack, actions = actions)
+) = TopBar({ Text(title) }, onBack, isScrolled = isScrolled, actions = actions)
 
-@OptIn(ExperimentalMaterial3Api::class)
+/** [isScrolled] is whether there is something behind the bar, which then gets a slight tint. */
 @Composable
 fun TopBar(
     title: @Composable () -> Unit,
@@ -51,6 +51,7 @@ fun TopBar(
     @DrawableRes backIcon: Int = R.drawable.ic_back,
     @StringRes backLabel: Int = R.string.back,
     tinted: Boolean = false,
+    isScrolled: Boolean = false,
     actions: @Composable RowScope.() -> Unit = {},
 ) =
     TopAppBar(
@@ -72,15 +73,20 @@ fun TopBar(
                     actionIconContentColor = colors.onPrimaryContainer,
                 )
             } else {
-                TopAppBarDefaults.topAppBarColors()
+                TopAppBarDefaults.topAppBarColors(containerColor = barColor(isScrolled))
             },
     )
+
+/** For the top bar, and for what belongs to it. */
+@Composable
+fun barColor(isScrolled: Boolean) =
+    with(MaterialTheme.colorScheme) { if (isScrolled) surfaceContainer else surface }
 
 /** For cards, and for what looks like one. */
 val CardShape = RoundedCornerShape(20.dp)
 
 /** For the main button of a screen. */
-fun Modifier.mainButtonHeight() = heightIn(min = 48.dp)
+fun Modifier.mainButtonHeight() = heightIn(min = 56.dp)
 
 /** Screen readers read this out when it changes. */
 fun Modifier.announced() = semantics { liveRegion = LiveRegionMode.Polite }
@@ -90,12 +96,14 @@ fun Modifier.announced() = semantics { liveRegion = LiveRegionMode.Polite }
 fun PhotoGrid(
     modifier: Modifier = Modifier,
     state: LazyGridState = rememberLazyGridState(),
+    contentPadding: PaddingValues = PaddingValues(),
     content: LazyGridScope.() -> Unit,
 ) =
     LazyVerticalGrid(
         GridCells.Adaptive(minSize = 110.dp),
         modifier,
         state,
+        contentPadding,
         horizontalArrangement = Arrangement.spacedBy(3.dp),
         verticalArrangement = Arrangement.spacedBy(3.dp),
         content = content,

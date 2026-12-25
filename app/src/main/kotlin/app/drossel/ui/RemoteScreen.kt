@@ -78,7 +78,7 @@ fun RemoteScreen(
         actions.setWatched(true)
         onStopOrDispose { actions.setWatched(false) }
     }
-    BackHandler(onBack = actions.leave)
+    BackHandler(!LocalIsLeaving.current, actions.leave)
     if (remote.problem == null) KeepScreenOn()
 
     if (remote.isLive) {
@@ -137,7 +137,7 @@ private fun LiveScreen(
         dialState.stop()
         opened = setting
     }
-    BackHandler(enabled = open != null) { show(null) }
+    BackHandler(enabled = open != null && !LocalIsLeaving.current) { show(null) }
 
     val view: @Composable (Modifier) -> Unit = { modifier ->
         Box(modifier, contentAlignment = Alignment.Center) {
@@ -304,6 +304,8 @@ private fun LiveScreen(
 /** On a dark background, whatever the phone's theme is. */
 @Composable
 private fun LightStatusBarIcons() {
+    // The next screen needs its own colors while this one still fades out.
+    if (LocalIsLeaving.current) return
     val view = LocalView.current
     val window = LocalActivity.current?.window ?: return
     DisposableEffect(window, view) {

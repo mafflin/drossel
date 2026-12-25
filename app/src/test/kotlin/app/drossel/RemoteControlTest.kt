@@ -55,11 +55,11 @@ class RemoteControlTest {
     @AfterTest fun stop() = fake.close()
 
     private suspend fun until(condition: (Remote) -> Boolean): Remote =
-        withTimeout(5_000) { control.state.first { it != null && condition(it) }!! }
+        withTimeout(5.seconds) { control.state.first { it != null && condition(it) }!! }
 
     private suspend fun untilCalled(method: String, times: Int = 1) =
-        withTimeout(5_000) {
-            while (fake.calls.count { it == method } < times) delay(5)
+        withTimeout(5.seconds) {
+            while (fake.calls.count { it == method } < times) delay(5.milliseconds)
         }
 
     /** Runs [block] in the live view, and leaves afterwards. */
@@ -75,7 +75,7 @@ class RemoteControlTest {
 
     private fun failToOpen(): Remote = runBlocking {
         control.setWatched(true)
-        withTimeout(5_000) { control.open(camera) }
+        withTimeout(5.seconds) { control.open(camera) }
         assertEquals(0, wifi.open)
         now
     }
@@ -287,7 +287,7 @@ class RemoteControlTest {
         until { !it.isShooting }
         assertEquals(before.copy(focus = Focus.FOCUSED), now.status)
         untilCalled("cancelHalfPressShutter")
-        delay(100)
+        delay(100.milliseconds)
         assertEquals(before.copy(focus = Focus.FOCUSED), now.status)
     }
 
@@ -302,7 +302,7 @@ class RemoteControlTest {
         until { it.status?.selfTimer == 2 }
         control.holdFocus()
         untilCalled("actHalfPressShutter")
-        delay(100)
+        delay(100.milliseconds)
         control.takePhoto()
         until { it.countdown == 2 }
         until { !it.isShooting }
@@ -372,7 +372,7 @@ class RemoteControlTest {
                 if (shown.isEmpty() || shown.last() != step) shown += step
             }
         }
-        delay(50)
+        delay(50.milliseconds)
         block()
         watching.cancel()
         shown
@@ -383,13 +383,13 @@ class RemoteControlTest {
         val shown = exposuresDuring {
             control.set(SettingChange.Exposure(6))
             untilCalled("setExposureCompensation")
-            delay(150)
+            delay(150.milliseconds)
             fake.status =
                 fake.status.replace(
                     Regex("\"currentExposureCompensation\":\\s*0"),
                     "\"currentExposureCompensation\":6",
                 )
-            delay(400)
+            delay(400.milliseconds)
         }
         assertEquals(listOf<Int?>(0, 6), shown)
     }
@@ -398,7 +398,7 @@ class RemoteControlTest {
     fun `shows the camera's value if it never takes over a setting`() = live {
         val shown = exposuresDuring {
             control.set(SettingChange.Exposure(6))
-            delay(700)
+            delay(700.milliseconds)
         }
         assertEquals(listOf<Int?>(0, 6, 0), shown)
     }
@@ -447,7 +447,7 @@ class RemoteControlTest {
     fun `an old screen that closes late doesn't stop the live view`() = live {
         control.setWatched(true) // The new one,
         control.setWatched(false) // and then the old one.
-        delay(200)
+        delay(200.milliseconds)
         assertFalse("stopLiveview" in fake.calls)
     }
 
@@ -457,7 +457,7 @@ class RemoteControlTest {
         val job = launch { control.open(camera) }
         until { it.isLive }
         wifi.lose()
-        withTimeout(5_000) { job.join() }
+        withTimeout(5.seconds) { job.join() }
         assertEquals(Problem.DISCONNECTED, now.problem)
         assertNotNull(control.picture.value)
         control.takePhoto() // Does nothing.
@@ -471,7 +471,7 @@ class RemoteControlTest {
         until { it.isLive }
         fake.stopAnswering()
         control.takePhoto()
-        withTimeout(10_000) { job.join() }
+        withTimeout(10.seconds) { job.join() }
         assertEquals(Problem.DISCONNECTED, now.problem)
         assertFalse(now.isShooting)
         assertEquals(0, wifi.open)
@@ -492,9 +492,9 @@ class RemoteControlTest {
     @Test
     fun `rotating the phone doesn't interrupt the live view`() = live {
         control.setWatched(false)
-        delay(10)
+        delay(10.milliseconds)
         control.setWatched(true)
-        delay(150)
+        delay(150.milliseconds)
         assertEquals(1, fake.calls.count { it == "startLiveview" })
         assertFalse("stopLiveview" in fake.calls)
     }

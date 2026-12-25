@@ -1,5 +1,6 @@
 package app.drossel
 
+import android.content.pm.PackageManager
 import androidx.activity.compose.setContent
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.geometry.Rect
@@ -22,6 +23,7 @@ import org.junit.Rule
 import org.junit.Test
 import org.junit.runner.RunWith
 import org.robolectric.RobolectricTestRunner
+import org.robolectric.Shadows.shadowOf
 import org.robolectric.annotation.Config
 
 /** The screens on a phone that's held sideways. The remote control has its own tests. */
@@ -68,9 +70,10 @@ class SidewaysTest {
 
     @Test
     fun `both cameras and the add button fit`() {
-        for (name in listOf("Sony a5100", "Sony a6400", "Add camera")) screen
+        for (name in listOf("Sony a5100", "Sony a6400")) screen
             .onNodeWithText(name)
             .assertIsDisplayed()
+        screen.onNodeWithContentDescription("Add camera").assertIsDisplayed()
         val name = screen.onNodeWithText("Sony a5100").bounds
         assertTrue(getPicked().bounds.left >= name.right, "The button isn't next to the name")
     }
@@ -99,7 +102,13 @@ class SidewaysTest {
 
     @Test
     fun `the whole form fits`() {
-        tap("Add camera")
+        shadowOf(screen.activity.packageManager)
+            .setSystemFeature(PackageManager.FEATURE_COMPANION_DEVICE_SETUP, true)
+        screen.onNodeWithContentDescription("Add camera").performClick()
+        for (button in listOf("Choose camera", "Enter manually")) screen
+            .onNodeWithText(button)
+            .assertIsDisplayed()
+        tap("Enter manually")
         val name = screen.onNodeWithText("Wi-Fi name (SSID)")
         val password = screen.onNodeWithText("Password")
         assertTrue(
@@ -130,9 +139,8 @@ class SidewaysTest {
         screen.onNodeWithContentDescription("DSC2.JPG").performClick()
         tap("Save 1")
         waitFor("1 photo saved")
-        for (button in listOf("Open gallery", "Finish on camera", "Close")) screen
-            .onNodeWithText(button)
-            .assertIsDisplayed()
+        screen.onNodeWithText("Open gallery").assertIsDisplayed()
+        screen.onNodeWithContentDescription("Close").assertIsDisplayed()
         assertEquals(setOf("DSC1.JPG", "DSC2.JPG"), app.library.saved.toSet())
     }
 

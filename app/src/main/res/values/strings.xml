@@ -142,17 +142,14 @@
     <string name="reconnecting">Reconnecting…</string>
     <string name="cancel_transfer">Cancel transfer</string>
     <string name="close">Close</string>
-    <string name="finish">Finish on camera</string>
-    <string name="finish_title">Finish on camera?</string>
-    <string name="finish_text">This closes Send to Smartphone on the camera and disconnects your phone from it.</string>
-    <string name="finish_text_saving">This stops the current transfer. It also closes Send to Smartphone on the camera and disconnects your phone from it.</string>
-    <string name="finish_yes">Finish</string>
-    <string name="finishing">Finishing…</string>
+    <string name="disconnect">Disconnect</string>
+    <string name="disconnect_text">This closes Send to Smartphone on the camera and disconnects your phone from it.</string>
+    <string name="disconnect_text_saving">This stops the current transfer. It also closes Send to Smartphone on the camera and disconnects your phone from it.</string>
+    <string name="disconnecting">Disconnecting…</string>
 
     <string name="settings">Settings</string>
     <string name="save_to">Save photos to</string>
-    <string name="change_folder">Change folder</string>
-    <string name="use_default">Use default</string>
+    <string name="use_default">Use default folder</string>
     <string name="sd_card">SD card</string>
     <string name="folder_note">Applies to photos you save from now on. Photos you\'ve already saved stay where they are.</string>
     <string name="folder_refused">Photos can\'t be saved there. Choose a folder on your phone or its SD card.</string>
@@ -160,16 +157,18 @@
     <string name="privacy_policy">Privacy policy</string>
     <string name="no_browser">This phone has no browser. The privacy policy is at %s</string>
 
-    <string name="add_intro">Open Send to Smartphone on the camera. Its screen shows the name and password.</string>
+    <string name="connect_title">Connect your camera</string>
+    <string name="connect_text">Open Send to Smartphone on the camera.</string>
     <string name="choose_camera">Choose camera</string>
     <string name="looking">Looking for cameras…</string>
-    <string name="no_camera_found">No camera found. Check that Send to Smartphone is open on the camera, and that Wi-Fi and location are on in your phone. You can also type the name below.</string>
+    <string name="enter_manually">Enter manually</string>
+    <string name="no_camera_found">No camera found. Check that Send to Smartphone is open on the camera, and that Wi-Fi and location are on in your phone.</string>
+    <string name="enter_password">Enter the password shown on the camera\'s screen.</string>
+    <string name="enter_both">Enter the Wi-Fi name and password shown on the camera\'s screen.</string>
     <string name="wifi_name">Wi-Fi name (SSID)</string>
     <string name="wifi_password">Password</string>
-    <string name="wifi_password_length">At least 8 characters</string>
-    <string name="add_once">You only need to enter this once per camera.</string>
+    <string name="wifi_password_hint">At least 8 characters. You only need to enter it once.</string>
     <string name="save">Save</string>
-    <string name="unknown_camera">Unknown camera</string>
 
     <string name="step_join">Join the camera\'s Wi-Fi</string>
     <string name="step_find">Find the camera</string>

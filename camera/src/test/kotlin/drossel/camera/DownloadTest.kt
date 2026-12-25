@@ -149,7 +149,7 @@ class DownloadTest {
             Reply(200, bytes)
         }
         val download = async(Dispatchers.Default) { patient.download(file, open) }
-        while (fake.photoRequests.isEmpty()) delay(5)
+        while (fake.photoRequests.isEmpty()) delay(5.milliseconds)
         download.cancel()
         withTimeout(3.seconds) { assertFailsWith<CancellationException> { download.await() } }
         stuck.countDown()

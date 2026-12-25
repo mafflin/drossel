@@ -12,11 +12,15 @@ import androidx.activity.result.ActivityResultRegistry
 import androidx.activity.result.ActivityResultRegistryOwner
 import androidx.activity.result.contract.ActivityResultContract
 import androidx.compose.runtime.CompositionLocalProvider
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.test.assertIsDisplayed
 import androidx.compose.ui.test.assertIsEnabled
 import androidx.compose.ui.test.assertIsFocused
 import androidx.compose.ui.test.assertIsNotEnabled
 import androidx.compose.ui.test.junit4.v2.createAndroidComposeRule
+import androidx.compose.ui.test.onNodeWithContentDescription
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
 import androidx.compose.ui.test.performScrollTo
@@ -24,6 +28,7 @@ import androidx.compose.ui.test.performTextInput
 import androidx.core.app.ActivityOptionsCompat
 import app.drossel.ui.CAMERA_WIFI_NAME
 import app.drossel.ui.DetailsScreen
+import app.drossel.ui.LocalIsLeaving
 import kotlin.test.assertEquals
 import kotlin.test.assertFalse
 import kotlin.test.assertTrue
@@ -32,8 +37,10 @@ import org.junit.Test
 import org.junit.runner.RunWith
 import org.robolectric.RobolectricTestRunner
 import org.robolectric.Shadows.shadowOf
+import org.robolectric.annotation.Config
 
 @RunWith(RobolectricTestRunner::class)
+@Config(qualifiers = "w400dp-h900dp")
 class ChooseCameraTest {
     @get:Rule val screen = createAndroidComposeRule<MainActivity>()
 
@@ -41,6 +48,8 @@ class ChooseCameraTest {
         get() = shadowOf(screen.activity.getSystemService(CompanionDeviceManager::class.java))
 
     private val saved = mutableListOf<Pair<String, String>>()
+    private var timesLeft = 0
+    private var isLeaving by mutableStateOf(false)
 
     /** Stands in for Android's list, and answers right away. */
     private inner class FakeList(val code: Int, val data: Intent?) :
@@ -68,11 +77,14 @@ class ChooseCameraTest {
         val list = FakeList(code, data)
         screen.runOnUiThread {
             screen.activity.setContent {
-                CompositionLocalProvider(LocalActivityResultRegistryOwner provides list) {
+                CompositionLocalProvider(
+                    LocalActivityResultRegistryOwner provides list,
+                    LocalIsLeaving provides isLeaving,
+                ) {
                     DetailsScreen(
                         null,
                         onSave = { ssid, password -> saved += ssid to password },
-                        onBack = {},
+                        onBack = { timesLeft++ },
                     )
                 }
             }
@@ -101,6 +113,13 @@ class ChooseCameraTest {
     private val notFound
         get() = screen.onNodeWithText("No camera found", substring = true)
 
+    private val name
+        get() = screen.onNodeWithText("Wi-Fi name (SSID)")
+
+    private fun enterManually() = screen.onNodeWithText("Enter manually").performClick()
+
+    private fun tapArrow() = screen.onNodeWithContentDescription("Back").performClick()
+
     @Test
     fun `chosen camera only needs its password`() {
         show(Activity.RESULT_OK, choose("DIRECT-xxE0:ILCE-5100"))
@@ -108,6 +127,7 @@ class ChooseCameraTest {
         screen.onNodeWithText("Looking for cameras…").assertIsNotEnabled()
         androidOpensList()
         screen.onNodeWithText("Sony a5100").assertIsDisplayed()
+        name.assertDoesNotExist()
         screen.onNodeWithText("Password").assertIsFocused().performTextInput("12345678")
         screen.onNodeWithText("Save").performScrollTo().performClick()
         assertEquals(listOf("DIRECT-xxE0:ILCE-5100" to "12345678"), saved)
@@ -120,13 +140,86 @@ class ChooseCameraTest {
         screen.runOnUiThread { manager.lastAssociationCallback.onFailure("timeout") }
         notFound.assertIsDisplayed()
         button.assertIsEnabled()
-        screen
-            .onNodeWithText("Wi-Fi name (SSID)")
-            .performScrollTo()
-            .performTextInput("DIRECT-x:ILCE-6400")
+        enterManually()
+        name.performScrollTo().performTextInput("DIRECT-x:ILCE-6400")
         screen.onNodeWithText("Password").performScrollTo().performTextInput("12345678")
         screen.onNodeWithText("Save").performScrollTo().performClick()
         assertEquals("DIRECT-x:ILCE-6400", saved.single().first)
+    }
+
+    @Test
+    fun `a typed camera is only shown once it's recognized`() {
+        show()
+        enterManually()
+        name.performTextInput("DIRECT-x:ILCE-")
+        screen.onNodeWithText("Sony", substring = true).assertDoesNotExist()
+        screen.onNodeWithText("DIRECT-x:ILCE-").performTextInput("6400")
+        screen.onNodeWithText("Sony a6400").assertIsDisplayed()
+    }
+
+    @Test
+    fun `going back from typing leads to the first step and keeps the text`() {
+        show()
+        enterManually()
+        name.performTextInput("DIRECT-x:ILCE-6400")
+        tapArrow()
+        button.assertIsDisplayed()
+        name.assertDoesNotExist()
+        assertEquals(0, timesLeft)
+        enterManually()
+        screen.onNodeWithText("DIRECT-x:ILCE-6400").assertIsDisplayed()
+        screen.back()
+        button.assertIsDisplayed()
+        tapArrow()
+        screen.waitForIdle()
+        assertEquals(1, timesLeft)
+    }
+
+    @Test
+    fun `swiping back from typing leads to the first step`() {
+        show()
+        enterManually()
+        name.performTextInput("DIRECT-x:ILCE-6400")
+        screen.swipeBack()
+        button.assertExists()
+        name.assertExists()
+        screen.back()
+        button.assertIsDisplayed()
+        name.assertDoesNotExist()
+        assertEquals(0, timesLeft)
+    }
+
+    @Test
+    fun `leaving stops the search, even while the screen fades out`() {
+        show(Activity.RESULT_OK, choose("DIRECT-xxE0:ILCE-5100"))
+        button.performClick()
+        isLeaving = true
+        screen.waitForIdle()
+        androidOpensList()
+        screen.onNodeWithText("Sony a5100").assertDoesNotExist()
+        button.assertIsDisplayed()
+    }
+
+    @Test
+    fun `going back from a chosen camera forgets it`() {
+        show(Activity.RESULT_OK, choose("DIRECT-xxE0:ILCE-5100"))
+        button.performClick()
+        androidOpensList()
+        screen.onNodeWithText("Sony a5100").assertIsDisplayed()
+        tapArrow()
+        enterManually()
+        name.assertIsDisplayed()
+        screen.onNodeWithText("Sony a5100").assertDoesNotExist()
+    }
+
+    @Test
+    fun `entering it manually stops the search`() {
+        show(Activity.RESULT_OK, choose("DIRECT-xxE0:ILCE-5100"))
+        button.performClick()
+        enterManually()
+        androidOpensList()
+        name.assertIsDisplayed()
+        screen.onNodeWithText("Sony a5100").assertDoesNotExist()
     }
 
     @Test
@@ -159,7 +252,10 @@ class ChooseCameraTest {
     fun `phone without such a list`() {
         show(hasList = false)
         button.assertDoesNotExist()
-        screen.onNodeWithText("Wi-Fi name (SSID)").assertIsDisplayed()
+        name.assertIsDisplayed()
+        tapArrow()
+        screen.waitForIdle()
+        assertEquals(1, timesLeft)
     }
 
     @Test

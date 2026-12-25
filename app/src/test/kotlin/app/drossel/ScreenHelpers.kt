@@ -1,6 +1,7 @@
 package app.drossel
 
 import android.os.Looper
+import androidx.activity.BackEventCompat
 import androidx.compose.ui.test.junit4.AndroidComposeTestRule
 import androidx.lifecycle.ViewModelProvider
 import java.time.Duration
@@ -21,4 +22,12 @@ fun MainScreen.waitFor(condition: () -> Boolean) =
         condition()
     }
 
+/** Also lets go after [swipeBack]. */
 fun MainScreen.back() = runOnUiThread { activity.onBackPressedDispatcher.onBackPressed() }
+
+/** Swipes back without letting go. */
+fun MainScreen.swipeBack(progress: Float = 0.4f) = runOnUiThread {
+    val back = activity.onBackPressedDispatcher
+    back.dispatchOnBackStarted(BackEventCompat(0f, 0f, 0f, BackEventCompat.EDGE_LEFT))
+    back.dispatchOnBackProgressed(BackEventCompat(0f, 0f, progress, BackEventCompat.EDGE_LEFT))
+}

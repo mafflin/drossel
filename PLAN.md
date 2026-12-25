@@ -24,7 +24,7 @@ own Wi-Fi, using "Send to Smartphone" mode. The remote control comes after the f
 - [x] No more small JPEG previews saved instead of RAW photos
 - [x] 5c. Remote control in the app, first version: tried on a real phone
 - [ ] 5d. Remote control in the app, second version: settings on the a6400
-  - [ ] Aperture, shutter speed and ISO: built, not yet tried on the camera
+  - [x] Aperture, shutter speed and ISO, tried on the camera
   - [ ] White balance
   - [ ] Burst
 
@@ -48,18 +48,18 @@ Special cases:
 ### Second flow: browse all
 
 Choose Select on Smartphone on the camera and **Browse all** in the app: a grid grouped by
-date, saved photos marked, select and save, Finish on camera. Photos without an original, such as RAW,
+date, saved photos marked, select and save, Disconnect. Photos without an original, such as RAW,
 are hidden. If none are left, say the card has no JPEG photos.
 
 On a camera's card, both flows share one row: a wide **Get picked photos** button, then a round
 button with a grid icon for Browse all (named for screen readers, with a long-press tooltip).
 A third round button opens the [remote control](#remote-control). The ⋮ menu has Rename and Forget.
-While the camera is still connected after Browse all, the card also has Finish on camera, next to ⋮.
-Until the camera answers, the card says "Finishing…" and no camera can be used.
+While the camera is still connected after Browse all, the card also has Disconnect, next to ⋮.
+Until the camera answers, the card says "Disconnecting…" and no camera can be used.
 
 ### Help
 
-The ⓘ button explains the three buttons of a camera's card, each with an icon, one sentence and the
+The question mark button explains the three buttons of a camera's card, each with an icon, one sentence and the
 menu path on the camera. Get picked photos has a check mark, because its button has only text.
 Menus differ by model, so with several models there's a chip for each. It starts with the camera
 used last. Problems show the same paths as numbered steps instead.
@@ -70,14 +70,28 @@ There's little height, so things sit next to each other: a camera's card is one 
 filter is in the top bar, and status cards have their buttons on the right. This needs 700 dp of
 width, more with larger text; otherwise the upright layout is used. The remote control has its own.
 
+### Look
+
+- Icons are Google's [Material Symbols](https://fonts.google.com/icons), rounded. The cameras are
+  our own drawings.
+- Add camera on the home screen, the save button and the transfer card float over what's behind
+  them. The list and the photos have as much room at the end. Add camera shrinks to its icon while
+  scrolling down. Without any cameras, it's a normal button under the welcome text.
+- Top bars get a slight tint once something is scrolled behind them.
+- Screens slide a bit and fade. On Android 14 and later, swiping back already shows the previous
+  screen, but only where Back does nothing else: not while saving or connected to a camera that
+  Back would leave.
+
 ### Setup and settings
 
-- Add a camera once: choose it from Android's list of nearby devices (`CompanionDeviceManager`,
-  no location permission, but location must be on) or type its name, then enter the password.
+- Add a camera once, in two steps. First **Choose camera** opens Android's list of nearby devices
+  (`CompanionDeviceManager`, no location permission, but location must be on). Then only the
+  password is missing. **Enter manually** asks for the Wi-Fi name, too. Phones without such a list
+  start there.
 - Rename a camera from the menu on its card. An empty name brings back the model name.
 - **Save photos to:** `Pictures/Drossel` by default (`/storage/emulated/0/Pictures/Drossel`).
-  Another folder can be chosen with Android's folder picker. A change applies to new photos
-  only.
+  Tapping it opens Android's folder picker. With another folder, there's also **Use default
+  folder**. A change applies to new photos only.
 
 Not in the MVP: video, QR/NFC pairing, auto-sync, RAW, remote control (added later).
 
@@ -128,7 +142,7 @@ Kotlin, Compose, coroutines, OkHttp. Min SDK 29 (Android 10).
 - **Download:** one at a time, with progress and cancel. Check the byte count. Restart
   the file after a dropped connection, because resuming is not supported.
 - **Finish:** `X_TransferStart` is best effort. `X_TransferEnd` closes the camera's transfer
-  mode: the app sends it after picked photos are all saved, or on Finish on camera.
+  mode: the app sends it after picked photos are all saved, or on Disconnect.
 - **Test:** fake camera based on real responses with device IDs removed. Mark invented
   cases (long lists, RAW, a6400) as such until real ones replace them.
 
@@ -182,8 +196,8 @@ Smartphone.
   In continuous shooting, for example, the a6400 has no single shutter.
 - While the focus is held, the a6400 offers no settings, sends empty lists of values and leaves out the
   self-timer. The app then only takes the focus from the status.
-- Changing the self-timer and exposure compensation works. Changing the others and shooting bursts
-  hasn't been tried yet.
+- Changing the self-timer and exposure compensation works, and on the a6400 also aperture, shutter
+  speed and ISO. Changing the others and shooting bursts hasn't been tried yet.
 - The API only offers a 1616×1080 copy of a photo, no way to download the original. The app doesn't use it.
 - The a6400's first status after connecting has an "Overheating Warning". Others saw it with a
   working camera too, so ignore it.

@@ -40,11 +40,14 @@ enum class PhotoStatus {
     FAILED,
 }
 
+/** A small JPEG from the camera. Only equal to itself, so comparing photos stays quick. */
+class Thumbnail(val jpeg: ByteArray)
+
 data class PhotoItem(
     val photo: Photo,
     val status: PhotoStatus,
-    /** A small JPEG, once it has arrived. */
-    val thumbnail: ByteArray? = null,
+    /** Null until it has arrived. */
+    val thumbnail: Thumbnail? = null,
 ) {
     /** On the phone, whether from this transfer or an earlier one. */
     val isSaved: Boolean

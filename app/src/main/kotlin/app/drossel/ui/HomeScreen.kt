@@ -10,6 +10,7 @@ import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.requiredSize
 import androidx.compose.foundation.layout.size
@@ -19,7 +20,7 @@ import androidx.compose.foundation.lazy.itemsIndexed
 import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.material3.Button
-import androidx.compose.material3.FilledTonalButton
+import androidx.compose.material3.ExtendedFloatingActionButton
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
@@ -35,7 +36,11 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.graphics.graphicsLayer
+import androidx.compose.ui.input.nestedscroll.NestedScrollConnection
+import androidx.compose.ui.input.nestedscroll.NestedScrollSource
+import androidx.compose.ui.input.nestedscroll.nestedScroll
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.heading
@@ -59,11 +64,11 @@ fun HomeScreen(
      * Wi-Fi name of the camera that's closing Send to Smartphone, if any. No other camera can be
      * used meanwhile.
      */
-    finishing: String?,
+    disconnecting: String?,
     onGetPicked: (SavedCamera) -> Unit,
     onBrowseAll: (SavedCamera) -> Unit,
     onRemote: (SavedCamera) -> Unit,
-    onFinish: () -> Unit,
+    onDisconnect: () -> Unit,
     onAdd: () -> Unit,
     onRename: (ssid: String, name: String) -> Unit,
     onForget: (SavedCamera) -> Unit,
@@ -76,32 +81,39 @@ fun HomeScreen(
     var renaming by rememberSaveable { mutableStateOf<String?>(null) }
     var forgetting by remember { mutableStateOf<SavedCamera?>(null) }
     // Losing the camera also closes the question.
-    var isAskingToFinish by remember(connected) { mutableStateOf(false) }
+    var isAskingToDisconnect by remember(connected) { mutableStateOf(false) }
     val list = rememberLazyListState()
+    val direction = remember { ScrollDirection() }
     val drag = rememberCardDrag(list, cameras.map { it.ssid }, onMove)
     val shown = drag.order?.mapNotNull { ssid -> cameras.find { it.ssid == ssid } } ?: cameras
 
     Scaffold(
         topBar = {
-            TopBar({ AppMark() }) {
+            TopBar({ AppMark() }, isScrolled = list.canScrollBackward) {
                 IconButton({ showHelp = true }) {
-                    Icon(painterResource(R.drawable.ic_info), stringResource(R.string.help_label))
+                    Icon(painterResource(R.drawable.ic_help), stringResource(R.string.help_label))
                 }
                 IconButton(onSettings) {
                     Icon(painterResource(R.drawable.ic_settings), stringResource(R.string.settings))
                 }
             }
         },
+        floatingActionButton = {
+            // Out of the way while scrolling down.
+            if (cameras.isNotEmpty())
+                AddButton(onAdd, isWide = !direction.isDown || !list.canScrollBackward)
+        },
         contentWindowInsets = ScreenInsets,
     ) { insets ->
         LazyColumn(
-            Modifier.fillMaxSize().padding(insets).then(drag.gestures),
+            Modifier.fillMaxSize().padding(insets).nestedScroll(direction).then(drag.gestures),
             list,
-            contentPadding = PaddingValues(16.dp),
+            contentPadding =
+                PaddingValues(16.dp, 16.dp, 16.dp, if (cameras.isEmpty()) 16.dp else ADD_SPACE),
             verticalArrangement = Arrangement.spacedBy(12.dp),
             userScrollEnabled = drag.dragged == null,
         ) {
-            if (cameras.isEmpty()) item { FirstCamera() }
+            if (cameras.isEmpty()) item { FirstCamera(onAdd) }
             itemsIndexed(shown, key = { _, camera -> camera.ssid }) { index, camera ->
                 CameraCard(
                     camera,
@@ -120,26 +132,17 @@ fun HomeScreen(
                     onMoveDown =
                         { onMove(camera.ssid, index + 1) }.takeIf { index < shown.lastIndex },
                     isConnected = camera.ssid == connected,
-                    isFinishing = camera.ssid == finishing,
-                    canUse = finishing == null,
+                    isDisconnecting = camera.ssid == disconnecting,
+                    canUse = disconnecting == null,
                     onGetPicked = { onGetPicked(camera) },
                     onBrowseAll = { onBrowseAll(camera) },
                     onRemote = { onRemote(camera) },
-                    onFinish = { isAskingToFinish = true },
+                    onDisconnect = { isAskingToDisconnect = true },
                     onRename = { renaming = camera.ssid },
                     onForget = { forgetting = camera },
                 )
             }
             if (showMoveTip) item { MoveTip(onDismissMoveTip) }
-            item {
-                if (cameras.isEmpty()) {
-                    Button(onAdd, Modifier.fillMaxWidth().mainButtonHeight()) { AddLabel() }
-                } else {
-                    FilledTonalButton(onAdd, Modifier.fillMaxWidth().mainButtonHeight()) {
-                        AddLabel()
-                    }
-                }
-            }
         }
     }
 
@@ -159,8 +162,12 @@ fun HomeScreen(
         }
 
     // Going home while photos are being saved stops the transfer, so nothing is being saved here.
-    if (isAskingToFinish)
-        FinishDialog(saving = false, onFinish = onFinish, onDismiss = { isAskingToFinish = false })
+    if (isAskingToDisconnect)
+        DisconnectDialog(
+            saving = false,
+            onDisconnect = onDisconnect,
+            onDismiss = { isAskingToDisconnect = false },
+        )
 
     forgetting?.let { camera ->
         ForgetDialog(
@@ -175,7 +182,7 @@ fun HomeScreen(
 }
 
 /** The font file only has the letters of the app's name. Its license is in `assets/licenses`. */
-private val NameStyle = TextStyle(fontFamily = FontFamily(Font(R.font.pacifico)), fontSize = 23.sp)
+private val NameStyle = TextStyle(fontFamily = FontFamily(Font(R.font.chewy)), fontSize = 26.sp)
 
 /** The app's icon and name, as the heading of this screen. */
 @Composable
@@ -198,15 +205,37 @@ private fun AppMark() =
         Text(stringResource(R.string.app_name), Modifier.semantics { heading() }, style = NameStyle)
     }
 
-@Composable
-private fun AddLabel() {
-    Icon(painterResource(R.drawable.ic_plus), contentDescription = null)
-    Spacer(Modifier.width(8.dp))
-    Text(stringResource(R.string.add_camera))
+/** Which way the list was scrolled last. The list itself forgets that once it stops. */
+private class ScrollDirection : NestedScrollConnection {
+    var isDown by mutableStateOf(false)
+        private set
+
+    override fun onPostScroll(
+        consumed: Offset,
+        available: Offset,
+        source: NestedScrollSource,
+    ): Offset {
+        if (consumed.y != 0f) isDown = consumed.y < 0
+        return Offset.Zero
+    }
 }
 
+/** At the end of the list, so that [AddButton] doesn't cover the last card. */
+private val ADD_SPACE = 88.dp
+
+/** Floats over the list. Its text is only there when it [isWide], and not for screen readers. */
 @Composable
-private fun FirstCamera() =
+private fun AddButton(onAdd: () -> Unit, isWide: Boolean) =
+    ExtendedFloatingActionButton(
+        text = { Text(stringResource(R.string.add_camera)) },
+        icon = { Icon(painterResource(R.drawable.ic_plus), stringResource(R.string.add_camera)) },
+        onClick = onAdd,
+        expanded = isWide,
+        containerColor = MaterialTheme.colorScheme.secondaryContainer,
+    )
+
+@Composable
+private fun FirstCamera(onAdd: () -> Unit) =
     Column(
         Modifier.fillMaxWidth().padding(vertical = 40.dp, horizontal = 16.dp),
         horizontalAlignment = Alignment.CenterHorizontally,
@@ -218,6 +247,12 @@ private fun FirstCamera() =
             color = MaterialTheme.colorScheme.onSurfaceVariant,
             textAlign = TextAlign.Center,
         )
+        Spacer(Modifier.height(24.dp))
+        Button(onAdd, Modifier.heightIn(min = 48.dp)) {
+            Icon(painterResource(R.drawable.ic_plus), contentDescription = null)
+            Spacer(Modifier.width(8.dp))
+            Text(stringResource(R.string.add_camera))
+        }
     }
 
 @Composable

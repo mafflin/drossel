@@ -81,19 +81,23 @@ fun ForgetDialog(camera: SavedCamera, onForget: () -> Unit, onDismiss: () -> Uni
     )
 
 @Composable
-fun FinishDialog(saving: Boolean, onFinish: () -> Unit, onDismiss: () -> Unit) =
+fun DisconnectDialog(saving: Boolean, onDisconnect: () -> Unit, onDismiss: () -> Unit) =
     AlertDialog(
         onDismissRequest = onDismiss,
-        title = { Text(stringResource(R.string.finish_title)) },
+        title = { Text(stringResource(R.string.disconnect)) },
         text = {
-            Text(stringResource(if (saving) R.string.finish_text_saving else R.string.finish_text))
+            Text(
+                stringResource(
+                    if (saving) R.string.disconnect_text_saving else R.string.disconnect_text
+                )
+            )
         },
         confirmButton = {
             TextButton({
                 onDismiss()
-                onFinish()
+                onDisconnect()
             }) {
-                Text(stringResource(R.string.finish_yes))
+                Text(stringResource(R.string.disconnect))
             }
         },
         dismissButton = { TextButton(onDismiss) { Text(stringResource(R.string.cancel)) } },

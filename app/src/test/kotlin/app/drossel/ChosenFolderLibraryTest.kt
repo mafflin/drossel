@@ -70,7 +70,7 @@ class ChosenFolderLibraryTest {
         override fun delete(uri: Uri, where: String?, args: Array<String>?) = 0
 
         @Suppress("DEPRECATION") // The replacement needs Android 13.
-        override fun call(method: String, arg: String?, extras: Bundle?): Bundle? {
+        override fun call(method: String, arg: String?, extras: Bundle?): Bundle {
             val uri = extras!!.getParcelable<Uri>("uri")!!
             val id = DocumentsContract.getDocumentId(uri)
             when (method) {

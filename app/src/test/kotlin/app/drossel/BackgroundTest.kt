@@ -216,18 +216,16 @@ class BackgroundTest {
     }
 
     @Test
-    fun `Finish on camera is only offered while connected`() {
+    fun `disconnecting is only offered while connected`() {
         val before = startSaving("1")
         app.mayGoOn.complete(Unit)
         screen.waitFor { !app.work.isTransferring.value }
         screen.runOnUiThread { screen.activity.setContent { DrosselRoot(before) } }
-        screen.onNodeWithContentDescription("Finish on camera").assertIsEnabled()
-        screen.onNodeWithText("Finish on camera").assertExists()
+        screen.onNodeWithContentDescription("Disconnect").assertIsEnabled()
 
         screen.runOnUiThread { app.browsePhotos.disconnect() }
         screen.onNodeWithText("1 photo saved").assertIsDisplayed()
-        screen.onNodeWithContentDescription("Finish on camera").assertIsNotEnabled()
-        screen.onNodeWithText("Finish on camera").assertDoesNotExist()
+        screen.onNodeWithContentDescription("Disconnect").assertIsNotEnabled()
     }
 
     @Test

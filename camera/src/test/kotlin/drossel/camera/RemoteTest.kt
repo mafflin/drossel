@@ -85,7 +85,7 @@ class RemoteTest {
         assertTrue(status.canShoot && status.canFocus)
         assertEquals(Focus.NONE, status.focus)
         assertEquals(listOf(0, 2, 5, 10), status.selfTimerChoices)
-        assertEquals(5.0, status.exposureCompensation!!.copy(step = 15).stops)
+        assertEquals(3, status.exposureCompensation!!.stepsPerStop)
         assertEquals(
             listOf("Manual", "4.5", "1/80", "AUTO"),
             status.run { listOf(exposureMode, aperture, shutterSpeed, iso) },
@@ -277,7 +277,7 @@ class RemoteTest {
             .liveView()
             .first {
                 sent.await()
-                delay(200)
+                delay(200.milliseconds)
                 seen += it[0].toInt()
                 it[0].toInt() == 50
             }
