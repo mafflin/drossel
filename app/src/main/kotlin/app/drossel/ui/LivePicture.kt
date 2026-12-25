@@ -1,6 +1,5 @@
 package app.drossel.ui
 
-import android.graphics.BitmapFactory
 import androidx.compose.animation.core.Animatable
 import androidx.compose.animation.core.tween
 import androidx.compose.foundation.Image
@@ -30,15 +29,11 @@ import androidx.compose.ui.draw.alpha
 import androidx.compose.ui.draw.drawBehind
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.ImageBitmap
-import androidx.compose.ui.graphics.asImageBitmap
 import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.layout.layout
 import androidx.compose.ui.res.stringResource
-import androidx.compose.ui.semantics.LiveRegionMode
 import androidx.compose.ui.semantics.contentDescription
-import androidx.compose.ui.semantics.liveRegion
-import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
@@ -48,71 +43,77 @@ import app.drossel.R
 import app.drossel.Remote
 import drossel.camera.Focus
 import kotlin.math.roundToInt
-import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.StateFlow
-import kotlinx.coroutines.withContext
-
-private suspend fun decode(jpeg: ByteArray): ImageBitmap? =
-    withContext(Dispatchers.Default) { BitmapFactory.decodeByteArray(jpeg, 0, jpeg.size)?.asImageBitmap() }
 
 private const val PICTURE_SHAPE = 640f / 424
 
 @Composable
-fun LivePicture(remote: Remote, pictures: StateFlow<ByteArray?>, onTap: () -> Unit) = Box(
-    Modifier.aspectRatio(PICTURE_SHAPE).background(Color(0xFF111111)).pointerInput(Unit) { detectTapGestures { onTap() } },
-    contentAlignment = Alignment.Center,
-) {
-    val image by produceState<ImageBitmap?>(null, pictures) {
-        // Skips pictures if the phone can't keep up.
-        pictures.collect { picture -> if (picture != null) decode(picture)?.let { value = it } }
-    }
-    val label = stringResource(R.string.live_view)
-    image?.let {
-        Image(
-            it,
-            contentDescription = label,
-            Modifier.fillMaxSize().alpha(if (remote.problem == null) 1f else 0.35f),
-            contentScale = ContentScale.Fit,
-        )
-    }
+fun LivePicture(remote: Remote, pictures: StateFlow<ByteArray?>, onTap: () -> Unit) =
+    Box(
+        Modifier.aspectRatio(PICTURE_SHAPE).background(RemoteColors.backdrop).pointerInput(Unit) {
+            detectTapGestures { onTap() }
+        },
+        contentAlignment = Alignment.Center,
+    ) {
+        val image by
+            produceState<ImageBitmap?>(null, pictures) {
+                // Skips pictures if the phone can't keep up.
+                pictures.collect { picture ->
+                    if (picture != null) decodePicture(picture)?.let { value = it }
+                }
+            }
+        val label = stringResource(R.string.live_view)
+        image?.let {
+            Image(
+                it,
+                contentDescription = label,
+                Modifier.fillMaxSize().alpha(if (remote.problem == null) 1f else 0.35f),
+                contentScale = ContentScale.Fit,
+            )
+        }
 
-    val isExposing = remote.isShooting && remote.countdown == null
-    val blink = remember { Animatable(0f) }
-    LaunchedEffect(isExposing) {
-        if (isExposing) blink.animateTo(1f, tween(70))
-        blink.animateTo(0f, tween(150))
-    }
-    Box(Modifier.fillMaxSize().drawBehind { drawRect(Color.Black, alpha = blink.value) })
+        val isExposing = remote.isShooting && remote.countdown == null
+        val blink = remember { Animatable(0f) }
+        LaunchedEffect(isExposing) {
+            if (isExposing) blink.animateTo(1f, tween(70))
+            blink.animateTo(0f, tween(150))
+        }
+        Box(Modifier.fillMaxSize().drawBehind { drawRect(Color.Black, alpha = blink.value) })
 
-    remote.countdown?.let { Text("$it", fontSize = 110.sp, fontWeight = FontWeight.Light) }
-}
+        remote.countdown?.let { Text("$it", fontSize = 110.sp, fontWeight = FontWeight.Light) }
+    }
 
 /** How the focus or the photo went, or why there's no picture. */
 @Composable
 fun BoxScope.LiveMessage(remote: Remote, pictures: StateFlow<ByteArray?>) {
     val picture by pictures.collectAsStateWithLifecycle()
-    val isLate by produceState(false, picture) {
-        value = false
-        delay(LATE_MS)
-        value = true
-    }
+    val isLate by
+        produceState(false, picture) {
+            value = false
+            delay(LATE_MS)
+            value = true
+        }
     val focus = remote.status?.focus.takeIf { remote.isFocusHeld }
-    val (text, color) = when {
-        remote.result == PhotoResult.TAKEN -> R.string.photo_taken to Good
-        remote.result == PhotoResult.NO_FOCUS -> R.string.no_focus to Bad
-        remote.result == PhotoResult.DECLINED -> R.string.no_photo to Bad
-        isLate && !remote.isShooting -> R.string.waiting_for_picture to Color.White
-        focus == Focus.FOCUSED -> R.string.focused to Good
-        focus == Focus.FAILED -> R.string.cannot_focus to Bad
-        focus != null -> R.string.focusing to Color.White
-        else -> return
-    }
+    val bad = MaterialTheme.colorScheme.error
+    val [text, color] =
+        when {
+            remote.result == PhotoResult.TAKEN -> R.string.photo_taken to RemoteColors.good
+            remote.result == PhotoResult.NO_FOCUS -> R.string.no_focus to bad
+            remote.result == PhotoResult.DECLINED -> R.string.no_photo to bad
+            isLate && !remote.isShooting -> R.string.waiting_for_picture to Color.White
+            focus == Focus.FOCUSED -> R.string.focused to RemoteColors.good
+            focus == Focus.FAILED -> R.string.cannot_focus to bad
+            focus != null -> R.string.focusing to Color.White
+            else -> return
+        }
     Row(
-        Modifier.align(Alignment.TopCenter).abovePicture().padding(10.dp)
+        Modifier.align(Alignment.TopCenter)
+            .abovePicture()
+            .padding(10.dp)
             .background(Color.Black.copy(alpha = 0.7f), CircleShape)
             .padding(horizontal = 14.dp, vertical = 6.dp)
-            .semantics { liveRegion = LiveRegionMode.Polite },
+            .announced(),
         horizontalArrangement = Arrangement.spacedBy(8.dp),
         verticalAlignment = Alignment.CenterVertically,
     ) {
@@ -131,6 +132,4 @@ private fun Modifier.abovePicture() = layout { content, space ->
     }
 }
 
-private val Good = Color(0xFF7EE095)
-private val Bad = Color(0xFFFFB4AB)
 private const val LATE_MS = 1_000L

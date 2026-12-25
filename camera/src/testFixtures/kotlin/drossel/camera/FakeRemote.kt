@@ -15,38 +15,45 @@ import okhttp3.HttpUrl
 import okhttp3.HttpUrl.Companion.toHttpUrl
 
 /**
- * A stand-in for a camera's remote control. Its description and status were recorded from the
- * real cameras, the pictures are made up.
+ * A stand-in for a camera's remote control. Its description and status were recorded from the real
+ * cameras, the pictures are made up.
  */
 class FakeRemote(private val model: Model) : AutoCloseable {
-    enum class Model(val folder: String) { A5100("a5100-remote"), A6400("a6400-remote") }
+    enum class Model(val folder: String) {
+        A5100("a5100-remote"),
+        A6400("a6400-remote"),
+    }
 
     private val threads = Executors.newCachedThreadPool()
-    private val server = HttpServer.create(InetSocketAddress(InetAddress.getByName("127.0.0.1"), 0), 0).apply {
-        executor = threads
-        createContext("/") { exchange ->
-            try {
-                answer(exchange)
-            } catch (_: IOException) {
-                // The app hung up.
-            } finally {
-                exchange.close()
+    private val server =
+        HttpServer.create(InetSocketAddress(InetAddress.getByName("127.0.0.1"), 0), 0).apply {
+            executor = threads
+            createContext("/") { exchange ->
+                try {
+                    answer(exchange)
+                } catch (_: IOException) {
+                    // The app hung up.
+                } finally {
+                    exchange.close()
+                }
             }
+            start()
         }
-        start()
-    }
     val address = "http://127.0.0.1:${server.address.port}"
     val descriptions: List<HttpUrl> = listOf("$address/description.xml".toHttpUrl())
 
     /** Null for a camera in Send to Smartphone mode. */
-    @Volatile var description: String? = resource("${model.folder}/description.xml")
-        .replace(Regex("http://192\\.168\\.122\\.1:\\d+/sony"), "$address/sony")
+    @Volatile
+    var description: String? =
+        resource("${model.folder}/description.xml")
+            .replace(Regex("http://192\\.168\\.122\\.1:\\d+/sony"), "$address/sony")
 
     /** Replaces the answer to a function, given how often it was called, starting at 1. */
     val answers = mutableMapOf<String, (Int) -> String>()
 
     /** Sends the live view. The default sends pictures until the app hangs up. */
-    @Volatile var liveView: LiveView.() -> Unit = {
+    @Volatile
+    var liveView: LiveView.() -> Unit = {
         while (true) {
             picture(picture)
             Thread.sleep(20)
@@ -77,7 +84,9 @@ class FakeRemote(private val model: Model) : AutoCloseable {
                 val method = Regex("\"method\":\"(\\w+)\"").find(request)!!.groupValues[1]
                 requests += request
                 calls += method
-                val reply = answers[method]?.invoke(calls.count { it == method }) ?: usualAnswer(method, request)
+                val reply =
+                    answers[method]?.invoke(calls.count { it == method })
+                        ?: usualAnswer(method, request)
                 if (!asleep) exchange.send(reply.toByteArray())
             }
             "/live" -> {
@@ -88,38 +97,45 @@ class FakeRemote(private val model: Model) : AutoCloseable {
         }
     }
 
-    private fun usualAnswer(method: String, request: String): String = when (method) {
-        "getVersions" -> resource("${model.folder}/versions.json")
-        "getAvailableApiList" -> resource("${model.folder}/${if (isShooting) "functions" else "functions-before"}.json")
-        "getEvent" -> if (model == Model.A5100 && "\"version\":\"1.0\"" !in request) {
-            """{"id":1,"error":[14,"1.1"]}"""
-        } else {
-            if (isFocusHeld) statusWhileHeld() else status
+    private fun usualAnswer(method: String, request: String): String =
+        when (method) {
+            "getVersions" -> resource("${model.folder}/versions.json")
+            "getAvailableApiList" ->
+                resource(
+                    "${model.folder}/${if (isShooting) "functions" else "functions-before"}.json"
+                )
+            "getEvent" ->
+                if (model == Model.A5100 && "\"version\":\"1.0\"" !in request) {
+                    """{"id":1,"error":[14,"1.1"]}"""
+                } else {
+                    if (isFocusHeld) statusWhileHeld() else status
+                }
+            "actHalfPressShutter" -> {
+                isFocusHeld = true
+                OK
+            }
+            "cancelHalfPressShutter" -> {
+                isFocusHeld = false
+                OK
+            }
+            "startRecMode" -> {
+                isShooting = true
+                OK
+            }
+            "startLiveview" -> """{"id":1,"result":["$address/live"]}"""
+            "actTakePicture",
+            "awaitTakePicture" -> """{"id":1,"result":[["$address/copy.jpg"]]}"""
+            else -> OK
         }
-        "actHalfPressShutter" -> {
-            isFocusHeld = true
-            OK
-        }
-        "cancelHalfPressShutter" -> {
-            isFocusHeld = false
-            OK
-        }
-        "startRecMode" -> {
-            isShooting = true
-            OK
-        }
-        "startLiveview" -> """{"id":1,"result":["$address/live"]}"""
-        "actTakePicture", "awaitTakePicture" -> """{"id":1,"result":[["$address/copy.jpg"]]}"""
-        else -> OK
-    }
 
     @Volatile var status: String = resource("${model.folder}/status.json")
 
     /** The a6400 then offers no settings, and doesn't report the self-timer. */
-    private fun statusWhileHeld() = status
-        .replace(Regex(""""set\w+",\s*"""), "")
-        .replace(Regex("""("\w+Candidates":\s*)\[[^]]*]""")) { it.groupValues[1] + "[]" }
-        .replace(Regex("""\{[^{}]*"type":\s*"selfTimer"[^{}]*}"""), "null")
+    private fun statusWhileHeld() =
+        status
+            .replace(Regex(""""set\w+",\s*"""), "")
+            .replace(Regex("""("\w+Candidates":\s*)\[[^]]*]""")) { it.groupValues[1] + "[]" }
+            .replace(Regex("""\{[^{}]*"type":\s*"selfTimer"[^{}]*}"""), "null")
 
     private fun HttpExchange.send(body: ByteArray?) {
         sendResponseHeaders(if (body == null) 404 else 200, body?.size?.toLong() ?: -1)
@@ -129,11 +145,19 @@ class FakeRemote(private val model: Model) : AutoCloseable {
     class LiveView(private val exchange: HttpExchange) {
         fun picture(jpeg: ByteArray) = packet(1, jpeg)
 
-        fun packet(kind: Int, content: ByteArray, padding: Int = 0) = bytes(
-            byteArrayOf(-1, kind.toByte(), 0, 0, 0, 0, 0, 0, 0x24, 0x35, 0x68, 0x79) +
-                byteArrayOf((content.size shr 16).toByte(), (content.size shr 8).toByte(), content.size.toByte()) +
-                padding.toByte() + ByteArray(120) + content + ByteArray(padding),
-        )
+        fun packet(kind: Int, content: ByteArray, padding: Int = 0) =
+            bytes(
+                byteArrayOf(-1, kind.toByte(), 0, 0, 0, 0, 0, 0, 0x24, 0x35, 0x68, 0x79) +
+                    byteArrayOf(
+                        (content.size shr 16).toByte(),
+                        (content.size shr 8).toByte(),
+                        content.size.toByte(),
+                    ) +
+                    padding.toByte() +
+                    ByteArray(120) +
+                    content +
+                    ByteArray(padding)
+            )
 
         fun bytes(bytes: ByteArray) {
             exchange.responseBody.write(bytes)

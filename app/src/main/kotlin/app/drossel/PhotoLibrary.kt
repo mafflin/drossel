@@ -14,7 +14,9 @@ import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.NonCancellable
 import kotlinx.coroutines.withContext
 
-/** The photos on the phone. Problems with its storage are reported as [CameraException.CannotSave]. */
+/**
+ * The photos on the phone. Problems with its storage are reported as [CameraException.CannotSave].
+ */
 interface PhotoLibrary {
     /** False if the folder to save to is missing or the app lost access to it. */
     suspend fun isAvailable(): Boolean = true
@@ -26,7 +28,12 @@ interface PhotoLibrary {
      * Saves [file]. [write] gets a function that opens the empty destination, which it may call
      * again to start over. If [write] fails, nothing is left behind.
      */
-    suspend fun save(camera: SavedCamera, photo: Photo, file: PhotoFile, write: suspend (open: () -> OutputStream) -> Unit)
+    suspend fun save(
+        camera: SavedCamera,
+        photo: Photo,
+        file: PhotoFile,
+        write: suspend (open: () -> OutputStream) -> Unit,
+    )
 }
 
 /** Saves to the folder that's set at the moment. */
@@ -34,14 +41,16 @@ class PhoneLibrary(private val context: Context, private val folders: FolderStor
     private val saved = SavedPhotos(context)
     private val default = MediaStoreLibrary(context, saved)
     private val current: PhotoLibrary
-        get() = when (val folder = folders.folder.value) {
-            SaveFolder.Default -> default
-            is SaveFolder.Chosen -> ChosenFolderLibrary(context, folder, saved)
-        }
+        get() =
+            when (val folder = folders.folder.value) {
+                SaveFolder.Default -> default
+                is SaveFolder.Chosen -> ChosenFolderLibrary(context, folder, saved)
+            }
 
     override suspend fun isAvailable(): Boolean = current.isAvailable()
 
-    override suspend fun isSaved(camera: SavedCamera, photo: Photo): Boolean = current.isSaved(camera, photo)
+    override suspend fun isSaved(camera: SavedCamera, photo: Photo): Boolean =
+        current.isSaved(camera, photo)
 
     override suspend fun save(
         camera: SavedCamera,
@@ -66,41 +75,49 @@ class MediaStoreLibrary(context: Context, private val saved: SavedPhotos) : Phot
         photo: Photo,
         file: PhotoFile,
         write: suspend (open: () -> OutputStream) -> Unit,
-    ) = withContext(Dispatchers.IO) {
-        val uri = create(file)
-        try {
-            write { storage { resolver.openOutputStream(uri, "wt") } ?: throw IOException("Can't open $uri") }
-            // Until now, other apps couldn't see the photo.
-            val done = ContentValues().apply { put(MediaStore.MediaColumns.IS_PENDING, 0) }
-            val updated = storage { resolver.update(uri, done, null, null) }
-            if (updated != 1) throw CameraException.CannotSave(IOException("$uri is gone"))
-        } catch (e: Throwable) {
+    ) =
+        withContext(Dispatchers.IO) {
+            val uri = create(file)
             try {
-                withContext(NonCancellable) { resolver.delete(uri, null, null) }
-            } catch (_: RuntimeException) {
-                // The first problem is the one worth reporting. Android removes pending files itself.
+                write { resolver.openEmptied(uri) }
+                // Until now, other apps couldn't see the photo.
+                val done = ContentValues().apply { put(MediaStore.MediaColumns.IS_PENDING, 0) }
+                val updated = storage { resolver.update(uri, done, null, null) }
+                if (updated != 1) throw CameraException.CannotSave(IOException("$uri is gone"))
+            } catch (e: Throwable) {
+                try {
+                    withContext(NonCancellable) { resolver.delete(uri, null, null) }
+                } catch (_: RuntimeException) {
+                    // The first problem is the one worth reporting. Android removes pending files
+                    // itself.
+                }
+                throw e
             }
-            throw e
+            saved.add(camera, photo, uri)
         }
-        saved.add(camera, photo, uri)
-    }
 
     private fun create(file: PhotoFile): Uri {
-        val values = ContentValues().apply {
-            put(MediaStore.MediaColumns.DISPLAY_NAME, file.saveName)
-            put(MediaStore.MediaColumns.MIME_TYPE, file.mimeType)
-            put(MediaStore.MediaColumns.RELATIVE_PATH, SaveFolder.Default.name)
-            put(MediaStore.MediaColumns.IS_PENDING, 1)
-        }
+        val values =
+            ContentValues().apply {
+                put(MediaStore.MediaColumns.DISPLAY_NAME, file.saveName)
+                put(MediaStore.MediaColumns.MIME_TYPE, file.mimeType)
+                put(MediaStore.MediaColumns.RELATIVE_PATH, SaveFolder.Default.relativePath)
+                put(MediaStore.MediaColumns.IS_PENDING, 1)
+            }
         val images = MediaStore.Images.Media.getContentUri(MediaStore.VOLUME_EXTERNAL_PRIMARY)
         return storage { resolver.insert(images, values) }
-            ?: throw CameraException.CannotSave(IOException("Android refused to create ${file.saveName}"))
+            ?: throw CameraException.CannotSave(
+                IOException("Android refused to create ${file.saveName}")
+            )
     }
 }
 
 internal val PhotoFile.mimeType: String
-    get() = when (saveName.substringAfterLast('.').uppercase()) {
-        "ARW" -> "image/x-sony-arw"
-        "HIF", "HEIF" -> "image/heif"
-        else -> "image/jpeg"
-    }
+    get() =
+        when {
+            isRaw -> "image/x-sony-arw"
+            saveName.substringAfterLast('.').uppercase() in HEIF_EXTENSIONS -> "image/heif"
+            else -> "image/jpeg"
+        }
+
+private val HEIF_EXTENSIONS = setOf("HIF", "HEIF")

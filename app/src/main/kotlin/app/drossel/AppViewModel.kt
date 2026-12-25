@@ -27,7 +27,8 @@ sealed interface Screen {
 class AppViewModel(application: Application) : AndroidViewModel(application) {
     private val app = application as DrosselApp
     private val work = app.work
-    private val preferences = application.getSharedPreferences("notifications", Context.MODE_PRIVATE)
+    private val preferences =
+        application.getSharedPreferences("notifications", Context.MODE_PRIVATE)
 
     val cameras: StateFlow<List<SavedCamera>> = app.cameras.cameras
     val knowsMoving: StateFlow<Boolean> = app.cameras.knowsMoving
@@ -49,15 +50,16 @@ class AppViewModel(application: Application) : AndroidViewModel(application) {
     var choice = PhotoChoice()
         private set
 
-    private val _screen = MutableStateFlow(
-        when {
-            // A transfer may have gone on after the app was closed.
-            browse.value?.transfer != null -> Screen.Browse
-            // Android may open the app again before it closes the old screen.
-            remote.value != null -> Screen.Remote
-            else -> Screen.Home
-        },
-    )
+    private val _screen =
+        MutableStateFlow(
+            when {
+                // A transfer may have gone on after the app was closed.
+                browse.value?.transfer != null -> Screen.Browse
+                // Android may open the app again before it closes the old screen.
+                remote.value != null -> Screen.Remote
+                else -> Screen.Home
+            }
+        )
     val screen: StateFlow<Screen> = _screen.asStateFlow()
 
     fun open(screen: Screen) {
@@ -116,13 +118,15 @@ class AppViewModel(application: Application) : AndroidViewModel(application) {
 
     /** Tries again after a problem while browsing. */
     fun retryBrowse() {
-        if (browse.value?.transfer != null) work.transfer { continueBrowse() } else work.start { continueBrowse() }
+        if (browse.value?.transfer != null) work.transfer { continueBrowse() }
+        else work.start { continueBrowse() }
     }
 
     /** Connects again if needed: the camera may be gone, or was left when the app was closed. */
     private suspend fun continueBrowse() {
         val camera = browse.value?.camera ?: return
-        if (app.browsePhotos.isOpen(camera)) app.browsePhotos.retryFailed() else app.browsePhotos.open(camera)
+        if (app.browsePhotos.isOpen(camera)) app.browsePhotos.retryFailed()
+        else app.browsePhotos.open(camera)
         if (browse.value?.problem == null) app.browsePhotos.transfer()
     }
 
@@ -143,22 +147,17 @@ class AppViewModel(application: Application) : AndroidViewModel(application) {
 
     fun releaseFocus() = app.remoteControl.releaseFocus()
 
-    fun setSelfTimer(seconds: Int) = app.remoteControl.setSelfTimer(seconds)
-
-    fun setExposureCompensation(step: Int) = app.remoteControl.setExposureCompensation(step)
-
-    fun setAperture(value: String) = app.remoteControl.setAperture(value)
-
-    fun setShutterSpeed(value: String) = app.remoteControl.setShutterSpeed(value)
-
-    fun setIso(value: String) = app.remoteControl.setIso(value)
+    fun changeSetting(change: SettingChange) = app.remoteControl.set(change)
 
     /** Stops saving and goes back to the photos, or to the start if the camera is gone. */
     fun cancelTransfer() {
         val camera = browse.value?.camera ?: return
         work.stop {
             // A finished transfer can be dismissed even if the camera has gone since.
-            val finished = browse.value?.let { it.step == Step.DONE && it.problem == null && it.count(PhotoStatus.WAITING) == 0 }
+            val finished =
+                browse.value?.let {
+                    it.step == Step.DONE && it.problem == null && it.count(PhotoStatus.WAITING) == 0
+                }
             if (finished == true || app.browsePhotos.isOpen(camera)) {
                 app.browsePhotos.cancelTransfer()
             } else {
@@ -168,7 +167,10 @@ class AppViewModel(application: Application) : AndroidViewModel(application) {
         }
     }
 
-    /** Closes Send to Smartphone on the camera. Goes home first, because the camera may take a while to answer. */
+    /**
+     * Closes Send to Smartphone on the camera. Goes home first, because the camera may take a while
+     * to answer.
+     */
     fun finishOnCamera() {
         _screen.value = Screen.Home
         work.stop { app.browsePhotos.finish() }
@@ -215,17 +217,18 @@ class AppViewModel(application: Application) : AndroidViewModel(application) {
 
     fun useDefaultFolder() = app.folders.useDefault()
 
-    override fun onCleared() = work.close(
-        disconnect = {
-            app.pickedPhotos.disconnect()
-            app.browsePhotos.disconnect()
-        },
-        forget = {
-            app.pickedPhotos.close()
-            app.browsePhotos.close()
-            app.remoteControl.close()
-        },
-    )
+    override fun onCleared() =
+        work.close(
+            disconnect = {
+                app.pickedPhotos.disconnect()
+                app.browsePhotos.disconnect()
+            },
+            forget = {
+                app.pickedPhotos.close()
+                app.browsePhotos.close()
+                app.remoteControl.close()
+            },
+        )
 
     private companion object {
         const val ASKED_TO_NOTIFY = "asked_to_notify"

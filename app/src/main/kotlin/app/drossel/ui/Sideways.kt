@@ -24,7 +24,8 @@ fun isSideways(): Boolean {
     val insets = ScreenInsets
     val direction = LocalLayoutDirection.current
     return with(LocalDensity.current) {
-        val width = window.width - insets.getLeft(this, direction) - insets.getRight(this, direction)
+        val width =
+            window.width - insets.getLeft(this, direction) - insets.getRight(this, direction)
         width.toDp() >= 700.dp * fontScale.coerceAtLeast(1f) && window.height.toDp() < 480.dp
     }
 }

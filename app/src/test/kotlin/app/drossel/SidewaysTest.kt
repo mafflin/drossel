@@ -28,10 +28,10 @@ import org.robolectric.annotation.Config
 @RunWith(RobolectricTestRunner::class)
 @Config(application = BrowseScreenTest.App::class, qualifiers = "w740dp-h360dp-land")
 class SidewaysTest {
-    @get:Rule
-    val screen = createAndroidComposeRule<MainActivity>()
+    @get:Rule val screen = createAndroidComposeRule<MainActivity>()
 
-    private val app get() = screen.activity.application as BrowseScreenTest.App
+    private val app
+        get() = screen.activity.application as BrowseScreenTest.App
 
     private val model by lazy { screen.newViewModel() }
 
@@ -42,7 +42,9 @@ class SidewaysTest {
         for (i in 1..3) app.fake.photos["ORG_DSC$i.JPG"] = { Reply(200, ByteArray(1000)) }
         screen.runOnUiThread {
             app.cameras.setKnowsMoving()
-            for (code in listOf("ILCE-5100", "ILCE-6400")) app.cameras.save(SavedCamera("DIRECT-xxE0:$code", "12345678"))
+            for (code in listOf("ILCE-5100", "ILCE-6400")) app.cameras.save(
+                SavedCamera("DIRECT-xxE0:$code", "12345678")
+            )
             screen.activity.setContent { DrosselRoot(model) }
         }
     }
@@ -53,18 +55,22 @@ class SidewaysTest {
         app.fake.close()
     }
 
-    private fun waitFor(text: String) =
-        screen.waitFor { screen.onAllNodes(hasText(text)).fetchSemanticsNodes().isNotEmpty() }
+    private fun waitFor(text: String) = screen.waitFor {
+        screen.onAllNodes(hasText(text)).fetchSemanticsNodes().isNotEmpty()
+    }
 
     private fun tap(text: String) = screen.onNodeWithText(text).performClick()
 
-    private val SemanticsNodeInteraction.bounds: Rect get() = fetchSemanticsNode().boundsInRoot
+    private val SemanticsNodeInteraction.bounds: Rect
+        get() = fetchSemanticsNode().boundsInRoot
 
     private fun getPicked() = screen.onAllNodesWithText("Get picked photos")[0]
 
     @Test
     fun `both cameras and the add button fit`() {
-        for (name in listOf("Sony a5100", "Sony a6400", "Add camera")) screen.onNodeWithText(name).assertIsDisplayed()
+        for (name in listOf("Sony a5100", "Sony a6400", "Add camera")) screen
+            .onNodeWithText(name)
+            .assertIsDisplayed()
         val name = screen.onNodeWithText("Sony a5100").bounds
         assertTrue(getPicked().bounds.left >= name.right, "The button isn't next to the name")
     }
@@ -96,7 +102,10 @@ class SidewaysTest {
         tap("Add camera")
         val name = screen.onNodeWithText("Wi-Fi name (SSID)")
         val password = screen.onNodeWithText("Password")
-        assertTrue(password.bounds.left >= name.bounds.right, "The fields aren't next to each other")
+        assertTrue(
+            password.bounds.left >= name.bounds.right,
+            "The fields aren't next to each other",
+        )
         for (node in listOf(name, password, screen.onNodeWithText("Save"))) node.assertIsDisplayed()
     }
 
@@ -106,7 +115,10 @@ class SidewaysTest {
         screen.runOnUiThread { model.browseAll(app.cameras.cameras.value.first()) }
         waitFor("Save remaining 2")
         val filter = screen.onNodeWithText("Not saved")
-        assertTrue(filter.bounds.bottom <= 64 * screen.density.density + screen.onNodeWithText("Sony a5100").bounds.top)
+        assertTrue(
+            filter.bounds.bottom <=
+                64 * screen.density.density + screen.onNodeWithText("Sony a5100").bounds.top
+        )
         filter.performClick()
         screen.onNodeWithContentDescription("DSC1.JPG, saved").assertDoesNotExist()
         screen.onNodeWithContentDescription("DSC2.JPG").performClick()
@@ -118,7 +130,9 @@ class SidewaysTest {
         screen.onNodeWithContentDescription("DSC2.JPG").performClick()
         tap("Save 1")
         waitFor("1 photo saved")
-        for (button in listOf("Open gallery", "Finish on camera", "Close")) screen.onNodeWithText(button).assertIsDisplayed()
+        for (button in listOf("Open gallery", "Finish on camera", "Close")) screen
+            .onNodeWithText(button)
+            .assertIsDisplayed()
         assertEquals(setOf("DSC1.JPG", "DSC2.JPG"), app.library.saved.toSet())
     }
 
@@ -126,12 +140,14 @@ class SidewaysTest {
     fun `the parts of the help are next to each other`() {
         screen.onNodeWithContentDescription("Help").performClick()
         screen.waitForIdle()
-        val paths = listOf(
-            "Wireless, Send to Smartphone, Select on This Device",
-            "Wireless, Send to Smartphone, Select on Smartphone",
-            "Application, Application List, Smart Remote Embedded",
-        ).map { screen.onNodeWithText(it).assertIsDisplayed().bounds }
-        for ((left, right) in paths.zipWithNext()) {
+        val paths =
+            listOf(
+                    "Wireless, Send to Smartphone, Select on This Device",
+                    "Wireless, Send to Smartphone, Select on Smartphone",
+                    "Application, Application List, Smart Remote Embedded",
+                )
+                .map { screen.onNodeWithText(it).assertIsDisplayed().bounds }
+        for ([left, right] in paths.zipWithNext()) {
             assertTrue(right.left >= left.right, "The parts aren't next to each other")
         }
     }
@@ -144,7 +160,10 @@ class SidewaysTest {
         val step = screen.onNodeWithText("Find the camera").bounds
         for (button in listOf("Try again", "Check password")) {
             screen.onNodeWithText(button).assertIsDisplayed()
-            assertTrue(screen.onNodeWithText(button).bounds.left >= step.right, "$button is below the steps")
+            assertTrue(
+                screen.onNodeWithText(button).bounds.left >= step.right,
+                "$button is below the steps",
+            )
         }
     }
 }

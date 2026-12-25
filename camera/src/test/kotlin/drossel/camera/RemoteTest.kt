@@ -30,18 +30,18 @@ class RemoteTest {
 
     private fun fake(model: Model) = FakeRemote(model).also { fakes += it }
 
-    private fun remote(fake: FakeRemote, timeout: Duration = 1.seconds) = SonyRemote(
-        descriptions = fake.descriptions,
-        timeout = timeout,
-        shootingTimeout = 5.seconds,
-        patience = 200.milliseconds,
-        retryDelay = 10.milliseconds,
-    )
+    private fun remote(fake: FakeRemote, timeout: Duration = 1.seconds) =
+        SonyRemote(
+            descriptions = fake.descriptions,
+            timeout = timeout,
+            shootingTimeout = 5.seconds,
+            patience = 200.milliseconds,
+            retryDelay = 10.milliseconds,
+        )
 
     private fun run(block: suspend () -> Unit) = runBlocking { withTimeout(20.seconds) { block() } }
 
-    @AfterTest
-    fun stop() = fakes.forEach { it.close() }
+    @AfterTest fun stop() = fakes.forEach { it.close() }
 
     @Test
     fun `a5100 needs its shooting mode started`() = run {
@@ -50,14 +50,29 @@ class RemoteTest {
         assertEquals("ILCE-5100", remote.connect().model)
         assertEquals(1, fake.calls.count { it == "startRecMode" })
         val status = remote.status()
-        assertTrue(status.canShoot && status.isIdle && status.canSetSelfTimer && status.canSetExposureCompensation)
+        assertTrue(
+            status.canShoot &&
+                status.isIdle &&
+                status.canSetSelfTimer &&
+                status.canSetExposureCompensation
+        )
         assertFalse(status.canFocus)
         assertNull(status.focus)
         assertEquals(0, status.selfTimer)
         assertEquals(listOf(0, 2), status.selfTimerChoices)
         assertEquals(ExposureCompensation(0, -9..9, stepsPerStop = 3), status.exposureCompensation)
-        assertEquals(listOf("Shutter", "2.0", "1/30", "AUTO"), status.run { listOf(exposureMode, aperture, shutterSpeed, iso) })
+        assertEquals(
+            listOf("Shutter", "2.0", "1/30", "AUTO"),
+            status.run { listOf(exposureMode, aperture, shutterSpeed, iso) },
+        )
         assertFalse(status.canSetAperture || status.canSetShutterSpeed || status.canSetIso)
+    }
+
+    @Test
+    fun `knows the usual exposure modes, but not every one`() {
+        assertEquals(ExposureMode.MANUAL, ExposureMode.of("Manual"))
+        assertEquals(ExposureMode.SUPERIOR_AUTO, ExposureMode.of("Superior Auto"))
+        assertNull(ExposureMode.of("Panorama"))
     }
 
     @Test
@@ -71,12 +86,21 @@ class RemoteTest {
         assertEquals(Focus.NONE, status.focus)
         assertEquals(listOf(0, 2, 5, 10), status.selfTimerChoices)
         assertEquals(5.0, status.exposureCompensation!!.copy(step = 15).stops)
-        assertEquals(listOf("Manual", "4.5", "1/80", "AUTO"), status.run { listOf(exposureMode, aperture, shutterSpeed, iso) })
+        assertEquals(
+            listOf("Manual", "4.5", "1/80", "AUTO"),
+            status.run { listOf(exposureMode, aperture, shutterSpeed, iso) },
+        )
         assertTrue(status.canSetAperture && status.canSetShutterSpeed && status.canSetIso)
         assertEquals("4.5" to "22", status.apertureChoices.run { first() to last() })
-        assertEquals("30\"" to "1/4000", status.shutterSpeedChoices.run { first() to last() }) // No BULB.
+        assertEquals(
+            "30\"" to "1/4000",
+            status.shutterSpeedChoices.run { first() to last() },
+        ) // No BULB.
         assertEquals("AUTO" to "102400", status.isoChoices.run { first() to last() })
-        fake.status = fake.status.replace("Not Focusing", "Focused").replace("\"4.5\",\"fNumber", "\"--\",\"fNumber")
+        fake.status =
+            fake.status
+                .replace("Not Focusing", "Focused")
+                .replace("\"4.5\",\"fNumber", "\"--\",\"fNumber")
         assertEquals(Focus.FOCUSED, remote.status().focus)
         assertNull(remote.status().aperture)
     }
@@ -94,7 +118,8 @@ class RemoteTest {
     fun `waits for a camera that isn't ready yet`() = run {
         val fake = fake(Model.A6400)
         fake.answers["getAvailableApiList"] = { n ->
-            if (n < 4) """{"id":1,"result":[["getEvent"]]}""" else resource("a6400-remote/functions.json")
+            if (n < 4) """{"id":1,"result":[["getEvent"]]}"""
+            else resource("a6400-remote/functions.json")
         }
         remote(fake).connect()
         assertEquals(4, fake.calls.count { it == "getAvailableApiList" })
@@ -115,7 +140,11 @@ class RemoteTest {
     fun `finds the camera at the second address, and never leaves it`() = run {
         val other = fake(Model.A6400).apply { description = null }
         val fake = fake(Model.A5100)
-        fun remote() = SonyRemote(descriptions = other.descriptions + fake.descriptions, retryDelay = 1.milliseconds)
+        fun remote() =
+            SonyRemote(
+                descriptions = other.descriptions + fake.descriptions,
+                retryDelay = 1.milliseconds,
+            )
         assertEquals("ILCE-5100", remote().connect().model)
         fake.description = fake.description!!.replace("127.0.0.1", "example.com")
         assertFailsWith<CameraException.NotInRemoteMode> { remote().connect() }
@@ -137,7 +166,9 @@ class RemoteTest {
             Thread.sleep(1_500) // Longer than other requests may take.
             still
         }
-        fake.answers["awaitTakePicture"] = { n -> if (n < 3) still else """{"id":1,"result":[[]]}""" }
+        fake.answers["awaitTakePicture"] = { n ->
+            if (n < 3) still else """{"id":1,"result":[[]]}"""
+        }
         val remote = remote(fake).apply { connect() }
         remote.takePhoto()
         assertEquals(1, fake.calls.count { it == "actTakePicture" })
@@ -204,7 +235,9 @@ class RemoteTest {
         val before = remote.status()
         remote.holdFocus()
         val held = remote.status()
-        assertFalse(held.canSetIso || held.canSetShutterSpeed || held.canSetAperture || held.canSetSelfTimer)
+        assertFalse(
+            held.canSetIso || held.canSetShutterSpeed || held.canSetAperture || held.canSetSelfTimer
+        )
         assertTrue(held.isIdle && held.canShoot && held.isoChoices.isEmpty())
         assertNull(held.selfTimer)
         remote.releaseFocus()
@@ -239,12 +272,15 @@ class RemoteTest {
             Thread.sleep(5_000)
         }
         val seen = mutableListOf<Int>()
-        remote(fake, timeout = 5.seconds).apply { connect() }.liveView().first {
-            sent.await()
-            delay(200)
-            seen += it[0].toInt()
-            it[0].toInt() == 50
-        }
+        remote(fake, timeout = 5.seconds)
+            .apply { connect() }
+            .liveView()
+            .first {
+                sent.await()
+                delay(200)
+                seen += it[0].toInt()
+                it[0].toInt() == 50
+            }
         assertTrue(seen.size <= 3, "Saw $seen")
     }
 
@@ -257,7 +293,8 @@ class RemoteTest {
             // The first time, the stream stalls for longer than the timeout. Then it breaks off.
             if (round == 1) Thread.sleep(1_500)
         }
-        val seen = remote(fake).apply { connect() }.liveView().take(4).toList().map { it[0].toInt() }
+        val seen =
+            remote(fake).apply { connect() }.liveView().take(4).toList().map { it[0].toInt() }
         assertEquals(listOf(1, 2, 3, 4), seen)
     }
 
@@ -294,7 +331,9 @@ class RemoteTest {
 
         val confused = fake(Model.A5100)
         confused.liveView = { bytes(ByteArray(200)) }
-        assertFailsWith<CameraException.BadReply> { remote(confused).apply { connect() }.liveView().collect() }
+        assertFailsWith<CameraException.BadReply> {
+            remote(confused).apply { connect() }.liveView().collect()
+        }
     }
 
     @Test

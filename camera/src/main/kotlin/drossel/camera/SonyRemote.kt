@@ -47,7 +47,7 @@ public class SonyRemote(
     client: OkHttpClient = OkHttpClient(),
     /** Where the camera may describe its remote control. */
     private val descriptions: List<HttpUrl> = DESCRIPTIONS,
-    timeout: Duration = 15.seconds,
+    timeout: Duration = REQUEST_TIMEOUT,
     /** How long the camera may take to answer while it's exposing. */
     shootingTimeout: Duration = 90.seconds,
     /** How long to wait until the camera is ready to shoot after connecting. */
@@ -55,7 +55,8 @@ public class SonyRemote(
     private val retryDelay: Duration = 500.milliseconds,
 ) {
     // Never repeats a request by itself, because that could take a second photo.
-    private val client = client.forCamera(timeout).newBuilder().retryOnConnectionFailure(false).build()
+    private val client =
+        client.forCamera(timeout).newBuilder().retryOnConnectionFailure(false).build()
     private val patientClient = this.client.forCamera(shootingTimeout)
 
     private class Api(val url: HttpUrl, val statusVersion: String)
@@ -66,15 +67,19 @@ public class SonyRemote(
     private val oneAtATime = Mutex()
 
     /**
-     * Finds the remote control and gets it ready to shoot. Throws
-     * [CameraException.NotInRemoteMode] if the camera answers but its remote control isn't open.
+     * Finds the remote control and gets it ready to shoot. Throws [CameraException.NotInRemoteMode]
+     * if the camera answers but its remote control isn't open.
      */
     public suspend fun connect(): CameraInfo {
-        val (url, model) = find()
-        api = Api(url, statusVersion = "1.0")
+        val [url, model] = find()
+        api = Api(url, statusVersion = FIRST_VERSION)
         // The a5100 only has the first version. Later ones add the focus.
-        val versions = call("getVersions").firstOrNull().texts()
-        api = Api(url, statusVersion = if ("1.1" in versions) "1.1" else "1.0")
+        val versions = call(RemoteFunction.GET_VERSIONS).firstOrNull().texts()
+        api =
+            Api(
+                url,
+                statusVersion = if (FOCUS_VERSION in versions) FOCUS_VERSION else FIRST_VERSION,
+            )
         waitUntilReady()
         return CameraInfo(model)
     }
@@ -83,18 +88,22 @@ public class SonyRemote(
         var answered = false
         var lastError: IOException? = null
         for (address in descriptions) {
-            val description = try {
-                client.fetch(request(address).build()) { if (it.code == 200) it.body.string() else null }
-            } catch (e: IOException) {
-                lastError = e
-                continue
-            }
+            val description =
+                try {
+                    client.fetch(request(address).build()) {
+                        if (it.isOk) it.body.string() else null
+                    }
+                } catch (e: IOException) {
+                    lastError = e
+                    continue
+                }
             answered = true
-            val root = try {
-                parseXml(description ?: continue, address.encodedPath)
-            } catch (_: CameraException.BadReply) {
-                continue
-            }
+            val root =
+                try {
+                    parseXml(description ?: continue, address.encodedPath)
+                } catch (_: CameraException.BadReply) {
+                    continue
+                }
             val url = root.text("X_ScalarWebAPI_ActionList_URL")?.let(::cameraUrl) ?: continue
             return url.newBuilder().addPathSegment("camera").build() to findModel(root)
         }
@@ -107,10 +116,10 @@ public class SonyRemote(
         val start = TimeSource.Monotonic.markNow()
         var started = false
         while (true) {
-            val functions = call("getAvailableApiList").firstOrNull().texts()
-            if ("startLiveview" in functions) return
-            if (!started && "startRecMode" in functions) {
-                call("startRecMode")
+            val functions = call(RemoteFunction.GET_AVAILABLE).firstOrNull().texts()
+            if (RemoteFunction.START_LIVE_VIEW in functions) return
+            if (!started && RemoteFunction.START_SHOOTING_MODE in functions) {
+                call(RemoteFunction.START_SHOOTING_MODE)
                 started = true
             }
             // Not a problem by itself: the status says what works.
@@ -121,7 +130,13 @@ public class SonyRemote(
 
     public suspend fun status(): RemoteStatus {
         // "false" asks for the status right now, instead of waiting for the next change.
-        return parseStatus(call("getEvent", JsonPrimitive(false), version = checkConnected().statusVersion))
+        return parseStatus(
+            call(
+                RemoteFunction.GET_STATUS,
+                JsonPrimitive(false),
+                version = checkConnected().statusVersion,
+            )
+        )
     }
 
     /**
@@ -135,25 +150,29 @@ public class SonyRemote(
         var failures = 0
         try {
             while (true) {
-                val problem = try {
-                    // During an exposure, this waits for its end.
-                    val result = call("startLiveview")
-                    val url = (result.firstOrNull() as? JsonPrimitive)?.contentOrNull?.let(::cameraUrl)
-                        ?: throw CameraException.BadReply("live view address")
-                    client.fetch(request(url).build()) { response ->
-                        if (response.code != 200) throw CameraException.Refused(response.code, "live view")
-                        readPictures(response.body.source()) {
-                            failures = 0
-                            trySend(it)
+                val problem =
+                    try {
+                        // During an exposure, this waits for its end.
+                        val result = call(RemoteFunction.START_LIVE_VIEW)
+                        val url =
+                            (result.firstOrNull() as? JsonPrimitive)
+                                ?.contentOrNull
+                                ?.let(::cameraUrl)
+                                ?: throw CameraException.BadReply("live view address")
+                        client.fetch(request(url).build()) { response ->
+                            response.requireOk("live view")
+                            readPictures(response.body.source()) {
+                                failures = 0
+                                trySend(it)
+                            }
                         }
+                    } catch (e: IOException) {
+                        CameraException.Unreachable(e)
+                    } catch (e: CameraException.Declined) {
+                        e
+                    } catch (e: CameraException.Refused) {
+                        e
                     }
-                } catch (e: IOException) {
-                    CameraException.Unreachable(e)
-                } catch (e: CameraException.Declined) {
-                    e
-                } catch (e: CameraException.Refused) {
-                    e
-                }
                 if (++failures >= LIVE_VIEW_ATTEMPTS) throw problem
                 delay(retryDelay)
             }
@@ -162,21 +181,24 @@ public class SonyRemote(
             withContext(NonCancellable) {
                 withTimeoutOrNull(STOP_TIMEOUT) {
                     try {
-                        call("stopLiveview")
-                    } catch (_: CameraException) {
-                    }
+                        call(RemoteFunction.STOP_LIVE_VIEW)
+                    } catch (_: CameraException) {}
                 }
             }
         }
-    }.conflate()
+    }
+        .conflate()
 
-    /** Holds the shutter button halfway. The result is in [RemoteStatus.focus]. Always call [releaseFocus] later. */
+    /**
+     * Holds the shutter button halfway. The result is in [RemoteStatus.focus]. Always call
+     * [releaseFocus] later.
+     */
     public suspend fun holdFocus() {
-        call("actHalfPressShutter")
+        call(RemoteFunction.HOLD_FOCUS)
     }
 
     public suspend fun releaseFocus() {
-        call("cancelHalfPressShutter")
+        call(RemoteFunction.RELEASE_FOCUS)
     }
 
     /**
@@ -195,14 +217,16 @@ public class SonyRemote(
     }
 
     private suspend fun shoot() {
-        var method = "actTakePicture"
+        var method = RemoteFunction.TAKE_PHOTO
         while (true) {
             try {
                 send(method, client = patientClient)
                 return
             } catch (e: CameraException.Declined) {
                 if (e.code != STILL_SHOOTING) throw e
-                method = "awaitTakePicture" // Asking to take the picture again would take another.
+                method =
+                    RemoteFunction
+                        .AWAIT_PHOTO // Asking to take the picture again would take another.
                 delay(retryDelay)
             }
         }
@@ -210,38 +234,41 @@ public class SonyRemote(
 
     /** One of [RemoteStatus.selfTimerChoices]. */
     public suspend fun setSelfTimer(seconds: Int) {
-        call("setSelfTimer", JsonPrimitive(seconds))
+        call(RemoteFunction.SET_SELF_TIMER, JsonPrimitive(seconds))
     }
 
     /** One of [ExposureCompensation.steps]. */
     public suspend fun setExposureCompensation(step: Int) {
-        call("setExposureCompensation", JsonPrimitive(step))
+        call(RemoteFunction.SET_EXPOSURE_COMPENSATION, JsonPrimitive(step))
     }
 
     /** One of [RemoteStatus.apertureChoices]. */
     public suspend fun setAperture(value: String) {
-        call("setFNumber", JsonPrimitive(value))
+        call(RemoteFunction.SET_APERTURE, JsonPrimitive(value))
     }
 
     /** One of [RemoteStatus.shutterSpeedChoices]. */
     public suspend fun setShutterSpeed(value: String) {
-        call("setShutterSpeed", JsonPrimitive(value))
+        call(RemoteFunction.SET_SHUTTER_SPEED, JsonPrimitive(value))
     }
 
     /** One of [RemoteStatus.isoChoices]. */
     public suspend fun setIso(value: String) {
-        call("setIsoSpeedRate", JsonPrimitive(value))
+        call(RemoteFunction.SET_ISO, JsonPrimitive(value))
     }
 
     private fun checkConnected(): Api = checkNotNull(api) { "Call connect() first" }
 
-    private suspend fun call(method: String, vararg params: JsonElement, version: String = "1.0"): JsonArray =
-        oneAtATime.withLock { send(method, *params, version = version) }
+    private suspend fun call(
+        method: String,
+        vararg params: JsonElement,
+        version: String = FIRST_VERSION,
+    ): JsonArray = oneAtATime.withLock { send(method, *params, version = version) }
 
     private suspend fun send(
         method: String,
         vararg params: JsonElement,
-        version: String = "1.0",
+        version: String = FIRST_VERSION,
         client: OkHttpClient = this.client,
     ): JsonArray {
         val body = buildJsonObject {
@@ -250,29 +277,35 @@ public class SonyRemote(
             put("id", 1)
             put("version", version)
         }
-        val request = request(checkConnected().url).post(body.toString().toRequestBody(JSON)).build()
+        val request =
+            request(checkConnected().url).post(body.toString().toRequestBody(JSON)).build()
         val reply = answer {
             client.fetch(request) { response ->
-                if (response.code != 200) throw CameraException.Refused(response.code, method)
+                response.requireOk(method)
                 response.body.string()
             }
         }
-        val json = try {
-            Json.parseToJsonElement(reply) as? JsonObject
-        } catch (e: SerializationException) {
-            throw CameraException.BadReply(method, e)
-        }
+        val json =
+            try {
+                Json.parseToJsonElement(reply) as? JsonObject
+            } catch (e: SerializationException) {
+                throw CameraException.BadReply(method, e)
+            }
         (json?.get("error") as? JsonArray)?.let { error ->
-            throw CameraException.Declined((error.firstOrNull() as? JsonPrimitive)?.intOrNull ?: 0, method)
+            throw CameraException.Declined(
+                (error.firstOrNull() as? JsonPrimitive)?.intOrNull ?: 0,
+                method,
+            )
         }
         return json?.get("result") as? JsonArray ?: throw CameraException.BadReply(method)
     }
 
-    private inline fun <T> answer(block: () -> T): T = try {
-        block()
-    } catch (e: IOException) {
-        throw CameraException.Unreachable(e)
-    }
+    private inline fun <T> answer(block: () -> T): T =
+        try {
+            block()
+        } catch (e: IOException) {
+            throw CameraException.Unreachable(e)
+        }
 
     // A connection the camera has meanwhile closed would make the next request fail.
     private fun request(url: HttpUrl) = Request.Builder().url(url).header("Connection", "close")
@@ -283,10 +316,16 @@ public class SonyRemote(
 
     public companion object {
         /** The a6400's comes first, then the a5100's. */
-        public val DESCRIPTIONS: List<HttpUrl> = listOf(
-            "http://192.168.122.1:64321/dd.xml".toHttpUrl(),
-            "http://192.168.122.1:61000/scalarwebapi_dd.xml".toHttpUrl(),
-        )
+        public val DESCRIPTIONS: List<HttpUrl> =
+            listOf(
+                "http://$CAMERA_HOST:64321/dd.xml".toHttpUrl(),
+                "http://$CAMERA_HOST:61000/scalarwebapi_dd.xml".toHttpUrl(),
+            )
+
+        private const val FIRST_VERSION = "1.0"
+
+        /** The first version whose status includes the focus. */
+        private const val FOCUS_VERSION = "1.1"
 
         private const val SHOOTING_FAILED = 40400
         private const val STILL_SHOOTING = 40403
@@ -296,20 +335,31 @@ public class SonyRemote(
     }
 }
 
+private const val PACKET_START = 0xFF.toByte()
+private const val PICTURE_PACKET = 1
+
+/** Number and time, after the start and the kind. */
+private const val PACKET_DETAILS_BYTES = 6L
+private const val SIZES_START = 0x24356879
+
+/** What's left of the 128 bytes with the sizes, after their start and the sizes themselves. */
+private const val SIZES_REST_BYTES = 120L
+
 /**
  * Reads a live view stream until it ends, which always throws. It's a series of packets: 8 bytes
  * that name the kind, 128 that give the sizes, the content, and padding.
  */
 internal fun readPictures(source: BufferedSource, onPicture: (ByteArray) -> Unit): Nothing {
     while (true) {
-        if (source.readByte() != 0xFF.toByte()) throw CameraException.BadReply("live view packet")
+        if (source.readByte() != PACKET_START) throw CameraException.BadReply("live view packet")
         val kind = source.readByte().toInt()
-        source.skip(6) // Number and time.
-        if (source.readInt() != 0x24356879) throw CameraException.BadReply("live view packet")
+        source.skip(PACKET_DETAILS_BYTES)
+        if (source.readInt() != SIZES_START) throw CameraException.BadReply("live view packet")
         val sizes = source.readInt() // Three bytes for the content, one for the padding.
-        source.skip(120)
+        source.skip(SIZES_REST_BYTES)
         val content = source.readByteArray((sizes ushr 8).toLong())
         source.skip((sizes and 0xFF).toLong())
-        if (kind == 1 && content.isNotEmpty()) onPicture(content) // Others describe the picture, like focus frames.
+        if (kind == PICTURE_PACKET && content.isNotEmpty())
+            onPicture(content) // Others describe the picture, like focus frames.
     }
 }

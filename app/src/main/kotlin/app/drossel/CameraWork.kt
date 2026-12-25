@@ -27,7 +27,8 @@ class CameraWork(
     /** From connecting to the last photo. */
     val isTransferring: StateFlow<Boolean> = _isTransferring.asStateFlow()
 
-    val isBusy: Boolean get() = job?.isActive == true || leaving?.isActive == true
+    val isBusy: Boolean
+        get() = job?.isActive == true || leaving?.isActive == true
 
     /** For work that only matters while the user is looking. Does nothing if busy. */
     fun start(block: suspend () -> Unit) {
@@ -59,7 +60,9 @@ class CameraWork(
         }
     }
 
-    /** The app was opened, so stay connected after the transfer. Each call needs a [close] later. */
+    /**
+     * The app was opened, so stay connected after the transfer. Each call needs a [close] later.
+     */
     fun open() {
         users++
         afterTransfer = null

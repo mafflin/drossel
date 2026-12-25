@@ -6,9 +6,10 @@ plugins {
 android {
     namespace = "app.drossel"
     compileSdk {
-        version = release(37) {
-            minorApiLevel = 2
-        }
+        version =
+            release(37) {
+                minorApiLevel = 2
+            }
     }
 
     defaultConfig {
@@ -41,7 +42,8 @@ android {
         disable += "OldTargetApi" // See targetSdk above.
         warningsAsErrors = true
         // New releases shouldn't break the build.
-        informational += listOf("GradleDependency", "NewerVersionAvailable", "AndroidGradlePluginVersion")
+        informational +=
+            listOf("GradleDependency", "NewerVersionAvailable", "AndroidGradlePluginVersion")
     }
 
     testOptions {

@@ -81,8 +81,7 @@ class DialState {
 }
 
 /** Leaves room for the text, also for a large one. */
-@Composable
-fun dialHeight(): Dp = 40.dp + 24.dp * LocalDensity.current.fontScale
+@Composable fun dialHeight(): Dp = 40.dp + 24.dp * LocalDensity.current.fontScale
 
 /**
  * A strip of [values] to swipe through. The one under the mark in the middle is chosen when the
@@ -106,12 +105,13 @@ fun ValueDial(
     val stop = 64.dp * LocalDensity.current.fontScale.coerceAtLeast(1f)
     val stopPx = with(LocalDensity.current) { stop.toPx() }
     // The padding puts the first visible item in the middle.
-    val middle by remember(stopPx) {
-        derivedStateOf {
-            val next = if (list.firstVisibleItemScrollOffset > stopPx / 2) 1 else 0
-            (list.firstVisibleItemIndex + next).coerceAtMost(values.lastIndex)
+    val middle by
+        remember(stopPx) {
+            derivedStateOf {
+                val next = if (list.firstVisibleItemScrollOffset > stopPx / 2) 1 else 0
+                (list.firstVisibleItemIndex + next).coerceAtMost(values.lastIndex)
+            }
         }
-    }
     val latest by rememberUpdatedState(current)
     val tell by rememberUpdatedState(onChoose)
     val choose = { index: Int -> if (index != latest) tell(index) }
@@ -128,34 +128,44 @@ fun ValueDial(
     }
 
     LaunchedEffect(list) {
-        list.interactionSource.interactions.collect { if (it is DragInteraction.Start) state.isMoving = true }
+        list.interactionSource.interactions.collect {
+            if (it is DragInteraction.Start) state.isMoving = true
+        }
     }
     // A mouse wheel or a trackpad scrolls without dragging.
     LaunchedEffect(list) {
-        snapshotFlow { list.isScrollInProgress && !isFollowing }.collect { if (it) state.isMoving = true }
+        snapshotFlow { list.isScrollInProgress && !isFollowing }
+            .collect { if (it) state.isMoving = true }
     }
     LaunchedEffect(list, state.isMoving) {
         if (!state.isMoving) return@LaunchedEffect
-        snapshotFlow { list.isScrollInProgress }.collectLatest { isScrolling ->
-            if (isScrolling) return@collectLatest
-            delay(SETTLE_MS) // Letting go is also a short stop, before it rolls on.
-            choose(middle)
-            delay(SETTLE_MS) // Until the new value has arrived here.
-            state.isMoving = false
-        }
+        snapshotFlow { list.isScrollInProgress }
+            .collectLatest { isScrolling ->
+                if (isScrolling) return@collectLatest
+                delay(SETTLE_MS) // Letting go is also a short stop, before it rolls on.
+                choose(middle)
+                delay(SETTLE_MS) // Until the new value has arrived here.
+                state.isMoving = false
+            }
     }
     // Follows the camera, for example back to the old value if it declined the new one.
     LaunchedEffect(list, current, state.isMoving) {
         if (state.isMoving || current < 0) return@LaunchedEffect
         delay(SETTLE_MS)
-        if (middle != current || list.firstVisibleItemScrollOffset != 0) follow { list.animateScrollToItem(current) }
+        if (middle != current || list.firstVisibleItemScrollOffset != 0)
+            follow { list.animateScrollToItem(current) }
     }
     LaunchedEffect(list) {
-        snapshotFlow { middle }.drop(1).collect {
-            if (state.isMoving) haptics.performHapticFeedback(HapticFeedbackType.SegmentFrequentTick)
-        }
+        snapshotFlow { middle }
+            .drop(1)
+            .collect {
+                if (state.isMoving)
+                    haptics.performHapticFeedback(HapticFeedbackType.SegmentFrequentTick)
+            }
     }
-    LaunchedEffect(list) { snapshotFlow { if (state.isMoving) middle else null }.collect { state.preview = it } }
+    LaunchedEffect(list) {
+        snapshotFlow { if (state.isMoving) middle else null }.collect { state.preview = it }
+    }
     SideEffect {
         state.onStop = {
             if (state.isMoving) {
@@ -174,22 +184,27 @@ fun ValueDial(
     }
 
     BoxWithConstraints(
-        modifier.fillMaxWidth().height(dialHeight()).alpha(if (enabled) 1f else 0.4f).clearAndSetSemantics {
-            contentDescription = name
-            stateDescription = currentText
-            progressBarRangeInfo = ProgressBarRangeInfo(
-                current.coerceAtLeast(0).toFloat(),
-                0f..values.lastIndex.toFloat(),
-                steps = (values.size - 2).coerceAtLeast(0),
-            )
-            if (!enabled) disabled()
-            setProgress { target ->
-                val index = target.roundToInt().coerceIn(values.indices)
-                val isNew = enabled && index != latest
-                if (isNew) tell(index)
-                isNew
+        modifier
+            .fillMaxWidth()
+            .height(dialHeight())
+            .alpha(if (enabled) 1f else 0.4f)
+            .clearAndSetSemantics {
+                contentDescription = name
+                stateDescription = currentText
+                progressBarRangeInfo =
+                    ProgressBarRangeInfo(
+                        current.coerceAtLeast(0).toFloat(),
+                        0f..values.lastIndex.toFloat(),
+                        steps = (values.size - 2).coerceAtLeast(0),
+                    )
+                if (!enabled) disabled()
+                setProgress { target ->
+                    val index = target.roundToInt().coerceIn(values.indices)
+                    val isNew = enabled && index != latest
+                    if (isNew) tell(index)
+                    isNew
+                }
             }
-        },
     ) {
         val side = ((maxWidth - stop) / 2).coerceAtLeast(0.dp)
         LazyRow(
@@ -203,7 +218,11 @@ fun ValueDial(
                 Stop(
                     values[index],
                     isChosen = index == middle && (current >= 0 || state.isMoving),
-                    Modifier.width(stop).fillMaxHeight().clickable(interactionSource = null, indication = null, enabled = enabled) {
+                    Modifier.width(stop).fillMaxHeight().clickable(
+                        interactionSource = null,
+                        indication = null,
+                        enabled = enabled,
+                    ) {
                         state.isMoving = false
                         choose(index)
                     },
@@ -211,36 +230,47 @@ fun ValueDial(
             }
         }
         Box(
-            Modifier.align(Alignment.BottomCenter).padding(bottom = 6.dp).size(3.dp, 20.dp)
-                .background(MaterialTheme.colorScheme.primary, CircleShape),
+            Modifier.align(Alignment.BottomCenter)
+                .padding(bottom = 6.dp)
+                .size(3.dp, 20.dp)
+                .background(MaterialTheme.colorScheme.primary, CircleShape)
         )
     }
 }
 
 @Composable
-private fun Stop(text: String, isChosen: Boolean, modifier: Modifier) = Column(
-    modifier.padding(vertical = 8.dp),
-    horizontalAlignment = Alignment.CenterHorizontally,
-    verticalArrangement = Arrangement.SpaceBetween,
-) {
-    val colors = MaterialTheme.colorScheme
-    Text(
-        text,
-        style = if (isChosen) MaterialTheme.typography.titleMedium else MaterialTheme.typography.bodyMedium,
-        color = if (isChosen) colors.primary else colors.onSurfaceVariant,
-        softWrap = false,
-        maxLines = 1,
-    )
-    Box(Modifier.size(1.dp, 12.dp).background(Color.White.copy(alpha = 0.5f)))
-}
+private fun Stop(text: String, isChosen: Boolean, modifier: Modifier) =
+    Column(
+        modifier.padding(vertical = 8.dp),
+        horizontalAlignment = Alignment.CenterHorizontally,
+        verticalArrangement = Arrangement.SpaceBetween,
+    ) {
+        val colors = MaterialTheme.colorScheme
+        Text(
+            text,
+            style =
+                if (isChosen) MaterialTheme.typography.titleMedium
+                else MaterialTheme.typography.bodyMedium,
+            color = if (isChosen) colors.primary else colors.onSurfaceVariant,
+            softWrap = false,
+            maxLines = 1,
+        )
+        Box(Modifier.size(1.dp, 12.dp).background(Color.White.copy(alpha = 0.5f)))
+    }
 
 /** Shows that there's more on both sides. */
-private fun Modifier.fadeSides() = graphicsLayer(compositingStrategy = CompositingStrategy.Offscreen).drawWithContent {
-    drawContent()
-    drawRect(
-        Brush.horizontalGradient(0f to Color.Transparent, 0.25f to Color.Black, 0.75f to Color.Black, 1f to Color.Transparent),
-        blendMode = BlendMode.DstIn,
-    )
-}
+private fun Modifier.fadeSides() =
+    graphicsLayer(compositingStrategy = CompositingStrategy.Offscreen).drawWithContent {
+        drawContent()
+        drawRect(
+            Brush.horizontalGradient(
+                0f to Color.Transparent,
+                0.25f to Color.Black,
+                0.75f to Color.Black,
+                1f to Color.Transparent,
+            ),
+            blendMode = BlendMode.DstIn,
+        )
+    }
 
 private const val SETTLE_MS = 50L

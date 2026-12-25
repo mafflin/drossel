@@ -3,6 +3,7 @@ package app.drossel
 import android.os.Looper
 import androidx.compose.ui.test.junit4.AndroidComposeTestRule
 import androidx.lifecycle.ViewModelProvider
+import java.time.Duration
 import org.robolectric.Shadows.shadowOf
 
 typealias MainScreen = AndroidComposeTestRule<*, MainActivity>
@@ -13,10 +14,11 @@ fun MainScreen.newViewModel(): AppViewModel {
     return ViewModelProvider(activity, factory)["test", AppViewModel::class.java]
 }
 
-/** Replies arrive on the simulated main thread, which only runs when told to. */
-fun MainScreen.waitFor(condition: () -> Boolean) = waitUntil(10_000) {
-    shadowOf(Looper.getMainLooper()).idle()
-    condition()
-}
+/** The simulated main thread and its clock, which delays depend on, only run when told to. */
+fun MainScreen.waitFor(condition: () -> Boolean) =
+    waitUntil(10_000) {
+        shadowOf(Looper.getMainLooper()).idleFor(Duration.ofMillis(10))
+        condition()
+    }
 
 fun MainScreen.back() = runOnUiThread { activity.onBackPressedDispatcher.onBackPressed() }

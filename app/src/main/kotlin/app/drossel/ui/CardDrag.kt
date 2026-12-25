@@ -33,22 +33,31 @@ import kotlinx.coroutines.flow.collectLatest
 import kotlinx.coroutines.launch
 
 /**
- * Lets the user hold a card in [list] and drag it to another place. [keys] are the list keys of
- * the cards that can move. [onMove] gets the key of a dropped card and its new place among them.
+ * Lets the user hold a card in [list] and drag it to another place. [keys] are the list keys of the
+ * cards that can move. [onMove] gets the key of a dropped card and its new place among them.
  */
 @Composable
-fun rememberCardDrag(list: LazyListState, keys: List<String>, onMove: (key: String, index: Int) -> Unit): CardDrag {
+fun rememberCardDrag(
+    list: LazyListState,
+    keys: List<String>,
+    onMove: (key: String, index: Int) -> Unit,
+): CardDrag {
     val scope = rememberCoroutineScope()
     val haptics = LocalHapticFeedback.current
     val density = LocalDensity.current
     val slop = LocalViewConfiguration.current.touchSlop
     val currentKeys by rememberUpdatedState(keys)
     val currentOnMove by rememberUpdatedState(onMove)
-    val drag = remember(list, haptics, density, slop) {
-        val maxSpeed = with(density) { 600.dp.toPx() }
-        CardDrag(list, scope, haptics, slop, maxSpeed, { currentKeys }) { key, index -> currentOnMove(key, index) }
+    val drag =
+        remember(list, haptics, density, slop) {
+            val maxSpeed = with(density) { MAX_SPEED.toPx() }
+            CardDrag(list, scope, haptics, slop, maxSpeed, { currentKeys }) { key, index ->
+                currentOnMove(key, index)
+            }
+        }
+    LaunchedEffect(drag) {
+        snapshotFlow { sign(drag.overhang) }.collectLatest { if (it != 0f) drag.scroll() }
     }
-    LaunchedEffect(drag) { snapshotFlow { sign(drag.overhang) }.collectLatest { if (it != 0f) drag.scroll() } }
     return drag
 }
 
@@ -82,7 +91,8 @@ class CardDrag(
     private fun item(key: String?) = list.layoutInfo.visibleItemsInfo.firstOrNull { it.key == key }
 
     /** How far the dragged card is from its place in the list. */
-    val offset: Float get() = item(dragged)?.let { top - it.offset } ?: 0f
+    val offset: Float
+        get() = item(dragged)?.let { top - it.offset } ?: 0f
 
     /**
      * How far the user has dragged the card over the edge: negative at the top, positive at the
@@ -101,28 +111,33 @@ class CardDrag(
         }
 
     /** For the list itself. Buttons on the cards keep their touches. */
-    val gestures = Modifier.pointerInput(this) {
-        awaitEachGesture {
-            val down = awaitFirstDown()
-            val held = awaitLongPressOrCancellation(down.id) ?: return@awaitEachGesture
-            if (!lift(held.position.y)) return@awaitEachGesture
-            var isDropped = false
-            try {
-                isDropped = drag(held.id) {
-                    top += it.positionChange().y
-                    it.consume()
-                    reorder()
+    val gestures =
+        Modifier.pointerInput(this) {
+            awaitEachGesture {
+                val down = awaitFirstDown()
+                val held = awaitLongPressOrCancellation(down.id) ?: return@awaitEachGesture
+                if (!lift(held.position.y)) return@awaitEachGesture
+                var isDropped = false
+                try {
+                    isDropped =
+                        drag(held.id) {
+                            top += it.positionChange().y
+                            it.consume()
+                            reorder()
+                        }
+                } finally {
+                    drop(keep = isDropped)
                 }
-            } finally {
-                drop(keep = isDropped)
             }
         }
-    }
 
     private fun lift(y: Float): Boolean {
         val all = keys()
         val place = y + list.layoutInfo.viewportStartOffset
-        val card = list.layoutInfo.visibleItemsInfo.firstOrNull { place >= it.offset && place < it.offset + it.size }
+        val card =
+            list.layoutInfo.visibleItemsInfo.firstOrNull {
+                place >= it.offset && place < it.offset + it.size
+            }
         if (dragged != null || all.size < 2 || card == null || card.key !in all) return false
         dragged = card.key as String
         order = all
@@ -139,15 +154,21 @@ class CardDrag(
         val old = order ?: return
         val middle = top + (item(key)?.size ?: return) / 2f
         val from = old.indexOf(key)
-        val to = old.indices.firstOrNull { it < from && middle < middleOf(old[it], Float.NEGATIVE_INFINITY) }
-            ?: old.indices.lastOrNull { it > from && middle > middleOf(old[it], Float.POSITIVE_INFINITY) }
-            ?: return
+        val to =
+            old.indices.firstOrNull {
+                it < from && middle < middleOf(old[it], Float.NEGATIVE_INFINITY)
+            }
+                ?: old.indices.lastOrNull {
+                    it > from && middle > middleOf(old[it], Float.POSITIVE_INFINITY)
+                }
+                ?: return
         // Otherwise the list keeps its first card in sight, and jumps when that one moves.
         list.requestScrollToItem(list.firstVisibleItemIndex, list.firstVisibleItemScrollOffset)
         order = old.toMutableList().apply { add(to, removeAt(from)) }
     }
 
-    private fun middleOf(key: String, ifHidden: Float) = item(key)?.let { it.offset + it.size / 2f } ?: ifHidden
+    private fun middleOf(key: String, ifHidden: Float) =
+        item(key)?.let { it.offset + it.size / 2f } ?: ifHidden
 
     /** Scrolls while the dragged card is held over the edge, faster the further out it is. */
     suspend fun scroll() {
@@ -155,7 +176,7 @@ class CardDrag(
         while (true) {
             val now = withFrameNanos { it }
             val speed = (overhang * SPEED_UP).coerceIn(-maxSpeed, maxSpeed)
-            if (list.scrollBy(speed * (now - last) / 1e9f) == 0f) return
+            if (list.scrollBy(speed * (now - last) / NANOS_PER_SECOND) == 0f) return
             last = now
             reorder()
         }
@@ -179,3 +200,8 @@ class CardDrag(
         const val SPEED_UP = 15f
     }
 }
+
+/** How fast the list scrolls at most, per second. */
+private val MAX_SPEED = 600.dp
+
+private const val NANOS_PER_SECOND = 1e9f

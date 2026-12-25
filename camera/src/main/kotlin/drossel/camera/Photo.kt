@@ -18,13 +18,15 @@ public data class Photo(
     /** Reduced JPEG copies, smallest first. */
     val previews: List<PhotoFile>,
 ) {
-    val isRaw: Boolean get() = name.substringAfterLast('.', "").equals("ARW", ignoreCase = true)
+    val isRaw: Boolean
+        get() = isRawName(name)
 
     /**
-     * True if the camera holds back the original of a normal photo. This happens when its
-     * send size is set to 2M. RAW files are different: they are never offered over Wi-Fi.
+     * True if the camera holds back the original of a normal photo. This happens when its send size
+     * is set to 2M. RAW files are different: they are never offered over Wi-Fi.
      */
-    val isOriginalWithheld: Boolean get() = original == null && !isRaw
+    val isOriginalWithheld: Boolean
+        get() = original == null && !isRaw
 }
 
 /** One downloadable version of a photo. */
@@ -36,5 +38,15 @@ public data class PhotoFile(
     /** Size announced by the camera. Usually only known for originals. */
     val size: Long?,
 ) {
-    public enum class Kind { THUMBNAIL, SMALL, LARGE, ORIGINAL }
+    val isRaw: Boolean
+        get() = isRawName(saveName)
+
+    public enum class Kind {
+        THUMBNAIL,
+        SMALL,
+        LARGE,
+        ORIGINAL,
+    }
 }
+
+internal fun isRawName(name: String): Boolean = name.endsWith(".ARW", ignoreCase = true)

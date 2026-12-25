@@ -10,8 +10,8 @@ import okhttp3.HttpUrl
 import okhttp3.HttpUrl.Companion.toHttpUrl
 
 /**
- * A stand-in camera. Like the real one, it serves photos from a second port.
- * It answers with an error for anything a test hasn't set up.
+ * A stand-in camera. Like the real one, it serves photos from a second port. It answers with an
+ * error for anything a test hasn't set up.
  */
 class FakeCamera : AutoCloseable {
     class Reply(val status: Int, val body: ByteArray = ByteArray(0), val sendOnly: Int = body.size)
@@ -48,21 +48,26 @@ class FakeCamera : AutoCloseable {
             start()
         }
 
-    private fun <T> HttpExchange.use(block: (HttpExchange) -> T) = try {
-        block(this)
-    } finally {
-        close()
-    }
+    private fun <T> HttpExchange.use(block: (HttpExchange) -> T) =
+        try {
+            block(this)
+        } finally {
+            close()
+        }
 
     private fun HttpExchange.send(reply: Reply) {
-        sendResponseHeaders(reply.status, if (reply.body.isEmpty()) -1 else reply.body.size.toLong())
+        sendResponseHeaders(
+            reply.status,
+            if (reply.body.isEmpty()) -1 else reply.body.size.toLong(),
+        )
         if (reply.body.isNotEmpty()) {
             responseBody.write(reply.body, 0, reply.sendOnly)
             responseBody.flush()
         }
     }
 
-    private fun HttpExchange.send(text: String?) = send(if (text == null) Reply(404) else Reply(200, text.toByteArray()))
+    private fun HttpExchange.send(text: String?) =
+        send(if (text == null) Reply(404) else Reply(200, text.toByteArray()))
 
     @Volatile private var asleep = false
 
@@ -85,10 +90,14 @@ class FakeCamera : AutoCloseable {
         soapBodies += body
         when {
             action.endsWith("#Browse\"") -> {
-                fun argument(name: String) = body.substringAfter("<$name>").substringBefore("</$name>")
-                val listing = folders[argument("ObjectID")]
-                    ?: return exchange.send(Reply(500, resource("fault-701.xml").toByteArray()))
-                exchange.send(listing(argument("StartingIndex").toInt(), argument("RequestedCount").toInt()))
+                fun argument(name: String) =
+                    body.substringAfter("<$name>").substringBefore("</$name>")
+                val listing =
+                    folders[argument("ObjectID")]
+                        ?: return exchange.send(Reply(500, resource("fault-701.xml").toByteArray()))
+                exchange.send(
+                    listing(argument("StartingIndex").toInt(), argument("RequestedCount").toInt())
+                )
             }
             acceptsPush -> {
                 if ("X_TransferEnd" in action) beforeEnd()
@@ -109,35 +118,46 @@ class FakeCamera : AutoCloseable {
     fun playA5100() {
         files["/DmsDescPush.xml"] = resource("a5100/DmsDescPush.xml")
         files["/DigitalImagingDesc.xml"] = resource("a5100/DigitalImagingDesc.xml")
-        for ((folder, file) in mapOf(
-            "PushRoot" to "browse-PushRoot",
-            "PhotoRoot" to "browse-PhotoRoot",
-            "02_00_0000000001_000000_000000_000000" to "browse-dates",
-            "03_01_0000000001_000006_000000_000000" to "browse-day",
-        )) {
-            val reply = resource("a5100/$file.xml").replace("http://192.168.122.1:60151", mediaAddress)
+        for ([folder, file] in
+            mapOf(
+                "PushRoot" to "browse-PushRoot",
+                "PhotoRoot" to "browse-PhotoRoot",
+                "02_00_0000000001_000000_000000_000000" to "browse-dates",
+                "03_01_0000000001_000006_000000_000000" to "browse-day",
+            )) {
+            val reply =
+                resource("a5100/$file.xml").replace("http://192.168.122.1:60151", mediaAddress)
             folders[folder] = { _, _ -> reply }
         }
     }
 
-    /** Answers like a real a5100 in Select on Smartphone mode: 29 photos and 2 videos from 6 days. */
+    /**
+     * Answers like a real a5100 in Select on Smartphone mode: 29 photos and 2 videos from 6 days.
+     */
     fun playA5100Card() {
         files["/DmsDescPush.xml"] = resource("a5100/DmsDescPush.xml")
         files["/DigitalImagingDesc.xml"] = resource("a5100/DigitalImagingDesc.xml")
         playCard("a5100-card", "0000000002", 1..6)
     }
 
-    /** Answers like a real a6400 in Select on Smartphone mode. Only 3 of its 17 days were recorded. */
+    /**
+     * Answers like a real a6400 in Select on Smartphone mode. Only 3 of its 17 days were recorded.
+     */
     fun playA6400Card() {
-        for (file in listOf("DmsDescPush.xml", "dd.xml")) files["/$file"] = resource("a6400-card/$file")
+        for (file in listOf("DmsDescPush.xml", "dd.xml")) files["/$file"] =
+            resource("a6400-card/$file")
         playCard("a6400-card", "0000000003", 15..17)
     }
 
     private fun playCard(name: String, session: String, days: IntRange) {
-        val listings = mapOf("PhotoRoot" to "root", "02_00_${session}_000000_000000_000000" to "dates") +
-            days.associate { "03_01_${session}_0000${"%02d".format(it)}_000000_000000" to "day$it" }
-        for ((folder, file) in listings) {
-            val reply = resource("$name/$file.xml").replace("http://192.168.122.1:60151", mediaAddress)
+        val listings =
+            mapOf("PhotoRoot" to "root", "02_00_${session}_000000_000000_000000" to "dates") +
+                days.associate {
+                    "03_01_${session}_0000${"%02d".format(it)}_000000_000000" to "day$it"
+                }
+        for ([folder, file] in listings) {
+            val reply =
+                resource("$name/$file.xml").replace("http://192.168.122.1:60151", mediaAddress)
             folders[folder] = { _, _ -> reply }
         }
     }
@@ -146,9 +166,11 @@ class FakeCamera : AutoCloseable {
     fun folder(id: String, entries: List<String>, cap: Int = Int.MAX_VALUE) {
         folders[id] = { start, count ->
             val page = entries.drop(start).take(minOf(count, cap))
-            val listing = """<DIDL-Lite xmlns="urn:schemas-upnp-org:metadata-1-0/DIDL-Lite/" """ +
-                """xmlns:dc="http://purl.org/dc/elements/1.1/" """ +
-                """xmlns:upnp="urn:schemas-upnp-org:metadata-1-0/upnp/">${page.joinToString("")}</DIDL-Lite>"""
+            val listing =
+                """<DIDL-Lite xmlns="urn:schemas-upnp-org:metadata-1-0/DIDL-Lite/" """ +
+                    """xmlns:dc="http://purl.org/dc/elements/1.1/" """ +
+                    """xmlns:upnp="urn:schemas-upnp-org:metadata-1-0/upnp/">""" +
+                    "${page.joinToString("")}</DIDL-Lite>"
             """<s:Envelope xmlns:s="http://schemas.xmlsoap.org/soap/envelope/"><s:Body><Result>""" +
                 listing.replace("&", "&amp;").replace("<", "&lt;") +
                 "</Result><NumberReturned>${page.size}</NumberReturned>" +
@@ -164,12 +186,17 @@ class FakeCamera : AutoCloseable {
         host: String = mediaAddress,
         date: String = "2025-01-10T10:00:00",
     ): String {
-        val previews = listOf("LRG", "SM", "TN").joinToString("") {
-            """<res protocolInfo="http-get:*:image/jpeg:DLNA.ORG_PN=JPEG_$it;DLNA.ORG_CI=1">$host/${it}_$name</res>"""
-        }
-        return """<item id="$id"><dc:title>$name</dc:title><upnp:class>object.item.$type</upnp:class>""" +
+        val previews =
+            listOf("LRG", "SM", "TN").joinToString("") {
+                """<res protocolInfo="http-get:*:image/jpeg:""" +
+                    """DLNA.ORG_PN=JPEG_$it;DLNA.ORG_CI=1">""" +
+                    "$host/${it}_$name</res>"
+            }
+        return """<item id="$id"><dc:title>$name</dc:title>""" +
+            "<upnp:class>object.item.$type</upnp:class>" +
             """<dc:date>$date</dc:date>$previews""" +
-            (original?.let { "<res $it>$host/ORG_$name</res>" } ?: "") + "</item>"
+            (original?.let { "<res $it>$host/ORG_$name</res>" } ?: "") +
+            "</item>"
     }
 
     override fun close() {
@@ -180,4 +207,5 @@ class FakeCamera : AutoCloseable {
 }
 
 fun resource(name: String): String =
-    checkNotNull(FakeCamera::class.java.getResource("/$name")) { "Missing test file $name" }.readText()
+    checkNotNull(FakeCamera::class.java.getResource("/$name")) { "Missing test file $name" }
+        .readText()

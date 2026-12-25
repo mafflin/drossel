@@ -16,10 +16,10 @@ import org.robolectric.RobolectricTestRunner
 
 @RunWith(RobolectricTestRunner::class)
 class HelpTest {
-    @get:Rule
-    val screen = createAndroidComposeRule<MainActivity>()
+    @get:Rule val screen = createAndroidComposeRule<MainActivity>()
 
-    private val store get() = (screen.activity.application as DrosselApp).cameras
+    private val store
+        get() = (screen.activity.application as DrosselApp).cameras
 
     private val model by lazy { screen.newViewModel() }
 
@@ -45,10 +45,17 @@ class HelpTest {
         screen.onNodeWithText(remote).assertExists()
     }
 
-    private fun assertA5100() = assertPaths("Wireless", "Application, Application List, Smart Remote Embedded")
-    private fun assertA6400() = assertPaths("Network", "Network, Ctrl w/ Smartphone, On, Connection")
+    private fun assertA5100() =
+        assertPaths("Wireless", "Application, Application List, Smart Remote Embedded")
+
+    private fun assertA6400() =
+        assertPaths("Network", "Network, Ctrl w/ Smartphone, On, Connection")
+
     private fun assertOther() =
-        assertPaths("Network or Wireless", "Network or Application, the camera's own remote control")
+        assertPaths(
+            "Network or Wireless",
+            "Network or Application, the camera's own remote control",
+        )
 
     @Test
     fun `one camera needs no choice`() {

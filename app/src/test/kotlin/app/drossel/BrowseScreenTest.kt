@@ -35,14 +35,15 @@ import org.robolectric.annotation.Config
 class BrowseScreenTest {
     class App : DrosselApp() {
         val fake = FakeCamera()
-        public override val wifi = FakeWifi({ SonyCamera(address = fake.address, timeout = 5.seconds) })
+        public override val wifi =
+            FakeWifi({ SonyCamera(address = fake.address, timeout = 5.seconds) })
         public override val library = MemoryLibrary()
     }
 
-    @get:Rule
-    val screen = createAndroidComposeRule<MainActivity>()
+    @get:Rule val screen = createAndroidComposeRule<MainActivity>()
 
-    private val app get() = screen.activity.application as App
+    private val app
+        get() = screen.activity.application as App
 
     private val model by lazy { screen.newViewModel() }
 
@@ -66,13 +67,17 @@ class BrowseScreenTest {
         app.fake.close()
     }
 
-    private fun waitFor(what: SemanticsMatcher) = screen.waitFor { screen.onAllNodes(what).fetchSemanticsNodes().isNotEmpty() }
+    private fun waitFor(what: SemanticsMatcher) = screen.waitFor {
+        screen.onAllNodes(what).fetchSemanticsNodes().isNotEmpty()
+    }
 
     /** Until the camera has answered and the app has left its Wi-Fi. */
     private fun waitUntilFinished() = screen.waitFor { app.browsePhotos.state.value == null }
 
     private fun waitFor(text: String) = waitFor(hasText(text))
+
     private fun tap(text: String) = screen.onNodeWithText(text).performClick()
+
     private fun tapIcon(name: String) = screen.onNodeWithContentDescription(name).performClick()
 
     private fun browseAll() {
@@ -180,7 +185,9 @@ class BrowseScreenTest {
     fun `finish on the camera from its card`() {
         screen.runOnUiThread { app.cameras.save(SavedCamera("DIRECT-xxE1:ILCE-6400", "12345678")) }
         screen.onNodeWithContentDescription("Finish on camera").assertDoesNotExist()
-        screen.runOnUiThread { model.browseAll(app.cameras.cameras.value.first { "5100" in it.ssid }) }
+        screen.runOnUiThread {
+            model.browseAll(app.cameras.cameras.value.first { "5100" in it.ssid })
+        }
         waitFor("Save all 3")
         screen.back()
         waitFor("Connected")

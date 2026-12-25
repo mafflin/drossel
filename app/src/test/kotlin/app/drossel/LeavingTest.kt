@@ -36,8 +36,11 @@ class LeavingTest {
     /** The real app, except for the transfer. */
     class App : DrosselApp() {
         val transfer = Transfer()
-        override val wifi get() = transfer.wifi
-        override val library get() = transfer.library
+        override val wifi
+            get() = transfer.wifi
+
+        override val library
+            get() = transfer.library
     }
 
     /** Fetches from a fake camera, with a photo that never finishes saving. */
@@ -58,27 +61,30 @@ class LeavingTest {
             }
         }
 
-        val library = object : PhotoLibrary {
-            override suspend fun isSaved(camera: SavedCamera, photo: Photo) = false
-            override suspend fun save(
-                camera: SavedCamera,
-                photo: Photo,
-                file: PhotoFile,
-                write: suspend (open: () -> OutputStream) -> Unit,
-            ): Nothing = try {
-                started.complete(Unit)
-                awaitCancellation()
-            } finally {
-                withContext(NonCancellable) { cleanup.await() }
+        val library =
+            object : PhotoLibrary {
+                override suspend fun isSaved(camera: SavedCamera, photo: Photo) = false
+
+                override suspend fun save(
+                    camera: SavedCamera,
+                    photo: Photo,
+                    file: PhotoFile,
+                    write: suspend (open: () -> OutputStream) -> Unit,
+                ): Nothing =
+                    try {
+                        started.complete(Unit)
+                        awaitCancellation()
+                    } finally {
+                        withContext(NonCancellable) { cleanup.await() }
+                    }
             }
-        }
     }
 
-    @get:Rule
-    val screen = createAndroidComposeRule<MainActivity>()
+    @get:Rule val screen = createAndroidComposeRule<MainActivity>()
 
     private val camera = SavedCamera("DIRECT-xxE0:ILCE-5100", "12345678")
-    private val transfer get() = (screen.activity.application as App).transfer
+    private val transfer
+        get() = (screen.activity.application as App).transfer
 
     private val model by lazy { screen.newViewModel() }
 
@@ -139,7 +145,11 @@ class LeavingTest {
             model.leaveCamera()
         }
         screen.waitForIdle()
-        assertEquals(0, transfer.closed.get(), "Must not disconnect while a photo is being cleaned up")
+        assertEquals(
+            0,
+            transfer.closed.get(),
+            "Must not disconnect while a photo is being cleaned up",
+        )
         transfer.cleanup.complete(Unit)
         waitUntilHome()
         assertEquals(0, transfer.closedTooEarly.get())

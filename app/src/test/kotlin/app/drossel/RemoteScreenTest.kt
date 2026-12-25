@@ -43,26 +43,42 @@ import org.junit.Test
 import org.junit.runner.RunWith
 import org.robolectric.RobolectricTestRunner
 import org.robolectric.annotation.Config
+import org.robolectric.annotation.GraphicsMode
 
 /** The remote control, from the list of cameras to photos, with a fake camera. */
 @RunWith(RobolectricTestRunner::class)
 @Config(application = RemoteScreenTest.App::class)
+@GraphicsMode(GraphicsMode.Mode.NATIVE) // Otherwise text is much taller than on a phone.
 class RemoteScreenTest {
     class App : DrosselApp() {
         lateinit var fake: FakeRemote
-        public override val wifi = FakeWifi(
-            remote = { SonyRemote(descriptions = fake.descriptions, timeout = 5.seconds, retryDelay = 10.milliseconds) },
-        )
+        public override val wifi =
+            FakeWifi(
+                remote = {
+                    SonyRemote(
+                        descriptions = fake.descriptions,
+                        timeout = 5.seconds,
+                        retryDelay = 10.milliseconds,
+                    )
+                }
+            )
         override val remoteControl by lazy {
-            RemoteControl(wifi, patience = 5.seconds, retryDelay = 10.milliseconds, statusDelay = 50.milliseconds)
+            RemoteControl(
+                wifi,
+                patience = 5.seconds,
+                retryDelay = 10.milliseconds,
+                statusDelay = 50.milliseconds,
+            )
         }
     }
 
-    @get:Rule
-    val screen = createAndroidComposeRule<MainActivity>()
+    @get:Rule val screen = createAndroidComposeRule<MainActivity>()
 
-    private val app get() = screen.activity.application as App
-    private val fake get() = app.fake
+    private val app
+        get() = screen.activity.application as App
+
+    private val fake
+        get() = app.fake
 
     private val model by lazy { screen.newViewModel() }
 
@@ -88,11 +104,16 @@ class RemoteScreenTest {
         fake.close()
     }
 
-    private fun waitFor(what: SemanticsMatcher) = screen.waitFor { screen.onAllNodes(what).fetchSemanticsNodes().isNotEmpty() }
+    private fun waitFor(what: SemanticsMatcher) = screen.waitFor {
+        screen.onAllNodes(what).fetchSemanticsNodes().isNotEmpty()
+    }
+
     private fun waitFor(text: String) = waitFor(hasText(text, substring = true))
+
     private fun waitForCall(method: String) = screen.waitFor { method in fake.calls }
 
-    private val shutter get() = screen.onNodeWithContentDescription("Take a photo")
+    private val shutter
+        get() = screen.onNodeWithContentDescription("Take a photo")
 
     @Test
     fun `tap to take a photo`() {
@@ -165,7 +186,9 @@ class RemoteScreenTest {
         shutter.assertIsEnabled()
     }
 
-    private val dial get() = screen.onNode(isDial)
+    private val dial
+        get() = screen.onNode(isDial)
+
     private val isDial = SemanticsMatcher.keyIsDefined(SemanticsActions.SetProgress)
 
     /** The dial has the same name, but can't be clicked. */
@@ -177,13 +200,18 @@ class RemoteScreenTest {
     }
 
     private fun turnTo(index: Int) {
-        dial.performSemanticsAction(SemanticsActions.SetProgress) { set -> check(set(index.toFloat())) }
+        dial.performSemanticsAction(SemanticsActions.SetProgress) { set ->
+            check(set(index.toFloat()))
+        }
     }
 
-    private fun waitForSetting(method: String, value: String) =
-        screen.waitFor { fake.requests.any { "\"$method\"" in it && "[$value]" in it } }
+    private fun waitForSetting(method: String, value: String) = screen.waitFor {
+        fake.requests.any { "\"$method\"" in it && "[$value]" in it }
+    }
 
-    private fun waitUntilClosed() = screen.waitFor { screen.onAllNodes(isDial).fetchSemanticsNodes().isEmpty() }
+    private fun waitUntilClosed() = screen.waitFor {
+        screen.onAllNodes(isDial).fetchSemanticsNodes().isEmpty()
+    }
 
     @Test
     fun `change aperture, shutter speed and ISO`() {
@@ -227,7 +255,9 @@ class RemoteScreenTest {
         assertFalse("setShutterSpeed" in fake.calls)
         shutter.performSemanticsAction(SemanticsActions.OnClick)
         waitForCall("actTakePicture")
-        assertTrue(fake.calls.indexOf("setShutterSpeed") in 0..<fake.calls.indexOf("actTakePicture"))
+        assertTrue(
+            fake.calls.indexOf("setShutterSpeed") in 0..<fake.calls.indexOf("actTakePicture")
+        )
     }
 
     @Test
@@ -237,7 +267,9 @@ class RemoteScreenTest {
         shutter.performTouchInput { down(center) }
         screen.mainClock.advanceTimeBy(500)
         waitForCall("actHalfPressShutter")
-        screen.waitFor { fake.calls.lastIndexOf("getEvent") > fake.calls.indexOf("actHalfPressShutter") + 1 }
+        screen.waitFor {
+            fake.calls.lastIndexOf("getEvent") > fake.calls.indexOf("actHalfPressShutter") + 1
+        }
         screen.waitForIdle()
         dial.assertIsNotEnabled()
         screen.onNodeWithContentDescription("Self-timer").assertIsDisplayed()
@@ -252,7 +284,10 @@ class RemoteScreenTest {
     fun `a mouse wheel turns the dial too`() {
         startLive(Model.A6400)
         tapValue("Shutter")
-        dial.performMouseInput { scroll(3f, ScrollWheel.Horizontal) }
+        dial.performMouseInput {
+            moveTo(center)
+            scroll(3f, ScrollWheel.Horizontal)
+        }
         waitForCall("setShutterSpeed")
     }
 
@@ -260,7 +295,11 @@ class RemoteScreenTest {
     fun `ISO is only text if there's nothing but Auto`() {
         startLive(Model.A6400)
         waitFor(value("ISO"))
-        fake.status = fake.status.replace(Regex("\"isoSpeedRateCandidates\":\\s*\\[[^]]*]"), "\"isoSpeedRateCandidates\":[\"AUTO\"]")
+        fake.status =
+            fake.status.replace(
+                Regex("\"isoSpeedRateCandidates\":\\s*\\[[^]]*]"),
+                "\"isoSpeedRateCandidates\":[\"AUTO\"]",
+            )
         screen.waitFor { screen.onAllNodes(value("ISO")).fetchSemanticsNodes().isEmpty() }
         screen.onNodeWithText("Auto").assertIsDisplayed()
     }
@@ -273,7 +312,10 @@ class RemoteScreenTest {
             down(center)
             repeat(10) { moveBy(Offset(-20f, 0f)) }
         }
-        fake.status = fake.status.replace("\"4.5\",\"5.0\",\"5.6\",", "").replace("\"currentFNumber\":\"4.5\"", "\"currentFNumber\":\"6.3\"")
+        fake.status =
+            fake.status
+                .replace("\"4.5\",\"5.0\",\"5.6\",", "")
+                .replace("\"currentFNumber\":\"4.5\"", "\"currentFNumber\":\"6.3\"")
         screen.waitFor { model.remote.value?.status?.aperture == "6.3" }
         screen.waitForIdle()
         dial.performTouchInput { up() }
@@ -310,7 +352,9 @@ class RemoteScreenTest {
     fun `aperture, shutter speed and ISO are only text if the camera can't change them`() {
         startLive(Model.A5100)
         waitFor("f/2.0")
-        for (name in listOf("Aperture", "Shutter", "ISO")) screen.onNodeWithContentDescription(name).assertDoesNotExist()
+        for (name in listOf("Aperture", "Shutter", "ISO")) screen
+            .onNodeWithContentDescription(name)
+            .assertDoesNotExist()
     }
 
     @Test
@@ -336,35 +380,41 @@ class RemoteScreenTest {
         shutter.performClick()
         waitFor("Photo taken")
         val message = screen.onNodeWithText("Photo taken").fetchSemanticsNode().boundsInRoot
-        return message to screen.onNodeWithContentDescription("Live view").fetchSemanticsNode().boundsInRoot
+        return message to
+            screen.onNodeWithContentDescription("Live view").fetchSemanticsNode().boundsInRoot
     }
 
     @Test
     @Config(qualifiers = "w411dp-h891dp")
     fun `messages don't cover the picture`() {
-        val (message, picture) = takePhotoAndCompare()
+        val [message, picture] = takePhotoAndCompare()
         assertTrue(message.height > 0 && message.bottom <= picture.top, "$message $picture")
     }
 
     @Test
     @Config(qualifiers = "w740dp-h360dp-land")
     fun `messages are on the picture if there's no room above it`() {
-        val (message, picture) = takePhotoAndCompare()
-        assertTrue(message.height > 0 && message.top >= picture.top && message.bottom < picture.bottom, "$message $picture")
+        val [message, picture] = takePhotoAndCompare()
+        assertTrue(
+            message.height > 0 && message.top >= picture.top && message.bottom < picture.bottom,
+            "$message $picture",
+        )
     }
 
     @Test
     @Config(qualifiers = "w740dp-h360dp-land")
     fun `everything fits in landscape`() {
         startLive(Model.A6400)
-        for (name in listOf("Leave", "Self-timer", "Exposure compensation", "Take a photo", "Live view")) {
+        for (name in
+            listOf("Leave", "Self-timer", "Exposure compensation", "Take a photo", "Live view")) {
             screen.onNodeWithContentDescription(name).assertIsDisplayed()
         }
         waitFor("Tap to shoot, hold to focus")
         screen.onNodeWithText("Tap to shoot, hold to focus").assertIsDisplayed()
         tapValue("ISO")
         dial.assertIsFullyVisible()
-        val picture = screen.onNodeWithContentDescription("Live view").fetchSemanticsNode().boundsInRoot
+        val picture =
+            screen.onNodeWithContentDescription("Live view").fetchSemanticsNode().boundsInRoot
         assertTrue(picture.bottom <= dial.fetchSemanticsNode().boundsInRoot.top)
         screen.runOnUiThread { app.wifi.lose() }
         waitFor("Connect again")
@@ -396,7 +446,11 @@ class RemoteScreenTest {
         startLive(Model.A6400)
         tapValue("Exposure compensation")
         waitFor(isDial)
-        fake.status = fake.status.replace(Regex("\"stepIndexOfExposureCompensation\":\\s*1"), "\"stepIndexOfExposureCompensation\":0")
+        fake.status =
+            fake.status.replace(
+                Regex("\"stepIndexOfExposureCompensation\":\\s*1"),
+                "\"stepIndexOfExposureCompensation\":0",
+            )
         waitUntilClosed()
     }
 
@@ -433,14 +487,22 @@ class RemoteScreenTest {
         screen.onNodeWithContentDescription("Help").performClick()
         waitFor("Close Send to Smartphone first.")
         waitFor("Smart Remote Embedded")
-        assertTrue(screen.onAllNodes(hasText("Ctrl w/ Smartphone", substring = true)).fetchSemanticsNodes().isEmpty())
+        assertTrue(
+            screen
+                .onAllNodes(hasText("Ctrl w/ Smartphone", substring = true))
+                .fetchSemanticsNodes()
+                .isEmpty()
+        )
     }
 
     @Test
     fun `exposure is written like on the camera`() {
         start(Model.A6400)
         val thirds = listOf(-4 to "−1⅓", -3 to "−1", -1 to "−⅓", 0 to "0", 2 to "+⅔", 15 to "+5")
-        for ((step, text) in thirds) assertEquals(text, ExposureCompensation(step, -15..15, 3).text())
+        for ([step, text] in thirds) assertEquals(
+            text,
+            ExposureCompensation(step, -15..15, 3).text(),
+        )
         assertEquals("+1½", ExposureCompensation(3, -6..6, 2).text())
     }
 }

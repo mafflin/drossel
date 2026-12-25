@@ -31,15 +31,18 @@ import org.robolectric.RobolectricTestRunner
 
 @RunWith(RobolectricTestRunner::class)
 class SettingsScreenTest {
-    @get:Rule
-    val screen = createAndroidComposeRule<MainActivity>()
+    @get:Rule val screen = createAndroidComposeRule<MainActivity>()
 
-    private val sony = "content://com.android.externalstorage.documents/tree/primary%3APictures%2FSony".toUri()
+    private val sony =
+        "content://com.android.externalstorage.documents/tree/primary%3APictures%2FSony".toUri()
     private var folder by mutableStateOf<SaveFolder>(SaveFolder.Default)
 
     /** Stands in for Android's folder picker, and answers right away. */
-    private class FakePicker(val answer: Uri?, val exists: Boolean) : ActivityResultRegistry(), ActivityResultRegistryOwner {
-        override val activityResultRegistry get() = this
+    private class FakePicker(val answer: Uri?, val exists: Boolean) :
+        ActivityResultRegistry(), ActivityResultRegistryOwner {
+        override val activityResultRegistry
+            get() = this
+
         override fun <I, O> onLaunch(
             requestCode: Int,
             contract: ActivityResultContract<I, O>,
@@ -58,16 +61,20 @@ class SettingsScreenTest {
         answer: Uri? = null,
         accepted: Boolean = true,
         exists: Boolean = true,
-        browser: UriHandler = object : UriHandler {
-            override fun openUri(uri: String) {
-                opened += uri
-            }
-        },
+        browser: UriHandler =
+            object : UriHandler {
+                override fun openUri(uri: String) {
+                    opened += uri
+                }
+            },
     ) {
         val picker = FakePicker(answer, exists)
         screen.runOnUiThread {
             screen.activity.setContent {
-                CompositionLocalProvider(LocalActivityResultRegistryOwner provides picker, LocalUriHandler provides browser) {
+                CompositionLocalProvider(
+                    LocalActivityResultRegistryOwner provides picker,
+                    LocalUriHandler provides browser,
+                ) {
                     SettingsScreen(
                         folder,
                         onChoose = {
@@ -127,10 +134,16 @@ class SettingsScreenTest {
 
     @Test
     fun `phone without a browser shows the address`() {
-        show(browser = object : UriHandler {
-            override fun openUri(uri: String): Unit = throw IllegalArgumentException()
-        })
+        show(
+            browser =
+                object : UriHandler {
+                    override fun openUri(uri: String): Unit = throw IllegalArgumentException()
+                }
+        )
         screen.onNodeWithText("Privacy policy").performScrollTo().performClick()
-        screen.onNodeWithText("https://mafflin.github.io/drossel/privacy.html", substring = true).performScrollTo().assertIsDisplayed()
+        screen
+            .onNodeWithText("https://mafflin.github.io/drossel/privacy.html", substring = true)
+            .performScrollTo()
+            .assertIsDisplayed()
     }
 }

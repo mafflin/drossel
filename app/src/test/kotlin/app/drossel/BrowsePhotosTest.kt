@@ -20,27 +20,47 @@ import kotlinx.coroutines.runBlocking
 class BrowsePhotosTest {
     private val fake = FakeCamera()
     private val library = MemoryLibrary()
-    private val wifi = FakeWifi({ SonyCamera(address = fake.address, timeout = 1.seconds, retryDelay = 1.milliseconds) })
-    private val browse = BrowsePhotos(wifi, library, patience = 300.milliseconds, retryDelay = 10.milliseconds)
+    private val wifi =
+        FakeWifi({
+            SonyCamera(address = fake.address, timeout = 1.seconds, retryDelay = 1.milliseconds)
+        })
+    private val browse =
+        BrowsePhotos(wifi, library, patience = 300.milliseconds, retryDelay = 10.milliseconds)
     private val camera = SavedCamera("DIRECT-xxE0:ILCE-5100", "12345678")
     private val bytes = ByteArray(1000) { 7 }
 
-    /** DSC1 is the oldest. The IDs start with [session], because the camera changes them every time. */
+    /**
+     * DSC1 is the oldest. The IDs start with [session], because the camera changes them every time.
+     */
     private fun card(photos: Int, session: String = "a") {
         fake.folder(
             "PhotoRoot",
-            (1..photos).map { fake.photo("$session$it", "DSC$it.JPG", date = "2025-01-10T10:00:0$it") },
+            (1..photos).map {
+                fake.photo("$session$it", "DSC$it.JPG", date = "2025-01-10T10:00:0$it")
+            },
             cap = 2,
         )
-        for (i in 1..photos) for (kind in listOf("ORG", "TN")) fake.photos["${kind}_DSC$i.JPG"] = { Reply(200, bytes) }
+        for (i in 1..photos) for (kind in listOf("ORG", "TN")) fake.photos["${kind}_DSC$i.JPG"] = {
+            Reply(200, bytes)
+        }
     }
 
-    private val state get() = browse.state.value!!
-    private fun statuses() = state.items.associate { it.photo.name.removeSuffix(".JPG") to it.status }
+    private val state
+        get() = browse.state.value!!
+
+    private fun statuses() =
+        state.items.associate { it.photo.name.removeSuffix(".JPG") to it.status }
+
     private fun open() = runBlocking { browse.open(camera) }
+
     private fun transfer() = runBlocking { browse.transfer() }
+
     private fun save(vararg names: String) {
-        browse.add(state.items.filter { it.photo.name.removeSuffix(".JPG") in names }.mapTo(HashSet()) { it.photo.id })
+        browse.add(
+            state.items
+                .filter { it.photo.name.removeSuffix(".JPG") in names }
+                .mapTo(HashSet()) { it.photo.id }
+        )
         transfer()
     }
 
@@ -150,7 +170,9 @@ class BrowsePhotosTest {
     fun `lost camera - the transfer continues after connecting again, although all IDs changed`() {
         card(3)
         open()
-        fake.photos["ORG_DSC2.JPG"] = { Reply(200, bytes, sendOnly = 10).also { fake.stopAnswering() } }
+        fake.photos["ORG_DSC2.JPG"] = {
+            Reply(200, bytes, sendOnly = 10).also { fake.stopAnswering() }
+        }
         save("DSC1", "DSC2", "DSC3")
         assertEquals(Problem.DISCONNECTED, state.problem)
         assertEquals(3, state.items.size)
@@ -187,7 +209,11 @@ class BrowsePhotosTest {
         browse.cancelTransfer()
         assertNull(state.transfer)
         assertEquals(
-            mapOf("DSC3" to PhotoStatus.SAVED, "DSC2" to PhotoStatus.NEW, "DSC1" to PhotoStatus.NEW),
+            mapOf(
+                "DSC3" to PhotoStatus.SAVED,
+                "DSC2" to PhotoStatus.NEW,
+                "DSC1" to PhotoStatus.NEW,
+            ),
             statuses(),
         )
         assertTrue(browse.isOpen(camera))
@@ -204,7 +230,10 @@ class BrowsePhotosTest {
     @Test
     fun `one photo without an original doesn't hide the others`() {
         val odd = fake.photo("2", "DSC2.JPG", original = null)
-        fake.folder("PhotoRoot", listOf(fake.photo("1", "DSC1.JPG"), odd, fake.photo("3", "DSC3.JPG")))
+        fake.folder(
+            "PhotoRoot",
+            listOf(fake.photo("1", "DSC1.JPG"), odd, fake.photo("3", "DSC3.JPG")),
+        )
         open()
         assertNull(state.problem)
         assertEquals(setOf("DSC1", "DSC3"), statuses().keys)
@@ -212,7 +241,10 @@ class BrowsePhotosTest {
 
     @Test
     fun `RAW photos are hidden`() {
-        fake.folder("PhotoRoot", listOf(fake.photo("1", "DSC1.ARW", original = null), fake.photo("2", "DSC1.JPG")))
+        fake.folder(
+            "PhotoRoot",
+            listOf(fake.photo("1", "DSC1.ARW", original = null), fake.photo("2", "DSC1.JPG")),
+        )
         open()
         assertNull(state.problem)
         assertEquals(listOf("DSC1.JPG"), state.items.map { it.photo.name })
@@ -230,7 +262,10 @@ class BrowsePhotosTest {
 
     @Test
     fun `small copies are noticed next to RAW photos`() {
-        fake.folder("PhotoRoot", listOf("DSC1.ARW", "DSC2.JPG").map { fake.photo(it, it, original = null) })
+        fake.folder(
+            "PhotoRoot",
+            listOf("DSC1.ARW", "DSC2.JPG").map { fake.photo(it, it, original = null) },
+        )
         open()
         assertEquals(Problem.SMALL_COPIES, state.problem)
     }
@@ -239,7 +274,9 @@ class BrowsePhotosTest {
     fun `photo that turns out to be saved after connecting again counts as saved`() {
         card(2)
         open()
-        fake.photos["ORG_DSC2.JPG"] = { Reply(200, bytes, sendOnly = 10).also { fake.stopAnswering() } }
+        fake.photos["ORG_DSC2.JPG"] = {
+            Reply(200, bytes, sendOnly = 10).also { fake.stopAnswering() }
+        }
         save("DSC1", "DSC2")
         library.saved += "DSC2.JPG"
         fake.answerAgain()
@@ -253,7 +290,9 @@ class BrowsePhotosTest {
     fun `another card after connecting again leaves no transfer behind`() {
         card(1)
         open()
-        fake.photos["ORG_DSC1.JPG"] = { Reply(200, bytes, sendOnly = 10).also { fake.stopAnswering() } }
+        fake.photos["ORG_DSC1.JPG"] = {
+            Reply(200, bytes, sendOnly = 10).also { fake.stopAnswering() }
+        }
         save("DSC1")
         fake.answerAgain()
         fake.folder("PhotoRoot", listOf(fake.photo("x", "DSC9.JPG")))

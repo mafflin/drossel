@@ -21,7 +21,7 @@ import okhttp3.Response
 
 public data class CameraInfo(
     /** Sony's model code, for example `ILCE-5100`, or null if the camera doesn't say. */
-    val model: String?,
+    val model: String?
 )
 
 /**
@@ -35,7 +35,7 @@ public data class CameraInfo(
 public class SonyCamera(
     client: OkHttpClient = OkHttpClient(),
     private val address: HttpUrl = DEFAULT_ADDRESS,
-    timeout: Duration = 15.seconds,
+    timeout: Duration = REQUEST_TIMEOUT,
     private val retryDelay: Duration = 1.seconds,
 ) {
     private val client = client.forCamera(timeout)
@@ -46,32 +46,34 @@ public class SonyCamera(
     /** Checks that the camera answers, and finds out its model. */
     public suspend fun connect(): CameraInfo {
         for (path in DESCRIPTIONS) {
-            val model = try {
-                findModel(parseXml(fetch(get(path), path), path))
-            } catch (_: CameraException.Refused) {
-                null // Not every model has every description.
-            } catch (_: CameraException.BadReply) {
-                null
-            }
+            val model =
+                try {
+                    findModel(parseXml(fetch(get(path), path), path))
+                } catch (_: CameraException.Refused) {
+                    null // Not every model has every description.
+                } catch (_: CameraException.BadReply) {
+                    null
+                }
             if (model != null) return CameraInfo(model)
         }
         return CameraInfo(model = null)
     }
 
     /**
-     * The photos picked on the camera with Select on This Device. Empty if there are none.
-     * Never falls back to the whole card.
+     * The photos picked on the camera with Select on This Device. Empty if there are none. Never
+     * falls back to the whole card.
      */
-    public suspend fun pickedPhotos(): List<Photo> = try {
-        browse(PICKED, picked = true).toList().flatten().distinctBy { it.id }
-    } catch (_: CameraException.Refused) {
-        emptyList() // How cameras answer in Select on Smartphone mode.
-    }
+    public suspend fun pickedPhotos(): List<Photo> =
+        try {
+            browse(PICKED, picked = true).toList().flatten().distinctBy { it.id }
+        } catch (_: CameraException.Refused) {
+            emptyList() // How cameras answer in Select on Smartphone mode.
+        }
 
     /**
-     * Every photo the camera offers, page by page as they arrive, without duplicates.
-     * The newest day comes first if the camera has a folder for each day. The order within a day
-     * depends on the camera, so sort by [Photo.takenAt] to display them.
+     * Every photo the camera offers, page by page as they arrive, without duplicates. The newest
+     * day comes first if the camera has a folder for each day. The order within a day depends on
+     * the camera, so sort by [Photo.takenAt] to display them.
      */
     public fun allPhotos(): Flow<List<Photo>> = flow {
         val picked = pickedPhotos()
@@ -101,13 +103,13 @@ public class SonyCamera(
      *
      * The camera can't resume, so if the connection drops, the download restarts from the
      * beginning. [open] is called for every attempt and must return an empty destination. The
-     * stream is always closed. After any exception, including cancellation, the destination
-     * holds an incomplete file that the caller should delete.
+     * stream is always closed. After any exception, including cancellation, the destination holds
+     * an incomplete file that the caller should delete.
      *
      * [attempts] is how often to try before giving up on a connection that keeps dropping.
      *
-     * [onProgress] gets the bytes received in this attempt and the total, if known. It runs on
-     * a background thread.
+     * [onProgress] gets the bytes received in this attempt and the total, if known. It runs on a
+     * background thread.
      */
     public suspend fun download(
         file: PhotoFile,
@@ -120,7 +122,7 @@ public class SonyCamera(
             if (attempt > 0) delay(retryDelay)
             try {
                 return@withLock client.fetch(Request.Builder().url(file.url).build()) { response ->
-                    if (response.code != 200) throw CameraException.Refused(response.code, file.saveName)
+                    response.requireOk(file.saveName)
                     receive(response, file, open, onProgress)
                 }
             } catch (e: IOException) {
@@ -141,7 +143,7 @@ public class SonyCamera(
         val output = saving(open)
         var received = 0L
         try {
-            val buffer = ByteArray(64 * 1024)
+            val buffer = ByteArray(BUFFER_BYTES)
             while (true) {
                 val count = input.read(buffer)
                 if (count < 0) break
@@ -167,11 +169,12 @@ public class SonyCamera(
     }
 
     /** Separates problems with the phone's storage from problems with the connection. */
-    private inline fun <T> saving(block: () -> T): T = try {
-        block()
-    } catch (e: IOException) {
-        throw CameraException.CannotSave(e)
-    }
+    private inline fun <T> saving(block: () -> T): T =
+        try {
+            block()
+        } catch (e: IOException) {
+            throw CameraException.CannotSave(e)
+        }
 
     /** Lists a folder and everything below it, starting with the newest day. */
     private fun browse(root: String, picked: Boolean): Flow<List<Photo>> = flow {
@@ -193,29 +196,35 @@ public class SonyCamera(
     }
 
     private suspend fun fetchPage(folder: String, start: Int): String {
-        val request = soap(
-            CONTENT_CONTROL, CONTENT_SERVICE, "Browse",
-            "<ObjectID>${escape(folder)}</ObjectID><BrowseFlag>BrowseDirectChildren</BrowseFlag>" +
-                "<Filter>*</Filter><StartingIndex>$start</StartingIndex>" +
-                "<RequestedCount>$PAGE_SIZE</RequestedCount><SortCriteria></SortCriteria>",
-        )
+        val request =
+            soap(
+                CONTENT_CONTROL,
+                CONTENT_SERVICE,
+                "Browse",
+                "<ObjectID>${escape(folder)}</ObjectID>" +
+                    "<BrowseFlag>BrowseDirectChildren</BrowseFlag>" +
+                    "<Filter>*</Filter><StartingIndex>$start</StartingIndex>" +
+                    "<RequestedCount>$PAGE_SIZE</RequestedCount><SortCriteria></SortCriteria>",
+            )
         return oneAtATime.withLock { fetch(request, "folder listing") }
     }
 
-    private suspend fun push(action: String, arguments: String = ""): Boolean = try {
-        fetch(soap(PUSH_CONTROL, PUSH_SERVICE, action, arguments), action)
-        true
-    } catch (_: CameraException.Refused) {
-        false
-    }
+    private suspend fun push(action: String, arguments: String = ""): Boolean =
+        try {
+            fetch(soap(PUSH_CONTROL, PUSH_SERVICE, action, arguments), action)
+            true
+        } catch (_: CameraException.Refused) {
+            false
+        }
 
     private fun get(path: String): Request = Request.Builder().url(address.resolve(path)!!).build()
 
     private fun soap(path: String, service: String, action: String, arguments: String): Request {
-        val body = """<?xml version="1.0" encoding="utf-8"?>""" +
-            """<s:Envelope xmlns:s="http://schemas.xmlsoap.org/soap/envelope/" """ +
-            """s:encodingStyle="http://schemas.xmlsoap.org/soap/encoding/"><s:Body>""" +
-            """<u:$action xmlns:u="$service">$arguments</u:$action></s:Body></s:Envelope>"""
+        val body =
+            """<?xml version="1.0" encoding="utf-8"?>""" +
+                """<s:Envelope xmlns:s="http://schemas.xmlsoap.org/soap/envelope/" """ +
+                """s:encodingStyle="http://schemas.xmlsoap.org/soap/encoding/"><s:Body>""" +
+                """<u:$action xmlns:u="$service">$arguments</u:$action></s:Body></s:Envelope>"""
         return Request.Builder()
             .url(address.resolve(path)!!)
             .header("SOAPACTION", "\"$service#$action\"")
@@ -223,21 +232,23 @@ public class SonyCamera(
             .build()
     }
 
-    private suspend fun fetch(request: Request, what: String): String = try {
-        client.fetch(request) { response ->
-            if (response.code != 200) throw CameraException.Refused(response.code, what)
-            response.body.string()
+    private suspend fun fetch(request: Request, what: String): String =
+        try {
+            client.fetch(request) { response ->
+                response.requireOk(what)
+                response.body.string()
+            }
+        } catch (e: IOException) {
+            throw CameraException.Unreachable(e)
         }
-    } catch (e: IOException) {
-        throw CameraException.Unreachable(e)
-    }
 
     public companion object {
-        public val DEFAULT_ADDRESS: HttpUrl = "http://192.168.122.1:64321/".toHttpUrl()
+        public val DEFAULT_ADDRESS: HttpUrl = "http://$CAMERA_HOST:64321/".toHttpUrl()
 
         private const val PICKED = "PushRoot"
         private const val WHOLE_CARD = "PhotoRoot"
         private const val PAGE_SIZE = 50
+        private const val BUFFER_BYTES = 64 * 1024
 
         private const val CONTENT_CONTROL = "/upnp/control/ContentDirectory"
         private const val CONTENT_SERVICE = "urn:schemas-upnp-org:service:ContentDirectory:1"

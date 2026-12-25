@@ -1,5 +1,6 @@
 package app.drossel.ui
 
+import androidx.annotation.ArrayRes
 import androidx.annotation.DrawableRes
 import androidx.annotation.StringRes
 import androidx.compose.foundation.background
@@ -80,7 +81,9 @@ fun HelpSheet(cameras: List<SavedCamera>, onDismiss: () -> Unit) {
                     verticalAlignment = Alignment.CenterVertically,
                 ) {
                     HelpTitle()
-                    ModelChips(models, model, Modifier.weight(1f, fill = false)) { chosen = it.code }
+                    ModelChips(models, model, Modifier.weight(1f, fill = false)) {
+                        chosen = it.code
+                    }
                 }
             } else {
                 HelpTitle()
@@ -97,7 +100,10 @@ fun HelpSheet(cameras: List<SavedCamera>, onDismiss: () -> Unit) {
                     horizontalArrangement = Arrangement.spacedBy(20.dp),
                 ) {
                     for (mode in CameraMode.entries) {
-                        Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(4.dp)) {
+                        Column(
+                            Modifier.weight(1f),
+                            verticalArrangement = Arrangement.spacedBy(4.dp),
+                        ) {
                             HelpIcon(mode)
                             HelpText(mode, model)
                         }
@@ -119,13 +125,17 @@ fun HelpSheet(cameras: List<SavedCamera>, onDismiss: () -> Unit) {
 }
 
 @Composable
-private fun HelpTitle() = Text(
-    stringResource(R.string.help_label),
-    Modifier.padding(horizontal = 24.dp).semantics { heading() },
-    style = MaterialTheme.typography.titleLarge,
-)
+private fun HelpTitle() =
+    Text(
+        stringResource(R.string.help_label),
+        Modifier.padding(horizontal = 24.dp).semantics { heading() },
+        style = MaterialTheme.typography.titleLarge,
+    )
 
-/** A chip for each model, if there are several. Named by model, because that's what the menus depend on. */
+/**
+ * A chip for each model, if there are several. Named by model, because that's what the menus depend
+ * on.
+ */
 @Composable
 private fun ModelChips(
     cameras: List<SavedCamera>,
@@ -151,27 +161,37 @@ private fun ModelChips(
                 onClick = { onChoose(camera.model) },
                 label = { Text(camera.defaultName, maxLines = 1) },
                 modifier = if (isChosen) Modifier.bringIntoViewRequester(chosenChip) else Modifier,
-                colors = FilterChipDefaults.filterChipColors(
-                    selectedContainerColor = MaterialTheme.colorScheme.primaryContainer,
-                    selectedLabelColor = MaterialTheme.colorScheme.onPrimaryContainer,
-                ),
+                colors =
+                    FilterChipDefaults.filterChipColors(
+                        selectedContainerColor = MaterialTheme.colorScheme.primaryContainer,
+                        selectedLabelColor = MaterialTheme.colorScheme.onPrimaryContainer,
+                    ),
             )
         }
     }
 }
 
-/** The icon of this [mode]'s button on a camera's card, or a check mark for picked photos, whose button has only text. */
+/**
+ * The icon of this [mode]'s button on a camera's card, or a check mark for picked photos, whose
+ * button has only text.
+ */
 @Composable
 private fun HelpIcon(mode: CameraMode) {
-    @DrawableRes val icon = when (mode) {
-        CameraMode.PICK -> R.drawable.ic_check
-        CameraMode.BROWSE -> R.drawable.ic_grid
-        CameraMode.REMOTE -> R.drawable.ic_remote
-    }
+    @DrawableRes
+    val icon =
+        when (mode) {
+            CameraMode.PICK -> R.drawable.ic_check
+            CameraMode.BROWSE -> R.drawable.ic_grid
+            CameraMode.REMOTE -> R.drawable.ic_remote
+        }
     val scheme = MaterialTheme.colorScheme
     val isMain = mode == CameraMode.PICK
     Box(
-        Modifier.size(36.dp).background(if (isMain) scheme.primary else scheme.surfaceContainerHighest, CircleShape),
+        Modifier.size(36.dp)
+            .background(
+                if (isMain) scheme.primary else scheme.surfaceContainerHighest,
+                CircleShape,
+            ),
         contentAlignment = Alignment.Center,
     ) {
         Icon(
@@ -184,90 +204,123 @@ private fun HelpIcon(mode: CameraMode) {
 }
 
 @Composable
-private fun HelpText(mode: CameraMode, model: CameraModel?, modifier: Modifier = Modifier) = Column(modifier) {
-    @StringRes val title: Int
-    @StringRes val text: Int
-    when (mode) {
-        CameraMode.PICK -> {
-            title = R.string.get_picked
-            text = R.string.help_pick_text
+private fun HelpText(mode: CameraMode, model: CameraModel?, modifier: Modifier = Modifier) =
+    Column(modifier) {
+        @StringRes val title: Int
+        @StringRes val text: Int
+        when (mode) {
+            CameraMode.PICK -> {
+                title = R.string.get_picked
+                text = R.string.help_pick_text
+            }
+            CameraMode.BROWSE -> {
+                title = R.string.browse_all
+                text = R.string.help_browse_text
+            }
+            CameraMode.REMOTE -> {
+                title = R.string.remote_control
+                text = R.string.help_remote_text
+            }
         }
-        CameraMode.BROWSE -> {
-            title = R.string.browse_all
-            text = R.string.help_browse_text
-        }
-        CameraMode.REMOTE -> {
-            title = R.string.remote_control
-            text = R.string.help_remote_text
-        }
+        Text(
+            stringResource(title),
+            Modifier.semantics { heading() },
+            style = MaterialTheme.typography.titleMedium,
+        )
+        Text(
+            stringResource(text),
+            color = MaterialTheme.colorScheme.onSurfaceVariant,
+            style = MaterialTheme.typography.bodyMedium,
+        )
+        MenuPath(menuPath(mode, model))
     }
-    Text(
-        stringResource(title),
-        Modifier.semantics { heading() },
-        style = MaterialTheme.typography.titleMedium,
-    )
-    Text(
-        stringResource(text),
-        color = MaterialTheme.colorScheme.onSurfaceVariant,
-        style = MaterialTheme.typography.bodyMedium,
-    )
-    MenuPath(menuPath(mode, model))
-}
 
 /** What to open on the camera, one after another. */
 @Composable
 private fun menuPath(mode: CameraMode, model: CameraModel?): List<String> {
-    if (mode == CameraMode.REMOTE) {
-        val path = when (model?.code) {
-            "ILCE-5100" -> R.array.menu_remote_a5100
-            "ILCE-6400" -> R.array.menu_remote_a6400
-            else -> R.array.menu_remote_other
-        }
-        return stringArrayResource(path).toList()
-    }
-    val menu = when (model?.code) {
-        "ILCE-5100" -> R.string.menu_a5100
-        "ILCE-6400" -> R.string.menu_a6400
-        else -> R.string.menu_other
-    }
-    val choice = if (mode == CameraMode.PICK) R.string.menu_this_device else R.string.menu_smartphone
-    return listOf(stringResource(menu), stringResource(R.string.menu_send), stringResource(choice))
+    val menus = CameraMenus.of(model)
+    if (mode == CameraMode.REMOTE) return stringArrayResource(menus.remotePath).toList()
+    val choice =
+        if (mode == CameraMode.PICK) R.string.menu_this_device else R.string.menu_smartphone
+    return listOf(
+        stringResource(menus.sendMenu),
+        stringResource(R.string.menu_send),
+        stringResource(choice),
+    )
 }
 
 /** Wraps between the names, not inside them. Screen readers get one text without the arrows. */
 @Composable
-private fun MenuPath(names: List<String>) = FlowRow(
-    Modifier.padding(top = 6.dp).clearAndSetSemantics { text = AnnotatedString(names.joinToString()) },
-    horizontalArrangement = Arrangement.spacedBy(4.dp),
-) {
-    names.forEachIndexed { index, name ->
-        Text(if (index < names.lastIndex) "$name ›" else name, style = MaterialTheme.typography.titleSmall)
+private fun MenuPath(names: List<String>) =
+    FlowRow(
+        Modifier.padding(top = 6.dp).clearAndSetSemantics {
+            text = AnnotatedString(names.joinToString())
+        },
+        horizontalArrangement = Arrangement.spacedBy(4.dp),
+    ) {
+        names.forEachIndexed { index, name ->
+            Text(
+                if (index < names.lastIndex) "$name ›" else name,
+                style = MaterialTheme.typography.titleSmall,
+            )
+        }
     }
-}
 
 /** What to choose on the camera: picking photos there, or here, or its remote control. */
-enum class CameraMode { PICK, BROWSE, REMOTE }
-
-/**
- * What to do on the camera for one [mode], step by step. Menu names are only known for our own two cameras.
- */
-@Composable
-fun CameraSteps(model: CameraModel, mode: CameraMode) = Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
-    if (mode == CameraMode.REMOTE) {
-        val steps = when (model.code) {
-            "ILCE-5100" -> listOf(R.string.remote_a5100_1, R.string.remote_a5100_2, R.string.remote_a5100_3)
-            "ILCE-6400" -> listOf(R.string.remote_a6400_1, R.string.remote_a6400_2, R.string.remote_a6400_3)
-            else -> listOf(R.string.remote_other_1, R.string.remote_other_2)
-        }
-        for (step in steps) Text(stringResource(step))
-        return@Column
-    }
-    val menu = when (model.code) {
-        "ILCE-5100" -> R.string.help_menu_a5100
-        "ILCE-6400" -> R.string.help_menu_a6400
-        else -> R.string.help_menu_other
-    }
-    Text(stringResource(menu))
-    Text(stringResource(R.string.help_send))
-    Text(stringResource(if (mode == CameraMode.PICK) R.string.help_pick else R.string.help_browse))
+enum class CameraMode {
+    PICK,
+    BROWSE,
+    REMOTE,
 }
+
+/** What a camera calls the menus to open. Only known for our own two cameras. */
+private enum class CameraMenus(
+    /** Where Send to Smartphone is. */
+    @StringRes val sendMenu: Int,
+    @StringRes val sendStep: Int,
+    @ArrayRes val remotePath: Int,
+    val remoteSteps: List<Int>,
+) {
+    A5100(
+        R.string.menu_a5100,
+        R.string.help_menu_a5100,
+        R.array.menu_remote_a5100,
+        listOf(R.string.remote_a5100_1, R.string.remote_a5100_2, R.string.remote_a5100_3),
+    ),
+    A6400(
+        R.string.menu_a6400,
+        R.string.help_menu_a6400,
+        R.array.menu_remote_a6400,
+        listOf(R.string.remote_a6400_1, R.string.remote_a6400_2, R.string.remote_a6400_3),
+    ),
+    OTHER(
+        R.string.menu_other,
+        R.string.help_menu_other,
+        R.array.menu_remote_other,
+        listOf(R.string.remote_other_1, R.string.remote_other_2),
+    );
+
+    companion object {
+        fun of(model: CameraModel?) =
+            when (model?.code) {
+                CameraModel.A5100 -> A5100
+                CameraModel.A6400 -> A6400
+                else -> OTHER
+            }
+    }
+}
+
+/** What to do on the camera for one [mode], step by step. */
+@Composable
+fun CameraSteps(model: CameraModel, mode: CameraMode) =
+    Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
+        val menus = CameraMenus.of(model)
+        val steps =
+            when (mode) {
+                CameraMode.PICK -> listOf(menus.sendStep, R.string.help_send, R.string.help_pick)
+                CameraMode.BROWSE ->
+                    listOf(menus.sendStep, R.string.help_send, R.string.help_browse)
+                CameraMode.REMOTE -> menus.remoteSteps
+            }
+        for (step in steps) Text(stringResource(step))
+    }

@@ -21,6 +21,7 @@ open class FakeLink(
     @Volatile
     override var isUp = true
         protected set
+
     private var lost = {}
 
     override fun onLost(action: () -> Unit) {
@@ -48,10 +49,12 @@ class FakeWifi(
     /** Counts the failed ones too. */
     var joins = 0
         private set
+
     val links = CopyOnWriteArrayList<FakeLink>()
 
     /** How many connections the app hasn't closed yet. */
-    val open get() = links.count { it.isUp }
+    val open
+        get() = links.count { it.isUp }
 
     override suspend fun join(camera: SavedCamera): CameraLink? {
         joins++
@@ -70,7 +73,9 @@ class MemoryLibrary(private val beforeSaving: suspend () -> Unit = {}) : PhotoLi
     var available = true
 
     override suspend fun isAvailable() = available
+
     override suspend fun isSaved(camera: SavedCamera, photo: Photo) = photo.name in saved
+
     override suspend fun save(
         camera: SavedCamera,
         photo: Photo,

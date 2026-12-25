@@ -21,12 +21,14 @@ import org.robolectric.RobolectricTestRunner
 
 @RunWith(RobolectricTestRunner::class)
 class RenameCameraTest {
-    @get:Rule
-    val screen = createAndroidComposeRule<MainActivity>()
+    @get:Rule val screen = createAndroidComposeRule<MainActivity>()
 
     private val ssid = "DIRECT-xxE0:ILCE-5100"
-    private val store get() = (screen.activity.application as DrosselApp).cameras
-    private val camera get() = store.cameras.value.single()
+    private val store
+        get() = (screen.activity.application as DrosselApp).cameras
+
+    private val camera
+        get() = store.cameras.value.single()
 
     private val model by lazy { screen.newViewModel() }
 
@@ -39,7 +41,8 @@ class RenameCameraTest {
 
     private fun tap(text: String) = screen.onNodeWithText(text).performClick()
 
-    private fun openMenu() = screen.onNodeWithContentDescription("More options for ${camera.name}").performClick()
+    private fun openMenu() =
+        screen.onNodeWithContentDescription("More options for ${camera.name}").performClick()
 
     private fun rename(name: String, button: String = "Save") {
         openMenu()
@@ -97,7 +100,10 @@ class RenameCameraTest {
         screen.activity.getSharedPreferences("cameras", Context.MODE_PRIVATE).edit(commit = true) {
             putString("cameras", """[{"ssid":"$ssid","password":"12345678","lastUsed":5}]""")
         }
-        assertEquals(listOf(SavedCamera(ssid, "12345678", 5)), CameraStore(screen.activity).cameras.value)
+        assertEquals(
+            listOf(SavedCamera(ssid, "12345678", 5)),
+            CameraStore(screen.activity).cameras.value,
+        )
     }
 
     @Test

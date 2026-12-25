@@ -25,32 +25,42 @@ import org.robolectric.annotation.Config
 @RunWith(RobolectricTestRunner::class)
 @Config(qualifiers = "w400dp-h900dp")
 class CameraOrderTest {
-    @get:Rule
-    val screen = createAndroidComposeRule<MainActivity>()
+    @get:Rule val screen = createAndroidComposeRule<MainActivity>()
 
-    private val store get() = (screen.activity.application as DrosselApp).cameras
+    private val store
+        get() = (screen.activity.application as DrosselApp).cameras
 
     private val model by lazy { screen.newViewModel() }
 
     @Before
     fun start() = screen.runOnUiThread {
         for (camera in store.cameras.value) store.forget(camera.ssid)
-        for (code in listOf("ILCE-5100", "ILCE-6400", "DSC-RX100M7")) store.save(SavedCamera("DIRECT-xxE0:$code", "12345678"))
+        for (code in listOf("ILCE-5100", "ILCE-6400", "DSC-RX100M7")) store.save(
+            SavedCamera("DIRECT-xxE0:$code", "12345678")
+        )
         screen.activity.setContent { DrosselRoot(model) }
     }
 
     private fun assertOrder(vararg names: String) {
         screen.waitForIdle()
         assertEquals(names.toList(), store.cameras.value.map { it.name.removePrefix("Sony ") })
-        val tops = names.map { screen.onNodeWithText("Sony $it").fetchSemanticsNode().boundsInRoot.top }
+        val tops = names.map {
+            screen.onNodeWithText("Sony $it").fetchSemanticsNode().boundsInRoot.top
+        }
         assertEquals(tops.sorted(), tops, "Shown in another order")
     }
 
     private fun card(name: String) = screen.onNodeWithText("Sony $name")
 
     /** Drags by [cards] places. The cards are 12 dp apart, and all have the same height. */
-    private fun SemanticsNodeInteraction.drag(cards: Float, hold: Long = 1_000, cancel: Boolean = false) {
-        val slot = card("a6400").fetchSemanticsNode().boundsInRoot.top - card("a5100").fetchSemanticsNode().boundsInRoot.top
+    private fun SemanticsNodeInteraction.drag(
+        cards: Float,
+        hold: Long = 1_000,
+        cancel: Boolean = false,
+    ) {
+        val slot =
+            card("a6400").fetchSemanticsNode().boundsInRoot.top -
+                card("a5100").fetchSemanticsNode().boundsInRoot.top
         performTouchInput { down(center) }
         screen.mainClock.advanceTimeBy(hold)
         repeat(10) {
@@ -105,7 +115,10 @@ class CameraOrderTest {
         screen.mainClock.advanceTimeBy(3_000)
         screen.onRoot().performTouchInput { up() }
         screen.waitForIdle()
-        assertEquals(listOf("Sony a6400", "Sony RX100 VII", "Sony a5100"), store.cameras.value.map { it.name })
+        assertEquals(
+            listOf("Sony a6400", "Sony RX100 VII", "Sony a5100"),
+            store.cameras.value.map { it.name },
+        )
         card("a5100").assertIsDisplayed()
         card("a6400").assertDoesNotExist()
     }
@@ -120,14 +133,21 @@ class CameraOrderTest {
         screen.mainClock.advanceTimeBy(2_000)
         card("a6400").performTouchInput { up() }
         screen.waitForIdle()
-        assertEquals(listOf("Sony a5100", "Sony a6400", "Sony RX100 VII"), store.cameras.value.map { it.name })
+        assertEquals(
+            listOf("Sony a5100", "Sony a6400", "Sony RX100 VII"),
+            store.cameras.value.map { it.name },
+        )
         assertEquals(before, card("a6400").fetchSemanticsNode().boundsInRoot.top)
     }
 
     @Test
     fun `screen readers can move cards`() {
         fun actions(name: String) =
-            card(name).fetchSemanticsNode().config.getOrNull(SemanticsActions.CustomActions).orEmpty()
+            card(name)
+                .fetchSemanticsNode()
+                .config
+                .getOrNull(SemanticsActions.CustomActions)
+                .orEmpty()
         assertEquals(listOf("Move down"), actions("a5100").map { it.label })
         assertEquals(listOf("Move up", "Move down"), actions("a6400").map { it.label })
         assertEquals(listOf("Move up"), actions("RX100 VII").map { it.label })
@@ -153,7 +173,9 @@ class CameraOrderTest {
 
     @Test
     fun `a camera with a new Wi-Fi name keeps its place`() {
-        screen.runOnUiThread { model.saveCamera(store.cameras.value[0], "DIRECT-yyE0:ILCE-5100", "12345678") }
+        screen.runOnUiThread {
+            model.saveCamera(store.cameras.value[0], "DIRECT-yyE0:ILCE-5100", "12345678")
+        }
         assertOrder("a5100", "a6400", "RX100 VII")
     }
 }

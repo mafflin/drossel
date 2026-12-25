@@ -9,6 +9,7 @@ import kotlin.test.assertTrue
 import kotlinx.coroutines.CoroutineStart
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.async
+import kotlinx.coroutines.cancelAndJoin
 import kotlinx.coroutines.runBlocking
 import org.junit.Test
 import org.junit.runner.RunWith
@@ -24,16 +25,23 @@ import org.robolectric.shadows.ShadowNetwork
 @RunWith(RobolectricTestRunner::class)
 @Config(application = android.app.Application::class)
 class AndroidCameraWifiTest {
-    private val connectivity = RuntimeEnvironment.getApplication().getSystemService(ConnectivityManager::class.java)
-    private val callbacks get() = shadowOf(connectivity).networkCallbacks
+    private val connectivity =
+        RuntimeEnvironment.getApplication().getSystemService(ConnectivityManager::class.java)
+    private val callbacks
+        get() = shadowOf(connectivity).networkCallbacks
+
     private val camera = SavedCamera("DIRECT-xxE0:ILCE-5100", "12345678")
 
     /** Joins, with [answer] standing in for Android's reply. */
-    private fun join(answer: (ConnectivityManager.NetworkCallback) -> Unit): CameraLink? = runBlocking {
-        val link = async(Dispatchers.Unconfined, CoroutineStart.UNDISPATCHED) { AndroidCameraWifi(connectivity).join(camera) }
-        answer(callbacks.single())
-        link.await()
-    }
+    private fun join(answer: (ConnectivityManager.NetworkCallback) -> Unit): CameraLink? =
+        runBlocking {
+            val link =
+                async(Dispatchers.Unconfined, CoroutineStart.UNDISPATCHED) {
+                    AndroidCameraWifi(connectivity).join(camera)
+                }
+            answer(callbacks.single())
+            link.await()
+        }
 
     @Test
     fun `connects, notices a lost connection and releases it`() {
@@ -51,7 +59,18 @@ class AndroidCameraWifiTest {
     }
 
     @Test
-    fun `camera not found`() = assertNull(join { it.onUnavailable() })
+    fun `leaving at the moment it connects releases the Wi-Fi`() = runBlocking {
+        val link =
+            async(start = CoroutineStart.UNDISPATCHED) {
+                AndroidCameraWifi(connectivity).join(camera)
+            }
+        callbacks.single().onAvailable(ShadowNetwork.newInstance(5))
+        // The link is on its way, but hasn't arrived yet.
+        link.cancelAndJoin()
+        assertTrue(callbacks.isEmpty())
+    }
+
+    @Test fun `camera not found`() = assertNull(join { it.onUnavailable() })
 
     @Test
     @Config(shadows = [Refusing::class])
@@ -62,7 +81,10 @@ class AndroidCameraWifiTest {
     @Implements(ConnectivityManager::class)
     class Refusing : ShadowConnectivityManager() {
         @Implementation
-        override fun requestNetwork(request: NetworkRequest, callback: ConnectivityManager.NetworkCallback, timeoutMs: Int) =
-            throw IllegalStateException("Too many requests")
+        override fun requestNetwork(
+            request: NetworkRequest,
+            callback: ConnectivityManager.NetworkCallback,
+            timeoutMs: Int,
+        ) = throw IllegalStateException("Too many requests")
     }
 }

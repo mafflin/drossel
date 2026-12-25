@@ -49,26 +49,35 @@ class BackgroundTest {
 
         /** Saving waits for this. */
         var mayGoOn = CompletableDeferred<Unit>()
-        public override val wifi = FakeWifi({ SonyCamera(address = fake.address, timeout = 5.seconds) })
+        public override val wifi =
+            FakeWifi({ SonyCamera(address = fake.address, timeout = 5.seconds) })
         public override val library = MemoryLibrary { mayGoOn.await() }
     }
 
-    @get:Rule
-    val screen = createAndroidComposeRule<MainActivity>()
+    @get:Rule val screen = createAndroidComposeRule<MainActivity>()
 
-    private val app get() = screen.activity.application as App
-    private val notifications get() = app.getSystemService(NotificationManager::class.java)
+    private val app
+        get() = screen.activity.application as App
+
+    private val notifications
+        get() = app.getSystemService(NotificationManager::class.java)
+
     private val camera = SavedCamera("DIRECT-xxE0:ILCE-5100", "12345678")
     private var store = ViewModelStore()
-    private val service: ServiceController<TransferService> by lazy { Robolectric.buildService(TransferService::class.java) }
+    private val service: ServiceController<TransferService> by lazy {
+        Robolectric.buildService(TransferService::class.java)
+    }
 
-    private fun newModel() = ViewModelProvider(store, ViewModelProvider.AndroidViewModelFactory(app))[AppViewModel::class.java]
+    private fun newModel() =
+        ViewModelProvider(store, ViewModelProvider.AndroidViewModelFactory(app))[
+            AppViewModel::class.java]
 
     @Before
     fun fill() {
         // Its own model would count as an open app. The tests use another one, see newModel().
         screen.runOnUiThread { screen.activity.viewModelStore.clear() }
-        val photos = (1..3).map { app.fake.photo("$it", "DSC$it.JPG", date = "2020-01-0${it}T12:00:00") }
+        val photos =
+            (1..3).map { app.fake.photo("$it", "DSC$it.JPG", date = "2020-01-0${it}T12:00:00") }
         app.fake.folder("PhotoRoot", photos)
         app.fake.folder("PushRoot", photos)
         for (i in 1..3) app.fake.photos["ORG_DSC$i.JPG"] = { Reply(200, ByteArray(1000)) }
@@ -92,7 +101,10 @@ class BackgroundTest {
 
     /** Robolectric only takes note of started services, so this does what Android would. */
     private fun startService() {
-        assertEquals(TransferService::class.java.name, shadowOf(app).nextStartedService?.component?.className)
+        assertEquals(
+            TransferService::class.java.name,
+            shadowOf(app).nextStartedService?.component?.className,
+        )
         service.create().startCommand(0, 1)
     }
 
@@ -102,8 +114,12 @@ class BackgroundTest {
     }
 
     private fun shown(id: Int): Notification? = shadowOf(notifications).getNotification(id)
-    private val Notification.title get() = extras.getString(Notification.EXTRA_TITLE)
-    private val Notification.text get() = extras.getString(Notification.EXTRA_TEXT)
+
+    private val Notification.title
+        get() = extras.getString(Notification.EXTRA_TITLE)
+
+    private val Notification.text
+        get() = extras.getString(Notification.EXTRA_TEXT)
 
     @Test
     fun `a transfer goes on after closing the app, and then leaves the camera`() {
@@ -133,7 +149,8 @@ class BackgroundTest {
         val model = newModel()
         assertEquals(Screen.Browse, model.screen.value)
         assertEquals(1, model.browse.value?.count(PhotoStatus.SAVED))
-        val more = assertNotNull(model.browse.value).items.first { it.photo.name == "DSC2.JPG" }.photo.id
+        val more =
+            assertNotNull(model.browse.value).items.first { it.photo.name == "DSC2.JPG" }.photo.id
         screen.runOnUiThread { model.save(setOf(more)) }
         screen.waitFor { !app.work.isTransferring.value }
         assertNull(model.browse.value?.problem)
@@ -271,7 +288,10 @@ class BackgroundTest {
         leaveApp()
         app.mayGoOn.completeExceptionally(CameraException.Unreachable(IOException()))
         screen.waitFor { shown(TransferService.RESULT) != null }
-        assertEquals(app.getString(R.string.problem_lost_title), shown(TransferService.RESULT)?.title)
+        assertEquals(
+            app.getString(R.string.problem_lost_title),
+            shown(TransferService.RESULT)?.title,
+        )
         assertEquals("Saved: 0 of 2", shown(TransferService.RESULT)?.text)
     }
 
@@ -311,14 +331,18 @@ class BackgroundTest {
     fun `the notification's Cancel reaches the app`() {
         startSaving("1")
         startService()
-        val cancel = shadowOf(assertNotNull(shown(TransferService.PROGRESS)).actions.single().actionIntent).savedIntent
+        val cancel =
+            shadowOf(assertNotNull(shown(TransferService.PROGRESS)).actions.single().actionIntent)
+                .savedIntent
         val opened = Robolectric.buildActivity(MainActivity::class.java, cancel).create()
         assertTrue(ViewModelProvider(opened.get())[AppViewModel::class.java].isAskedToStop.value)
         opened.destroy()
 
         val again = Intent(cancel).addFlags(Intent.FLAG_ACTIVITY_LAUNCHED_FROM_HISTORY)
         val fromRecents = Robolectric.buildActivity(MainActivity::class.java, again).create()
-        assertFalse(ViewModelProvider(fromRecents.get())[AppViewModel::class.java].isAskedToStop.value)
+        assertFalse(
+            ViewModelProvider(fromRecents.get())[AppViewModel::class.java].isAskedToStop.value
+        )
         fromRecents.destroy()
     }
 
@@ -330,7 +354,10 @@ class BackgroundTest {
         assertNull(shadowOf(screen.activity).lastRequestedPermission)
         startSaving("1")
         screen.waitFor { shadowOf(screen.activity).lastRequestedPermission != null }
-        assertContains(shadowOf(screen.activity).lastRequestedPermission.requestedPermissions, Manifest.permission.POST_NOTIFICATIONS)
+        assertContains(
+            shadowOf(screen.activity).lastRequestedPermission.requestedPermissions,
+            Manifest.permission.POST_NOTIFICATIONS,
+        )
         assertFalse(model.shouldAskToNotify())
         // Nobody has answered yet, and the transfer doesn't wait for it.
         app.mayGoOn.complete(Unit)

@@ -17,8 +17,7 @@ class ListingTest {
     private val fake = FakeCamera()
     private val camera = SonyCamera(address = fake.address, timeout = 2.seconds)
 
-    @AfterTest
-    fun stop() = fake.close()
+    @AfterTest fun stop() = fake.close()
 
     // Recorded from a real a5100
 
@@ -45,7 +44,10 @@ class ListingTest {
         assertEquals(4_456_448, original.size)
         assertEquals("DSC00029.JPG", original.saveName)
         // The camera needs this odd query back exactly as it sent it.
-        assertTrue(original.url.toString().endsWith("%3aimage%2fjpeg%3a%2a%214456448%21%21%21%21"), original.url.toString())
+        assertTrue(
+            original.url.toString().endsWith("%3aimage%2fjpeg%3a%2a%214456448%21%21%21%21"),
+            original.url.toString(),
+        )
     }
 
     @Test
@@ -72,7 +74,10 @@ class ListingTest {
         assertEquals("ILCE-6400", camera.connect().model)
         assertEquals(emptyList(), camera.pickedPhotos())
         val pages = camera.allPhotos().take(3).toList()
-        assertEquals(listOf(21, 20, 19), pages.map { page -> page.map { it.takenAt!!.dayOfMonth }.distinct().single() })
+        assertEquals(
+            listOf(21, 20, 19),
+            pages.map { page -> page.map { it.takenAt!!.dayOfMonth }.distinct().single() },
+        )
         assertEquals(listOf(5, 6, 4), pages.map { it.size })
         assertTrue(pages.flatten().all { it.original?.size != null })
     }
@@ -87,7 +92,8 @@ class ListingTest {
 
     @Test
     fun `model is found in the a6400's own description file`() = runBlocking {
-        fake.files["/DmsDescPush.xml"] = "<root><friendlyName>SonyDigitalMediaServer</friendlyName></root>"
+        fake.files["/DmsDescPush.xml"] =
+            "<root><friendlyName>SonyDigitalMediaServer</friendlyName></root>"
         fake.files["/dd.xml"] = "<root><friendlyName>ILCE-6400</friendlyName></root>"
         assertEquals("ILCE-6400", camera.connect().model)
     }
@@ -121,7 +127,11 @@ class ListingTest {
 
     @Test
     fun `long lists are read completely when the camera sends short pages`() = runBlocking {
-        fake.folder("PhotoRoot", listOf("""<container id="a&amp;b"/>""", """<container id="day2"/>"""), cap = 1)
+        fake.folder(
+            "PhotoRoot",
+            listOf("""<container id="a&amp;b"/>""", """<container id="day2"/>"""),
+            cap = 1,
+        )
         fake.folder("a&amp;b", (1..120).map { fake.photo("a$it", "DSC$it.JPG") }, cap = 7)
         fake.folder("day2", (1..60).map { fake.photo("b$it", "DSC9$it.JPG") })
         val photos = camera.allPhotos().toList().flatten()
@@ -132,7 +142,14 @@ class ListingTest {
     @Test
     fun `folders that contain each other don't loop forever`() = runBlocking {
         fake.folder("PhotoRoot", listOf("""<container id="x"/>"""))
-        fake.folder("x", listOf("""<container id="PhotoRoot"/>""", """<container id="x"/>""", fake.photo("1", "DSC1.JPG")))
+        fake.folder(
+            "x",
+            listOf(
+                """<container id="PhotoRoot"/>""",
+                """<container id="x"/>""",
+                fake.photo("1", "DSC1.JPG"),
+            ),
+        )
         assertEquals(1, camera.allPhotos().toList().flatten().size)
     }
 
@@ -158,19 +175,42 @@ class ListingTest {
 
     @Test
     fun `unmarked JPEG of a RAW photo is not taken for the original`() = runBlocking {
-        fake.folder("PushRoot", listOf(fake.photo("1", "DSC1.ARW", original = """protocolInfo="http-get:*:image/jpeg:*" size="9"""")))
+        fake.folder(
+            "PushRoot",
+            listOf(
+                fake.photo(
+                    "1",
+                    "DSC1.ARW",
+                    original = """protocolInfo="http-get:*:image/jpeg:*" size="9"""",
+                )
+            ),
+        )
         assertNull(camera.pickedPhotos().single().original)
     }
 
     @Test
     fun `real RAW file is used if a camera offers one`() = runBlocking {
-        fake.folder("PushRoot", listOf(fake.photo("1", "DSC1.ARW", original = """protocolInfo="http-get:*:image/x-sony-arw:*"""")))
+        fake.folder(
+            "PushRoot",
+            listOf(
+                fake.photo(
+                    "1",
+                    "DSC1.ARW",
+                    original = """protocolInfo="http-get:*:image/x-sony-arw:*"""",
+                )
+            ),
+        )
         assertEquals("DSC1.ARW", camera.pickedPhotos().single().original!!.saveName)
     }
 
     @Test
     fun `original is recognised without a size`() = runBlocking {
-        fake.folder("PushRoot", listOf(fake.photo("1", "DSC1.JPG", original = """protocolInfo="http-get:*:image/jpeg:*"""")))
+        fake.folder(
+            "PushRoot",
+            listOf(
+                fake.photo("1", "DSC1.JPG", original = """protocolInfo="http-get:*:image/jpeg:*"""")
+            ),
+        )
         assertEquals("DSC1.JPG", camera.pickedPhotos().single().original!!.saveName)
     }
 
@@ -203,7 +243,9 @@ class ListingTest {
     fun `garbage and DOCTYPE replies are reported`() {
         for (reply in listOf("not xml", "", """<!DOCTYPE a [<!ENTITY b "c">]><a>&b;</a>""")) {
             fake.folders["PushRoot"] = { _, _ -> reply }
-            assertFailsWith<CameraException.BadReply>(reply) { runBlocking { camera.pickedPhotos() } }
+            assertFailsWith<CameraException.BadReply>(reply) {
+                runBlocking { camera.pickedPhotos() }
+            }
         }
     }
 

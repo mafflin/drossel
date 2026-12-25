@@ -37,7 +37,11 @@ import androidx.compose.ui.unit.dp
 import app.drossel.R
 
 /** A finger on the shutter. [AWAY] has slid off it, so letting go doesn't take a photo. */
-enum class Press { NONE, ON, AWAY }
+enum class Press {
+    NONE,
+    ON,
+    AWAY,
+}
 
 /**
  * Tap to shoot. If [canHold], holding it focuses and letting go shoots. Every [onHold] is followed
@@ -55,7 +59,8 @@ fun ShutterButton(
     onCancelHold: () -> Unit,
     modifier: Modifier = Modifier,
 ) {
-    // The gesture must go on when these change, because holding the focus changes what the camera offers.
+    // The gesture must go on when these change, because holding the focus changes what the camera
+    // offers.
     val isEnabled by rememberUpdatedState(enabled)
     val holds by rememberUpdatedState(canHold)
     val tell by rememberUpdatedState(onPress)
@@ -78,7 +83,8 @@ fun ShutterButton(
                 }
             }
             .onKeyEvent {
-                val isPress = it.key == Key.Enter || it.key == Key.Spacebar || it.key == Key.DirectionCenter
+                val isPress =
+                    it.key == Key.Enter || it.key == Key.Spacebar || it.key == Key.DirectionCenter
                 if (isPress && it.type == KeyEventType.KeyUp && isEnabled) shoot()
                 isPress
             }
@@ -99,7 +105,9 @@ fun ShutterButton(
                     tell(Press.ON)
                     try {
                         // Null if the finger is still down after that time.
-                        var released = if (holds) withTimeoutOrNull(HOLD_MS) { awaitRelease(onMove) } else awaitRelease(onMove)
+                        var released =
+                            if (holds) withTimeoutOrNull(HOLD_MS) { awaitRelease(onMove) }
+                            else awaitRelease(onMove)
                         if (released == null) {
                             held = true
                             hold()
@@ -117,29 +125,43 @@ fun ShutterButton(
         contentAlignment = Alignment.Center,
     ) {
         if (isBusy) {
-            CircularProgressIndicator(Modifier.fillMaxSize(), color = Color.White, strokeWidth = 5.dp, trackColor = Color(0xFF444444))
+            CircularProgressIndicator(
+                Modifier.fillMaxSize(),
+                color = Color.White,
+                strokeWidth = 5.dp,
+                trackColor = RemoteColors.track,
+            )
         } else {
             Box(Modifier.fillMaxSize().border(5.dp, Color.White, CircleShape))
         }
-        val color = when {
-            isBusy || press == Press.AWAY -> Color(0xFF777777)
-            press == Press.ON -> MaterialTheme.colorScheme.primary
-            else -> Color.White
-        }
+        val color =
+            when {
+                isBusy || press == Press.AWAY -> RemoteColors.inactive
+                press == Press.ON -> MaterialTheme.colorScheme.primary
+                else -> Color.White
+            }
         Box(Modifier.size(if (press == Press.NONE) 64.dp else 54.dp).background(color, CircleShape))
     }
 }
 
 /** Returns false if Android took the touch away, for example for a system gesture. */
-private suspend fun AwaitPointerEventScope.awaitRelease(onMove: (isAway: Boolean) -> Unit): Boolean {
+private suspend fun AwaitPointerEventScope.awaitRelease(
+    onMove: (isAway: Boolean) -> Unit
+): Boolean {
     while (true) {
         val changes = awaitPointerEvent().changes
         val finger = changes.first()
         if (changes.none { it.pressed }) return changes.none { it.isConsumed }
         val center = Offset(size.width / 2f, size.height / 2f)
-        onMove((finger.position - center).getDistance() > size.width * 0.85f)
+        onMove((finger.position - center).getDistance() > size.width * AWAY_DISTANCE)
         changes.forEach { it.consume() }
     }
 }
 
 private const val HOLD_MS = 300L
+
+/**
+ * From the middle of the button, compared to its width. A bit outside the button still counts as on
+ * it.
+ */
+private const val AWAY_DISTANCE = 0.85f

@@ -16,9 +16,14 @@ data class SavedCamera(
     /** What the user calls it, or null to go by its model. */
     val customName: String? = null,
 ) {
-    val model: CameraModel get() = CameraModel.fromSsid(ssid)
-    val defaultName: String get() = model.displayName ?: ssid
-    val name: String get() = customName ?: defaultName
+    val model: CameraModel
+        get() = CameraModel.fromSsid(ssid)
+
+    val defaultName: String
+        get() = model.displayName ?: ssid
+
+    val name: String
+        get() = customName ?: defaultName
 
     /** An empty [name] brings back the default one. */
     fun renamed(name: String): SavedCamera =
@@ -28,9 +33,14 @@ data class SavedCamera(
         const val MAX_NAME_LENGTH = 30
 
         /** The limits of WPA2 passwords. Android rejects anything else with an exception. */
-        fun isValidPassword(password: String) = password.length in 8..63 && password.all { it in ' '..'~' }
+        fun isValidPassword(password: String) =
+            password.length in PASSWORD_LENGTHS && password.all { it in PRINTABLE_ASCII }
 
-        fun isValidSsid(ssid: String) = ssid.toByteArray().size in 1..32
+        fun isValidSsid(ssid: String) = ssid.toByteArray().size in SSID_BYTES
+
+        private val PASSWORD_LENGTHS = 8..63
+        private val PRINTABLE_ASCII = ' '..'~'
+        private val SSID_BYTES = 1..32
     }
 }
 
@@ -56,7 +66,7 @@ class CameraStore(context: Context) {
 
     /** Moves a camera to another place in the list. */
     fun move(ssid: String, index: Int) = change { cameras ->
-        val (moved, others) = cameras.partition { it.ssid == ssid }
+        val [moved, others] = cameras.partition { it.ssid == ssid }
         others.toMutableList().apply { addAll(index.coerceIn(0, size), moved) }
     }
 
@@ -77,12 +87,16 @@ class CameraStore(context: Context) {
 
     private fun change(edit: (List<SavedCamera>) -> List<SavedCamera>) {
         val cameras = edit(_cameras.value)
-        val json = JSONArray(
-            cameras.map {
-                JSONObject().put("ssid", it.ssid).put("password", it.password)
-                    .putOpt("lastUsed", it.lastUsed).putOpt("name", it.customName)
-            },
-        )
+        val json =
+            JSONArray(
+                cameras.map {
+                    JSONObject()
+                        .put(SSID, it.ssid)
+                        .put(PASSWORD, it.password)
+                        .putOpt(LAST_USED, it.lastUsed)
+                        .putOpt(NAME, it.customName)
+                }
+            )
         preferences.edit { putString(KEY, json.toString()) }
         _cameras.value = cameras
     }
@@ -92,10 +106,10 @@ class CameraStore(context: Context) {
         return List(json.length()) { index ->
             val camera = json.getJSONObject(index)
             SavedCamera(
-                ssid = camera.getString("ssid"),
-                password = camera.getString("password"),
-                lastUsed = if (camera.has("lastUsed")) camera.getLong("lastUsed") else null,
-                customName = if (camera.has("name")) camera.getString("name") else null,
+                ssid = camera.getString(SSID),
+                password = camera.getString(PASSWORD),
+                lastUsed = if (camera.has(LAST_USED)) camera.getLong(LAST_USED) else null,
+                customName = if (camera.has(NAME)) camera.getString(NAME) else null,
             )
         }
     }
@@ -103,5 +117,11 @@ class CameraStore(context: Context) {
     private companion object {
         const val KEY = "cameras"
         const val KNOWS_MOVING = "knows_moving"
+
+        // What's stored for each camera. Changing these would lose the user's cameras.
+        const val SSID = "ssid"
+        const val PASSWORD = "password"
+        const val LAST_USED = "lastUsed"
+        const val NAME = "name"
     }
 }

@@ -35,15 +35,19 @@ import org.robolectric.Shadows.shadowOf
 
 @RunWith(RobolectricTestRunner::class)
 class ChooseCameraTest {
-    @get:Rule
-    val screen = createAndroidComposeRule<MainActivity>()
+    @get:Rule val screen = createAndroidComposeRule<MainActivity>()
 
-    private val manager get() = shadowOf(screen.activity.getSystemService(CompanionDeviceManager::class.java))
+    private val manager
+        get() = shadowOf(screen.activity.getSystemService(CompanionDeviceManager::class.java))
+
     private val saved = mutableListOf<Pair<String, String>>()
 
     /** Stands in for Android's list, and answers right away. */
-    private inner class FakeList(val code: Int, val data: Intent?) : ActivityResultRegistry(), ActivityResultRegistryOwner {
-        override val activityResultRegistry get() = this
+    private inner class FakeList(val code: Int, val data: Intent?) :
+        ActivityResultRegistry(), ActivityResultRegistryOwner {
+        override val activityResultRegistry
+            get() = this
+
         override fun <I, O> onLaunch(
             requestCode: Int,
             contract: ActivityResultContract<I, O>,
@@ -54,29 +58,48 @@ class ChooseCameraTest {
         }
     }
 
-    private fun show(code: Int = Activity.RESULT_CANCELED, data: Intent? = null, hasList: Boolean = true) {
-        shadowOf(screen.activity.packageManager).setSystemFeature(PackageManager.FEATURE_COMPANION_DEVICE_SETUP, hasList)
+    private fun show(
+        code: Int = Activity.RESULT_CANCELED,
+        data: Intent? = null,
+        hasList: Boolean = true,
+    ) {
+        shadowOf(screen.activity.packageManager)
+            .setSystemFeature(PackageManager.FEATURE_COMPANION_DEVICE_SETUP, hasList)
         val list = FakeList(code, data)
         screen.runOnUiThread {
             screen.activity.setContent {
                 CompositionLocalProvider(LocalActivityResultRegistryOwner provides list) {
-                    DetailsScreen(null, onSave = { ssid, password -> saved += ssid to password }, onBack = {})
+                    DetailsScreen(
+                        null,
+                        onSave = { ssid, password -> saved += ssid to password },
+                        onBack = {},
+                    )
                 }
             }
         }
     }
 
     @Suppress("DEPRECATION")
-    private fun choose(ssid: String) = Intent().putExtra(CompanionDeviceManager.EXTRA_DEVICE, ScanResult().apply { SSID = ssid })
+    private fun choose(ssid: String) =
+        Intent().putExtra(CompanionDeviceManager.EXTRA_DEVICE, ScanResult().apply { SSID = ssid })
 
     @Suppress("DEPRECATION")
     private fun androidOpensList() = screen.runOnUiThread {
-        val list = PendingIntent.getActivity(screen.activity, 0, Intent("list"), PendingIntent.FLAG_IMMUTABLE)
+        val list =
+            PendingIntent.getActivity(
+                screen.activity,
+                0,
+                Intent("list"),
+                PendingIntent.FLAG_IMMUTABLE,
+            )
         manager.lastAssociationCallback.onDeviceFound(list.intentSender)
     }
 
-    private val button get() = screen.onNodeWithText("Choose camera")
-    private val notFound get() = screen.onNodeWithText("No camera found", substring = true)
+    private val button
+        get() = screen.onNodeWithText("Choose camera")
+
+    private val notFound
+        get() = screen.onNodeWithText("No camera found", substring = true)
 
     @Test
     fun `chosen camera only needs its password`() {
@@ -97,7 +120,10 @@ class ChooseCameraTest {
         screen.runOnUiThread { manager.lastAssociationCallback.onFailure("timeout") }
         notFound.assertIsDisplayed()
         button.assertIsEnabled()
-        screen.onNodeWithText("Wi-Fi name (SSID)").performScrollTo().performTextInput("DIRECT-x:ILCE-6400")
+        screen
+            .onNodeWithText("Wi-Fi name (SSID)")
+            .performScrollTo()
+            .performTextInput("DIRECT-x:ILCE-6400")
         screen.onNodeWithText("Password").performScrollTo().performTextInput("12345678")
         screen.onNodeWithText("Save").performScrollTo().performClick()
         assertEquals("DIRECT-x:ILCE-6400", saved.single().first)

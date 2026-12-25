@@ -26,38 +26,41 @@ import kotlinx.coroutines.withTimeout
 class RemoteControlTest {
     private var fake = FakeRemote(Model.A6400)
     private val camera = SavedCamera("DIRECT-xxE0:ILCE-6400", "12345678")
-    private val wifi = FakeWifi(
-        remote = {
-            SonyRemote(
-                descriptions = fake.descriptions,
-                timeout = 2.seconds,
-                patience = 1.seconds,
-                retryDelay = 10.milliseconds,
-            )
-        },
-    )
-    private val control = RemoteControl(
-        wifi,
-        patience = 300.milliseconds,
-        retryDelay = 10.milliseconds,
-        statusDelay = 20.milliseconds,
-        focusStatusDelay = 20.milliseconds,
-        takenTime = 200.milliseconds,
-        messageTime = 200.milliseconds,
-        confirmTime = 300.milliseconds,
-        hiddenDelay = 50.milliseconds,
-    )
-    private val now get() = control.state.value!!
+    private val wifi =
+        FakeWifi(
+            remote = {
+                SonyRemote(
+                    descriptions = fake.descriptions,
+                    timeout = 2.seconds,
+                    patience = 1.seconds,
+                    retryDelay = 10.milliseconds,
+                )
+            }
+        )
+    private val control =
+        RemoteControl(
+            wifi,
+            patience = 300.milliseconds,
+            retryDelay = 10.milliseconds,
+            statusDelay = 20.milliseconds,
+            focusStatusDelay = 20.milliseconds,
+            takenTime = 200.milliseconds,
+            messageTime = 200.milliseconds,
+            confirmTime = 300.milliseconds,
+            hiddenDelay = 50.milliseconds,
+        )
+    private val now
+        get() = control.state.value!!
 
-    @AfterTest
-    fun stop() = fake.close()
+    @AfterTest fun stop() = fake.close()
 
     private suspend fun until(condition: (Remote) -> Boolean): Remote =
         withTimeout(5_000) { control.state.first { it != null && condition(it) }!! }
 
-    private suspend fun untilCalled(method: String, times: Int = 1) = withTimeout(5_000) {
-        while (fake.calls.count { it == method } < times) delay(5)
-    }
+    private suspend fun untilCalled(method: String, times: Int = 1) =
+        withTimeout(5_000) {
+            while (fake.calls.count { it == method } < times) delay(5)
+        }
 
     /** Runs [block] in the live view, and leaves afterwards. */
     private fun live(block: suspend () -> Unit) = runBlocking {
@@ -78,7 +81,11 @@ class RemoteControlTest {
     }
 
     private fun focusIs(focus: String) {
-        fake.status = fake.status.replace(Regex("\"focusStatus\":\\s*\"[\\w ]+\""), "\"focusStatus\":\"$focus\"")
+        fake.status =
+            fake.status.replace(
+                Regex("\"focusStatus\":\\s*\"[\\w ]+\""),
+                "\"focusStatus\":\"$focus\"",
+            )
     }
 
     @Test
@@ -159,8 +166,14 @@ class RemoteControlTest {
         control.takePhoto()
         untilCalled("cancelHalfPressShutter")
         until { !it.isShooting }
-        val steps = fake.calls.filter { it in setOf("actHalfPressShutter", "actTakePicture", "cancelHalfPressShutter") }
-        assertEquals(listOf("actHalfPressShutter", "actTakePicture", "cancelHalfPressShutter"), steps)
+        val steps =
+            fake.calls.filter {
+                it in setOf("actHalfPressShutter", "actTakePicture", "cancelHalfPressShutter")
+            }
+        assertEquals(
+            listOf("actHalfPressShutter", "actTakePicture", "cancelHalfPressShutter"),
+            steps,
+        )
         assertFalse(now.isFocusHeld)
     }
 
@@ -206,7 +219,8 @@ class RemoteControlTest {
             Thread.sleep(1_300)
             FakeRemote.OK
         }
-        fake.status = fake.status.replace(Regex("\"currentSelfTimer\":\\s*0"), "\"currentSelfTimer\":2")
+        fake.status =
+            fake.status.replace(Regex("\"currentSelfTimer\":\\s*0"), "\"currentSelfTimer\":2")
         until { it.status?.selfTimer == 2 }
         control.takePhoto()
         until { it.countdown == 2 }
@@ -217,8 +231,8 @@ class RemoteControlTest {
 
     @Test
     fun `sends settings to the camera`() = live {
-        control.setExposureCompensation(-4)
-        control.setSelfTimer(5)
+        control.set(SettingChange.Exposure(-4))
+        control.set(SettingChange.Timer(5))
         assertEquals(-4 to 5, now.status?.exposureCompensation?.step to now.status?.selfTimer)
         untilCalled("setSelfTimer")
         assertTrue(fake.requests.any { "setExposureCompensation" in it && "[-4]" in it })
@@ -227,10 +241,13 @@ class RemoteControlTest {
 
     @Test
     fun `sends aperture, shutter speed and ISO to the camera`() = live {
-        control.setAperture("8.0")
-        control.setShutterSpeed("1/250")
-        control.setIso("400")
-        assertEquals(listOf("8.0", "1/250", "400"), now.status?.run { listOf(aperture, shutterSpeed, iso) })
+        control.set(SettingChange.Aperture("8.0"))
+        control.set(SettingChange.ShutterSpeed("1/250"))
+        control.set(SettingChange.Iso("400"))
+        assertEquals(
+            listOf("8.0", "1/250", "400"),
+            now.status?.run { listOf(aperture, shutterSpeed, iso) },
+        )
         untilCalled("setIsoSpeedRate")
         assertTrue(fake.requests.any { "setFNumber" in it && "[\"8.0\"]" in it })
         assertTrue(fake.requests.any { "setShutterSpeed" in it && "[\"1/250\"]" in it })
@@ -238,7 +255,9 @@ class RemoteControlTest {
     }
 
     private fun sent(method: String) =
-        fake.requests.filter { "\"$method\"" in it }.map { it.substringAfter("\"params\":[").substringBefore("]") }
+        fake.requests
+            .filter { "\"$method\"" in it }
+            .map { it.substringAfter("\"params\":[").substringBefore("]") }
 
     @Test
     fun `quick changes skip the values in between, and a photo waits for the last one`() = live {
@@ -246,9 +265,11 @@ class RemoteControlTest {
             Thread.sleep(200)
             FakeRemote.OK
         }
-        control.setShutterSpeed("1/100")
+        control.set(SettingChange.ShutterSpeed("1/100"))
         untilCalled("setShutterSpeed")
-        for (value in listOf("1/125", "1/160", "1/200")) control.setShutterSpeed(value)
+        for (value in listOf("1/125", "1/160", "1/200")) control.set(
+            SettingChange.ShutterSpeed(value)
+        )
         control.takePhoto()
         until { !it.isShooting }
         assertEquals(listOf("\"1/100\"", "\"1/200\""), sent("setShutterSpeed"))
@@ -276,7 +297,8 @@ class RemoteControlTest {
             Thread.sleep(300)
             FakeRemote.OK
         }
-        fake.status = fake.status.replace(Regex("\"currentSelfTimer\":\\s*0"), "\"currentSelfTimer\":2")
+        fake.status =
+            fake.status.replace(Regex("\"currentSelfTimer\":\\s*0"), "\"currentSelfTimer\":2")
         until { it.status?.selfTimer == 2 }
         control.holdFocus()
         untilCalled("actHalfPressShutter")
@@ -292,13 +314,15 @@ class RemoteControlTest {
             Thread.sleep(200)
             FakeRemote.OK
         }
-        control.setShutterSpeed("1/100")
+        control.set(SettingChange.ShutterSpeed("1/100"))
         untilCalled("setShutterSpeed")
-        control.setShutterSpeed("1/200")
+        control.set(SettingChange.ShutterSpeed("1/200"))
         control.holdFocus()
         untilCalled("actHalfPressShutter")
         assertEquals(listOf("\"1/100\"", "\"1/200\""), sent("setShutterSpeed"))
-        assertTrue(fake.calls.lastIndexOf("setShutterSpeed") < fake.calls.indexOf("actHalfPressShutter"))
+        assertTrue(
+            fake.calls.lastIndexOf("setShutterSpeed") < fake.calls.indexOf("actHalfPressShutter")
+        )
     }
 
     @Test
@@ -307,7 +331,7 @@ class RemoteControlTest {
             Thread.sleep(200)
             FakeRemote.OK
         }
-        control.setShutterSpeed("1/100")
+        control.set(SettingChange.ShutterSpeed("1/100"))
         untilCalled("setShutterSpeed")
         control.holdFocus()
         control.releaseFocus()
@@ -316,23 +340,24 @@ class RemoteControlTest {
     }
 
     @Test
-    fun `changing a setting back is sent too, even if the camera hasn't taken over the change`() = live {
-        fake.answers["setExposureCompensation"] = {
-            Thread.sleep(200)
-            FakeRemote.OK
+    fun `changing a setting back is sent too, even if the camera hasn't taken over the change`() =
+        live {
+            fake.answers["setExposureCompensation"] = {
+                Thread.sleep(200)
+                FakeRemote.OK
+            }
+            control.set(SettingChange.Exposure(3))
+            untilCalled("setExposureCompensation")
+            control.set(SettingChange.Exposure(0))
+            untilCalled("setExposureCompensation", times = 2)
+            assertEquals(listOf("3", "0"), sent("setExposureCompensation"))
         }
-        control.setExposureCompensation(3)
-        untilCalled("setExposureCompensation")
-        control.setExposureCompensation(0)
-        untilCalled("setExposureCompensation", times = 2)
-        assertEquals(listOf("3", "0"), sent("setExposureCompensation"))
-    }
 
     @Test
     fun `goes back to the camera's value if it declines a setting`() = live {
         val before = now.status!!.selfTimer
         fake.answers["setSelfTimer"] = { """{"id":1,"error":[40000,"Not available"]}""" }
-        control.setSelfTimer(10)
+        control.set(SettingChange.Timer(10))
         assertEquals(10, now.status?.selfTimer)
         until { it.status?.selfTimer == before }
         assertNull(now.problem)
@@ -356,10 +381,14 @@ class RemoteControlTest {
     @Test
     fun `a setting doesn't jump back if the camera reports it late`() = live {
         val shown = exposuresDuring {
-            control.setExposureCompensation(6)
+            control.set(SettingChange.Exposure(6))
             untilCalled("setExposureCompensation")
             delay(150)
-            fake.status = fake.status.replace(Regex("\"currentExposureCompensation\":\\s*0"), "\"currentExposureCompensation\":6")
+            fake.status =
+                fake.status.replace(
+                    Regex("\"currentExposureCompensation\":\\s*0"),
+                    "\"currentExposureCompensation\":6",
+                )
             delay(400)
         }
         assertEquals(listOf<Int?>(0, 6), shown)
@@ -368,7 +397,7 @@ class RemoteControlTest {
     @Test
     fun `shows the camera's value if it never takes over a setting`() = live {
         val shown = exposuresDuring {
-            control.setExposureCompensation(6)
+            control.set(SettingChange.Exposure(6))
             delay(700)
         }
         assertEquals(listOf<Int?>(0, 6, 0), shown)

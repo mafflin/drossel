@@ -32,7 +32,11 @@ import kotlinx.coroutines.withContext
 import kotlinx.coroutines.withTimeoutOrNull
 
 /** How a photo went. */
-enum class PhotoResult { TAKEN, NO_FOCUS, DECLINED }
+enum class PhotoResult {
+    TAKEN,
+    NO_FOCUS,
+    DECLINED,
+}
 
 /** Controlling a camera, from joining its Wi-Fi until leaving it. */
 data class Remote(
@@ -51,8 +55,11 @@ data class Remote(
     /** Set for a moment after each photo. */
     val result: PhotoResult? = null,
 ) {
-    val isLive: Boolean get() = step == Step.DONE
-    val canShoot: Boolean get() = isLive && problem == null && !isShooting && status?.isContinuous != true
+    val isLive: Boolean
+        get() = step == Step.DONE
+
+    val canShoot: Boolean
+        get() = isLive && problem == null && !isShooting && status?.isContinuous != true
 }
 
 /**
@@ -62,8 +69,8 @@ data class Remote(
 class RemoteControl(
     private val wifi: CameraWifi,
     /** How long to keep trying to reach the camera, and then how long to wait for a picture. */
-    private val patience: Duration = 10.seconds,
-    private val retryDelay: Duration = 1.seconds,
+    private val patience: Duration = PATIENCE,
+    private val retryDelay: Duration = RETRY_DELAY,
     private val statusDelay: Duration = 1.seconds,
     private val focusStatusDelay: Duration = 200.milliseconds,
     /** How long to say that a photo was taken, and why it wasn't. */
@@ -97,15 +104,13 @@ class RemoteControl(
     private var changes = 0
     private var message: Job? = null
 
-    private enum class Setting { SELF_TIMER, EXPOSURE, APERTURE, SHUTTER_SPEED, ISO }
-
     /** A setting that was changed here, but that the camera doesn't report yet. */
-    private class Pending(val apply: (RemoteStatus) -> RemoteStatus) {
+    private class Pending(val change: SettingChange) {
         /** Null until the camera has answered. */
         var giveUp: TimeMark? = null
     }
 
-    private val pending = mutableMapOf<Setting, Pending>()
+    private val pending = mutableMapOf<RemoteSetting, Pending>()
 
     /** Settings are sent one at a time, in order. */
     private val sending = Mutex()
@@ -161,7 +166,8 @@ class RemoteControl(
                 }
                 refresh(remote)
                 launch { showWhileWatched(remote) }
-                // Pauses are normal, so without a picture the screen says that it's waiting for one.
+                // Pauses are normal, so without a picture the screen says that it's waiting for
+                // one.
                 withTimeoutOrNull(patience) { _picture.first { it != null } }
                 change { it.copy(step = Step.DONE) }
                 onLive()
@@ -172,48 +178,59 @@ class RemoteControl(
                 }
             }
         } finally {
-            if (needsRelease) withContext(NonCancellable) { withTimeoutOrNull(RELEASE_TIMEOUT) { release(remote) } }
+            if (needsRelease)
+                withContext(NonCancellable) {
+                    withTimeoutOrNull(RELEASE_TIMEOUT) { release(remote) }
+                }
             needsRelease = false
         }
     }
 
     private suspend fun showWhileWatched(remote: SonyRemote): Unit = coroutineScope {
         var view: Job? = null
-        watchers.map { it > 0 }.distinctUntilChanged().collectLatest { watched ->
-            if (watched) {
-                if (view?.isActive == true) return@collectLatest
-                val old = view
-                view = launch {
-                    old?.join() // It may still be telling the camera to stop.
-                    remote.liveView().collect { _picture.value = it }
+        watchers
+            .map { it > 0 }
+            .distinctUntilChanged()
+            .collectLatest { watched ->
+                if (watched) {
+                    if (view?.isActive == true) return@collectLatest
+                    val old = view
+                    view = launch {
+                        old?.join() // It may still be telling the camera to stop.
+                        remote.liveView().collect { _picture.value = it }
+                    }
+                } else {
+                    delay(hiddenDelay)
+                    releaseFocus()
+                    view?.cancelAndJoin()
                 }
-            } else {
-                delay(hiddenDelay)
-                releaseFocus()
-                view?.cancelAndJoin()
             }
-        }
     }
 
     private suspend fun refresh(remote: SonyRemote) {
         val before = changes
-        val status = try {
-            remote.status()
-        } catch (_: CameraException.Declined) {
-            return // It's busy. If it's more than that, the live view fails too.
-        }
+        val status =
+            try {
+                remote.status()
+            } catch (_: CameraException.Declined) {
+                return // It's busy. If it's more than that, the live view fails too.
+            }
         if (before != changes) return
         // While the focus is held, the a6400 leaves out what can be changed. That says nothing new.
         if (needsRelease && !status.isContinuous) {
             return change { it.copy(status = it.status?.copy(focus = status.focus) ?: status) }
         }
         // Until it's sent, a change stays, even if the camera still has the same value from before.
-        pending.values.removeAll { one -> one.giveUp?.let { one.apply(status) == status || it.hasPassedNow() } == true }
-        val shown = pending.values.fold(status) { all, one -> one.apply(all) }
+        pending.values.removeAll { one ->
+            one.giveUp?.let { one.change.applyTo(status) == status || it.hasPassedNow() } == true
+        }
+        val shown = pending.values.fold(status) { all, one -> one.change.applyTo(all) }
         change { it.copy(status = shown) }
     }
 
-    /** Focuses, and holds it until [takePhoto] or [releaseFocus]. The result is in [Remote.status]. */
+    /**
+     * Focuses, and holds it until [takePhoto] or [releaseFocus]. The result is in [Remote.status].
+     */
     fun holdFocus() {
         val session = session ?: return
         val remote = link?.remote ?: return
@@ -222,10 +239,15 @@ class RemoteControl(
         changes++
         change { old ->
             // The last result has nothing to do with this one.
-            old.copy(isFocusHeld = true, result = null, status = old.status?.run { copy(focus = focus?.let { Focus.NONE }) })
+            old.copy(
+                isFocusHeld = true,
+                result = null,
+                status = old.status?.run { copy(focus = focus?.let { Focus.NONE }) },
+            )
         }
         session.launch {
-            // While the focus is held, the camera declines settings. So first send those just chosen.
+            // While the focus is held, the camera declines settings. So first send those just
+            // chosen.
             sending.withLock {}
             if (_state.value?.isFocusHeld != true) return@launch
             try {
@@ -308,58 +330,52 @@ class RemoteControl(
         }
     }
 
-    /** One of [RemoteStatus.selfTimerChoices]. */
-    fun setSelfTimer(seconds: Int) = set(Setting.SELF_TIMER, { it.copy(selfTimer = seconds) }) { setSelfTimer(seconds) }
-
-    /** One of [drossel.camera.ExposureCompensation.steps]. */
-    fun setExposureCompensation(step: Int) =
-        set(Setting.EXPOSURE, { it.copy(exposureCompensation = it.exposureCompensation?.copy(step = step)) }) { setExposureCompensation(step) }
-
-    /** One of [RemoteStatus.apertureChoices]. */
-    fun setAperture(value: String) = set(Setting.APERTURE, { it.copy(aperture = value) }) { setAperture(value) }
-
-    /** One of [RemoteStatus.shutterSpeedChoices]. */
-    fun setShutterSpeed(value: String) = set(Setting.SHUTTER_SPEED, { it.copy(shutterSpeed = value) }) { setShutterSpeed(value) }
-
-    /** One of [RemoteStatus.isoChoices]. */
-    fun setIso(value: String) = set(Setting.ISO, { it.copy(iso = value) }) { setIso(value) }
-
     /**
      * Shows the new value right away. The camera may take a moment to report it, or may not accept
      * it, and then its own value comes back. After several quick changes, the ones in between are
      * skipped.
      */
-    private fun set(setting: Setting, edit: (RemoteStatus) -> RemoteStatus, send: suspend SonyRemote.() -> Unit) {
+    fun set(wanted: SettingChange) {
         val session = session ?: return
         val remote = link?.remote ?: return
-        val change = Pending(edit)
-        pending[setting] = change
+        val setting = wanted.setting
+        val sent = Pending(wanted)
+        pending[setting] = sent
         changes++
-        change { it.copy(status = it.status?.let(edit)) }
+        change { it.copy(status = it.status?.let(wanted::applyTo)) }
         session.launch {
             sending.withLock {
-                if (pending[setting] !== change) return@launch // It was changed again meanwhile.
+                if (pending[setting] !== sent) return@launch // It was changed again meanwhile.
                 try {
-                    remote.send()
-                    change.giveUp = TimeSource.Monotonic.markNow() + confirmTime
+                    wanted.sendTo(remote)
+                    sent.giveUp = TimeSource.Monotonic.markNow() + confirmTime
                 } catch (_: CameraException.Declined) {
-                    if (pending[setting] === change) pending -= setting
+                    if (pending[setting] === sent) pending -= setting
                 }
             }
             refresh(remote)
         }
     }
 
-    private fun problem(e: CameraException): Problem = when {
-        _state.value?.isLive == true -> Problem.DISCONNECTED
-        e is CameraException.Unreachable -> Problem.NO_ANSWER
-        e is CameraException.NotInRemoteMode -> Problem.WRONG_MODE
-        else -> Problem.BAD_REPLY
-    }
+    private fun problem(e: CameraException): Problem =
+        when {
+            _state.value?.isLive == true -> Problem.DISCONNECTED
+            e is CameraException.Unreachable -> Problem.NO_ANSWER
+            e is CameraException.NotInRemoteMode -> Problem.WRONG_MODE
+            else -> Problem.BAD_REPLY
+        }
 
     private fun stop(problem: Problem) {
         disconnect()
-        change { it.copy(problem = problem, isShooting = false, countdown = null, isFocusHeld = false, result = null) }
+        change {
+            it.copy(
+                problem = problem,
+                isShooting = false,
+                countdown = null,
+                isFocusHeld = false,
+                result = null,
+            )
+        }
     }
 
     private fun change(edit: (Remote) -> Remote) = _state.update { it?.let(edit) }

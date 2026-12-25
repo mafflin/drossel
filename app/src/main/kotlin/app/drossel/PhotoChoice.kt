@@ -5,14 +5,16 @@ import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
 
 /**
- * What the user is choosing in Browse all. Kept with the photos it's about, so it survives
- * rotating the phone, but can't turn up again after Android closed the app.
+ * What the user is choosing in Browse all. Kept with the photos it's about, so it survives rotating
+ * the phone, but can't turn up again after Android closed the app.
  */
 class PhotoChoice {
     var onlyNew by mutableStateOf(false)
         private set
+
     var isSelecting by mutableStateOf(false)
         private set
+
     var ids by mutableStateOf(emptySet<String>())
         private set
 

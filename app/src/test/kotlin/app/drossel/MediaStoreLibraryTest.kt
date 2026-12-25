@@ -27,11 +27,15 @@ import org.robolectric.annotation.Config
 @RunWith(RobolectricTestRunner::class)
 @Config(application = android.app.Application::class)
 class MediaStoreLibraryTest {
-    private val storage = Robolectric.buildContentProvider(FakeStorage::class.java).create("media").get()
-    private val library = RuntimeEnvironment.getApplication().let { MediaStoreLibrary(it, SavedPhotos(it)) }
+    private val storage =
+        Robolectric.buildContentProvider(FakeStorage::class.java).create("media").get()
+    private val library =
+        RuntimeEnvironment.getApplication().let { MediaStoreLibrary(it, SavedPhotos(it)) }
     private val camera = SavedCamera("DIRECT-xxE0:ILCE-5100", "12345678")
-    private val file = PhotoFile("http://192.168.122.1/a".toHttpUrl(), "DSC1.JPG", PhotoFile.Kind.ORIGINAL, 3)
-    private val photo = Photo("1", "DSC1.JPG", LocalDateTime.of(2026, 12, 24, 12, 0), true, file, emptyList())
+    private val file =
+        PhotoFile("http://192.168.122.1/a".toHttpUrl(), "DSC1.JPG", PhotoFile.Kind.ORIGINAL, 3)
+    private val photo =
+        Photo("1", "DSC1.JPG", LocalDateTime.of(2026, 12, 24, 12, 0), true, file, emptyList())
 
     /** One photo at most. Throws what Android might throw in the step named by [failing]. */
     class FakeStorage : ContentProvider() {
@@ -44,6 +48,7 @@ class MediaStoreLibraryTest {
         }
 
         override fun onCreate() = true
+
         override fun getType(uri: Uri) = null
 
         override fun insert(uri: Uri, values: ContentValues?): Uri {
@@ -57,7 +62,12 @@ class MediaStoreLibraryTest {
             return ParcelFileDescriptor.open(content, ParcelFileDescriptor.parseMode(mode))
         }
 
-        override fun update(uri: Uri, values: ContentValues?, where: String?, args: Array<String>?): Int {
+        override fun update(
+            uri: Uri,
+            values: ContentValues?,
+            where: String?,
+            args: Array<String>?,
+        ): Int {
             step("update")
             pending = values!!.getAsInteger("is_pending")
             return 1
@@ -69,9 +79,17 @@ class MediaStoreLibraryTest {
             return 1
         }
 
-        override fun query(uri: Uri, columns: Array<String>?, where: String?, args: Array<String>?, order: String?): Cursor {
+        override fun query(
+            uri: Uri,
+            columns: Array<String>?,
+            where: String?,
+            args: Array<String>?,
+            order: String?,
+        ): Cursor {
             step("query")
-            return MatrixCursor(columns!!).apply { pending?.let { addRow(columns.map { name -> if (name == "is_pending") it else 0 }) } }
+            return MatrixCursor(columns!!).apply {
+                pending?.let { addRow(columns.map { name -> if (name == "is_pending") it else 0 }) }
+            }
         }
     }
 
@@ -113,7 +131,9 @@ class MediaStoreLibraryTest {
     fun `failed cleanup doesn't hide the first problem`() {
         storage.failing = "delete"
         assertFailsWith<CameraException.Refused> {
-            runBlocking { library.save(camera, photo, file) { throw CameraException.Refused(500, "DSC1.JPG") } }
+            runBlocking {
+                library.save(camera, photo, file) { throw CameraException.Refused(500, "DSC1.JPG") }
+            }
         }
     }
 }

@@ -10,6 +10,7 @@ import drossel.camera.SonyCamera
 import drossel.camera.SonyRemote
 import kotlin.coroutines.resume
 import kotlin.time.Duration
+import kotlin.time.Duration.Companion.seconds
 import kotlin.time.TimeSource
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.suspendCancellableCoroutine
@@ -19,7 +20,9 @@ import okhttp3.OkHttpClient
 interface CameraLink : AutoCloseable {
     val camera: SonyCamera
 
-    /** Only works while the camera is in its remote control mode, and [camera] only while it isn't. */
+    /**
+     * Only works while the camera is in its remote control mode, and [camera] only while it isn't.
+     */
     val remote: SonyRemote
     val isUp: Boolean
 
@@ -29,8 +32,19 @@ interface CameraLink : AutoCloseable {
     override fun close()
 }
 
+/**
+ * How long to keep trying to reach a camera after joining its Wi-Fi, and how long to wait in
+ * between.
+ */
+val PATIENCE = 10.seconds
+val RETRY_DELAY = 1.seconds
+
 /** Runs [connect] until the camera answers. It may need a moment after the Wi-Fi is up. */
-suspend fun CameraLink.untilItAnswers(patience: Duration, retryDelay: Duration, connect: suspend () -> Unit) {
+suspend fun CameraLink.untilItAnswers(
+    patience: Duration,
+    retryDelay: Duration,
+    connect: suspend () -> Unit,
+) {
     val start = TimeSource.Monotonic.markNow()
     while (true) {
         try {
@@ -53,33 +67,36 @@ fun interface CameraWifi {
 class AndroidCameraWifi(private val connectivity: ConnectivityManager) : CameraWifi {
 
     override suspend fun join(camera: SavedCamera): CameraLink? {
-        val wifi = WifiNetworkSpecifier.Builder()
-            .setSsid(camera.ssid)
-            .setWpa2Passphrase(camera.password)
-            .build()
-        val request = NetworkRequest.Builder()
-            .addTransportType(NetworkCapabilities.TRANSPORT_WIFI)
-            .removeCapability(NetworkCapabilities.NET_CAPABILITY_INTERNET)
-            .setNetworkSpecifier(wifi)
-            .build()
+        val wifi =
+            WifiNetworkSpecifier.Builder()
+                .setSsid(camera.ssid)
+                .setWpa2Passphrase(camera.password)
+                .build()
+        val request =
+            NetworkRequest.Builder()
+                .addTransportType(NetworkCapabilities.TRANSPORT_WIFI)
+                .removeCapability(NetworkCapabilities.NET_CAPABILITY_INTERNET)
+                .setNetworkSpecifier(wifi)
+                .build()
 
         return suspendCancellableCoroutine { waiting ->
-            val callback = object : ConnectivityManager.NetworkCallback() {
-                private var link: Link? = null
+            val callback =
+                object : ConnectivityManager.NetworkCallback() {
+                    private var link: Link? = null
 
-                override fun onAvailable(network: Network) {
-                    if (link != null || !waiting.isActive) return
-                    link = Link(network, this).also { waiting.resume(it) }
-                }
+                    override fun onAvailable(network: Network) {
+                        if (link != null || !waiting.isActive) return
+                        link = Link(network, this).also { waiting.resume(it) }
+                    }
 
-                override fun onUnavailable() {
-                    if (waiting.isActive) waiting.resume(null)
-                }
+                    override fun onUnavailable() {
+                        if (waiting.isActive) waiting.resume(null)
+                    }
 
-                override fun onLost(network: Network) {
-                    link?.lost()
+                    override fun onLost(network: Network) {
+                        link?.lost()
+                    }
                 }
-            }
             waiting.invokeOnCancellation { release(callback) }
             try {
                 connectivity.requestNetwork(request, callback, TIMEOUT_MS)
@@ -112,8 +129,7 @@ class AndroidCameraWifi(private val connectivity: ConnectivityManager) : CameraW
         override var isUp = true
             private set
 
-        @Volatile
-        private var onLost: () -> Unit = {}
+        @Volatile private var onLost: () -> Unit = {}
 
         override fun onLost(action: () -> Unit) {
             onLost = action

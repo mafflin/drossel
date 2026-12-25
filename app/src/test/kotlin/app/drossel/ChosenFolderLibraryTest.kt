@@ -35,23 +35,38 @@ import org.robolectric.annotation.Config
 @Config(application = Application::class)
 class ChosenFolderLibraryTest {
     private val context: Application = RuntimeEnvironment.getApplication()
-    private val storage = Robolectric.buildContentProvider(FakeFolders::class.java).create(LOCAL).get()
+    private val storage =
+        Robolectric.buildContentProvider(FakeFolders::class.java).create(LOCAL).get()
     private val folders = FolderStore(context)
     private val library = PhoneLibrary(context, folders)
     private val camera = SavedCamera("DIRECT-xxE0:ILCE-5100", "12345678")
-    private val file = PhotoFile("http://192.168.122.1/a".toHttpUrl(), "DSC1.JPG", PhotoFile.Kind.ORIGINAL, 3)
-    private val photo = Photo("1", "DSC1.JPG", LocalDateTime.of(2026, 12, 24, 12, 0), true, file, emptyList())
+    private val file =
+        PhotoFile("http://192.168.122.1/a".toHttpUrl(), "DSC1.JPG", PhotoFile.Kind.ORIGINAL, 3)
+    private val photo =
+        Photo("1", "DSC1.JPG", LocalDateTime.of(2026, 12, 24, 12, 0), true, file, emptyList())
 
-    /** Stands in for Android's own provider of folders. File IDs look like `primary:Pictures/Sony/DSC1.JPG`. */
+    /**
+     * Stands in for Android's own provider of folders. File IDs look like
+     * `primary:Pictures/Sony/DSC1.JPG`.
+     */
     class FakeFolders : ContentProvider() {
         val folders = mutableSetOf("primary:Pictures/Sony", "1A2B-3C4D:Drossel")
         val files = mutableMapOf<String, File>()
         var full = false
 
         override fun onCreate() = true
+
         override fun getType(uri: Uri) = null
+
         override fun insert(uri: Uri, values: ContentValues?) = null
-        override fun update(uri: Uri, values: ContentValues?, where: String?, args: Array<String>?) = 0
+
+        override fun update(
+            uri: Uri,
+            values: ContentValues?,
+            where: String?,
+            args: Array<String>?,
+        ) = 0
+
         override fun delete(uri: Uri, where: String?, args: Array<String>?) = 0
 
         @Suppress("DEPRECATION") // The replacement needs Android 13.
@@ -64,9 +79,17 @@ class ChosenFolderLibraryTest {
                     check(!full)
                     val name = extras.getString("_display_name")!!
                     // Like Android, never overwrites a file.
-                    val newId = generateSequence(0) { it + 1 }.map { if (it == 0) "$id/$name" else "$id/($it) $name" }.first { it !in files }
+                    val newId =
+                        generateSequence(0) { it + 1 }
+                            .map { if (it == 0) "$id/$name" else "$id/($it) $name" }
+                            .first { it !in files }
                     files[newId] = File.createTempFile("photo", null, context!!.cacheDir)
-                    return Bundle().apply { putParcelable("uri", DocumentsContract.buildDocumentUriUsingTree(uri, newId)) }
+                    return Bundle().apply {
+                        putParcelable(
+                            "uri",
+                            DocumentsContract.buildDocumentUriUsingTree(uri, newId),
+                        )
+                    }
                 }
                 "android:deleteDocument" -> {
                     require(id.substringBeforeLast('/') in folders) { "Missing folder" }
@@ -81,25 +104,39 @@ class ChosenFolderLibraryTest {
             return ParcelFileDescriptor.open(file, ParcelFileDescriptor.parseMode(mode))
         }
 
-        override fun query(uri: Uri, columns: Array<String>?, where: String?, args: Array<String>?, order: String?): Cursor {
+        override fun query(
+            uri: Uri,
+            columns: Array<String>?,
+            where: String?,
+            args: Array<String>?,
+            order: String?,
+        ): Cursor {
             val id = DocumentsContract.getDocumentId(uri)
-            require(id in folders || (id in files && id.substringBeforeLast('/') in folders)) { "Missing" }
+            require(id in folders || (id in files && id.substringBeforeLast('/') in folders)) {
+                "Missing"
+            }
             return MatrixCursor(columns!!).apply {
-                addRow(columns.map { if (it == "flags") DocumentsContract.Document.FLAG_DIR_SUPPORTS_CREATE else id })
+                addRow(
+                    columns.map {
+                        if (it == "flags") DocumentsContract.Document.FLAG_DIR_SUPPORTS_CREATE
+                        else id
+                    }
+                )
             }
         }
     }
 
-    @Before
-    fun chooseFolder() = assertTrue(folders.choose(tree("primary:Pictures/Sony")))
+    @Before fun chooseFolder() = assertTrue(folders.choose(tree("primary:Pictures/Sony")))
 
-    private fun tree(id: String, authority: String = LOCAL) = DocumentsContract.buildTreeDocumentUri(authority, id)
+    private fun tree(id: String, authority: String = LOCAL) =
+        DocumentsContract.buildTreeDocumentUri(authority, id)
 
     private fun save() = runBlocking {
         library.save(camera, photo, file) { open -> open().use { it.write(byteArrayOf(1, 2, 3)) } }
     }
 
     private fun isSaved() = runBlocking { library.isSaved(camera, photo) }
+
     private fun isAvailable() = runBlocking { library.isAvailable() }
 
     @Test
@@ -140,7 +177,10 @@ class ChosenFolderLibraryTest {
     fun `photo cut off when the app was killed is deleted before the next save`() {
         val id = "primary:Pictures/Sony/DSC0.JPG"
         storage.files[id] = File.createTempFile("photo", null, context.cacheDir)
-        SavedPhotos(context).addUnfinished(DocumentsContract.buildDocumentUriUsingTree(tree("primary:Pictures/Sony"), id))
+        SavedPhotos(context)
+            .addUnfinished(
+                DocumentsContract.buildDocumentUriUsingTree(tree("primary:Pictures/Sony"), id)
+            )
         save()
         assertEquals(setOf("primary:Pictures/Sony/DSC1.JPG"), storage.files.keys)
         save()
@@ -196,7 +236,7 @@ class ChosenFolderLibraryTest {
     @Test
     fun `cloud folders are refused and change nothing`() {
         assertFalse(folders.choose(tree("doc=1", "com.google.android.apps.docs.storage")))
-        assertEquals("Pictures/Sony", folders.folder.value.name)
+        assertEquals("Pictures/Sony", folders.folder.value.name(context.resources))
     }
 
     @Test
@@ -208,7 +248,8 @@ class ChosenFolderLibraryTest {
 
     @Test
     fun `names and paths`() {
-        fun names(id: String) = SaveFolder.Chosen(tree(id)).let { it.name to it.path }
+        fun names(id: String) =
+            SaveFolder.Chosen(tree(id)).let { it.name(context.resources) to it.path }
         val phone = SaveFolder.Default.path.removeSuffix("/Pictures/Drossel")
         assertEquals("Pictures/Sony" to "$phone/Pictures/Sony", names("primary:Pictures/Sony"))
         assertEquals("SD card/Drossel" to "/storage/1A2B-3C4D/Drossel", names("1A2B-3C4D:Drossel"))

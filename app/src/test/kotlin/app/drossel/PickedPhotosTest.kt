@@ -28,17 +28,24 @@ import okhttp3.OkHttpClient
 class PickedPhotosTest {
     private val fake = FakeCamera()
     private var failFirst = 0
-    private val wifi = FakeWifi({ SonyCamera(client(), fake.address, timeout = 1.seconds, retryDelay = 1.milliseconds) })
+    private val wifi =
+        FakeWifi({
+            SonyCamera(client(), fake.address, timeout = 1.seconds, retryDelay = 1.milliseconds)
+        })
     private val library = FakeLibrary()
-    private val picked = PickedPhotos(wifi, library, patience = 300.milliseconds, retryDelay = 10.milliseconds)
+    private val picked =
+        PickedPhotos(wifi, library, patience = 300.milliseconds, retryDelay = 10.milliseconds)
     private val camera = SavedCamera("DIRECT-xxE0:ILCE-5100", "12345678")
     private val bytes = ByteArray(1000) { 7 }
 
     /** Fails the first [failFirst] requests, like a camera that isn't ready yet. */
-    private fun client() = OkHttpClient.Builder().addInterceptor { chain ->
-        if (failFirst-- > 0) throw IOException("not ready")
-        chain.proceed(chain.request())
-    }.build()
+    private fun client() =
+        OkHttpClient.Builder()
+            .addInterceptor { chain ->
+                if (failFirst-- > 0) throw IOException("not ready")
+                chain.proceed(chain.request())
+            }
+            .build()
 
     private class FakeLibrary : PhotoLibrary {
         val files = mutableMapOf<String, ByteArray>()
@@ -71,11 +78,14 @@ class PickedPhotosTest {
         fake.folder(
             "PushRoot",
             names.mapIndexed { i, name ->
-                if (name.endsWith(".ARW")) fake.photo("$i", name, original = null) else fake.photo("$i", name)
+                if (name.endsWith(".ARW")) fake.photo("$i", name, original = null)
+                else fake.photo("$i", name)
             },
         )
         for (name in names) {
-            for (kind in listOf("ORG", "LRG", "SM", "TN")) fake.photos["${kind}_$name"] = { Reply(200, bytes) }
+            for (kind in listOf("ORG", "LRG", "SM", "TN")) fake.photos["${kind}_$name"] = {
+                Reply(200, bytes)
+            }
         }
     }
 
@@ -84,7 +94,8 @@ class PickedPhotosTest {
         picked.state.value!!
     }
 
-    private val closedOnCamera get() = fake.soapActions.any { "X_TransferEnd" in it }
+    private val closedOnCamera
+        get() = fake.soapActions.any { "X_TransferEnd" in it }
 
     @AfterTest
     fun stop() {
@@ -189,7 +200,10 @@ class PickedPhotosTest {
 
     @Test
     fun `small copies are noticed next to RAW photos`() {
-        fake.folder("PushRoot", listOf("DSC1.ARW", "DSC2.JPG").map { fake.photo(it, it, original = null) })
+        fake.folder(
+            "PushRoot",
+            listOf("DSC1.ARW", "DSC2.JPG").map { fake.photo(it, it, original = null) },
+        )
         assertEquals(Problem.SMALL_COPIES, fetch().problem)
     }
 
