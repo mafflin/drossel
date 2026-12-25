@@ -181,6 +181,13 @@ h1,h2{font-size:22px;line-height:28px;font-weight:400}
 .strip span::after{content:"";width:1px;height:12px;background:#ffffff80}
 .strip .on{color:var(--acc);font-size:16px;font-weight:500}
 #shoot{display:grid;grid-template-columns:1fr auto 1fr;align-items:center}
+/* At the top, away from the controls, because only the camera can change it. */
+#mode{margin-left:auto;padding:0 16px;display:flex;flex-direction:column;align-items:center;font-size:16px;line-height:1.25;color:#a9adb2;white-space:nowrap}#mode small{font-size:11px}
+.land #mode{margin:auto 0 0;padding:0;font-size:15px}
+/* Next to the shutter: single or burst on the left, the self-timer on the right. */
+.side{justify-self:center;min-width:54px;min-height:54px;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:3px;font-size:13px;color:#fff}
+.side svg{width:28px;height:28px}
+.side.on{color:var(--acc)}.side:disabled{opacity:.6}
 #shutter{width:84px;height:84px;border-radius:50%;border:5px solid #fff;display:grid;place-items:center;touch-action:none;position:relative}
 #shutter b{width:64px;height:64px;border-radius:50%;background:#fff;transition:.12s}
 #shutter.half b{transform:scale(.84);background:var(--acc)}#shutter.away b{background:#777}
@@ -188,10 +195,22 @@ h1,h2{font-size:22px;line-height:28px;font-weight:400}
 #hint{font-size:13px;color:#a9adb2;text-align:center;margin-top:12px;min-height:20px;line-height:20px}
 #lost{background:#55201c;border-radius:20px;padding:10px 14px;font-size:14px}#lost b{font-size:16px;font-weight:500}.live #ctl{min-height:166px}
 #warn{position:absolute;left:10px;right:10px;bottom:10px;z-index:3;background:#55201c;border-radius:20px;padding:10px 14px;font-size:14px}
-.land #live{grid-template:"top view ctl" 1fr "read view ctl" auto "read dial ctl" 64px/auto minmax(0,1fr) 216px}
-.land #live .top{flex-direction:column;height:auto;padding:12px 6px;gap:8px;width:92px;align-items:center}.land #live .top h1{font-size:14px;line-height:20px;text-align:center}
-.land #read{flex-direction:column;padding:0 0 6px;font-size:15px}.land #read>*{flex:none;min-height:40px}
-.land #ctl{padding:14px 12px;display:flex;flex-direction:column;justify-content:center}.land #hint{min-height:40px}
+/* Sideways, it's the upright layout turned counterclockwise: rows become columns, and left becomes down. */
+.land #live{position:relative;grid-template:"top view read dial ctl" minmax(0,1fr)/48px minmax(0,1fr) 76px 92px 108px}
+.land #live .top{height:auto;padding:6px 0 20px;flex-direction:column}
+.land #read{flex-direction:column-reverse;padding:6px 0;font-size:15px;min-height:0}.land #read>*{min-height:40px}
+.land #ctl{padding:0;min-height:0}.land #shoot{height:100%;grid-template:1fr auto 1fr/1fr;justify-items:center}
+.land #timer{order:-1;align-self:end;margin-bottom:28px}.land #shutter{order:0}.land #burst{order:1;align-self:start;margin-top:28px}
+.land #shoot>span{order:1}
+.land #hint{position:absolute;right:0;bottom:8px;width:108px;padding:0 6px;margin:0;font-size:12px;line-height:16px;min-height:0}
+.land #lost{position:absolute;z-index:3;left:58px;right:286px;bottom:10px}
+/* The vertical dial. Up is more. */
+.land #dial{height:auto;min-height:0}
+.land #dial.open::after{left:auto;right:6px;top:50%;bottom:auto;width:20px;height:3px;margin:-1.5px 0 0}
+.land .strip{flex-direction:column-reverse;overflow:hidden auto;scroll-snap-type:y mandatory;-webkit-mask-image:linear-gradient(#0000,#000 25%,#000 75%,#0000);mask-image:linear-gradient(#0000,#000 25%,#000 75%,#0000)}
+.land .strip::before,.land .strip::after{flex-basis:calc(50% - 22px)}
+.land .strip span{flex-basis:44px;flex-direction:row;justify-content:flex-end;gap:8px;padding:0 6px 0 0}
+.land .strip span::after{width:12px;height:1px;margin-right:4px}.land .strip .on::after{visibility:hidden}
 
 /* Sideways there's little height, so things sit next to each other instead of stretching. */
 .chips.in,.land .chips{display:none}.land .chips.in{display:flex;padding:0 8px}
@@ -291,6 +310,9 @@ const SYMBOLS={
   /* more_vert */ more:"M480-160q-33 0-56.5-23.5T400-240q0-33 23.5-56.5T480-320q33 0 56.5 23.5T560-240q0 33-23.5 56.5T480-160Zm0-240q-33 0-56.5-23.5T400-480q0-33 23.5-56.5T480-560q33 0 56.5 23.5T560-480q0 33-23.5 56.5T480-400Zm0-240q-33 0-56.5-23.5T400-720q0-33 23.5-56.5T480-800q33 0 56.5 23.5T560-720q0 33-23.5 56.5T480-640Z",
   /* grid_view */ grid:"M200-520q-33 0-56.5-23.5T120-600v-160q0-33 23.5-56.5T200-840h160q33 0 56.5 23.5T440-760v160q0 33-23.5 56.5T360-520H200Zm0 400q-33 0-56.5-23.5T120-200v-160q0-33 23.5-56.5T200-440h160q33 0 56.5 23.5T440-360v160q0 33-23.5 56.5T360-120H200Zm400-400q-33 0-56.5-23.5T520-600v-160q0-33 23.5-56.5T600-840h160q33 0 56.5 23.5T840-760v160q0 33-23.5 56.5T760-520H600Zm0 400q-33 0-56.5-23.5T520-200v-160q0-33 23.5-56.5T600-440h160q33 0 56.5 23.5T840-360v160q0 33-23.5 56.5T760-120H600ZM200-600h160v-160H200v160Zm400 0h160v-160H600v160Zm0 400h160v-160H600v160Zm-400 0h160v-160H200v160Zm400-400Zm0 240Zm-240 0Zm0-240Z",
   /* center_focus_strong */ remote:"M200-120q-33 0-56.5-23.5T120-200v-120q0-17 11.5-28.5T160-360q17 0 28.5 11.5T200-320v120h120q17 0 28.5 11.5T360-160q0 17-11.5 28.5T320-120H200Zm560 0H640q-17 0-28.5-11.5T600-160q0-17 11.5-28.5T640-200h120v-120q0-17 11.5-28.5T800-360q17 0 28.5 11.5T840-320v120q0 33-23.5 56.5T760-120ZM120-640v-120q0-33 23.5-56.5T200-840h120q17 0 28.5 11.5T360-800q0 17-11.5 28.5T320-760H200v120q0 17-11.5 28.5T160-600q-17 0-28.5-11.5T120-640Zm640 0v-120H640q-17 0-28.5-11.5T600-800q0-17 11.5-28.5T640-840h120q33 0 56.5 23.5T840-760v120q0 17-11.5 28.5T800-600q-17 0-28.5-11.5T760-640ZM338.5-338.5Q280-397 280-480t58.5-141.5Q397-680 480-680t141.5 58.5Q680-563 680-480t-58.5 141.5Q563-280 480-280t-141.5-58.5ZM565-395q35-35 35-85t-35-85q-35-35-85-35t-85 35q-35 35-35 85t35 85q35 35 85 35t85-35Zm-85-85Z",
+  /* image */ single:"M200-120q-33 0-56.5-23.5T120-200v-560q0-33 23.5-56.5T200-840h560q33 0 56.5 23.5T840-760v560q0 33-23.5 56.5T760-120H200Zm0-80h560v-560H200v560Zm0 0v-560 560Zm80-80h400q12 0 18-11t-2-21L586-459q-6-8-16-8t-16 8L450-320l-74-99q-6-8-16-8t-16 8l-80 107q-8 10-2 21t18 11Z",
+  /* photo_library */ burst:"m530-460-46-60q-6-8-16-8t-16 8l-67 88q-8 10-2.5 21t18.5 11h318q13 0 18.5-11t-2.5-21l-97-127q-6-8-16-8t-16 8l-76 99ZM320-240q-33 0-56.5-23.5T240-320v-480q0-33 23.5-56.5T320-880h480q33 0 56.5 23.5T880-800v480q0 33-23.5 56.5T800-240H320Zm0-80h480v-480H320v480ZM160-80q-33 0-56.5-23.5T80-160v-520q0-17 11.5-28.5T120-720q17 0 28.5 11.5T160-680v520h520q17 0 28.5 11.5T720-120q0 17-11.5 28.5T680-80H160Zm160-720v480-480Z",
+  /* timer */ timer:"M400-840q-17 0-28.5-11.5T360-880q0-17 11.5-28.5T400-920h160q17 0 28.5 11.5T600-880q0 17-11.5 28.5T560-840H400Zm108.5 428.5Q520-423 520-440v-160q0-17-11.5-28.5T480-640q-17 0-28.5 11.5T440-600v160q0 17 11.5 28.5T480-400q17 0 28.5-11.5Zm-168 303Q275-137 226-186t-77.5-114.5Q120-366 120-440t28.5-139.5Q177-645 226-694t114.5-77.5Q406-800 480-800q62 0 119 20t107 58l28-28q11-11 28-11t28 11q11 11 11 28t-11 28l-28 28q38 50 58 107t20 119q0 74-28.5 139.5T734-186q-49 49-114.5 77.5T480-80q-74 0-139.5-28.5ZM678-242q82-82 82-198t-82-198q-82-82-198-82t-198 82q-82 82-82 198t82 198q82 82 198 82t198-82ZM480-440Z",
   /* select_check_box */ sel:"M200-120q-33 0-56.5-23.5T120-200v-560q0-33 23.5-56.5T200-840h499q17 0 28.5 11.5T739-800q0 17-11.5 28.5T699-760H200v560h560v-260q0-17 11.5-28.5T800-500q17 0 28.5 11.5T840-460v260q0 33-23.5 56.5T760-120H200Zm261-272 340-340q11-11 27-11t28 11q12 11 12 28t-12 29L489-308q-12 12-28 12t-28-12L263-478q-11-11-11-28t11-28q11-11 28-11t28 11l142 142Z",
   /* logout */ logout:"M200-120q-33 0-56.5-23.5T120-200v-560q0-33 23.5-56.5T200-840h240q17 0 28.5 11.5T480-800q0 17-11.5 28.5T440-760H200v560h240q17 0 28.5 11.5T480-160q0 17-11.5 28.5T440-120H200Zm487-320H400q-17 0-28.5-11.5T360-480q0-17 11.5-28.5T400-520h287l-75-75q-11-11-11-27t11-28q11-12 28-12.5t29 11.5l143 143q12 12 12 28t-12 28L669-309q-12 12-28.5 11.5T612-310q-11-12-10.5-28.5T613-366l74-74Z",
   /* folder */ folder:"M160-160q-33 0-56.5-23.5T80-240v-480q0-33 23.5-56.5T160-800h207q16 0 30.5 6t25.5 17l57 57h320q33 0 56.5 23.5T880-640v400q0 33-23.5 56.5T800-160H160Zm0-80h640v-400H447l-80-80H160v480Zm0 0v-480 480Z",
@@ -906,75 +928,90 @@ app.addEventListener("keydown",e=>{
 /* ---------- remote control ---------- */
 /* What our cameras offered when probed. Others are assumed to work like the a6400. */
 const CAPS={"ILCE-5100":{half:false,timers:[0,2],ev:9,shot:2000,fps:19,read:[["Mode","S"],["Aperture","f/2.0"],["Shutter","1/30"],["ISO","Auto"]]},
-  "ILCE-6400":{half:true,timers:[0,2,5,10],ev:15,shot:1400,fps:24,read:[["Mode","M"],["Aperture","f/4.5"],["Shutter","1/80"],["ISO","Auto"]],
+  "ILCE-6400":{half:true,burst:true,timers:[0,2,5,10],ev:15,shot:1400,fps:24,read:[["Mode","M"],["WB","Auto"],["Aperture","f/4.5"],["Shutter","1/80"],["ISO","Auto"]],
     /* Values under the picture that can be changed from here. On the a5100 they're only text. */
     set:{Aperture:"4.5 5.0 5.6 6.3 6.4 7.1 8.0 9.0 10 11 13 14 16 18 20 22".split(" ").map(v=>"f/"+v),
       Shutter:`30" 25" 20" 15" 13" 10" 8" 6" 5" 4" 3.2" 2.5" 2" 1.6" 1.3" 1" 0.8" 0.6" 0.5" 0.4" 1/3 1/4 1/5 1/6 1/8 1/10 1/13 1/15 1/20 1/25 1/30 1/40 1/50 1/60 1/80 1/100 1/125 1/160 1/200 1/250 1/320 1/400 1/500 1/640 1/800 1/1000 1/1250 1/1600 1/2000 1/2500 1/3200 1/4000`.split(" "),
-      ISO:"Auto 100 125 160 200 250 320 400 500 640 800 1000 1250 1600 2000 2500 3200 4000 5000 6400 8000 10000 12800 16000 20000 25600 32000 40000 51200 64000 80000 102400".split(" ")}}};
+      ISO:"Auto 100 125 160 200 250 320 400 500 640 800 1000 1250 1600 2000 2500 3200 4000 5000 6400 8000 10000 12800 16000 20000 25600 32000 40000 51200 64000 80000 102400".split(" "),
+      WB:["Auto","Daylight","Shade","Cloudy","Incand.","Fluor −1","Fluor 0","Fluor +1","Fluor +2","Flash"]}}};
+/* What screen readers say, and roughly how each one tints the picture. */
+const WB_NAMES={"Incand.":"Incandescent","Fluor −1":"Fluorescent: Warm White","Fluor 0":"Fluorescent: Cool White","Fluor +1":"Fluorescent: Day White","Fluor +2":"Fluorescent: Daylight"};
+const WB_TINTS={Shade:"#ff9a3c50",Cloudy:"#ffb05c38","Incand.":"#3c7dff60","Fluor −1":"#5c8cff48","Fluor 0":"#8c8cff38","Fluor +1":"#c08cff28","Fluor +2":"#ff9cc828",Flash:"#ffc07828"};
 const caps=()=>CAPS[code(S.cam.ssid)]||CAPS["ILCE-6400"];
 /* The live view's own state. It repaints parts of the screen, because redrawing all would stop the picture. */
 let R={};
 function remote(){
-  return `<div id="live"><div class="top"><button class="ib" data-a="back" aria-label="Leave">${ic("x")}</button><h1>${esc(nameOf(S.cam))}</h1></div>
-   <div id="view"><div id="pic"><canvas width="640" height="424" role="img" aria-label="Live view"></canvas><div id="flash"></div><div id="count" hidden></div></div><div id="pill" role="status" hidden></div><div id="warn" role="alert" hidden></div></div>
+  return `<div id="live"><div class="top"><button class="ib" data-a="back" aria-label="Leave">${ic("x")}</button><div id="mode">${caps().read[0][1]}<small>Mode</small></div></div>
+   <div id="view"><div id="pic"><canvas width="640" height="424" role="img" aria-label="Live view from ${esc(nameOf(S.cam))}"></canvas><div id="flash"></div><div id="count" hidden></div></div><div id="pill" role="status" hidden></div><div id="warn" role="alert" hidden></div></div>
    <div id="read"></div><div id="dial"></div>
    <div id="ctl"><div id="lost" role="alert" hidden></div>
-   <div id="shoot"><span></span><button id="shutter" aria-label="Take a photo"><b></b></button><span></span></div><p id="hint"></p></div></div>`;
+   <div id="shoot">${caps().burst?`<button id="burst" class="side"></button>`:"<span></span>"}<button id="shutter" aria-label="Take a photo"><b></b></button><button id="timer" class="side" data-d="Timer"></button></div><p id="hint"></p></div></div>`;
 }
 function live(me){
   const c=caps();
   R={timer:0,ev:0,read:Object.fromEntries(c.read),drawer:null,busy:false,focus:null,blur:1.6,frozen:false,lost:false};
   $("#pic canvas").onclick=()=>{R.drawer=null;rpaint()};
+  if(c.burst)$("#burst").onclick=()=>{setBurst(!R.burst);rpaint()};
   shutter(me);rpaint();
   let t0=performance.now(),next=0;const started=t0;let paused=false;
   const frame=t=>{if(me!=run)return;requestAnimationFrame(frame);
     if(scenario()==="rlost"&&t-started>3500&&!R.lost){R.lost=true;R.focus=null;R.drawer=null;rpaint()}
     if(scenario()==="rpause"&&!paused){paused=true;R.frozen=true;setTimeout(()=>{if(me==run){R.wait=true;rpaint()}},1000);setTimeout(()=>{if(me==run){R.frozen=R.wait=false;setScenario("none");paused=false;rpaint()}},3000)}
-    if(scenario()==="rcont"!=!!R.cont){R.cont=scenario()==="rcont";rpaint()}
+    /* Where the app can change it, continuous shooting is just burst. */
+    if(scenario()==="rcont"&&c.burst){if(!R.busy){setBurst(true);setScenario("none");rpaint()}}
+    else if(scenario()==="rcont"!=!!R.cont){R.cont=scenario()==="rcont";rpaint()}
     if(t<next||R.frozen||R.lost||R.exposing)return;next=t+1000/c.fps;liveScene($("#pic canvas"),t)};
   requestAnimationFrame(frame);
 }
 const evText=n=>{if(!n)return"0";const a=Math.abs(n),w=Math.floor(a/3),f=["","⅓","⅔"][a%3];return(n>0?"+":"−")+(w||"")+f};
 /* What a value can be changed to, or nothing if only the camera itself can change it. */
-const optionsFor=k=>{const c=caps();return k=="Exposure"?Array.from({length:2*c.ev+1},(_,i)=>i-c.ev):k=="Timer"?c.timers:c.set?.[k]};
+const optionsFor=k=>{const c=caps();return k=="Exposure"?Array.from({length:2*c.ev+1},(_,i)=>i-c.ev):k=="Timer"?(R.burst?null:c.timers):c.set?.[k]};
+/* Burst and self-timer are assumed to exclude each other, like in the camera's own menu. */
+const setBurst=on=>{R.burst=on;if(on){R.timer=0;if(R.drawer=="Timer")R.drawer=null}};
 const valOf=k=>k=="Exposure"?R.ev:k=="Timer"?R.timer:R.read[k];
 const setVal=(k,v)=>{if(k=="Exposure")R.ev=v;else if(k=="Timer")R.timer=v;else R.read[k]=v};
 const valText=(k,v)=>k=="Exposure"?evText(v):k=="Timer"?(v?v+" s":"Off"):v;
-const longName=k=>({Exposure:"Exposure compensation",Timer:"Self-timer"}[k]||k);
-/* One row for everything: white can be changed, grey can't, and the open one is blue. */
+const longName=k=>({Exposure:"Exposure compensation",Timer:"Self-timer",WB:"White balance"}[k]||k);
+const label=k=>k=="Exposure"?"Exp. comp.":k;
+/* One row: white can be changed, grey can't, and the open one is blue. The timer is next to the shutter, the mode at the top. */
 function paintRead(){
-  const locked=R.busy||R.lost;
-  $("#read").innerHTML=[...caps().read.map(([k])=>k),"Exposure","Timer"].map(k=>{const v=esc(valText(k,valOf(k))),t=`${v}<small>${k}</small>`;
-    return optionsFor(k)?`<button class="${R.drawer==k?"on":""}" data-d="${k}" aria-label="${longName(k)}: ${v}" aria-expanded="${R.drawer==k}"${locked?" disabled":""}>${t}</button>`:`<span>${t}</span>`}).join("");
+  const locked=R.busy||R.lost,m=$("#timer"),time=valText("Timer",R.timer);
+  m.disabled=locked||!optionsFor("Timer");m.classList.toggle("on",R.drawer=="Timer");
+  m.setAttribute("aria-label",`${longName("Timer")}: ${time}`);m.setAttribute("aria-expanded",R.drawer=="Timer");
+  m.innerHTML=ic("timer")+time;
+  $("#read").innerHTML=[...caps().read.map(([k])=>k).filter(k=>k!="Mode"),"Exposure"].map(k=>{const v=esc(valText(k,valOf(k))),t=`${v}<small>${label(k)}</small>`;
+    return optionsFor(k)?`<button class="${R.drawer==k?"on":""}" data-d="${k}" aria-label="${longName(k)}: ${k=="WB"&&WB_NAMES[R.read.WB]||v}" aria-expanded="${R.drawer==k}"${locked?" disabled":""}>${t}</button>`:`<span>${t}</span>`}).join("");
   $$("[data-d]").forEach(b=>b.onclick=()=>{
     const k=b.dataset.d,now=performance.now(),twice=R.tap?.k==k&&now-R.tap.at<350;R.tap={k,at:now};
     if(twice&&k=="Exposure"){R.ev=0;R.drawer=k;$("#dial").dataset.for=""}else R.drawer=R.drawer==k?null:k;
     rpaint();$(`[data-d=${k}]`).focus()});
 }
 /* The dial: the value under the mark is chosen. Swipe or drag it, tap a value, or use the arrow keys. */
-const STOP=64;
 function dial(k){
-  const d=$("#dial"),options=optionsFor(k);
+  /* Upright it's horizontal, sideways vertical. The position counts from the first value either way. */
+  const d=$("#dial"),options=optionsFor(k),tall=$("#phone").classList.contains("land"),STOP=tall?44:64;
+  const pos=()=>tall?-strip.scrollTop:strip.scrollLeft,put=p=>{if(tall)strip.scrollTop=-p;else strip.scrollLeft=p},along=e=>tall?-e.clientY:e.clientX;
   d.innerHTML=`<div class="strip" role="slider" tabindex="0" aria-label="${longName(k)}" aria-valuemin="0" aria-valuemax="${options.length-1}">${options.map(v=>`<span>${esc(valText(k,v))}</span>`).join("")}</div>`;
   const strip=$(".strip",d),stops=$$("span",strip),clamp=i=>Math.max(0,Math.min(options.length-1,i));
   let at=Math.max(0,options.indexOf(valOf(k))),drag=null,moved=false,snap=0;
-  const mark=()=>{stops.forEach((s,i)=>s.classList.toggle("on",i==at));strip.setAttribute("aria-valuenow",at);strip.setAttribute("aria-valuetext",valText(k,options[at]))};
-  const go=i=>strip.scrollTo({left:clamp(i)*STOP,behavior:"smooth"});
-  mark();strip.scrollLeft=at*STOP;
-  strip.onscroll=()=>{const i=clamp(Math.round(strip.scrollLeft/STOP));if(i==at||R.drawer!=k)return;at=i;setVal(k,options[i]);mark();paintRead();navigator.vibrate?.(5)};
+  const mark=()=>{stops.forEach((s,i)=>s.classList.toggle("on",i==at));strip.setAttribute("aria-valuenow",at);strip.setAttribute("aria-valuetext",k=="WB"&&WB_NAMES[options[at]]||valText(k,options[at]))};
+  const go=i=>strip.scrollTo({[tall?"top":"left"]:clamp(i)*STOP*(tall?-1:1),behavior:"smooth"});
+  if(tall)strip.setAttribute("aria-orientation","vertical");
+  mark();put(at*STOP);
+  strip.onscroll=()=>{if(!strip.isConnected)return;const i=clamp(Math.round(pos()/STOP));if(i==at||R.drawer!=k)return;at=i;setVal(k,options[i]);mark();paintRead();navigator.vibrate?.(5)};
   strip.onkeydown=e=>{const by={ArrowLeft:-1,ArrowDown:-1,ArrowRight:1,ArrowUp:1}[e.key];if(by){e.preventDefault();go(at+by)}};
   /* Fingers scroll it by themselves. This is only for the mouse. */
-  strip.onpointerdown=e=>{moved=false;if(e.pointerType!="mouse"||e.button)return;clearTimeout(snap);strip.setPointerCapture(e.pointerId);strip.style.scrollSnapType="none";drag={x:e.clientX,left:strip.scrollLeft,lastX:e.clientX,lastT:e.timeStamp,speed:0}};
-  strip.onpointermove=e=>{if(!drag)return;if(Math.abs(e.clientX-drag.x)>4)moved=true;
-    const dt=e.timeStamp-drag.lastT;if(dt>0)drag.speed=(e.clientX-drag.lastX)/dt;drag.lastX=e.clientX;drag.lastT=e.timeStamp;
-    if(moved)strip.scrollLeft=drag.left+drag.x-e.clientX};
+  strip.onpointerdown=e=>{moved=false;if(e.pointerType!="mouse"||e.button)return;clearTimeout(snap);strip.setPointerCapture(e.pointerId);strip.style.scrollSnapType="none";drag={x:along(e),from:pos(),lastX:along(e),lastT:e.timeStamp,speed:0}};
+  strip.onpointermove=e=>{if(!drag)return;const x=along(e);if(Math.abs(x-drag.x)>4)moved=true;
+    const dt=e.timeStamp-drag.lastT;if(dt>0)drag.speed=(x-drag.lastX)/dt;drag.lastX=x;drag.lastT=e.timeStamp;
+    if(moved)put(drag.from+drag.x-x)};
   strip.onpointerup=strip.onpointercancel=e=>{if(!drag)return;const flick=e.timeStamp-drag.lastT<60?drag.speed*250:0;drag=null;
-    if(moved)go(Math.round((strip.scrollLeft-flick)/STOP));
+    if(moved)go(Math.round((pos()-flick)/STOP));
     snap=setTimeout(()=>strip.style.scrollSnapType="",700)};
-  strip.onclick=e=>{if(moved)return;const r=strip.getBoundingClientRect();go(Math.round((strip.scrollLeft+e.clientX-r.left-r.width/2)/STOP))};
+  strip.onclick=e=>{if(moved)return;const r=strip.getBoundingClientRect();const middle=tall?-(r.top+r.height/2):r.left+r.width/2;go(Math.round((pos()+along(e)-middle)/STOP))};
 }
 function rpaint(){
-  if(S.screen!=="remote")return;const c=caps(),locked=R.busy||R.lost;
+  if(S.screen!=="remote")return;const locked=R.busy||R.lost;
   paintRead();
   const d=$("#dial");d.classList.toggle("locked",locked);d.classList.toggle("open",!!R.drawer);
   if(!R.drawer)d.innerHTML="";else if(d.dataset.for!=R.drawer)dial(R.drawer);
@@ -984,22 +1021,35 @@ function rpaint(){
   if(R.lost){l.innerHTML=`<b>Camera disconnected</b><br>Open the remote control on the camera again.<div class="acts" style="margin-top:6px"><button class="btn" style="min-height:40px">Connect again</button></div>`;$("button",l).onclick=()=>{setScenario("none");connect(S.cam,"remote")}}
   else if(R.cont)w.textContent="The camera is set to continuous shooting. Choose single shooting on the camera to take photos from here.";
   for(const e of["#shoot","#hint"])$(e).style.display=R.lost?"none":"";
+  const u=$("#burst");if(u){u.disabled=locked;u.classList.toggle("on",!!R.burst);u.setAttribute("aria-label",`Shooting: ${R.burst?"Burst":"Single"}`);
+    u.innerHTML=R.burst?ic("burst")+"Burst":ic("single")+"Single"}
   $("#shutter").disabled=!!R.cont;$("#shutter").classList.toggle("busy",R.busy);
   $("#pic").style.opacity=R.lost?.35:1;
-  $("#hint").textContent=R.lost||R.cont?"":R.busy?(R.counting?"":"Taking photo…"):R.away?"Release to cancel":R.half?"Release to shoot":c.half?"Tap to shoot, hold to focus":"Tap to focus and shoot";
+  $("#hint").textContent=R.lost||R.cont?"":R.bursting?"Release to stop":R.busy?(R.counting?"":"Taking photo…"):R.away?"Release to cancel":R.half?"Release to shoot":"";
 }
 function shutter(me){
   const b=$("#shutter"),c=caps();let timer=0,down=false;
-  const press=()=>{if(R.busy||R.lost||R.cont||down)return;down=true;R.away=false;R.focus=null;rpaint();
+  const press=()=>{if(R.busy||R.lost||R.cont||down)return;if(R.burst)return burst(me);down=true;R.away=false;R.focus=null;rpaint();
     b.classList.add("half");
     if(c.half)timer=setTimeout(async()=>{R.half=true;R.focus=["Focusing…","busy"];rpaint();await wait(600);if(me!=run||!R.half)return;
       if(scenario()==="rfocus"){R.focus=["Can't focus","bad"];R.blur=5}else{R.focus=["Focused","good"];R.blur=0}rpaint()},300)};
-  const up=cancel=>{if(!down)return;down=false;clearTimeout(timer);b.classList.remove("half","away");const half=R.half,away=R.away||cancel;R.half=R.away=false;
+  const up=cancel=>{R.bursting=false;if(!down)return;down=false;clearTimeout(timer);b.classList.remove("half","away");const half=R.half,away=R.away||cancel;R.half=R.away=false;
     if(away){R.focus=null;rpaint();return}shoot(me,half)};
   b.onpointerdown=e=>{if(e.button)return;b.setPointerCapture(e.pointerId);press()};
-  b.onpointermove=e=>{if(!down)return;const r=b.getBoundingClientRect(),out=Math.hypot(e.clientX-r.x-r.width/2,e.clientY-r.y-r.height/2)>r.width*.85;if(out!=!!R.away){R.away=out;b.classList.toggle("away",out);rpaint()}};
+  b.onpointermove=e=>{if(!down&&!R.bursting)return;const r=b.getBoundingClientRect(),out=Math.hypot(e.clientX-r.x-r.width/2,e.clientY-r.y-r.height/2)>r.width*.85;if(R.bursting){if(out)R.bursting=false;return}if(out!=!!R.away){R.away=out;b.classList.toggle("away",out);rpaint()}};
   b.onpointerup=()=>up(false);b.onpointercancel=()=>up(true);b.oncontextmenu=e=>e.preventDefault();
   b.onkeydown=e=>{if((e.key==" "||e.key=="Enter")&&!e.repeat){e.preventDefault();press()}};b.onkeyup=e=>{if(e.key==" "||e.key=="Enter"){e.preventDefault();up(false)}};b.onblur=()=>up(true);
+}
+/* Shoots until the shutter is released, or the finger slides off it. */
+async function burst(me){
+  const b=$("#shutter"),f=$("#flash");R.busy=R.bursting=true;R.blur=0;R.focus=["Taking photos…","busy"];rpaint();
+  b.classList.remove("busy");b.classList.add("half");
+  do{f.classList.remove("on");void f.offsetWidth;f.classList.add("on");await wait(250);if(me!=run)return}while(R.bursting&&!R.lost);
+  b.classList.remove("half");R.bursting=false;
+  if(R.lost){R.busy=false;return rpaint()}
+  R.focus=null;rpaint();await wait(500);if(me!=run)return; /* Saving the last ones. */
+  R.busy=false;const done=R.focus=["Photos taken","good"];rpaint();
+  setTimeout(()=>{if(me==run&&R.focus===done){R.focus=null;R.blur=1.6;rpaint()}},2000);
 }
 async function shoot(me,focused){
   const c=caps();R.busy=true;
@@ -1031,6 +1081,7 @@ function liveScene(cv,t){
   g.beginPath();g.ellipse(-4,6,62,38,-.22,0,7);g.fill();g.translate(50,-34+q*1.5);g.rotate(q*.05);g.beginPath();g.arc(0,0,27,0,7);g.fill();
   g.fillStyle="#f2a21c";g.beginPath();g.moveTo(22,-7);g.lineTo(56,2);g.lineTo(22,9);g.fill();
   g.beginPath();g.arc(8,-6,6.500,0,7);g.fill();g.fillStyle="#000";g.beginPath();g.arc(8,-6,4,0,7);g.fill();g.restore();g.filter="none";
+  const tint=WB_TINTS[R.read.WB];if(tint){g.fillStyle=tint;g.fillRect(0,0,640,424)}
 }
 
 /* ---------- mockup controls ---------- */
@@ -1040,7 +1091,8 @@ const theme=d=>{document.documentElement.dataset.theme=d?"dark":"light";$("#dark
 $("#dark").onchange=e=>theme(e.target.checked);
 $("#sysback").onclick=goBack;
 const small=matchMedia("(max-width:780px),(max-height:500px)");
-const turn=()=>$("#phone").classList.toggle("land",small.matches?innerWidth>innerHeight:$("#land").checked);
+const turn=()=>{const p=$("#phone"),was=p.classList.contains("land"),is=p.classList.toggle("land",small.matches?innerWidth>innerHeight:$("#land").checked);
+  if(is!=was&&S?.screen==="remote"){$("#dial").dataset.for="";rpaint()}};
 $("#land").onchange=turn;addEventListener("resize",turn);turn();
 $("#reset").onclick=()=>reset(false);
 $("#first").onclick=()=>reset(true);
