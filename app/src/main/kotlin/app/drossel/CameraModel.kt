@@ -48,10 +48,6 @@ value class CameraModel(val code: String) {
         }
 
     companion object {
-        /** The models with known menus. */
-        const val A5100 = "ILCE-5100"
-        const val A6400 = "ILCE-6400"
-
         fun fromSsid(ssid: String) = CameraModel(ssid.substringAfter(':', "").trim().uppercase())
 
         private val CODE = Regex("""(${Series.entries.joinToString("|")})-(\w+?)(?:M(\d)(A?))?""")

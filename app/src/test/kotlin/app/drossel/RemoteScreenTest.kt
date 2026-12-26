@@ -53,7 +53,9 @@ class RemoteScreenTest : RemoteScreenTestSetup() {
         fake.description = null
         screen.onNodeWithContentDescription("Remote control").performClick()
         waitFor("The camera is in another mode")
-        waitFor("Smart Remote Embedded")
+        waitFor("1. Press MENU, then open Application")
+        waitFor("2. Open Application List")
+        waitFor("3. Start Smart Remote Embedded")
     }
 
     @Test

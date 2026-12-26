@@ -26,6 +26,8 @@ class HelpTest {
     private val a5100 = SavedCamera("DIRECT-xxE0:ILCE-5100", "12345678")
     private val a6400 = SavedCamera("DIRECT-xxE1:ILCE-6400", "12345678")
 
+    private fun camera(code: String) = SavedCamera("DIRECT-xxE3:$code", "12345678")
+
     private fun openHelp(vararg cameras: SavedCamera) {
         screen.runOnUiThread {
             store.forgetAll()
@@ -39,22 +41,28 @@ class HelpTest {
     /** The camera's card has the same name, but can't be selected. */
     private fun chip(name: String) = screen.onNode(hasText(name) and isSelectable())
 
-    private fun assertPaths(menu: String, remote: String) {
-        screen.onNodeWithText("$menu, Send to Smartphone, Select on This Device").assertExists()
-        screen.onNodeWithText("$menu, Send to Smartphone, Select on Smartphone").assertExists()
+    private fun assertPaths(send: String, remote: String) {
+        screen.onNodeWithText("$send, Select on This Device").assertExists()
+        screen.onNodeWithText("$send, Select on Smartphone").assertExists()
         screen.onNodeWithText(remote).assertExists()
     }
 
     private fun assertA5100() =
-        assertPaths("Wireless", "Application, Application List, Smart Remote Embedded")
+        assertPaths(
+            "Wireless, Send to Smartphone",
+            "Application, Application List, Smart Remote Embedded",
+        )
 
     private fun assertA6400() =
-        assertPaths("Network", "Network, Ctrl w/ Smartphone, On, Connection")
+        assertPaths(
+            "Network, Send to Smartphone Func., Send to Smartphone",
+            "Network, Ctrl w/ Smartphone, On, Connection",
+        )
 
     private fun assertOther() =
         assertPaths(
-            "Network or Wireless",
-            "Network or Application, the camera's own remote control",
+            "Network or Wireless, Send to Smartphone",
+            "Network, Wireless or Application, the camera's own remote control",
         )
 
     @Test
@@ -96,7 +104,52 @@ class HelpTest {
 
     @Test
     fun `a model with unknown menus`() {
-        openHelp(SavedCamera("DIRECT-xxE3:DSC-RX100M7", "12345678"))
+        openHelp(camera("ILCE-7M4"))
         assertOther()
+    }
+
+    @Test
+    fun `a variant of a model with the menus of the a5100`() {
+        openHelp(camera("DSC-HX90V"))
+        assertA5100()
+    }
+
+    @Test
+    fun `a variant of a model with the menus of the a6400`() {
+        openHelp(camera("ILCE-7RM4A"))
+        assertA6400()
+    }
+
+    @Test
+    fun `a model with the remote control under Wireless`() {
+        openHelp(camera("DSC-RX10"))
+        assertPaths("Wireless, Send to Smartphone", "Wireless, Ctrl w/ Smartphone")
+    }
+
+    @Test
+    fun `the a99 II shows its connection info`() {
+        openHelp(camera("ILCA-99M2"))
+        assertPaths(
+            "Wireless, Send to Smartphone",
+            "Wireless, Ctrl w/ Smartphone, On, Connection Info.",
+        )
+    }
+
+    @Test
+    fun `the a9 has Send to Smartphone right under Network`() {
+        openHelp(camera("ILCE-9"))
+        assertPaths(
+            "Network, Send to Smartphone",
+            "Network, Ctrl w/ Smartphone, On, Connection Info.",
+        )
+    }
+
+    @Test
+    fun `the RX0 needs a single connection`() {
+        openHelp(camera("DSC-RX0"))
+        assertPaths(
+            "Network, Send to Smartphone",
+            "Network, Ctrl w/ Smartphone, On, Connection Type: Single, Connection Info.",
+        )
     }
 }

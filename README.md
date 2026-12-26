@@ -1,6 +1,6 @@
 <h1><img src="docs/icon.svg" width="40" alt=""> Drossel</h1>
 
-An Android app that copies photos from a Sony camera to your phone, and controls the camera, over its own Wi-Fi.
+Photo transfer and remote control for Sony cameras on Android, over the camera's own Wi-Fi.
 
 <p>
   <img src="docs/screenshots/home.png" width="24%" alt="Home screen with two cameras">
@@ -9,17 +9,12 @@ An Android app that copies photos from a Sony camera to your phone, and controls
   <img src="docs/screenshots/home-dark.png" width="24%" alt="Home screen in dark mode">
 </p>
 
-<sub>The remote control is from the real app, with the picture from another shot. The other screenshots are from the <a href="docs/mockup/index.html">design mockup</a>.</sub>
-
 ## Features
 
 - **Get picked photos:** saves the photos you picked on the camera.
 - **Browse all:** shows the whole card by date, so you can choose on the phone.
-- **Remote control:** shows what the camera sees and takes photos, with self-timer and exposure
-  compensation. On cameras that allow it, such as the a6400, you can also change white balance,
-  shutter speed, aperture and ISO, and shoot bursts. The photos stay on the camera's card.
-- Saves original JPEGs and skips photos you already have.
-- Keeps saving in the background.
+- **Remote control:** shows what the camera sees and takes photos. They stay on the camera's card.
+- Saves original JPEGs in the background and skips photos you already have.
 
 RAW photos and videos aren't supported.
 
@@ -32,10 +27,20 @@ RAW photos and videos aren't supported.
    - **Select on Smartphone** on the camera, then tap the grid button (**Browse all**) in the app.
 
 For the remote control, open it on the camera, then tap the third button on the camera's card in the
-app. It uses the same Wi-Fi name and password.
+app.
 
-- **a5100:** Application > Application List > Smart Remote Embedded
-- **a6400:** Network > Ctrl w/ Smartphone > On, then Connection
+Where to find both in the camera's menu:
+
+| Cameras | Send photos | Remote control |
+|---|---|---|
+| **a5100**, a5000, a6000, a6300, a6500, a7 II, a7R II, a7S, a7S II, RX100 III–V, RX10 II–III, RX1R II, HX60, HX80, HX90, HX400, WX500 | Wireless > Send to Smartphone | Application > Application List > Smart Remote Embedded |
+| a77 II, RX10, WX220, WX350 | Wireless > Send to Smartphone | Wireless > Ctrl w/ Smartphone |
+| a99 II | Wireless > Send to Smartphone | Wireless > Ctrl w/ Smartphone > On, then Connection Info. |
+| **a6400**, a6100, a6600, a7 III, a7R III–IV, a7C, a9 II, RX100 VA, RX100 VI–VII, RX10 IV, HX95, HX99, WX700, WX800, ZV-1 | Network > Send to Smartphone Func. > Send to Smartphone | Network > Ctrl w/ Smartphone > On, then Connection |
+| a9 | Network > Send to Smartphone | Network > Ctrl w/ Smartphone > On, then Connection Info. |
+| RX0 | Network > Send to Smartphone | Network > Ctrl w/ Smartphone > On, Connection Type > Single, then Connection Info. |
+
+Only the cameras in bold are tested. The menus of the others are from Sony's help guides.
 
 ## Cameras
 
@@ -46,26 +51,24 @@ app. It uses the same Wi-Fi name and password.
 | Hold the shutter to focus | no | yes |
 | White balance, shutter speed, aperture, ISO, bursts | no | yes |
 
-Other Sony cameras with Send to Smartphone may work, but are untested. The app offers what the
-camera allows at the moment, which depends on its mode and settings.
+The other cameras in the [menu table](#usage) should work, but are untested.
+
+Cameras with a **Smartphone Connect** menu probably don't work, because they seem to use a different
+connection: ZV-E10, a1, a7 IV, a7R V, FX3 and FX30.
 
 If the remote control lags, turn off Bluetooth on the phone. It can slow down the Wi-Fi.
 
 ## Development
 
-Open the project in Android Studio, or build it with `./gradlew assembleDebug`. The debug app
-installs next to the one from the store. All checks:
+Open the project in Android Studio, or build it with `./gradlew assembleDebug`. All checks:
 
 ```
 ./gradlew testDebugUnitTest :camera:test lintDebug spotlessCheck detekt
 ```
 
-- `camera/` talks to the camera and has no Android code: SOAP for photos (`SonyCamera`), JSON for the
-  remote control (`SonyRemote`). Its tests use replies recorded from real cameras, with made-up names
-  and dates.
-- `app/` joins the camera's Wi-Fi, saves photos and has the screens (Jetpack Compose).
-- `docs/mockup/index.html` is a clickable mockup of all screens. Please keep it matching the app.
-- The debug app logs slow and failed requests of the remote control: `adb logcat -d -s Drossel`
+- `camera/`: Kotlin library that connects to the camera: photo downloads, remote control and live view
+- `app/`: the Android app
+- `docs/mockup/index.html`: clickable mockup of all screens
 
 ## License
 

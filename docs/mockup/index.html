@@ -439,7 +439,6 @@ const COLORS=["grey","blue","orange","purple","teal","yellow"];
 /* The first color that the fewest cameras have. */
 const nextColor=()=>{const uses=COLORS.map(k=>S.cams.filter(c=>c.color===k).length);return COLORS[uses.indexOf(Math.min(...uses))]};
 const nameOf=c=>c.name||model(c);
-const menuFor=c=>{const k=c&&code(c.ssid);return k==="ILCE-5100"?"Wireless":k==="ILCE-6400"?"Network":"Network or Wireless"};
 /* Label and full path. The first is the default and needs no extra access. */
 const DIRS=[["Pictures/Drossel","/storage/emulated/0/Pictures/Drossel"],["DCIM/Drossel","/storage/emulated/0/DCIM/Drossel"],["Pictures/Sony","/storage/emulated/0/Pictures/Sony"],["SD card/Drossel","/storage/1A2B-3C4D/Drossel"]];
 const dir=()=>DIRS[S.dir][0];
@@ -455,12 +454,27 @@ function toast(t){const e=$("#toast");e.textContent=t;e.classList.add("on");clea
 
 /* ---------- screens ---------- */
 const steps=()=>["Join the camera's Wi-Fi","Find the camera",{pick:"Find your picked photos",browse:"Load photos",remote:"Start live view"}[S.mode]];
-const REMOTE_STEPS={"ILCE-5100":["Press MENU, then open Application","Open Application List","Start Smart Remote Embedded"],
-  "ILCE-6400":["Press MENU, then open Network","Set Ctrl w/ Smartphone to On","Open Connection"]};
-const REMOTE_PATHS={"ILCE-5100":["Application","Application List","Smart Remote Embedded"],"ILCE-6400":["Network","Ctrl w/ Smartphone","On","Connection"]};
+/* The same groups as in CameraMenus.kt: models, path to send photos, path to the remote control. */
+const SEND="Send to Smartphone",CTRL="Ctrl w/ Smartphone",OWN="the camera's own remote control";
+const MENUS=[
+  [/^(ILCE-(5[01]00|6[035]00|7M2|7RM2|7S|7SM2)|DSC-(RX100M[345]|RX10M[23]|RX1RM2|HX[69]0V?|HX80|HX400V?|WX500))$/,["Wireless",SEND],["Application","Application List","Smart Remote Embedded"]],
+  [/^(ILCA-77M2|DSC-(RX10|WX220|WX350))$/,["Wireless",SEND],["Wireless",CTRL]],
+  [/^ILCA-99M2$/,["Wireless",SEND],["Wireless",CTRL,"On","Connection Info."]],
+  [/^(ILCE-(6[14]00A?|6600|7M3|7RM[34]A?|7C|9M2)|DSC-(RX100M5A|RX100M6|RX100M7A?|RX10M4|HX9[59]|WX[78]00)|ZV-1A?)$/,["Network","Send to Smartphone Func.",SEND],["Network",CTRL,"On","Connection"]],
+  [/^ILCE-9$/,["Network",SEND],["Network",CTRL,"On","Connection Info."]],
+  [/^DSC-RX0$/,["Network",SEND],["Network",CTRL,"On","Connection Type: Single","Connection Info."]],
+  [/^/,["Network or Wireless",SEND],["Network, Wireless or Application",OWN]]];
+const menusOf=c=>{const k=c?code(c.ssid):"",[,send,remote]=MENUS.find(([re])=>re.test(k));return {send,remote}};
+const stepFor=(name,i,path)=>{
+  if(i===0)return `Press MENU, then open ${name}`;
+  if(name===CTRL&&path[i+1]==="On")return `Set ${CTRL} to On`;
+  if(name===SEND||name===CTRL)return `Choose ${name}`;
+  if(name==="Connection Type: Single")return "Set Connection Type to Single";
+  return `${name==="Smart Remote Embedded"?"Start":"Open"} ${name}`};
 const how=(c,mode)=>{
-  const list=mode==="remote"?REMOTE_STEPS[code(c.ssid)]||["Press MENU, then open Network or Application","Open the camera's own remote control"]
-    :[`Press MENU, then open ${menuFor(c)}`,"Choose Send to Smartphone",mode==="pick"?"Choose Select on This Device and pick your photos":"Choose Select on Smartphone"];
+  const menus=menusOf(c),path=mode==="remote"?menus.remote:menus.send;
+  const list=path.map(stepFor).filter((_,i)=>path[i]!=="On");
+  if(mode!=="remote")list.push(mode==="pick"?"Choose Select on This Device and pick your photos":"Choose Select on Smartphone");
   return `<div class="how">${list.map((t,i)=>`<p>${i+1}. ${t}</p>`).join("")}</div>`};
 
 /* docs/icon.svg, cropped like a launcher does. */
@@ -488,11 +502,11 @@ function help(){
   const last=S.cams.reduce((a,c)=>(c.used||0)>(a.used||0)?c:a,S.cams[0]);
   const now=[S.helpCam,last&&code(last.ssid)].find(k=>ids.includes(k)),cam=cams[ids.indexOf(now)];
   const chips=cams.length>1?`<div class="hchips">${cams.map((c,i)=>`<button class="chip" data-a="helpcam" data-v="${esc(ids[i])}" aria-pressed="${ids[i]===now}">${esc(model(c))}</button>`).join("")}</div>`:"";
-  const send=[menuFor(cam),"Send to Smartphone"];
+  const {send,remote}=menusOf(cam);
   /* In the order of the buttons on a camera's card. */
   const parts=[["check","main","Get picked photos","Pick photos on the camera and save them here.",[...send,"Select on This Device"]],
     ["grid","","Browse all","See the whole card and choose here.",[...send,"Select on Smartphone"]],
-    ["remote","","Remote control","See through the camera and take photos. On some cameras, you can hold the shutter to focus. Close Send to Smartphone first.",REMOTE_PATHS[now]||["Network or Application","the camera's own remote control"]]];
+    ["remote","","Remote control","See through the camera and take photos. On some cameras, you can hold the shutter to focus. Close Send to Smartphone first.",remote]];
   return `<div class="layer scrim" data-a="closehelp"><div class="sheet help" role="dialog" aria-modal="true" aria-label="Help" tabindex="-1" data-stop style="padding:0 0 24px">
    <div style="width:32px;height:4px;border-radius:2px;background:var(--dim);margin:22px auto 16px;flex:none"></div>
    <div class="scroll" style="padding:0 24px"><div class="hhead"><h2>Help</h2>${chips}</div>
