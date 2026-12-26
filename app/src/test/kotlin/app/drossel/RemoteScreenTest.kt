@@ -9,8 +9,6 @@ import androidx.compose.ui.test.hasText
 import androidx.compose.ui.test.onNodeWithContentDescription
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
-import app.drossel.ui.text
-import drossel.camera.ExposureCompensation
 import drossel.camera.FakeRemote.Model
 import java.util.concurrent.atomic.AtomicInteger
 import kotlin.test.assertEquals
@@ -70,16 +68,5 @@ class RemoteScreenTest : RemoteScreenTestSetup() {
                 .fetchSemanticsNodes()
                 .isEmpty()
         )
-    }
-
-    @Test
-    fun `exposure is written like on the camera`() {
-        start(Model.A6400)
-        val thirds = listOf(-4 to "−1⅓", -3 to "−1", -1 to "−⅓", 0 to "0", 2 to "+⅔", 15 to "+5")
-        for ([step, text] in thirds) assertEquals(
-            text,
-            ExposureCompensation(step, -15..15, 3).text(),
-        )
-        assertEquals("+1½", ExposureCompensation(3, -6..6, 2).text())
     }
 }

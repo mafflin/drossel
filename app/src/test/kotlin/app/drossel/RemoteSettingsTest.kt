@@ -7,46 +7,30 @@ import kotlin.test.Test
 import kotlin.test.assertEquals
 import kotlin.test.assertNotEquals
 import kotlin.test.assertNull
-import kotlin.test.assertTrue
 import kotlin.time.Duration.Companion.milliseconds
 import kotlinx.coroutines.delay
 
 class RemoteSettingsTest : RemoteControlTestSetup() {
     @Test
-    fun `sends settings to the camera`() = live {
+    fun `shows changed settings at once and sends them to the camera`() = live {
         control.set(SettingChange.Exposure(-4))
         control.set(SettingChange.Timer(5))
-        assertEquals(-4 to 5, now.status?.exposureCompensation?.step to now.status?.selfTimer)
-        untilCalled("setSelfTimer")
-        assertTrue(
-            fake.requests.any { request ->
-                "setExposureCompensation" in request && "[-4]" in request
-            }
-        )
-        assertTrue(fake.requests.any { request -> "setSelfTimer" in request && "[5]" in request })
-    }
-
-    @Test
-    fun `sends aperture, shutter speed and ISO to the camera`() = live {
         control.set(SettingChange.Aperture("8.0"))
         control.set(SettingChange.ShutterSpeed("1/250"))
         control.set(SettingChange.Iso("400"))
+        assertEquals(-4 to 5, now.status?.exposureCompensation?.step to now.status?.selfTimer)
         assertEquals(
             listOf("8.0", "1/250", "400"),
             now.status?.run { listOf(aperture, shutterSpeed, iso) },
         )
+
         untilCalled("setIsoSpeedRate")
-        assertTrue(
-            fake.requests.any { request -> "setFNumber" in request && "[\"8.0\"]" in request }
-        )
-        assertTrue(
-            fake.requests.any { request ->
-                "setShutterSpeed" in request && "[\"1/250\"]" in request
-            }
-        )
-        assertTrue(
-            fake.requests.any { request -> "setIsoSpeedRate" in request && "[\"400\"]" in request }
-        )
+
+        assertEquals(listOf("-4"), sent("setExposureCompensation"))
+        assertEquals(listOf("5"), sent("setSelfTimer"))
+        assertEquals(listOf("\"8.0\""), sent("setFNumber"))
+        assertEquals(listOf("\"1/250\""), sent("setShutterSpeed"))
+        assertEquals(listOf("\"400\""), sent("setIsoSpeedRate"))
     }
 
     @Test

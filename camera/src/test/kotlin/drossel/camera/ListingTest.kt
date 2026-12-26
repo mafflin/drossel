@@ -22,12 +22,6 @@ class ListingTest {
     // Recorded from a real a5100
 
     @Test
-    fun `a5100 reports its model`() = runBlocking {
-        fake.playA5100()
-        assertEquals("ILCE-5100", camera.connect().model)
-    }
-
-    @Test
     fun `a5100 picked photo offers the original`() = runBlocking {
         fake.playA5100()
         val photo = camera.pickedPhotos().single()

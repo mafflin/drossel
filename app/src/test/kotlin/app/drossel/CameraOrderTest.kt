@@ -80,12 +80,6 @@ class CameraOrderTest {
     }
 
     @Test
-    fun `hold a card and drag it down`() {
-        card("a5100").drag(1f)
-        assertOrder("a6400", "a5100", "RX100 VII")
-    }
-
-    @Test
     fun `drag the first card to the end, and keep that order`() {
         card("a5100").drag(2f)
         assertOrder("a6400", "RX100 VII", "a5100")

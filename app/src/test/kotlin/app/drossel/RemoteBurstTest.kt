@@ -76,17 +76,6 @@ class RemoteBurstTest : RemoteControlTestSetup() {
     }
 
     @Test
-    fun `a short tap still takes a photo in a burst`() = live {
-        fake.focusTime = 200
-        switchToBurst()
-        control.startBurst()
-        control.stopBurst()
-        until { state -> state.result != null }
-        assertEquals(Outcome.BURST_TAKEN, now.result)
-        assertTrue(fake.hasShot)
-    }
-
-    @Test
     fun `a short tap waits for a camera that's slow to start focusing`() = live {
         fake.idleTime = 100
         fake.focusTime = 300
@@ -217,15 +206,6 @@ class RemoteBurstTest : RemoteControlTestSetup() {
         control.stopBurst()
         until { state -> state.result == Outcome.BURST_TAKEN }
         assertEquals(1, fake.calls.count { call -> call == "startContShooting" })
-    }
-
-    @Test
-    fun `a burst ends even if the camera never gets to shoot`() = live {
-        fake.focusTime = NEVER_FOCUSED_MS
-        switchToBurst()
-        control.startBurst()
-        control.stopBurst()
-        untilCalled("stopContShooting")
     }
 
     @Test

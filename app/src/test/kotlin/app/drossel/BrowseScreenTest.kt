@@ -1,16 +1,22 @@
 package app.drossel
 
 import androidx.compose.ui.test.assertIsDisplayed
+import androidx.compose.ui.test.assertIsEnabled
 import androidx.compose.ui.test.assertIsNotEnabled
 import androidx.compose.ui.test.onNodeWithContentDescription
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
 import androidx.compose.ui.test.performScrollTo
 import drossel.camera.FakeCamera.Reply
+import java.util.concurrent.CountDownLatch
+import java.util.concurrent.TimeUnit
 import kotlin.test.assertEquals
 import kotlin.test.assertTrue
 import org.junit.Test
 import org.robolectric.annotation.Config
+
+/** Ends the wait if a test fails. Shorter than the app waits for an answer. */
+private const val HOLD_SECONDS = 4L
 
 class BrowseScreenTest : BrowseScreenTestSetup() {
     /** Makes saving DSC3, the first in line, take until the test ends. */
@@ -71,6 +77,35 @@ class BrowseScreenTest : BrowseScreenTestSetup() {
         screen.onNodeWithText("Save 2").assertIsDisplayed()
         screen.back()
         screen.onNodeWithText("Save all 3").assertIsDisplayed()
+    }
+
+    /** The camera only lists DSC1 until the result is counted down. */
+    private fun holdOtherPhotos(): CountDownLatch {
+        val mayGoOn = CountDownLatch(1)
+        val listing = app.fake.folders.getValue("PhotoRoot")
+        app.fake.folders["PhotoRoot"] = { start, count ->
+            if (start > 0) mayGoOn.await(HOLD_SECONDS, TimeUnit.SECONDS)
+            listing(start, minOf(count, 1))
+        }
+        return mayGoOn
+    }
+
+    @Test
+    fun `the save button says that it waits for the other photos`() {
+        val mayGoOn = holdOtherPhotos()
+        tapIcon("Browse all")
+        waitFor("Loading photos…")
+        screen.onNodeWithText("Loading photos…").assertIsNotEnabled()
+        tapIcon("Select photos")
+        screen.onNodeWithText("Select photos to save").assertIsNotEnabled()
+        tapIcon("DSC1.JPG")
+        screen.onNodeWithText("Loading photos…").assertIsNotEnabled()
+
+        mayGoOn.countDown()
+
+        waitFor("Save 1")
+        screen.onNodeWithText("Save 1").assertIsEnabled()
+        screen.onNodeWithText("Loading photos…").assertDoesNotExist()
     }
 
     /** Translated texts from libraries replace the app's texts of the same name. */

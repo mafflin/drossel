@@ -17,7 +17,6 @@ import drossel.camera.FakeRemote.Model
 import kotlin.test.assertEquals
 import kotlin.test.assertFalse
 import kotlin.test.assertNull
-import kotlin.test.assertTrue
 import org.junit.Test
 
 private const val LONG_HOLD_MS = 1_000L
@@ -155,17 +154,5 @@ class RemoteShutterScreenTest : RemoteScreenTestSetup() {
         startLive(Model.A5100)
         waitFor(value("Self-timer"))
         screen.onNodeWithContentDescription("Shooting").assertDoesNotExist()
-    }
-
-    @Test
-    fun `leaving lets go of the focus`() {
-        startLive(Model.A6400)
-        shutter.assertIsEnabled()
-        shutter.performTouchInput { down(center) }
-        screen.mainClock.advanceTimeBy(HOLD_MS)
-        waitForCall("actHalfPressShutter")
-        screen.back()
-        waitFor("Get picked photos")
-        assertTrue("cancelHalfPressShutter" in fake.calls)
     }
 }

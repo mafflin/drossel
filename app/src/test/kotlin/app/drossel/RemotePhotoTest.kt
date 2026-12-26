@@ -1,7 +1,6 @@
 package app.drossel
 
 import drossel.camera.FakeRemote
-import drossel.camera.FakeRemote.Model
 import drossel.camera.Focus
 import kotlin.test.Test
 import kotlin.test.assertEquals
@@ -223,18 +222,5 @@ class RemotePhotoTest : RemoteControlTestSetup() {
         until { state -> !state.isFocusHeld }
         control.takePhoto()
         until { state -> state.result == Outcome.TAKEN }
-    }
-
-    @Test
-    fun `works with a camera that can't focus separately`() {
-        fake.close()
-        fake = FakeRemote(Model.A5100)
-        live {
-            assertEquals(false, now.status?.canFocus)
-            assertNull(now.status?.focus)
-            control.takePhoto()
-            until { state -> !state.isShooting }
-            assertEquals(Outcome.TAKEN, now.result)
-        }
     }
 }

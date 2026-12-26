@@ -31,6 +31,7 @@ private val SHORT_TIMES =
                 patience = 300.milliseconds,
                 retryDelay = 10.milliseconds,
                 statusDelay = 20.milliseconds,
+                loadingDelay = 50.milliseconds,
                 hiddenDelay = 50.milliseconds,
             ),
         settings =

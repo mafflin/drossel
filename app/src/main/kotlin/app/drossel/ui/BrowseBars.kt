@@ -17,6 +17,7 @@ import androidx.compose.runtime.Composable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.shadow
+import androidx.compose.ui.graphics.lerp
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.pluralStringResource
 import androidx.compose.ui.res.stringResource
@@ -30,6 +31,9 @@ import app.drossel.R
 import app.drossel.Transfer
 import app.drossel.ids
 import app.drossel.timeLeft
+
+/** How much of the usual text color is left on a disabled button. */
+private const val DISABLED_TEXT_STRENGTH = 0.75f
 
 @Composable
 fun TransferBar(
@@ -150,6 +154,7 @@ fun SaveBar(
         SaveButton(
             label,
             isExtra = selected == null && browse.isSaving,
+            isWaiting = isWaitingForPhotos(browse, savable, selected),
             enabled = savable.isNotEmpty() && !browse.isLoading,
             onClick = { onSave(savable.ids()) },
         )
@@ -165,10 +170,17 @@ private fun canOfferSavingAll(browse: Browse, savable: List<PhotoItem>): Boolean
     return !hasResult && (savable.isNotEmpty() || browse.isLoading)
 }
 
+/** Not while the user still has to select something to save. */
+private fun isWaitingForPhotos(
+    browse: Browse,
+    savable: List<PhotoItem>,
+    selected: List<PhotoItem>?,
+): Boolean = browse.isLoading && (selected == null || savable.isNotEmpty())
+
 @Composable
 private fun saveAllLabel(browse: Browse, savable: Int, shown: Int) =
     when {
-        browse.isLoading -> stringResource(R.string.save_all)
+        browse.isLoading -> stringResource(R.string.loading_photos)
         browse.isSaving -> stringResource(R.string.add_remaining, savable)
         savable == shown -> stringResource(R.string.save_all_count, savable)
         else -> stringResource(R.string.save_remaining, savable)
@@ -179,6 +191,7 @@ private fun saveSelectedLabel(browse: Browse, savable: Int, selected: Int) =
     when {
         selected == 0 -> stringResource(R.string.select_to_save)
         savable == 0 -> stringResource(R.string.nothing_to_save)
+        browse.isLoading -> stringResource(R.string.loading_photos)
         browse.isSaving -> stringResource(R.string.add_count, savable)
         else -> stringResource(R.string.save_count, savable)
     }
@@ -198,13 +211,21 @@ private fun AlreadySavedNote(count: Int) {
     )
 }
 
-/** [isExtra] makes it less prominent, for during a transfer. */
+/** [isExtra] makes it less prominent, for during a transfer. [isWaiting] adds a spinner. */
 @Composable
-private fun SaveButton(label: String, isExtra: Boolean, enabled: Boolean, onClick: () -> Unit) {
+private fun SaveButton(
+    label: String,
+    isExtra: Boolean,
+    isWaiting: Boolean,
+    enabled: Boolean,
+    onClick: () -> Unit,
+) {
     val scheme = MaterialTheme.colorScheme
+    val disabledTextColor =
+        lerp(scheme.secondaryContainer, scheme.onSurfaceVariant, DISABLED_TEXT_STRENGTH)
     Button(
         onClick,
-        Modifier.shadow(6.dp, CircleShape).mainButtonHeight(),
+        Modifier.shadow(if (enabled) 6.dp else 0.dp, CircleShape).mainButtonHeight(),
         enabled = enabled,
         shape = CircleShape,
         colors =
@@ -213,10 +234,11 @@ private fun SaveButton(label: String, isExtra: Boolean, enabled: Boolean, onClic
                 contentColor = if (isExtra) scheme.onSecondaryContainer else scheme.onPrimary,
                 // The default colors are transparent.
                 disabledContainerColor = scheme.secondaryContainer,
-                disabledContentColor = scheme.onSurfaceVariant,
+                disabledContentColor = disabledTextColor,
             ),
         contentPadding = PaddingValues(horizontal = 28.dp, vertical = 8.dp),
     ) {
+        if (isWaiting) ButtonSpinner()
         Text(label)
     }
 }

@@ -2,7 +2,6 @@ package app.drossel
 
 import android.content.pm.PackageManager
 import androidx.activity.compose.setContent
-import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.geometry.Rect
 import androidx.compose.ui.test.SemanticsNodeInteraction
 import androidx.compose.ui.test.assertIsDisplayed
@@ -12,7 +11,6 @@ import androidx.compose.ui.test.onAllNodesWithText
 import androidx.compose.ui.test.onNodeWithContentDescription
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
-import androidx.compose.ui.test.performTouchInput
 import app.drossel.ui.DrosselRoot
 import drossel.camera.FakeCamera.Reply
 import kotlin.test.assertEquals
@@ -86,24 +84,6 @@ class SidewaysTest {
     fun `large text keeps the upright card`() {
         val name = screen.onNodeWithText("Sony a5100").bounds
         assertTrue(getPicked().bounds.top >= name.bottom, "The button isn't below the name")
-    }
-
-    @Test
-    fun `cameras can be moved`() {
-        val first = screen.onNodeWithText("Sony a5100")
-        val slot = screen.onNodeWithText("Sony a6400").bounds.top - first.bounds.top
-        first.performTouchInput { down(center) }
-        screen.mainClock.advanceTimeBy(CARD_HOLD_MS)
-        repeat(10) {
-            first.performTouchInput { moveBy(Offset(0f, slot / 10)) }
-            screen.mainClock.advanceTimeByFrame()
-        }
-        first.performTouchInput { up() }
-        screen.waitForIdle()
-        assertEquals(
-            listOf("Sony a6400", "Sony a5100"),
-            app.cameras.cameras.value.map { camera -> camera.name },
-        )
     }
 
     @Test

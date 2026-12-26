@@ -3,7 +3,6 @@ package app.drossel.ui
 import androidx.activity.compose.PredictiveBackHandler
 import androidx.compose.animation.AnimatedContent
 import androidx.compose.animation.ContentTransform
-import androidx.compose.animation.EnterTransition
 import androidx.compose.animation.core.SeekableTransitionState
 import androidx.compose.animation.core.rememberTransition
 import androidx.compose.animation.core.tween
@@ -135,12 +134,15 @@ private fun <S> MoveTo(
     }
 }
 
-/** For a back swipe: the screen shrinks and shows the one behind. */
+/**
+ * For a back swipe: the screen shrinks and fades out. Only then the one behind fades in, because
+ * two half visible screens are hard to look at while the finger rests.
+ */
 private fun uncover() =
     ContentTransform(
-        EnterTransition.None,
+        fadeIn(tween(SWIPE_FADE_MS, delayMillis = SWIPE_FADE_IN_DELAY_MS)),
         scaleOut(tween(MOVE_MS), targetScale = SWIPED_SCALE) +
-            fadeOut(tween(SWIPE_FADE_MS, delayMillis = SWIPE_FADE_DELAY_MS)),
+            fadeOut(tween(SWIPE_FADE_MS, delayMillis = SWIPE_FADE_OUT_DELAY_MS)),
         targetContentZIndex = BEHIND,
         sizeTransform = null,
     )
@@ -160,8 +162,9 @@ private const val FADE_IN_DELAY_MS = 60
 private const val FADE_OUT_MS = 120
 
 private const val SWIPED_SCALE = 0.9f
-private const val SWIPE_FADE_MS = 150
-private const val SWIPE_FADE_DELAY_MS = 150
+private const val SWIPE_FADE_MS = 75
+private const val SWIPE_FADE_OUT_DELAY_MS = 150
+private const val SWIPE_FADE_IN_DELAY_MS = SWIPE_FADE_OUT_DELAY_MS + SWIPE_FADE_MS
 
 /** The Z index of the screen that a back swipe uncovers. */
 private const val BEHIND = -1f

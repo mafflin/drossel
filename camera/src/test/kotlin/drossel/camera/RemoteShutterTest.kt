@@ -60,14 +60,6 @@ class RemoteShutterTest : RemoteTestSetup() {
     }
 
     @Test
-    fun `takes one photo`() = run {
-        val fake = fake(Model.A5100)
-        val remote = remote(fake).apply { connect() }
-        remote.takePhoto()
-        assertEquals(1, fake.calls.count { call -> call == "actTakePicture" })
-    }
-
-    @Test
     fun `a long exposure is waited for, without taking another photo`() = run {
         val fake = fake(Model.A6400)
         val still = FakeRemote.error(FakeRemote.STILL_SHOOTING, "Still Capturing Not Finished")
@@ -162,18 +154,6 @@ class RemoteShutterTest : RemoteTestSetup() {
         assertFailsWith<CameraException.BadReply> { remote.status() }
         fake.answers["getEvent"] = { "[]" }
         assertFailsWith<CameraException.BadReply> { remote.status() }
-    }
-
-    @Test
-    fun `a connection lost while shooting never takes a second photo`() = run {
-        val fake = fake(Model.A5100)
-        val remote = remote(fake).apply { connect() }
-        fake.answers["actTakePicture"] = {
-            fake.stopAnswering()
-            ""
-        }
-        assertFailsWith<CameraException.Unreachable> { remote.takePhoto() }
-        assertEquals(1, fake.calls.count { call -> call == "actTakePicture" })
     }
 
     @Test

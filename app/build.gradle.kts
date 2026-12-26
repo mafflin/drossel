@@ -3,6 +3,9 @@ plugins {
     alias(libs.plugins.kotlin.compose)
 }
 
+/** Each one needs memory for its own simulated Android. */
+val MOST_TEST_PROCESSES = 4
+
 android {
     namespace = "app.drossel"
     compileSdk {
@@ -17,7 +20,7 @@ android {
         minSdk = 29
         // Targeting 37 would require the ACCESS_LOCAL_NETWORK permission to talk to the camera.
         targetSdk = 36
-        versionCode = 8
+        versionCode = 9
         versionName = "$versionCode"
     }
 
@@ -52,7 +55,12 @@ android {
 
     testOptions {
         unitTests.isIncludeAndroidResources = true
-        unitTests.all { it.useJUnitPlatform() }
+        unitTests.all { test ->
+            test.useJUnitPlatform()
+            // Many tests wait for real time to pass, so running them one by one is slow.
+            val halfOfCores = Runtime.getRuntime().availableProcessors() / 2
+            test.maxParallelForks = halfOfCores.coerceIn(1, MOST_TEST_PROCESSES)
+        }
     }
 }
 

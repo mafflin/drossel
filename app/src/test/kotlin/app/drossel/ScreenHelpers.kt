@@ -41,6 +41,12 @@ fun MainScreen.swipeBack(progress: Float = 0.4f) = runOnUiThread {
     back.dispatchOnBackProgressed(BackEventCompat(0f, 0f, progress, BackEventCompat.EDGE_LEFT))
 }
 
+/** Moves the finger on after [swipeBack]. */
+fun MainScreen.swipeFurther(progress: Float) = runOnUiThread {
+    val event = BackEventCompat(0f, 0f, progress, BackEventCompat.EDGE_LEFT)
+    activity.onBackPressedDispatcher.dispatchOnBackProgressed(event)
+}
+
 /** Cameras from earlier tests may still be stored. */
 fun CameraStore.forgetAll() {
     for (camera in cameras.value) forget(camera.ssid)

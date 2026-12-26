@@ -14,7 +14,6 @@ import androidx.compose.ui.test.hasStateDescription
 import androidx.compose.ui.test.onNodeWithContentDescription
 import androidx.compose.ui.test.performTouchInput
 import app.drossel.ui.dialValues
-import drossel.camera.FakeRemote
 import drossel.camera.FakeRemote.Model
 import kotlin.test.assertEquals
 import org.junit.Test
@@ -155,18 +154,6 @@ class RemoteDialTest : RemoteScreenTestSetup() {
     }
 
     @Test
-    fun `a declined value goes back to the camera's`() {
-        startLive(Model.A6400)
-        fake.answers["setExposureCompensation"] = { FakeRemote.error(40000, "Not available") }
-        tapValue("Exposure compensation")
-        turnTo(11)
-        waitForSetting("setExposureCompensation", "-4")
-        waitFor(isDial and hasStateDescription("0"))
-        turnTo(16)
-        waitForSetting("setExposureCompensation", "1")
-    }
-
-    @Test
     fun `long dials have numbers only at whole stops`() {
         startLive(Model.A6400)
         val status = checkNotNull(model.remote.value?.status)
@@ -229,12 +216,14 @@ class RemoteDialTest : RemoteScreenTestSetup() {
     }
 
     @Test
-    fun `says if the camera doesn't accept a value`() {
+    fun `says if the camera doesn't accept a value, and can be turned again`() {
         startLive(Model.A6400)
         fake.ignored += "setExposureCompensation"
         tapValue("Exposure compensation")
         turnTo(0)
         waitFor("The camera didn't accept the change")
         waitFor(isDial and hasStateDescription("0"))
+        turnTo(16)
+        waitForSetting("setExposureCompensation", "1")
     }
 }

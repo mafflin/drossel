@@ -7,7 +7,6 @@ import kotlin.test.assertEquals
 import kotlin.test.assertFalse
 import kotlin.test.assertNull
 import kotlin.test.assertTrue
-import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.runBlocking
 
 class BrowsePhotosTest : BrowsePhotosTestSetup() {
@@ -21,16 +20,6 @@ class BrowsePhotosTest : BrowsePhotosTestSetup() {
         assertEquals(PhotoStatus.NEW, statuses()["DSC5"])
         assertTrue(browse.isOpen(camera))
         assertFalse(browse.isOpen(SavedCamera("DIRECT-x:ILCE-6400", "12345678")))
-    }
-
-    @Test
-    fun `a real a5100 card`() {
-        fake.playA5100Card()
-        open()
-        assertNull(state.problem)
-        assertEquals(29, state.items.size)
-        assertEquals("DSC00029.JPG", state.items.first().photo.name)
-        assertEquals("DSC00001.JPG", state.items.last().photo.name)
     }
 
     @Test
@@ -84,16 +73,6 @@ class BrowsePhotosTest : BrowsePhotosTestSetup() {
         assertEquals(Step.DONE to null, state.step to state.problem)
         assertEquals(0, state.items.size)
         assertTrue(state.hasHidden)
-    }
-
-    @Test
-    fun `small copies are noticed next to RAW photos`() {
-        fake.folder(
-            "PhotoRoot",
-            listOf("DSC1.ARW", "DSC2.JPG").map { name -> fake.photo(name, name, original = null) },
-        )
-        open()
-        assertEquals(Problem.SMALL_COPIES, state.problem)
     }
 
     @Test

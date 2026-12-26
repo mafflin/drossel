@@ -35,14 +35,17 @@ import app.drossel.SavedCamera
 
 private const val EXAMPLE_SSID = "DIRECT-xxE0:ILCE-5100"
 
-/** Not for passwords, because it's hard to type blindly and on the camera's screen anyway. */
-private val PlainText =
+private val SsidKeyboard =
     KeyboardOptions(
         capitalization = KeyboardCapitalization.None,
         autoCorrectEnabled = false,
         keyboardType = KeyboardType.Ascii,
         imeAction = ImeAction.Next,
     )
+
+/** Keeps the keyboard from remembering the password. */
+private val PasswordKeyboard =
+    SsidKeyboard.copy(keyboardType = KeyboardType.Password, imeAction = ImeAction.Done)
 
 /** [onSsid] is null if the name is known. */
 @Composable
@@ -134,9 +137,10 @@ private fun SsidInput(ssid: String, onSsid: (String) -> Unit, modifier: Modifier
         label = { Text(stringResource(R.string.wifi_name)) },
         placeholder = { Text(EXAMPLE_SSID) },
         singleLine = true,
-        keyboardOptions = PlainText,
+        keyboardOptions = SsidKeyboard,
     )
 
+/** Shows the password, because it's hard to type blindly and on the camera's screen anyway. */
 @Composable
 private fun PasswordInput(password: String, onPassword: (String) -> Unit, modifier: Modifier) =
     OutlinedTextField(
@@ -146,7 +150,7 @@ private fun PasswordInput(password: String, onPassword: (String) -> Unit, modifi
         label = { Text(stringResource(R.string.wifi_password)) },
         supportingText = { Text(stringResource(R.string.wifi_password_hint)) },
         singleLine = true,
-        keyboardOptions = PlainText.copy(imeAction = ImeAction.Done),
+        keyboardOptions = PasswordKeyboard,
     )
 
 /** Next to each other if the phone is held sideways. */

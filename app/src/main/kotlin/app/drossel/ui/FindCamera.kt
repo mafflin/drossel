@@ -15,7 +15,6 @@ import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.Button
-import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
@@ -123,12 +122,7 @@ private fun FindButtons(
 @Composable
 private fun ChooseButton(isLooking: Boolean, onChoose: () -> Unit) =
     Button(onChoose, Modifier.fillMaxWidth().mainButtonHeight(), enabled = !isLooking) {
-        if (isLooking) {
-            CircularProgressIndicator(
-                Modifier.padding(end = 12.dp).size(20.dp),
-                strokeWidth = 3.dp,
-            )
-        }
+        if (isLooking) ButtonSpinner()
         Text(
             stringResource(if (isLooking) R.string.looking else R.string.choose_camera),
             style = MaterialTheme.typography.titleMedium,

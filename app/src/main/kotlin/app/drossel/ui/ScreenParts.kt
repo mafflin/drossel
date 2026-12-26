@@ -9,12 +9,15 @@ import androidx.compose.foundation.layout.RowScope
 import androidx.compose.foundation.layout.WindowInsetsSides
 import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.only
+import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.lazy.grid.GridCells
 import androidx.compose.foundation.lazy.grid.LazyGridScope
 import androidx.compose.foundation.lazy.grid.LazyGridState
 import androidx.compose.foundation.lazy.grid.LazyVerticalGrid
 import androidx.compose.foundation.lazy.grid.rememberLazyGridState
 import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
@@ -87,6 +90,11 @@ val CardShape = RoundedCornerShape(20.dp)
 val MAIN_BUTTON_HEIGHT = 56.dp
 
 fun Modifier.mainButtonHeight() = heightIn(min = MAIN_BUTTON_HEIGHT)
+
+/** Goes before the text of a button that has to wait. */
+@Composable
+fun ButtonSpinner() =
+    CircularProgressIndicator(Modifier.padding(end = 12.dp).size(20.dp), strokeWidth = 3.dp)
 
 private val TILE_MIN_SIZE = 110.dp
 

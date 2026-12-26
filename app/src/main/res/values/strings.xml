@@ -154,7 +154,7 @@
     <string name="select_all">Select all</string>
     <string name="stop_selecting">Stop selecting</string>
     <string name="selected_count" tools:ignore="PluralsCandidate">%d selected</string>
-    <string name="save_all">Save all</string>
+    <string name="loading_photos">Loading photos…</string>
     <string name="save_all_count">Save all %d</string>
     <string name="save_remaining">Save remaining %d</string>
     <string name="add_remaining">Add remaining %d to transfer</string>

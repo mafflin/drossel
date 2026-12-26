@@ -15,6 +15,8 @@ import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
+import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.test.SemanticsNodeInteraction
 import androidx.compose.ui.test.assertIsDisplayed
 import androidx.compose.ui.test.assertIsEnabled
 import androidx.compose.ui.test.assertIsFocused
@@ -26,6 +28,7 @@ import androidx.compose.ui.test.performClick
 import androidx.compose.ui.test.performScrollTo
 import androidx.compose.ui.test.performTextInput
 import androidx.core.app.ActivityOptionsCompat
+import androidx.core.view.drawToBitmap
 import app.drossel.ui.CAMERA_WIFI_NAME
 import app.drossel.ui.DetailsScreen
 import app.drossel.ui.LocalIsLeaving
@@ -39,6 +42,10 @@ import org.junit.runner.RunWith
 import org.robolectric.RobolectricTestRunner
 import org.robolectric.Shadows.shadowOf
 import org.robolectric.annotation.Config
+import org.robolectric.annotation.GraphicsMode
+
+/** Left of a button's text, and still inside after the button has shrunk during a swipe. */
+private val FROM_BUTTON_CORNER = Offset(x = 60f, y = 8f)
 
 @RunWith(RobolectricTestRunner::class)
 @Config(qualifiers = "w400dp-h900dp")
@@ -188,6 +195,40 @@ class ChooseCameraTest {
         button.assertIsDisplayed()
         name.assertDoesNotExist()
         assertEquals(0, timesLeft)
+    }
+
+    @Test
+    @GraphicsMode(GraphicsMode.Mode.NATIVE)
+    fun `swiping back never shows both steps at once`() {
+        show()
+        val firstStepSpot = insideTopOf(button)
+        enterManually()
+        val formSpot = insideTopOf(screen.onNodeWithText("Save"))
+        val formOnly = Visible(form = true, firstStep = false)
+        val firstStepOnly = Visible(form = false, firstStep = true)
+        assertEquals(formOnly, visibleAt(formSpot, firstStepSpot))
+
+        screen.swipeBack(progress = 0.05f)
+        assertEquals(formOnly, visibleAt(formSpot, firstStepSpot))
+        for (progress in listOf(0.2f, 0.4f, 0.55f, 0.65f, 0.7f, 0.75f, 0.8f, 0.9f)) {
+            screen.swipeFurther(progress)
+            val visible = visibleAt(formSpot, firstStepSpot)
+            assertFalse(visible.form && visible.firstStep, "both at $progress")
+        }
+        assertEquals(firstStepOnly, visibleAt(formSpot, firstStepSpot))
+    }
+
+    private data class Visible(val form: Boolean, val firstStep: Boolean)
+
+    private fun insideTopOf(button: SemanticsNodeInteraction): Offset =
+        button.fetchSemanticsNode().boundsInRoot.topLeft + FROM_BUTTON_CORNER
+
+    /** Each spot has the color of the background unless its step is visible. */
+    private fun visibleAt(formSpot: Offset, firstStepSpot: Offset): Visible = screen.runOnIdle {
+        val picture = screen.activity.window.decorView.drawToBitmap()
+        val background = picture.getPixel(0, picture.height - 1)
+        fun isDrawn(spot: Offset) = picture.getPixel(spot.x.toInt(), spot.y.toInt()) != background
+        Visible(form = isDrawn(formSpot), firstStep = isDrawn(firstStepSpot))
     }
 
     @Test
