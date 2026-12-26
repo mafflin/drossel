@@ -32,6 +32,7 @@ import app.drossel.ui.LocalIsLeaving
 import kotlin.test.assertEquals
 import kotlin.test.assertFalse
 import kotlin.test.assertTrue
+import kotlin.time.Duration.Companion.seconds
 import org.junit.Rule
 import org.junit.Test
 import org.junit.runner.RunWith
@@ -244,7 +245,8 @@ class ChooseCameraTest {
     fun `Android never answers`() {
         show()
         button.performClick()
-        screen.mainClock.advanceTimeBy(31_000)
+        val longerThanTimeout = 31.seconds
+        screen.mainClock.advanceTimeBy(longerThanTimeout.inWholeMilliseconds)
         notFound.assertIsDisplayed()
     }
 

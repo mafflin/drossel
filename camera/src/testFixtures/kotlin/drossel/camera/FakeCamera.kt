@@ -9,10 +9,7 @@ import java.util.concurrent.Executors
 import okhttp3.HttpUrl
 import okhttp3.HttpUrl.Companion.toHttpUrl
 
-/**
- * A stand-in camera. Like the real one, it serves photos from a second port. It answers with an
- * error for anything a test hasn't set up.
- */
+/** Serves photos from a second port, like a real camera. Refuses what a test hasn't set up. */
 class FakeCamera : AutoCloseable {
     class Reply(val status: Int, val body: ByteArray = ByteArray(0), val sendOnly: Int = body.size)
 
@@ -26,7 +23,7 @@ class FakeCamera : AutoCloseable {
     /** Description files by path. */
     val files = mutableMapOf<String, String>()
 
-    /** Answers a Browse call for a folder, given the start index and requested count. */
+    /** Answers a Browse call, given the start index and count. */
     val folders = mutableMapOf<String, (Int, Int) -> String>()
 
     /** Answers the nth request for a photo, starting at 1. */
@@ -34,7 +31,7 @@ class FakeCamera : AutoCloseable {
 
     var acceptsPush = true
 
-    /** Runs before answering that a transfer has ended, to make the camera slow. */
+    /** Can make the camera slow to end a transfer. */
     @Volatile var beforeEnd: () -> Unit = {}
 
     val soapActions = CopyOnWriteArrayList<String>()
@@ -111,10 +108,11 @@ class FakeCamera : AutoCloseable {
         if (asleep) return
         val name = exchange.requestURI.path.removePrefix("/")
         photoRequests += name
-        exchange.send(photos[name]?.invoke(photoRequests.count { it == name }) ?: Reply(404))
+        val attempt = photoRequests.count { request -> request == name }
+        exchange.send(photos[name]?.invoke(attempt) ?: Reply(404))
     }
 
-    /** Answers with the replies recorded from a real a5100 with one photo. */
+    /** Recorded from a real a5100 with one photo. */
     fun playA5100() {
         files["/DmsDescPush.xml"] = resource("a5100/DmsDescPush.xml")
         files["/DigitalImagingDesc.xml"] = resource("a5100/DigitalImagingDesc.xml")
@@ -131,18 +129,14 @@ class FakeCamera : AutoCloseable {
         }
     }
 
-    /**
-     * Answers like a real a5100 in Select on Smartphone mode: 29 photos and 2 videos from 6 days.
-     */
+    /** Recorded in Select on Smartphone mode: 29 photos and 2 videos from 6 days. */
     fun playA5100Card() {
         files["/DmsDescPush.xml"] = resource("a5100/DmsDescPush.xml")
         files["/DigitalImagingDesc.xml"] = resource("a5100/DigitalImagingDesc.xml")
         playCard("a5100-card", "0000000002", 1..6)
     }
 
-    /**
-     * Answers like a real a6400 in Select on Smartphone mode. Only 3 of its 17 days were recorded.
-     */
+    /** Recorded in Select on Smartphone mode, but only 3 of 17 days. */
     fun playA6400Card() {
         for (file in listOf("DmsDescPush.xml", "dd.xml")) files["/$file"] =
             resource("a6400-card/$file")
@@ -152,8 +146,8 @@ class FakeCamera : AutoCloseable {
     private fun playCard(name: String, session: String, days: IntRange) {
         val listings =
             mapOf("PhotoRoot" to "root", "02_00_${session}_000000_000000_000000" to "dates") +
-                days.associate {
-                    "03_01_${session}_0000${"%02d".format(it)}_000000_000000" to "day$it"
+                days.associate { day ->
+                    "03_01_${session}_0000${"%02d".format(day)}_000000_000000" to "day$day"
                 }
         for ([folder, file] in listings) {
             val reply =
@@ -187,15 +181,15 @@ class FakeCamera : AutoCloseable {
         date: String = "2025-01-10T10:00:00",
     ): String {
         val previews =
-            listOf("LRG", "SM", "TN").joinToString("") {
+            listOf("LRG", "SM", "TN").joinToString("") { size ->
                 """<res protocolInfo="http-get:*:image/jpeg:""" +
-                    """DLNA.ORG_PN=JPEG_$it;DLNA.ORG_CI=1">""" +
-                    "$host/${it}_$name</res>"
+                    """DLNA.ORG_PN=JPEG_$size;DLNA.ORG_CI=1">""" +
+                    "$host/${size}_$name</res>"
             }
         return """<item id="$id"><dc:title>$name</dc:title>""" +
             "<upnp:class>object.item.$type</upnp:class>" +
             """<dc:date>$date</dc:date>$previews""" +
-            (original?.let { "<res $it>$host/ORG_$name</res>" } ?: "") +
+            (original?.let { attributes -> "<res $attributes>$host/ORG_$name</res>" } ?: "") +
             "</item>"
     }
 

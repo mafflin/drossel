@@ -15,10 +15,19 @@ fun MainScreen.newViewModel(): AppViewModel {
     return ViewModelProvider(activity, factory)["test", AppViewModel::class.java]
 }
 
+/** How long a test waits for the screen before it fails. */
+private const val WAIT_TIMEOUT_MS = 10_000L
+
+/** How far the simulated clock moves between two checks. */
+private val CLOCK_STEP = Duration.ofMillis(10)
+
+/** Longer than a card must be held before it can be dragged. */
+const val CARD_HOLD_MS = 1_000L
+
 /** The simulated main thread and its clock, which delays depend on, only run when told to. */
 fun MainScreen.waitFor(condition: () -> Boolean) =
-    waitUntil(10_000) {
-        shadowOf(Looper.getMainLooper()).idleFor(Duration.ofMillis(10))
+    waitUntil(WAIT_TIMEOUT_MS) {
+        shadowOf(Looper.getMainLooper()).idleFor(CLOCK_STEP)
         condition()
     }
 

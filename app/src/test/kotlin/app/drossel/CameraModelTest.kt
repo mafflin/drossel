@@ -14,7 +14,7 @@ class CameraModelTest {
     }
 
     @Test
-    fun `known models have a name and a drawing`() {
+    fun `small models with a lens mount have a name and a drawing`() {
         check("ILCE-5000", "Sony a5000", CameraShape.A5100)
         check("ILCE-5100", "Sony a5100", CameraShape.A5100)
         check("ILCE-6000", "Sony a6000", CameraShape.A6400)
@@ -25,6 +25,11 @@ class CameraModelTest {
         check("ILCE-6400A", "Sony a6400A", CameraShape.A6400)
         check("ILCE-6500", "Sony a6500", CameraShape.A6600)
         check("ILCE-6600", "Sony a6600", CameraShape.A6600)
+        check("ZV-E10", "Sony ZV-E10", CameraShape.ZV_E10)
+    }
+
+    @Test
+    fun `large models have a name and a drawing`() {
         check("ILCE-7M2", "Sony a7 II", CameraShape.FULL_SIZE)
         check("ILCE-7M3", "Sony a7 III", CameraShape.FULL_SIZE)
         check("ILCE-7RM3", "Sony a7R III", CameraShape.FULL_SIZE)
@@ -39,6 +44,10 @@ class CameraModelTest {
         check("ILCE-7C", "Sony a7C", CameraShape.A7C)
         check("ILCA-77M2", "Sony a77 II", CameraShape.A_MOUNT)
         check("ILCA-99M2", "Sony a99 II", CameraShape.A_MOUNT)
+    }
+
+    @Test
+    fun `compact models have a name and a drawing`() {
         check("DSC-RX100M2", "Sony RX100 II", CameraShape.POCKET)
         check("DSC-RX100M3", "Sony RX100 III", CameraShape.POCKET)
         check("DSC-RX100M5A", "Sony RX100 VA", CameraShape.POCKET)
@@ -69,7 +78,6 @@ class CameraModelTest {
         check("DSC-RX0M2", "Sony RX0 II", CameraShape.RX0)
         check("ZV-1", "Sony ZV-1", CameraShape.ZV_1)
         check("ZV-1A", "Sony ZV-1A", CameraShape.ZV_1)
-        check("ZV-E10", "Sony ZV-E10", CameraShape.ZV_E10)
     }
 
     @Test

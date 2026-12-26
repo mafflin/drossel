@@ -13,7 +13,7 @@ data class SavedCamera(
     val password: String,
     /** Milliseconds since 1970, or null if it never connected. */
     val lastUsed: Long? = null,
-    /** What the user calls it, or null to go by its model. */
+    /** Null to use [defaultName]. */
     val customName: String? = null,
     val color: CameraColor = CameraColor.GREY,
 ) {
@@ -27,15 +27,18 @@ data class SavedCamera(
         get() = customName ?: defaultName
 
     /** An empty [name] brings back the default one. */
-    fun renamed(name: String): SavedCamera =
-        copy(customName = name.trim().takeIf { it.isNotEmpty() && it != defaultName })
+    fun renamed(name: String): SavedCamera {
+        val trimmed = name.trim()
+        val isDefault = trimmed.isEmpty() || trimmed == defaultName
+        return copy(customName = if (isDefault) null else trimmed)
+    }
 
     companion object {
         const val MAX_NAME_LENGTH = 30
 
-        /** The limits of WPA2 passwords. Android rejects anything else with an exception. */
+        /** The limits of WPA2. Android throws for anything else. */
         fun isValidPassword(password: String) =
-            password.length in PASSWORD_LENGTHS && password.all { it in PRINTABLE_ASCII }
+            password.length in PASSWORD_LENGTHS && password.all { char -> char in PRINTABLE_ASCII }
 
         fun isValidSsid(ssid: String) = ssid.toByteArray().size in SSID_BYTES
 
@@ -45,9 +48,9 @@ data class SavedCamera(
     }
 }
 
-/** The cameras the user added, in the order they chose. New ones go last. */
+/** In the order the user chose. New cameras go last. */
 class CameraStore(context: Context) {
-    private val preferences = context.getSharedPreferences("cameras", Context.MODE_PRIVATE)
+    private val preferences = context.getSharedPreferences(PREFERENCES, Context.MODE_PRIVATE)
     private val _cameras = MutableStateFlow(load())
     val cameras: StateFlow<List<SavedCamera>> = _cameras.asStateFlow()
 
@@ -56,38 +59,39 @@ class CameraStore(context: Context) {
     /** Whether the user has moved a camera or dismissed the tip about it. */
     val knowsMoving: StateFlow<Boolean> = _knowsMoving.asStateFlow()
 
-    /** Adds [camera], or updates the one with the same Wi-Fi name. */
+    /** Updates a camera with the same Wi-Fi name. */
     fun save(camera: SavedCamera) = change { cameras ->
-        if (cameras.any { it.ssid == camera.ssid }) {
-            cameras.map { if (it.ssid == camera.ssid) camera else it }
+        if (cameras.any { stored -> stored.ssid == camera.ssid }) {
+            cameras.map { stored -> if (stored.ssid == camera.ssid) camera else stored }
         } else {
             cameras + camera
         }
     }
 
-    /** Moves a camera to another place in the list. */
     fun move(ssid: String, index: Int) = change { cameras ->
-        val [moved, others] = cameras.partition { it.ssid == ssid }
+        val [moved, others] = cameras.partition { camera -> camera.ssid == ssid }
         others.toMutableList().apply { addAll(index.coerceIn(0, size), moved) }
     }
 
-    fun rename(ssid: String, name: String) = change { cameras ->
-        cameras.map { if (it.ssid == ssid) it.renamed(name) else it }
-    }
+    fun rename(ssid: String, name: String) = changeOne(ssid) { camera -> camera.renamed(name) }
 
-    fun setColor(ssid: String, color: CameraColor) = change { cameras ->
-        cameras.map { if (it.ssid == ssid) it.copy(color = color) else it }
-    }
+    fun setColor(ssid: String, color: CameraColor) =
+        changeOne(ssid) { camera -> camera.copy(color = color) }
 
     fun setKnowsMoving() {
         preferences.edit { putBoolean(KNOWS_MOVING, true) }
         _knowsMoving.value = true
     }
 
-    fun forget(ssid: String) = change { cameras -> cameras.filterNot { it.ssid == ssid } }
+    fun forget(ssid: String) = change { cameras ->
+        cameras.filterNot { camera -> camera.ssid == ssid }
+    }
 
-    fun markUsed(ssid: String) = change { cameras ->
-        cameras.map { if (it.ssid == ssid) it.copy(lastUsed = System.currentTimeMillis()) else it }
+    fun markUsed(ssid: String) =
+        changeOne(ssid) { camera -> camera.copy(lastUsed = System.currentTimeMillis()) }
+
+    private fun changeOne(ssid: String, edit: (SavedCamera) -> SavedCamera) = change { cameras ->
+        cameras.map { camera -> if (camera.ssid == ssid) edit(camera) else camera }
     }
 
     private fun change(edit: (List<SavedCamera>) -> List<SavedCamera>) {
@@ -99,13 +103,13 @@ class CameraStore(context: Context) {
     private fun write(cameras: List<SavedCamera>) {
         val json =
             JSONArray(
-                cameras.map {
+                cameras.map { camera ->
                     JSONObject()
-                        .put(SSID, it.ssid)
-                        .put(PASSWORD, it.password)
-                        .putOpt(LAST_USED, it.lastUsed)
-                        .putOpt(NAME, it.customName)
-                        .put(COLOR, it.color.name)
+                        .put(SSID, camera.ssid)
+                        .put(PASSWORD, camera.password)
+                        .putOpt(LAST_USED, camera.lastUsed)
+                        .putOpt(NAME, camera.customName)
+                        .put(COLOR, camera.color.name)
                 }
             )
         preferences.edit { putString(KEY, json.toString()) }
@@ -117,27 +121,35 @@ class CameraStore(context: Context) {
         var isColorMissing = false
         for (index in 0 until json.length()) {
             val camera = json.getJSONObject(index)
-            val color = CameraColor.entries.find { it.name == camera.optString(COLOR) }
+            val color = colorOf(camera)
             if (color == null) isColorMissing = true
-            cameras +=
-                SavedCamera(
-                    ssid = camera.getString(SSID),
-                    password = camera.getString(PASSWORD),
-                    lastUsed = if (camera.has(LAST_USED)) camera.getLong(LAST_USED) else null,
-                    customName = if (camera.has(NAME)) camera.getString(NAME) else null,
-                    color = color ?: CameraColor.next(cameras),
-                )
+            cameras += parse(camera, color ?: CameraColor.next(cameras))
         }
-        // Cameras from before version 5 keep the color they get here, even if they're moved.
+        // Cameras from before version 5 keep the color they get here.
         if (isColorMissing) write(cameras)
         return cameras
     }
 
+    private fun colorOf(camera: JSONObject): CameraColor? {
+        val name = camera.optString(COLOR)
+        return CameraColor.entries.find { color -> color.name == name }
+    }
+
+    private fun parse(camera: JSONObject, color: CameraColor) =
+        SavedCamera(
+            ssid = camera.getString(SSID),
+            password = camera.getString(PASSWORD),
+            lastUsed = if (camera.has(LAST_USED)) camera.getLong(LAST_USED) else null,
+            customName = if (camera.has(NAME)) camera.getString(NAME) else null,
+            color = color,
+        )
+
     private companion object {
+        const val PREFERENCES = "cameras"
         const val KEY = "cameras"
         const val KNOWS_MOVING = "knows_moving"
 
-        // What's stored for each camera. Changing these would lose the user's cameras.
+        // Changing these would lose the user's cameras.
         const val SSID = "ssid"
         const val PASSWORD = "password"
         const val LAST_USED = "lastUsed"

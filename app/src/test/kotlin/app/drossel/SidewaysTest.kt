@@ -26,22 +26,25 @@ import org.robolectric.RobolectricTestRunner
 import org.robolectric.Shadows.shadowOf
 import org.robolectric.annotation.Config
 
-/** The screens on a phone that's held sideways. The remote control has its own tests. */
+/** The remote control has its own tests. */
 @RunWith(RobolectricTestRunner::class)
-@Config(application = BrowseScreenTest.App::class, qualifiers = "w740dp-h360dp-land")
+@Config(application = BrowseScreenTestSetup.App::class, qualifiers = "w740dp-h360dp-land")
 class SidewaysTest {
     @get:Rule val screen = createAndroidComposeRule<MainActivity>()
 
     private val app
-        get() = screen.activity.application as BrowseScreenTest.App
+        get() = screen.activity.application as BrowseScreenTestSetup.App
 
     private val model by lazy { screen.newViewModel() }
 
     @Before
     fun start() {
         app.cameras.forgetAll()
-        app.fake.folder("PhotoRoot", (1..3).map { app.fake.photo("$it", "DSC$it.JPG") })
-        for (i in 1..3) app.fake.photos["ORG_DSC$i.JPG"] = { Reply(200, ByteArray(1000)) }
+        app.fake.folder(
+            "PhotoRoot",
+            (1..3).map { number -> app.fake.photo("$number", "DSC$number.JPG") },
+        )
+        for (number in 1..3) app.fake.photos["ORG_DSC$number.JPG"] = { Reply(200, ByteArray(1000)) }
         screen.runOnUiThread {
             app.cameras.setKnowsMoving()
             for (code in listOf("ILCE-5100", "ILCE-6400")) app.cameras.save(
@@ -90,14 +93,17 @@ class SidewaysTest {
         val first = screen.onNodeWithText("Sony a5100")
         val slot = screen.onNodeWithText("Sony a6400").bounds.top - first.bounds.top
         first.performTouchInput { down(center) }
-        screen.mainClock.advanceTimeBy(1_000)
+        screen.mainClock.advanceTimeBy(CARD_HOLD_MS)
         repeat(10) {
             first.performTouchInput { moveBy(Offset(0f, slot / 10)) }
             screen.mainClock.advanceTimeByFrame()
         }
         first.performTouchInput { up() }
         screen.waitForIdle()
-        assertEquals(listOf("Sony a6400", "Sony a5100"), app.cameras.cameras.value.map { it.name })
+        assertEquals(
+            listOf("Sony a6400", "Sony a5100"),
+            app.cameras.cameras.value.map { camera -> camera.name },
+        )
     }
 
     @Test
@@ -154,7 +160,7 @@ class SidewaysTest {
                     "Wireless, Send to Smartphone, Select on Smartphone",
                     "Application, Application List, Smart Remote Embedded",
                 )
-                .map { screen.onNodeWithText(it).assertIsDisplayed().bounds }
+                .map { path -> screen.onNodeWithText(path).assertIsDisplayed().bounds }
         for ([left, right] in paths.zipWithNext()) {
             assertTrue(right.left >= left.right, "The parts aren't next to each other")
         }

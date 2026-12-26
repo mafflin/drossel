@@ -36,16 +36,14 @@ import androidx.compose.ui.platform.LocalLayoutDirection
 import androidx.compose.ui.unit.LayoutDirection
 import androidx.compose.ui.unit.dp
 import kotlin.math.sign
-import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.flow.filterNotNull
 
 /**
- * Whether this isn't the current screen: it's either fading out, or only a preview behind one that
- * is being swiped away. It must not react to Back or ask anything then.
+ * Whether this screen is fading out or only a preview behind another. It must not react to Back or
+ * ask anything then.
  */
 val LocalIsLeaving = compositionLocalOf { false }
 
-/** How far the user has swiped back. */
 @Stable
 class BackSwipe {
     /** From 0 to 1, or null while not swiping. */
@@ -53,41 +51,40 @@ class BackSwipe {
 }
 
 /**
- * Like a `BackHandler`, but shows where Back leads while the user is still swiping. Only for when
- * Back does nothing but go there. If that changes during a swipe, the latest [onBack] still runs.
+ * Shows where Back leads while the user is still swiping. Only for when Back does nothing else. If
+ * that changes during a swipe, the latest [onBack] still runs.
  */
 @Composable
 fun SwipeBackHandler(swipe: BackSwipe, enabled: Boolean = true, onBack: () -> Unit) {
     val latestEnabled by rememberUpdatedState(enabled)
     val latestOnBack by rememberUpdatedState(onBack)
     PredictiveBackHandler(enabled && !LocalIsLeaving.current) { events ->
+        var isFinished = false
         try {
-            events.collect { swipe.progress = it.progress.coerceIn(0f, 1f) }
-            // The progress stays, so that the preview does until the screen has changed. But if
-            // Back does something else by now, this screen may stay.
-            if (!latestEnabled) swipe.progress = null
-            latestOnBack()
-        } catch (cancelled: CancellationException) {
-            swipe.progress = null
-            throw cancelled
+            events.collect { event -> swipe.progress = event.progress.coerceIn(0f, 1f) }
+            isFinished = true
+        } finally {
+            if (!isFinished) swipe.progress = null
         }
+        // Otherwise keep the preview until the screen has changed.
+        if (!latestEnabled) swipe.progress = null
+        latestOnBack()
     }
 }
 
-/** Keeps touches from everything inside. */
 private fun Modifier.ignoreTouches() =
     pointerInput(Unit) {
         awaitPointerEventScope {
-            while (true) awaitPointerEvent(PointerEventPass.Initial).changes.forEach {
-                it.consume()
+            while (true) {
+                val event = awaitPointerEvent(PointerEventPass.Initial)
+                for (change in event.changes) change.consume()
             }
         }
     }
 
 /**
- * Shows the [current] screen. A new one fades in and slides a bit: from the end of the line if it
- * has a higher [depth], and from the start if it has a lower one. While [swipe] is in progress, the
- * [previous] screen appears behind the current one. Each screen needs a [BackSwipe] of its own.
+ * New screens slide in from the end if they have a higher [depth], and otherwise from the start.
+ * During a [swipe], the [previous] screen appears behind. Each screen needs its own [BackSwipe].
  */
 @Composable
 fun <S> AnimatedScreens(
@@ -98,36 +95,16 @@ fun <S> AnimatedScreens(
     screen: @Composable (S) -> Unit,
 ) {
     val state = remember { SeekableTransitionState(current) }
-    val isSwiping by remember(swipe) { derivedStateOf { swipe.progress != null } }
-    LaunchedEffect(current, swipe, isSwiping) {
-        if (isSwiping) {
-            snapshotFlow { swipe.progress }.filterNotNull().collect { state.seekTo(it, previous) }
-        } else {
-            state.animateTo(current)
-        }
-    }
+    MoveTo(current, previous, swipe, state)
 
     val forward = if (LocalLayoutDirection.current == LayoutDirection.Rtl) -1 else 1
-    val distance = with(LocalDensity.current) { 32.dp.roundToPx() } * forward
+    val distance = with(LocalDensity.current) { SLIDE_DISTANCE.roundToPx() } * forward
     val isBehind = LocalIsLeaving.current
     rememberTransition(state).AnimatedContent(
         Modifier.fillMaxSize().background(MaterialTheme.colorScheme.background),
         transitionSpec = {
-            if (swipe.progress != null) {
-                ContentTransform(
-                    EnterTransition.None,
-                    scaleOut(tween(300), targetScale = 0.9f) + fadeOut(tween(150, 150)),
-                    targetContentZIndex = -1f,
-                    sizeTransform = null,
-                )
-            } else {
-                val way = (depth(targetState) - depth(initialState)).sign * distance
-                ContentTransform(
-                    fadeIn(tween(240, 60)) + slideInHorizontally(tween(300)) { way },
-                    fadeOut(tween(120)) + slideOutHorizontally(tween(300)) { -way },
-                    sizeTransform = null,
-                )
-            }
+            val way = (depth(targetState) - depth(initialState)).sign * distance
+            if (swipe.progress != null) uncover() else slide(way)
         },
     ) { shown ->
         val isLeaving = shown != current
@@ -137,3 +114,54 @@ fun <S> AnimatedScreens(
         }
     }
 }
+
+/** During a [swipe], this follows the finger towards the [previous] screen. */
+@Composable
+private fun <S> MoveTo(
+    current: S,
+    previous: S,
+    swipe: BackSwipe,
+    state: SeekableTransitionState<S>,
+) {
+    val isSwiping by remember(swipe) { derivedStateOf { swipe.progress != null } }
+    LaunchedEffect(current, swipe, isSwiping) {
+        if (isSwiping) {
+            snapshotFlow { swipe.progress }
+                .filterNotNull()
+                .collect { progress -> state.seekTo(progress, previous) }
+        } else {
+            state.animateTo(current)
+        }
+    }
+}
+
+/** For a back swipe: the screen shrinks and shows the one behind. */
+private fun uncover() =
+    ContentTransform(
+        EnterTransition.None,
+        scaleOut(tween(MOVE_MS), targetScale = SWIPED_SCALE) +
+            fadeOut(tween(SWIPE_FADE_MS, delayMillis = SWIPE_FADE_DELAY_MS)),
+        targetContentZIndex = BEHIND,
+        sizeTransform = null,
+    )
+
+private fun slide(way: Int) =
+    ContentTransform(
+        fadeIn(tween(FADE_IN_MS, delayMillis = FADE_IN_DELAY_MS)) +
+            slideInHorizontally(tween(MOVE_MS)) { way },
+        fadeOut(tween(FADE_OUT_MS)) + slideOutHorizontally(tween(MOVE_MS)) { -way },
+        sizeTransform = null,
+    )
+
+private val SLIDE_DISTANCE = 32.dp
+private const val MOVE_MS = 300
+private const val FADE_IN_MS = 240
+private const val FADE_IN_DELAY_MS = 60
+private const val FADE_OUT_MS = 120
+
+private const val SWIPED_SCALE = 0.9f
+private const val SWIPE_FADE_MS = 150
+private const val SWIPE_FADE_DELAY_MS = 150
+
+/** The Z index of the screen that a back swipe uncovers. */
+private const val BEHIND = -1f

@@ -45,6 +45,7 @@ import kotlin.math.roundToInt
 import kotlin.time.Duration.Companion.seconds
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.StateFlow
+import kotlinx.coroutines.flow.filterNotNull
 
 private const val PICTURE_SHAPE = 640f / 424
 
@@ -56,38 +57,48 @@ fun LivePicture(remote: Remote, pictures: StateFlow<ByteArray?>, onTap: () -> Un
         },
         contentAlignment = Alignment.Center,
     ) {
-        val image by
-            produceState<ImageBitmap?>(null, pictures) {
-                // Skips pictures if the phone can't keep up.
-                pictures.collect { picture ->
-                    if (picture != null) decodePicture(picture)?.let { value = it }
-                }
-            }
         val label = stringResource(R.string.live_view)
-        image?.let {
+        latestImage(pictures)?.let { bitmap ->
             Image(
-                it,
+                bitmap,
                 contentDescription = label,
                 Modifier.fillMaxSize()
-                    .alpha(if (remote.problem == null) 1f else 0.35f)
-                    // Its name isn't on the screen, so at least screen readers say it.
+                    .alpha(if (remote.problem == null) 1f else LOST_ALPHA)
+                    // The camera's name isn't on the screen.
                     .semantics { stateDescription = remote.camera.name },
                 contentScale = ContentScale.Fit,
             )
         }
 
-        val isExposing = remote.isShooting && remote.countdown == null
-        val blink = remember { Animatable(0f) }
-        LaunchedEffect(isExposing) {
-            if (isExposing) blink.animateTo(1f, tween(70))
-            blink.animateTo(0f, tween(150))
+        Blink(isExposing = remote.isShooting && remote.countdown == null)
+        remote.countdown?.let { seconds ->
+            Text("$seconds", fontSize = COUNTDOWN_SIZE, fontWeight = FontWeight.Light)
         }
-        Box(Modifier.fillMaxSize().drawBehind { drawRect(Color.Black, alpha = blink.value) })
-
-        remote.countdown?.let { Text("$it", fontSize = 110.sp, fontWeight = FontWeight.Light) }
     }
 
-/** How the focus or the photo went, or why there's no picture. */
+/** Skips pictures if the phone can't keep up. Null until the first one. */
+@Composable
+private fun latestImage(pictures: StateFlow<ByteArray?>): ImageBitmap? {
+    val image by
+        produceState<ImageBitmap?>(null, pictures) {
+            pictures.filterNotNull().collect { picture ->
+                decodePicture(picture)?.let { decoded -> value = decoded }
+            }
+        }
+    return image
+}
+
+/** Black while [isExposing]. */
+@Composable
+private fun Blink(isExposing: Boolean) {
+    val blink = remember { Animatable(0f) }
+    LaunchedEffect(isExposing) {
+        if (isExposing) blink.animateTo(1f, tween(DARKEN_MS))
+        blink.animateTo(0f, tween(LIGHTEN_MS))
+    }
+    Box(Modifier.fillMaxSize().drawBehind { drawRect(Color.Black, alpha = blink.value) })
+}
+
 @Composable
 fun BoxScope.LiveMessage(remote: Remote, pictures: StateFlow<ByteArray?>) {
     val picture by pictures.collectAsStateWithLifecycle()
@@ -119,7 +130,7 @@ fun BoxScope.LiveMessage(remote: Remote, pictures: StateFlow<ByteArray?>) {
         Modifier.align(Alignment.TopCenter)
             .abovePicture()
             .padding(10.dp)
-            .background(Color.Black.copy(alpha = 0.7f), CircleShape)
+            .background(Color.Black.copy(alpha = MESSAGE_ALPHA), CircleShape)
             .padding(horizontal = 14.dp, vertical = 6.dp)
             .announced(),
         horizontalArrangement = Arrangement.spacedBy(8.dp),
@@ -130,14 +141,21 @@ fun BoxScope.LiveMessage(remote: Remote, pictures: StateFlow<ByteArray?>) {
     }
 }
 
-/** Just above the picture in the middle of this space, or on its upper edge if there's no room. */
+/** Just above the picture, or on its upper edge if there's no room. */
 private fun Modifier.abovePicture() = layout { content, space ->
     val message = content.measure(space.copy(minWidth = 0, minHeight = 0))
     val picture = minOf(space.maxHeight.toFloat(), space.maxWidth / PICTURE_SHAPE)
     val room = ((space.maxHeight - picture) / 2).roundToInt()
-    layout(message.width, message.height) {
-        message.place(0, if (room >= message.height) room - message.height else room)
-    }
+    val top = if (room >= message.height) room - message.height else room
+    layout(message.width, message.height) { message.place(0, top) }
 }
 
 private val LATE = 1.seconds
+
+private const val LOST_ALPHA = 0.35f
+private const val MESSAGE_ALPHA = 0.7f
+private val COUNTDOWN_SIZE = 110.sp
+
+/** The picture turns black during an exposure. */
+private const val DARKEN_MS = 70
+private const val LIGHTEN_MS = 150

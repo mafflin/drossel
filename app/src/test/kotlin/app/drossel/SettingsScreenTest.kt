@@ -77,8 +77,8 @@ class SettingsScreenTest {
                 ) {
                     SettingsScreen(
                         folder,
-                        onChoose = {
-                            if (accepted) folder = SaveFolder.Chosen(it)
+                        onChoose = { uri ->
+                            if (accepted) folder = SaveFolder.Chosen(uri)
                             accepted
                         },
                         onUseDefault = { folder = SaveFolder.Default },

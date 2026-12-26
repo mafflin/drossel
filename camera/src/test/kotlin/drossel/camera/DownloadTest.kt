@@ -28,12 +28,17 @@ import kotlinx.coroutines.runBlocking
 import kotlinx.coroutines.withTimeout
 import okhttp3.HttpUrl.Companion.toHttpUrl
 
+private const val SIZE = 300_000L
+
+/** Before the connection drops. */
+private const val SENT_BYTES = 100_000
+
 class DownloadTest {
     private val fake = FakeCamera()
     private val camera =
         SonyCamera(address = fake.address, timeout = 1.seconds, retryDelay = 1.milliseconds)
-    private val bytes = ByteArray(300_000) { it.toByte() }
-    private val file = file(size = 300_000)
+    private val bytes = ByteArray(SIZE.toInt()) { index -> index.toByte() }
+    private val file = file(size = SIZE)
 
     /** Records what each attempt wrote, and whether its stream was closed. */
     private class Attempt : ByteArrayOutputStream() {
@@ -45,7 +50,11 @@ class DownloadTest {
     }
 
     private val attempts = mutableListOf<Attempt>()
-    private val open = { Attempt().also { attempts += it } }
+    private val open = {
+        val attempt = Attempt()
+        attempts += attempt
+        attempt
+    }
 
     private fun file(size: Long?) =
         PhotoFile("${fake.mediaAddress}/P.JPG".toHttpUrl(), "P.JPG", PhotoFile.Kind.ORIGINAL, size)
@@ -53,7 +62,7 @@ class DownloadTest {
     @AfterTest
     fun stop() {
         fake.close()
-        assertTrue(attempts.all { it.closed }, "Every stream must be closed")
+        assertTrue(attempts.all { attempt -> attempt.closed }, "Every stream must be closed")
     }
 
     @Test
@@ -61,18 +70,18 @@ class DownloadTest {
         fake.photos["P.JPG"] = { Reply(200, bytes) }
         val progress = mutableListOf<Pair<Long, Long?>>()
         assertEquals(
-            300_000,
+            SIZE,
             camera.download(file, open) { received, total -> progress += received to total },
         )
         assertContentEquals(bytes, attempts.single().toByteArray())
-        assertEquals(300_000L to 300_000L, progress.last())
-        assertEquals(progress.sortedBy { it.first }, progress)
+        assertEquals(SIZE to SIZE, progress.last())
+        assertEquals(progress.sortedBy { [received, _] -> received }, progress)
     }
 
     @Test
     fun `dropped connection restarts from the beginning`() = runBlocking {
-        fake.photos["P.JPG"] = { n ->
-            if (n == 1) Reply(200, bytes, sendOnly = 100_000) else Reply(200, bytes)
+        fake.photos["P.JPG"] = { attempt ->
+            if (attempt == 1) Reply(200, bytes, sendOnly = SENT_BYTES) else Reply(200, bytes)
         }
         camera.download(file, open)
         assertEquals(2, attempts.size)
@@ -81,7 +90,7 @@ class DownloadTest {
 
     @Test
     fun `gives up after three dropped connections`() {
-        fake.photos["P.JPG"] = { Reply(200, bytes, sendOnly = 100_000) }
+        fake.photos["P.JPG"] = { Reply(200, bytes, sendOnly = SENT_BYTES) }
         assertFailsWith<CameraException.IncompleteDownload> {
             runBlocking { camera.download(file, open) }
         }
@@ -92,14 +101,14 @@ class DownloadTest {
     fun `complete reply with the wrong size is not accepted`() {
         fake.photos["P.JPG"] = { Reply(200, bytes) }
         assertFailsWith<CameraException.IncompleteDownload> {
-            runBlocking { camera.download(file(size = 300_001), open) }
+            runBlocking { camera.download(file(size = SIZE + 1), open) }
         }
     }
 
     @Test
     fun `size is optional`() = runBlocking {
         fake.photos["P.JPG"] = { Reply(200, bytes) }
-        assertEquals(300_000, camera.download(file(size = null), open))
+        assertEquals(SIZE, camera.download(file(size = null), open))
     }
 
     @Test
@@ -179,15 +188,13 @@ class DownloadTest {
             stuck.await(20, TimeUnit.SECONDS)
             ""
         }
-        var seen: Throwable? = null
-        val listing =
-            launch(Dispatchers.Default) {
-                seen = runCatching { patient.pickedPhotos() }.exceptionOrNull()
-            }
+        var ending: Throwable? = null
+        val listing = launch(Dispatchers.Default) { patient.pickedPhotos() }
+        listing.invokeOnCompletion { cause -> ending = cause }
         assertTrue(asked.await(5, TimeUnit.SECONDS))
         withTimeout(3.seconds) { listing.cancelAndJoin() }
         stuck.countDown()
-        assertIs<CancellationException>(seen)
+        assertIs<CancellationException>(ending)
         Unit
     }
 
@@ -204,7 +211,7 @@ class DownloadTest {
         List(4) {
                 async(Dispatchers.Default) { camera.download(file, { ByteArrayOutputStream() }) }
             }
-            .forEach { it.await() }
+            .forEach { download -> download.await() }
         assertEquals(1, most.get())
     }
 }

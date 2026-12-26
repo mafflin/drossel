@@ -2,6 +2,7 @@ package app.drossel.ui
 
 import android.content.ActivityNotFoundException
 import android.net.Uri
+import androidx.activity.compose.ManagedActivityResultLauncher
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts.OpenDocumentTree
 import androidx.annotation.DrawableRes
@@ -62,14 +63,21 @@ fun SettingsScreen(
             if (uri != null) problem = if (onChoose(uri)) null else FolderProblem.REFUSED
         }
 
+    val openPicker = {
+        problem = null
+        if (!picker.tryToOpen()) problem = FolderProblem.NO_PICKER
+    }
+    val useDefault = {
+        problem = null
+        onUseDefault()
+    }
+
     val scroll = rememberScrollState()
+    val width = if (isSideways()) Centered else Modifier
     Scaffold(
         topBar = {
-            TopBar(
-                stringResource(R.string.settings),
-                onBack,
-                isScrolled = scroll.canScrollBackward,
-            )
+            val title = stringResource(R.string.settings)
+            TopBar(title, onBack, isScrolled = scroll.canScrollBackward)
         },
         contentWindowInsets = ScreenInsets,
     ) { insets ->
@@ -78,42 +86,54 @@ fun SettingsScreen(
                 .padding(insets)
                 .verticalScroll(scroll)
                 .padding(16.dp)
-                .then(if (isSideways()) Centered else Modifier),
+                .then(width),
             verticalArrangement = Arrangement.spacedBy(12.dp),
         ) {
-            Group {
-                SettingRow(
-                    R.drawable.ic_folder,
-                    stringResource(R.string.save_to),
-                    details = listOf(folder.name(LocalResources.current), folder.path),
-                ) {
-                    problem = null
-                    try {
-                        picker.launch(null)
-                    } catch (_: ActivityNotFoundException) {
-                        problem = FolderProblem.NO_PICKER
-                    }
-                }
-                if (folder != SaveFolder.Default) {
-                    SettingRow(
-                        R.drawable.ic_undo,
-                        stringResource(R.string.use_default),
-                        details = listOf(SaveFolder.Default.relativePath),
-                    ) {
-                        problem = null
-                        onUseDefault()
-                    }
-                }
-            }
-            problem?.let { Problem(stringResource(it.message)) }
-            Text(
-                stringResource(R.string.folder_note),
-                Modifier.padding(start = 16.dp, end = 16.dp, bottom = 12.dp),
-                style = MaterialTheme.typography.bodyMedium,
-                color = MaterialTheme.colorScheme.onSurfaceVariant,
-            )
+            FolderSettings(folder, openPicker, useDefault)
+            problem?.let { folderProblem -> Problem(stringResource(folderProblem.message)) }
+            FolderNote()
             PrivacyPolicy()
         }
+    }
+}
+
+@Composable
+private fun FolderNote() =
+    Text(
+        stringResource(R.string.folder_note),
+        Modifier.padding(start = 16.dp, end = 16.dp, bottom = 12.dp),
+        style = MaterialTheme.typography.bodyMedium,
+        color = MaterialTheme.colorScheme.onSurfaceVariant,
+    )
+
+/** Returns false if the phone has no picker. */
+private fun ManagedActivityResultLauncher<Uri?, Uri?>.tryToOpen(): Boolean =
+    try {
+        launch(null)
+        true
+    } catch (_: ActivityNotFoundException) {
+        false
+    }
+
+@Composable
+private fun FolderSettings(
+    folder: SaveFolder,
+    onOpenPicker: () -> Unit,
+    onUseDefault: () -> Unit,
+) = Group {
+    SettingRow(
+        R.drawable.ic_folder,
+        stringResource(R.string.save_to),
+        details = listOf(folder.name(LocalResources.current), folder.path),
+        onClick = onOpenPicker,
+    )
+    if (folder != SaveFolder.Default) {
+        SettingRow(
+            R.drawable.ic_undo,
+            stringResource(R.string.use_default),
+            details = listOf(SaveFolder.Default.relativePath),
+            onClick = onUseDefault,
+        )
     }
 }
 
@@ -147,7 +167,7 @@ private fun Problem(text: String) =
         color = MaterialTheme.colorScheme.error,
     )
 
-/** Rows that belong together. They look like one card that's cut into slices. */
+/** Looks like one card that's cut into slices. */
 @Composable
 private fun Group(rows: @Composable ColumnScope.() -> Unit) =
     Column(

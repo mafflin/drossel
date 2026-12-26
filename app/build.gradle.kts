@@ -23,7 +23,7 @@ android {
 
     buildTypes {
         debug {
-            // Can be installed next to the one from Google Play, which is signed with another key.
+            // Can be installed next to the one from Google Play.
             applicationIdSuffix = ".debug"
         }
         release {
@@ -62,6 +62,8 @@ kotlin {
     }
 }
 
+tasks.named("detekt") { dependsOn("detektDebug", "detektDebugUnitTest") }
+
 dependencies {
     implementation(project(":camera"))
     implementation(platform(libs.compose.bom))
@@ -76,7 +78,7 @@ dependencies {
     testImplementation(platform(libs.junit.bom))
     testRuntimeOnly(libs.junit.launcher)
 
-    // Tests that need Android run in Robolectric, a simulated Android that works with JUnit 4.
+    // Robolectric simulates Android, and needs JUnit 4.
     testImplementation(platform(libs.compose.bom))
     testImplementation(libs.compose.ui.test)
     testImplementation(libs.junit4)

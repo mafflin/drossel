@@ -1,0 +1,68 @@
+# The limits from CLAUDE.md that can be checked.
+complexity:
+  LongMethod:
+    active: true
+    allowedLines: 40
+  NestedBlockDepth:
+    active: true
+    allowedDepth: 2
+  CognitiveComplexMethod:
+    active: true
+    allowedComplexity: 10
+  # There is no rule for the length of files.
+  LargeClass:
+    active: true
+    allowedLines: 300
+  # Composables may have 8, which can't be checked separately.
+  LongParameterList:
+    active: true
+    allowedFunctionParameters: 6
+    allowedConstructorParameters: 6
+    ignoreDataClasses: true
+    ignoreAnnotated: ['Composable']
+  ComplexCondition:
+    active: true
+    allowedConditions: 2
+
+coroutines:
+  GlobalCoroutineUsage:
+    active: true
+  SuspendFunSwallowedCancellation:
+    active: true
+
+exceptions:
+  SwallowedException:
+    active: true
+  TooGenericExceptionCaught:
+    active: true
+
+potential-bugs:
+  UnsafeCallOnNullableType:
+    active: true
+    excludes: ['**/test/**', '**/testFixtures/**']
+
+standard-library:
+  NestedScopeFunctions:
+    active: true
+    allowedDepth: 1
+
+style:
+  BracesOnIfStatements:
+    active: true
+    singleLine: 'consistent'
+    multiLine: 'always'
+  # Tests compare with plain numbers.
+  MagicNumber:
+    active: true
+    excludes: ['**/test/**', '**/testFixtures/**']
+    ignoreHashCodeFunction: true
+    ignorePropertyDeclaration: true
+    ignoreConstantDeclaration: true
+    ignoreCompanionObjectPropertyDeclaration: true
+  MultilineLambdaItParameter:
+    active: true
+  VarCouldBeVal:
+    active: true
+  WildcardImport:
+    active: true
+    excludeImports: []

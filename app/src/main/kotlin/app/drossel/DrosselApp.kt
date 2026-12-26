@@ -16,8 +16,8 @@ open class DrosselApp : Application() {
 
     /** Only in the debug app: `adb logcat -s Drossel` shows it. */
     private val log: (String) -> Unit = { message ->
-        if (applicationInfo.flags and ApplicationInfo.FLAG_DEBUGGABLE != 0)
-            Log.i("Drossel", message)
+        val isDebuggable = applicationInfo.flags and ApplicationInfo.FLAG_DEBUGGABLE != 0
+        if (isDebuggable) Log.i(LOG_TAG, message)
     }
     protected open val wifi: CameraWifi by lazy {
         AndroidCameraWifi(getSystemService(ConnectivityManager::class.java), log)
@@ -44,8 +44,12 @@ open class DrosselApp : Application() {
         }
     }
 
-    /** Usually 0 or 1, but a new screen may start before the old one stops. */
+    /** Can exceed 1, because a new screen may start before the old one stops. */
     var visibleScreens = 0
     val isVisible
         get() = visibleScreens > 0
+
+    private companion object {
+        const val LOG_TAG = "Drossel"
+    }
 }

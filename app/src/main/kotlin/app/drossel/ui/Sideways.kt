@@ -14,10 +14,7 @@ import androidx.compose.ui.platform.LocalLayoutDirection
 import androidx.compose.ui.platform.LocalWindowInfo
 import androidx.compose.ui.unit.dp
 
-/**
- * Whether the phone is held sideways: there's little height, but enough width to put things next to
- * each other. Larger text needs more width.
- */
+/** Whether there's little height, but enough width to put things next to each other. */
 @Composable
 fun isSideways(): Boolean {
     val window = LocalWindowInfo.current.containerSize
@@ -26,13 +23,21 @@ fun isSideways(): Boolean {
     return with(LocalDensity.current) {
         val width =
             window.width - insets.getLeft(this, direction) - insets.getRight(this, direction)
-        width.toDp() >= 700.dp * fontScale.coerceAtLeast(1f) && window.height.toDp() < 480.dp
+        val enoughWidth = SIDEWAYS_MIN_WIDTH * fontScale.coerceAtLeast(1f)
+        width.toDp() >= enoughWidth && window.height.toDp() < SIDEWAYS_MAX_HEIGHT
     }
 }
 
-/** What to keep clear of. Sideways, the camera cutout is on the left or right. */
+/** With the usual text size. */
+private val SIDEWAYS_MIN_WIDTH = 700.dp
+private val SIDEWAYS_MAX_HEIGHT = 480.dp
+
+/** Sideways, the camera cutout is on the left or right. */
 val ScreenInsets: WindowInsets
     @Composable get() = WindowInsets.systemBars.union(WindowInsets.displayCutout)
 
-/** A column in the middle that's comfortable to read, for screens with little on them. */
-val Centered = Modifier.fillMaxWidth().wrapContentWidth().widthIn(max = 600.dp).fillMaxWidth()
+private val CENTERED_MAX_WIDTH = 600.dp
+
+/** For screens with little on them. */
+val Centered =
+    Modifier.fillMaxWidth().wrapContentWidth().widthIn(max = CENTERED_MAX_WIDTH).fillMaxWidth()

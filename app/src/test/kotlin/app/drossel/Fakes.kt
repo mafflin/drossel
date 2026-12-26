@@ -54,11 +54,14 @@ class FakeWifi(
 
     /** How many connections the app hasn't closed yet. */
     val open
-        get() = links.count { it.isUp }
+        get() = links.count { link -> link.isUp }
 
     override suspend fun join(camera: SavedCamera): CameraLink? {
         joins++
-        return if (works) FakeLink(this.camera, remote).also { links += it } else null
+        if (!works) return null
+        val link = FakeLink(this.camera, remote)
+        links += link
+        return link
     }
 
     fun lose() = links.last().lose()
@@ -86,5 +89,35 @@ class MemoryLibrary(private val beforeSaving: suspend () -> Unit = {}) : PhotoLi
         if (saved.size >= room) throw CameraException.CannotSave(IOException("full"))
         write { ByteArrayOutputStream() }
         saved += photo.name
+    }
+}
+
+/** Also keeps the content of saved photos. */
+class FileLibrary : PhotoLibrary {
+    val files = mutableMapOf<String, ByteArray>()
+    val keys = mutableSetOf<String>()
+    var full = false
+    var available = true
+    var goneAfterFirst = false
+
+    override suspend fun isAvailable() = available
+
+    override suspend fun isSaved(camera: SavedCamera, photo: Photo) = photo.key in keys
+
+    override suspend fun save(
+        camera: SavedCamera,
+        photo: Photo,
+        file: PhotoFile,
+        write: suspend (open: () -> OutputStream) -> Unit,
+    ) {
+        if (full || !available) throw CameraException.CannotSave(IOException("full or gone"))
+        if (goneAfterFirst) available = false
+        lateinit var output: ByteArrayOutputStream
+        write {
+            output = ByteArrayOutputStream()
+            output
+        }
+        files[file.saveName] = output.toByteArray()
+        keys += photo.key
     }
 }

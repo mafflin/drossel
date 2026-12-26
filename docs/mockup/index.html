@@ -7,7 +7,7 @@
 <style>
 :root{--bg:#f9f9fa;--card:#eeeff1;--card2:#e2e4e7;--ink:#1b1c1e;--dim:#5b5f65;--line:#d1d4d8;--acc:#1f6488;--acctext:#1f6488;--onacc:#fff;--soft:#c9e5f4;--onsoft:#001e2d;--bad:#b3261e;--badbg:#f9dedc;--ok:#256b3a;--desk:#d7dade}
 [data-theme=dark]{--bg:#121315;--card:#1f2123;--card2:#2d3033;--ink:#e6e8ea;--dim:#a9adb2;--line:#3d4145;--acc:#93ceec;--acctext:#93ceec;--onacc:#00344a;--soft:#164c66;--onsoft:#cde6f3;--bad:#ffb4ab;--badbg:#55201c;--ok:#8fd8a0;--desk:#090a0b}
-/* Colors for camera cards, and a stronger shade for their round buttons. Made with Material's tones: 92 and 84, or 20 and 32 in dark mode. */
+/* Camera cards and their round buttons. Material's tones 92 and 84, or 20 and 32 in dark mode. */
 :root{--blue:#d8ebfa;--blue2:#b1d6f2;--orange:#ffe3d4;--orange2:#ffc5a4;--purple:#f2e3fc;--purple2:#e1c9f4;--teal:#d2eee8;--teal2:#a7dcd2;--yellow:#f6e7c1;--yellow2:#e5d192}
 [data-theme=dark]{--blue:#1e3340;--blue2:#2a4f66;--orange:#452a1a;--orange2:#6b4126;--purple:#372c42;--purple2:#564468;--teal:#183531;--teal2:#1f544c;--yellow:#383012;--yellow2:#584a19}
 *{box-sizing:border-box}
@@ -33,21 +33,21 @@ h1,h2{font-size:22px;line-height:28px;font-weight:400}
 .top{height:64px;flex:none;display:flex;align-items:center;gap:4px;padding:0 4px}
 @font-face{font-family:Chewy;src:url(fonts/Chewy.woff2)}
 .brand{display:flex;align-items:center;gap:10px;font:400 26px/1.4 Chewy,sans-serif;letter-spacing:0}
-/* Once the content is scrolled, the bar above it gets a tint. */
+/* Scrolling tints the top bar. */
 .top,.top~.chips,.top~.load{transition:background .2s}
 .under .top:not(.on),.under .top:not(.on)~.chips,.under .top:not(.on)~.load{background:var(--card)}
 /* The top bar reaches behind the status bar. */
 #status{transition:background .2s}
 #status:has(+#app.under .top:not(.on)){background:var(--card)}
 #status:has(+#app .top.on){background:var(--soft);color:var(--onsoft)}
-/* Leaves room at the end, so the floating button never covers the last card. */
+/* Keeps the floating button from covering the last card. */
 .pad.fabbed{padding-bottom:88px}
 .fab{position:absolute;z-index:5;right:16px;bottom:16px;height:56px;min-width:56px;padding:0 16px;border-radius:16px;background:var(--card2);color:var(--ink);font-size:14px;font-weight:500;display:flex;align-items:center;box-shadow:0 3px 10px #0004}
 .fab span{overflow:hidden;white-space:nowrap;max-width:110px;padding:0 4px 0 12px;transition:max-width .2s,padding .2s,opacity .15s}
 .fab.small span{max-width:0;padding:0;opacity:0}
 /* The screen that's being left, while it fades out. */
 #ghost{position:absolute;left:0;right:0;bottom:0;display:flex;flex-direction:column;pointer-events:none}
-/* Adding a camera: first find it, then its password. The buttons stay at the bottom. */
+/* Adding a camera. */
 .find,#addform{display:flex;flex-direction:column}
 .find .hero{flex:1;display:flex;flex-direction:column;align-items:center;justify-content:center;text-align:center;padding:16px}
 .find .art{width:168px;height:168px;border-radius:50%;background:var(--card);display:grid;place-items:center;margin-bottom:24px;flex:none}.find .art svg{width:128px;height:128px}
@@ -56,7 +56,7 @@ h1,h2{font-size:22px;line-height:28px;font-weight:400}
 .find .btn:disabled{opacity:1;background:var(--card2);color:var(--dim)}
 .spin{width:20px;height:20px;border-radius:50%;border:3px solid var(--line);border-top-color:var(--acc);animation:spin 1s linear infinite}
 #found{margin-bottom:24px}#found+p{margin-bottom:20px}#found:empty{margin:0}#found h2{font-size:16px;line-height:24px;font-weight:500}#savecam{margin-top:auto;min-height:56px;font-size:16px;flex:none}
-/* Rows of settings. A group has round outer corners and small gaps. */
+/* Groups of settings. */
 .set{display:flex;flex-direction:column;gap:2px;border-radius:20px;overflow:hidden;margin-bottom:12px}
 .set>*{display:flex;align-items:center;gap:16px;width:100%;min-height:72px;padding:12px 16px;border-radius:4px;background:var(--card);color:var(--ink);text-align:left;text-decoration:none}
 .set>:hover{background:var(--card2)}.set>:focus-visible{outline-offset:-3px;border-radius:20px}
@@ -72,7 +72,7 @@ h1,h2{font-size:22px;line-height:28px;font-weight:400}
 .btn.w{width:100%}
 .go{display:flex;gap:8px;margin-top:14px}.go .btn{min-height:56px;border-radius:28px}.go .main{flex:1;min-width:0;padding:0 12px;font-size:16px}.go .round{width:56px;padding:0;flex:none}
 .card{background:var(--card);border-radius:20px;padding:16px;margin-bottom:12px}
-/* Each camera's card has a color. Grey is the usual one. */
+/* Grey is the usual color. */
 .cc{background:var(--tint,var(--card))}.cc .round{background:var(--tint2,var(--card2))}
 [data-color=blue]{--tint:var(--blue);--tint2:var(--blue2)}[data-color=orange]{--tint:var(--orange);--tint2:var(--orange2)}[data-color=purple]{--tint:var(--purple);--tint2:var(--purple2)}[data-color=teal]{--tint:var(--teal);--tint2:var(--teal2)}[data-color=yellow]{--tint:var(--yellow);--tint2:var(--yellow2)}
 .colors{display:grid;grid-template-columns:repeat(3,1fr);gap:8px 0;margin:16px 0}.land .colors{grid-template-columns:repeat(6,1fr)}
@@ -155,7 +155,7 @@ h1,h2{font-size:22px;line-height:28px;font-weight:400}
 #toast{position:absolute;left:16px;right:16px;bottom:96px;background:var(--ink);color:var(--bg);padding:13px 16px;border-radius:10px;z-index:30;opacity:0;pointer-events:none;transition:opacity .2s}
 #toast.on{opacity:1}
 
-/* The live view is always dark, so the picture can be judged and the screen doesn't glare at night. */
+/* Always dark, to judge the picture and not glare at night. */
 #live{--acc:#93ceec;--acctext:#93ceec;--onacc:#00344a;--card2:#2d3033;flex:1;min-height:0;background:#000;color:#fff;display:grid;grid-template:"top" auto "view" 1fr "read" auto "dial" auto "ctl" auto/minmax(0,1fr);user-select:none;-webkit-user-select:none;-webkit-touch-callout:none}
 #live .top{grid-area:top}
 #view{container-type:size;grid-area:view;position:relative;min-height:0;min-width:0;display:grid;place-items:center;overflow:hidden}
@@ -171,12 +171,12 @@ h1,h2{font-size:22px;line-height:28px;font-weight:400}
 #read>*{flex:1 1 0;min-width:0;padding:0;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:3px;min-height:48px;white-space:nowrap}
 #read .iso{font-size:14px;line-height:24px;font-weight:700;letter-spacing:.5px}
 #read span{color:#a9adb2}#read button:disabled{opacity:.6}#read .on{color:var(--acc)}
-/* Takes the place of the values until the camera has sent all of them. */
+/* Until the camera has sent all values. */
 #read>.load{flex-direction:row;gap:12px;font-size:14px}.land #read>.load{flex-direction:column;gap:8px;white-space:normal;text-align:center}
 .load .spin{flex:none;border-color:#444;border-top-color:#fff}
 .loading #mode,.loading .side{visibility:hidden}
 #ctl{grid-area:ctl;padding:8px 20px 26px}
-/* Always takes its space, so nothing jumps when it opens. The line in the middle marks the chosen value. */
+/* Always takes its space, so that nothing jumps. The line marks the chosen value. */
 #dial{grid-area:dial;position:relative;height:64px;min-width:0;transition:opacity .15s}#dial.locked{opacity:.4;pointer-events:none}
 #dial.open::after{content:"";position:absolute;left:50%;bottom:6px;width:3px;height:20px;margin-left:-1.5px;border-radius:2px;background:var(--acc);pointer-events:none}
 .strip{display:flex;height:100%;overflow-x:auto;scroll-snap-type:x mandatory;scrollbar-width:none;cursor:grab;-webkit-mask-image:linear-gradient(90deg,#0000,#000 25%,#000 75%,#0000);mask-image:linear-gradient(90deg,#0000,#000 25%,#000 75%,#0000)}
@@ -202,7 +202,7 @@ h1,h2{font-size:22px;line-height:28px;font-weight:400}
 #hint{font-size:13px;color:#a9adb2;text-align:center;margin-top:12px;min-height:20px;line-height:20px}
 #lost{background:#55201c;border-radius:20px;padding:10px 14px;font-size:14px}#lost b{font-size:16px;font-weight:500}.live #ctl{min-height:166px}
 #warn{position:absolute;left:10px;right:10px;bottom:10px;z-index:3;background:#55201c;border-radius:20px;padding:10px 14px;font-size:14px}
-/* Sideways, it's the upright layout turned counterclockwise: rows become columns, and left becomes down. */
+/* Sideways, it's the upright layout turned counterclockwise. */
 .land #live{position:relative;grid-template:"top view read dial ctl" minmax(0,1fr)/48px minmax(0,1fr) 76px 92px 108px}
 .land #live .top{height:auto;padding:6px 0 20px;flex-direction:column}
 .land #read{flex-direction:column-reverse;padding:6px 0;font-size:15px;min-height:0}.land #read>*{min-height:40px}
@@ -219,7 +219,7 @@ h1,h2{font-size:22px;line-height:28px;font-weight:400}
 .land .strip span{flex-basis:var(--stop,44px);flex-direction:row;justify-content:flex-end;gap:8px;padding:0 6px 0 0}
 .land .strip span::after{width:12px;height:1px;margin-right:4px}.land .strip span.minor::after{width:7px;height:1px;margin-top:0}.land .strip .on::after{visibility:hidden}
 
-/* Sideways there's little height, so things sit next to each other instead of stretching. */
+/* Sideways, there's little height, so things sit next to each other. */
 .chips.in,.land .chips{display:none}.land .chips.in{display:flex;padding:0 8px}
 .land .grid{grid-template-columns:repeat(auto-fill,minmax(110px,1fr))}
 .land .cc{position:relative;display:flex;align-items:center;gap:8px;padding:12px 8px 12px 16px}
@@ -239,10 +239,10 @@ h1,h2{font-size:22px;line-height:28px;font-weight:400}
 .land .failed .step{grid-column:1}.land .failed .xf{display:block;grid-column:2;grid-row:1/span 4}.land .failed .acts{margin-top:10px}
 .land .scrim:not(.mid){justify-content:center}.land .sheet{max-width:640px}
 
-/* Help: a part for each button on a camera's card, with the same icons. */
+/* Help. */
 .sheet.help{max-height:92%}.sheet:focus{outline:0}
 .hhead{margin-bottom:12px}
-/* Scrolls if there are many cameras. The padding leaves room for the focus ring. */
+/* The padding leaves room for the focus ring. */
 .hchips{display:flex;gap:8px;margin:12px -24px 0;padding:5px 24px;overflow-x:auto;scrollbar-width:none}.hchips .chip{flex:none}
 .hparts section{display:flex;gap:12px;margin-top:24px}.hparts h3{margin:0;font-size:16px;line-height:24px;font-weight:500}
 .hico{width:36px;height:36px;border-radius:50%;background:var(--card2);display:grid;place-items:center;flex:none}.hico svg{width:20px;height:20px}.hico.main{background:var(--acc);color:var(--onacc)}
@@ -415,7 +415,7 @@ function reset(first){
      dialog:null,step:0,err:null,store:{},draft:null,kept:[],mode:"pick",help:false,dir:0,picker:null,menu:null,rename:null,coloring:null};
   T=null; setScenario("none"); render();
 }
-/* Camera art by body shape, the same as in app/src/main/res/drawable/camera_*.xml. Models not listed get the generic icon. */
+/* The same as app/src/main/res/drawable/camera_*.xml. Other models get the generic icon. */
 const SHAPES={"a5100": "<g transform=\"translate(54 54) scale(.88) translate(-54 -54)\"><rect x=\"27.5\" y=\"40\" width=\"9\" height=\"3.5\" rx=\"1\" fill=\"#7d8984\"/><rect x=\"28.8\" y=\"38\" width=\"6.4\" height=\"2.4\" rx=\"1.1\" fill=\"#bfc7c2\"/><rect x=\"43\" y=\"40\" width=\"12\" height=\"3\" rx=\"1\" fill=\"#1c2322\"/><rect x=\"24\" y=\"41.5\" width=\"60\" height=\"34\" rx=\"4.5\" fill=\"#2b3432\"/><path fill=\"#46524e\" d=\"M28.5 41.5H79.5A4.5 4.5 0 0 1 84 46V47H24V46A4.5 4.5 0 0 1 28.5 41.5Z\"/><rect x=\"24\" y=\"47\" width=\"60\" height=\"0.9\" rx=\"0\" fill=\"#1c2322\"/><path fill=\"#171d1c\" d=\"M27 47.9H32Q35 47.9 35 51.9Q32.5 58.94 34 71.5Q33.7 75.5 30.5 75.5H28Q24 75.5 24 71.5V50.9Q24 47.9 27 47.9Z\"/><circle cx=\"39\" cy=\"52\" r=\"1.3\" fill=\"#f2d43b\"/><circle cx=\"60\" cy=\"59.5\" r=\"17.5\" fill=\"#bfc7c2\"/><circle cx=\"60\" cy=\"59.5\" r=\"15\" fill=\"#151b1b\"/><circle cx=\"60\" cy=\"59.5\" r=\"8.84\" fill=\"#3f7fa6\"/><circle cx=\"60\" cy=\"59.5\" r=\"4.51\" fill=\"#101820\"/><circle cx=\"55.05\" cy=\"54.55\" r=\"2.65\" fill=\"#fff\"/></g>", "a6400": "<g transform=\"translate(54 54) scale(.88) translate(-54 -54)\"><rect x=\"25.75\" y=\"37\" width=\"8.5\" height=\"3.5\" rx=\"1\" fill=\"#7d8984\"/><rect x=\"27.05\" y=\"35\" width=\"5.9\" height=\"2.4\" rx=\"1.1\" fill=\"#bfc7c2\"/><rect x=\"37\" y=\"34.5\" width=\"9\" height=\"6\" rx=\"1.1\" fill=\"#7d8984\"/><path fill=\"none\" stroke=\"#1c2322\" stroke-width=\"0.65\" stroke-linecap=\"round\" d=\"M38.8 36.2V38.6M40.6 36.2V38.6M42.4 36.2V38.6M44.2 36.2V38.6\"/><rect x=\"50\" y=\"36.9\" width=\"10\" height=\"2.4\" rx=\"0.5\" fill=\"#7d8984\"/><rect x=\"52\" y=\"36.9\" width=\"6\" height=\"0.9\" rx=\"0\" fill=\"#1c2322\"/><rect x=\"65\" y=\"33.5\" width=\"17\" height=\"7\" rx=\"2\" fill=\"#1c2322\"/><rect x=\"67\" y=\"33.5\" width=\"13\" height=\"1.6\" rx=\"0.8\" fill=\"#59645f\"/><rect x=\"23\" y=\"38.5\" width=\"62\" height=\"36\" rx=\"5\" fill=\"#2b3432\"/><path fill=\"#46524e\" d=\"M28 38.5H80A5 5 0 0 1 85 43.5V44.5H23V43.5A5 5 0 0 1 28 38.5Z\"/><rect x=\"23\" y=\"44.5\" width=\"62\" height=\"0.9\" rx=\"0\" fill=\"#1c2322\"/><path fill=\"#171d1c\" d=\"M26 45.4H33Q36 45.4 36 49.4Q33.5 57.04 35 70.5Q34.7 74.5 31.5 74.5H27Q23 74.5 23 70.5V48.4Q23 45.4 26 45.4Z\"/><circle cx=\"39.5\" cy=\"50\" r=\"1.3\" fill=\"#f2d43b\"/><circle cx=\"60\" cy=\"58\" r=\"18\" fill=\"#e8662a\"/><circle cx=\"60\" cy=\"58\" r=\"16\" fill=\"#111615\"/><circle cx=\"60\" cy=\"58\" r=\"12.01\" fill=\"#39464a\"/><circle cx=\"60\" cy=\"58\" r=\"8.8\" fill=\"#3f7fa6\"/><circle cx=\"60\" cy=\"58\" r=\"4.49\" fill=\"#101820\"/><circle cx=\"55.07\" cy=\"53.07\" r=\"2.64\" fill=\"#fff\"/></g>", "a6600": "<g transform=\"translate(54 54) scale(.88) translate(-54 -54)\"><rect x=\"24\" y=\"36\" width=\"9\" height=\"3.5\" rx=\"1\" fill=\"#7d8984\"/><rect x=\"25.3\" y=\"34\" width=\"6.4\" height=\"2.4\" rx=\"1.1\" fill=\"#bfc7c2\"/><rect x=\"37\" y=\"34.5\" width=\"9\" height=\"6\" rx=\"1.1\" fill=\"#7d8984\"/><path fill=\"none\" stroke=\"#1c2322\" stroke-width=\"0.65\" stroke-linecap=\"round\" d=\"M38.8 36.2V38.6M40.6 36.2V38.6M42.4 36.2V38.6M44.2 36.2V38.6\"/><rect x=\"50\" y=\"36.9\" width=\"10\" height=\"2.4\" rx=\"0.5\" fill=\"#7d8984\"/><rect x=\"52\" y=\"36.9\" width=\"6\" height=\"0.9\" rx=\"0\" fill=\"#1c2322\"/><rect x=\"65\" y=\"33.5\" width=\"17\" height=\"7\" rx=\"2\" fill=\"#1c2322\"/><rect x=\"67\" y=\"33.5\" width=\"13\" height=\"1.6\" rx=\"0.8\" fill=\"#59645f\"/><rect x=\"23\" y=\"38.5\" width=\"62\" height=\"37\" rx=\"5\" fill=\"#2b3432\"/><path fill=\"#46524e\" d=\"M28 38.5H80A5 5 0 0 1 85 43.5V44.5H23V43.5A5 5 0 0 1 28 38.5Z\"/><rect x=\"23\" y=\"44.5\" width=\"62\" height=\"0.9\" rx=\"0\" fill=\"#1c2322\"/><path fill=\"#171d1c\" d=\"M23.5 40.5H35.5Q38.5 40.5 38.5 44.5Q35 54.9 37.5 72.5Q37.2 76.5 34 76.5H24.5Q20.5 76.5 20.5 72.5V43.5Q20.5 40.5 23.5 40.5Z\"/><circle cx=\"41.2\" cy=\"49\" r=\"1.3\" fill=\"#f2d43b\"/><circle cx=\"61.5\" cy=\"58.5\" r=\"17.5\" fill=\"#e8662a\"/><circle cx=\"61.5\" cy=\"58.5\" r=\"15.56\" fill=\"#111615\"/><circle cx=\"61.5\" cy=\"58.5\" r=\"11.67\" fill=\"#39464a\"/><circle cx=\"61.5\" cy=\"58.5\" r=\"8.56\" fill=\"#3f7fa6\"/><circle cx=\"61.5\" cy=\"58.5\" r=\"4.36\" fill=\"#101820\"/><circle cx=\"56.71\" cy=\"53.71\" r=\"2.57\" fill=\"#fff\"/></g>", "full-size": "<g transform=\"translate(54 54) scale(.88) translate(-54 -54)\"><rect x=\"37\" y=\"36.5\" width=\"7\" height=\"5.5\" rx=\"1.1\" fill=\"#7d8984\"/><path fill=\"none\" stroke=\"#1c2322\" stroke-width=\"0.65\" stroke-linecap=\"round\" d=\"M38.75 38.2V40.1M40.5 38.2V40.1M42.25 38.2V40.1\"/><path fill=\"#1c2322\" d=\"M42 43L48 29.5Q49 27 51.5 27H62.5Q65 27 66 29.5L72 43Z\"/><path fill=\"#46524e\" d=\"M51.5 27H62.5Q65 27 66 29.5L66.8 31.5H47.2L48 29.5Q49 27 51.5 27Z\"/><rect x=\"52.5\" y=\"25.4\" width=\"9\" height=\"2.4\" rx=\"0.5\" fill=\"#7d8984\"/><rect x=\"54.5\" y=\"25.4\" width=\"5\" height=\"0.9\" rx=\"0\" fill=\"#1c2322\"/><rect x=\"23\" y=\"40.5\" width=\"62\" height=\"39\" rx=\"5\" fill=\"#2b3432\"/><path fill=\"#46524e\" d=\"M28 40.5H80A5 5 0 0 1 85 45.5V46.5H23V45.5A5 5 0 0 1 28 40.5Z\"/><rect x=\"23\" y=\"46.5\" width=\"62\" height=\"0.9\" rx=\"0\" fill=\"#1c2322\"/><rect x=\"24\" y=\"39\" width=\"9\" height=\"3.5\" rx=\"1\" fill=\"#7d8984\"/><rect x=\"25.3\" y=\"37\" width=\"6.4\" height=\"2.4\" rx=\"1.1\" fill=\"#bfc7c2\"/><path fill=\"#171d1c\" d=\"M23.5 42.5H34.5Q37.5 42.5 37.5 46.5Q34 57.7 36.5 76.5Q36.2 80.5 33 80.5H24.5Q20.5 80.5 20.5 76.5V45.5Q20.5 42.5 23.5 42.5Z\"/><circle cx=\"40\" cy=\"50.5\" r=\"1.3\" fill=\"#f2d43b\"/><circle cx=\"58\" cy=\"61\" r=\"18\" fill=\"#e8662a\"/><circle cx=\"58\" cy=\"61\" r=\"16\" fill=\"#111615\"/><circle cx=\"58\" cy=\"61\" r=\"12.01\" fill=\"#39464a\"/><circle cx=\"58\" cy=\"61\" r=\"8.8\" fill=\"#3f7fa6\"/><circle cx=\"58\" cy=\"61\" r=\"4.49\" fill=\"#101820\"/><circle cx=\"53.07\" cy=\"56.07\" r=\"2.64\" fill=\"#fff\"/></g>", "full-size-first": "<g transform=\"translate(54 54) scale(.88) translate(-54 -54)\"><rect x=\"34\" y=\"38.5\" width=\"8\" height=\"3.5\" rx=\"1\" fill=\"#7d8984\"/><rect x=\"35.3\" y=\"36.5\" width=\"5.4\" height=\"2.4\" rx=\"1.1\" fill=\"#bfc7c2\"/><rect x=\"25.5\" y=\"37\" width=\"8\" height=\"5\" rx=\"1.1\" fill=\"#7d8984\"/><path fill=\"none\" stroke=\"#1c2322\" stroke-width=\"0.65\" stroke-linecap=\"round\" d=\"M27.5 38.7V40.1M29.5 38.7V40.1M31.5 38.7V40.1\"/><path fill=\"#1c2322\" d=\"M42 43L48 29.5Q49 27 51.5 27H62.5Q65 27 66 29.5L72 43Z\"/><path fill=\"#46524e\" d=\"M51.5 27H62.5Q65 27 66 29.5L66.8 31.5H47.2L48 29.5Q49 27 51.5 27Z\"/><rect x=\"52.5\" y=\"25.4\" width=\"9\" height=\"2.4\" rx=\"0.5\" fill=\"#7d8984\"/><rect x=\"54.5\" y=\"25.4\" width=\"5\" height=\"0.9\" rx=\"0\" fill=\"#1c2322\"/><rect x=\"23\" y=\"40.5\" width=\"62\" height=\"38\" rx=\"4\" fill=\"#2b3432\"/><path fill=\"#46524e\" d=\"M27 40.5H81A4 4 0 0 1 85 44.5V46.5H23V44.5A4 4 0 0 1 27 40.5Z\"/><rect x=\"23\" y=\"46.5\" width=\"62\" height=\"0.9\" rx=\"0\" fill=\"#1c2322\"/><path fill=\"#171d1c\" d=\"M26 47.4H32.5Q35.5 47.4 35.5 51.4Q33 59.84 34.5 74.5Q34.2 78.5 31 78.5H27Q23 78.5 23 74.5V50.4Q23 47.4 26 47.4Z\"/><circle cx=\"39\" cy=\"51\" r=\"1.3\" fill=\"#f2d43b\"/><circle cx=\"57\" cy=\"60.5\" r=\"18\" fill=\"#e8662a\"/><circle cx=\"57\" cy=\"60.5\" r=\"16\" fill=\"#111615\"/><circle cx=\"57\" cy=\"60.5\" r=\"12.01\" fill=\"#39464a\"/><circle cx=\"57\" cy=\"60.5\" r=\"8.8\" fill=\"#3f7fa6\"/><circle cx=\"57\" cy=\"60.5\" r=\"4.49\" fill=\"#101820\"/><circle cx=\"52.07\" cy=\"55.57\" r=\"2.64\" fill=\"#fff\"/></g>", "a7c": "<g transform=\"translate(54 54) scale(.88) translate(-54 -54)\"><rect x=\"25.5\" y=\"37\" width=\"9\" height=\"3.5\" rx=\"1\" fill=\"#7d8984\"/><rect x=\"26.8\" y=\"35\" width=\"6.4\" height=\"2.4\" rx=\"1.1\" fill=\"#bfc7c2\"/><rect x=\"39\" y=\"35.4\" width=\"8\" height=\"5.1\" rx=\"1.1\" fill=\"#7d8984\"/><path fill=\"none\" stroke=\"#1c2322\" stroke-width=\"0.65\" stroke-linecap=\"round\" d=\"M41 37.1V38.6M43 37.1V38.6M45 37.1V38.6\"/><rect x=\"51.5\" y=\"36.9\" width=\"11\" height=\"2.4\" rx=\"0.5\" fill=\"#7d8984\"/><rect x=\"53.5\" y=\"36.9\" width=\"7\" height=\"0.9\" rx=\"0\" fill=\"#1c2322\"/><rect x=\"23\" y=\"38.5\" width=\"62\" height=\"38\" rx=\"4.5\" fill=\"#2b3432\"/><path fill=\"#bfc7c2\" d=\"M27.5 38.5H80.5A4.500 4.500 0 0 1 85 43V46H23V43A4.500 4.500 0 0 1 27.500 38.500Z\"/><rect x=\"23\" y=\"46\" width=\"62\" height=\"0.9\" rx=\"0\" fill=\"#1c2322\"/><path fill=\"#171d1c\" d=\"M25 46.9H33Q36 46.9 36 50.9Q33.5 58.9 35 72.9Q34.7 76.9 31.5 76.9H26Q22 76.9 22 72.9V49.9Q22 46.9 25 46.9Z\"/><circle cx=\"39.5\" cy=\"51\" r=\"1.3\" fill=\"#f2d43b\"/><circle cx=\"59.5\" cy=\"59\" r=\"18.5\" fill=\"#e8662a\"/><circle cx=\"59.5\" cy=\"59\" r=\"16.45\" fill=\"#111615\"/><circle cx=\"59.5\" cy=\"59\" r=\"12.34\" fill=\"#39464a\"/><circle cx=\"59.5\" cy=\"59\" r=\"9.05\" fill=\"#3f7fa6\"/><circle cx=\"59.5\" cy=\"59\" r=\"4.61\" fill=\"#101820\"/><circle cx=\"54.43\" cy=\"53.93\" r=\"2.71\" fill=\"#fff\"/></g>", "a-mount": "<g transform=\"translate(54 54) scale(.88) translate(-54 -54)\"><rect x=\"72\" y=\"37\" width=\"10\" height=\"6.5\" rx=\"1.1\" fill=\"#7d8984\"/><path fill=\"none\" stroke=\"#1c2322\" stroke-width=\"0.65\" stroke-linecap=\"round\" d=\"M74 38.7V41.6M76 38.7V41.6M78 38.7V41.6M80 38.7V41.6\"/><path fill=\"#1c2322\" d=\"M38 44L45.5 27.5Q46.5 25 49 25H63Q65.5 25 66.5 27.5L74 44Z\"/><path fill=\"#46524e\" d=\"M49 25H63Q65.5 25 66.5 27.5L67.3 29.5H44.7L45.5 27.5Q46.5 25 49 25Z\"/><rect x=\"48\" y=\"24.5\" width=\"16\" height=\"1.5\" rx=\"0.7\" fill=\"#59645f\"/><rect x=\"22\" y=\"41\" width=\"63\" height=\"40\" rx=\"7\" fill=\"#2b3432\"/><path fill=\"#46524e\" d=\"M29 41H78A7 7 0 0 1 85 48V47.5H22V48A7 7 0 0 1 29 41Z\"/><rect x=\"22\" y=\"47.5\" width=\"63\" height=\"0.9\" rx=\"0\" fill=\"#1c2322\"/><rect x=\"24\" y=\"40\" width=\"9\" height=\"3.5\" rx=\"1\" fill=\"#7d8984\"/><rect x=\"25.3\" y=\"38\" width=\"6.4\" height=\"2.4\" rx=\"1.1\" fill=\"#bfc7c2\"/><path fill=\"#171d1c\" d=\"M23.3 43.5H35.3Q38.3 43.5 38.3 47.5Q34.3 59.1 37.3 78.5Q37 82.5 33.8 82.5H24.3Q20.3 82.5 20.3 78.5V46.5Q20.3 43.5 23.3 43.5Z\"/><circle cx=\"41\" cy=\"50\" r=\"1.3\" fill=\"#f2d43b\"/><circle cx=\"58.5\" cy=\"61.5\" r=\"19\" fill=\"#e8662a\"/><circle cx=\"58.5\" cy=\"61.5\" r=\"16.89\" fill=\"#111615\"/><circle cx=\"58.5\" cy=\"61.5\" r=\"12.67\" fill=\"#39464a\"/><circle cx=\"58.5\" cy=\"61.5\" r=\"9.29\" fill=\"#3f7fa6\"/><circle cx=\"58.5\" cy=\"61.5\" r=\"4.74\" fill=\"#101820\"/><circle cx=\"53.3\" cy=\"56.3\" r=\"2.79\" fill=\"#fff\"/></g>", "pocket": "<g transform=\"translate(54 54) scale(.88) translate(-54 -54)\"><rect x=\"31.5\" y=\"39\" width=\"9\" height=\"3.5\" rx=\"1\" fill=\"#7d8984\"/><rect x=\"32.8\" y=\"37\" width=\"6.4\" height=\"2.4\" rx=\"1.1\" fill=\"#bfc7c2\"/><rect x=\"44\" y=\"38\" width=\"9\" height=\"4.5\" rx=\"1.1\" fill=\"#7d8984\"/><path fill=\"none\" stroke=\"#1c2322\" stroke-width=\"0.65\" stroke-linecap=\"round\" d=\"M45.8 39.7V40.6M47.6 39.7V40.6M49.4 39.7V40.6M51.2 39.7V40.6\"/><rect x=\"66\" y=\"39\" width=\"11\" height=\"3\" rx=\"1\" fill=\"#1c2322\"/><rect x=\"27\" y=\"40.5\" width=\"54\" height=\"33\" rx=\"4\" fill=\"#2b3432\"/><path fill=\"#46524e\" d=\"M31 40.5H77A4 4 0 0 1 81 44.5V45H27V44.5A4 4 0 0 1 31 40.5Z\"/><rect x=\"27\" y=\"45\" width=\"54\" height=\"0.9\" rx=\"0\" fill=\"#1c2322\"/><circle cx=\"36\" cy=\"51\" r=\"1.3\" fill=\"#f2d43b\"/><circle cx=\"57\" cy=\"58\" r=\"16.5\" fill=\"#bfc7c2\"/><circle cx=\"57\" cy=\"58\" r=\"14.07\" fill=\"#7d8984\"/><circle cx=\"57\" cy=\"58\" r=\"12.13\" fill=\"#151b1b\"/><circle cx=\"57\" cy=\"58\" r=\"9.22\" fill=\"#39464a\"/><circle cx=\"57\" cy=\"58\" r=\"6.3\" fill=\"#3f7fa6\"/><circle cx=\"57\" cy=\"58\" r=\"3.21\" fill=\"#101820\"/><circle cx=\"53.47\" cy=\"54.47\" r=\"1.89\" fill=\"#fff\"/></g>", "travel": "<g transform=\"translate(54 54) scale(.88) translate(-54 -54)\"><rect x=\"29.5\" y=\"38.5\" width=\"9\" height=\"3.5\" rx=\"1\" fill=\"#7d8984\"/><rect x=\"30.8\" y=\"36.5\" width=\"6.4\" height=\"2.4\" rx=\"1.1\" fill=\"#bfc7c2\"/><rect x=\"42\" y=\"37.3\" width=\"9\" height=\"4.7\" rx=\"1.1\" fill=\"#7d8984\"/><path fill=\"none\" stroke=\"#1c2322\" stroke-width=\"0.65\" stroke-linecap=\"round\" d=\"M43.8 39V40.1M45.6 39V40.1M47.4 39V40.1M49.2 39V40.1\"/><rect x=\"26\" y=\"40\" width=\"56\" height=\"34\" rx=\"5\" fill=\"#2b3432\"/><path fill=\"#46524e\" d=\"M31 40H77A5 5 0 0 1 82 45V45H26V45A5 5 0 0 1 31 40Z\"/><rect x=\"26\" y=\"45\" width=\"56\" height=\"0.9\" rx=\"0\" fill=\"#1c2322\"/><path fill=\"#171d1c\" d=\"M30.5 48H32Q35 48 35 52Q33.5 57.6 34 68Q33.7 72 30.5 72H31.5Q27.5 72 27.5 68V51Q27.5 48 30.5 48Z\"/><rect x=\"38\" y=\"48.5\" width=\"7\" height=\"3.8\" rx=\"1\" fill=\"#fbf3df\"/><circle cx=\"61\" cy=\"58\" r=\"16\" fill=\"#bfc7c2\"/><circle cx=\"61\" cy=\"58\" r=\"13.65\" fill=\"#7d8984\"/><circle cx=\"61\" cy=\"58\" r=\"11.76\" fill=\"#151b1b\"/><circle cx=\"61\" cy=\"58\" r=\"8.94\" fill=\"#39464a\"/><circle cx=\"61\" cy=\"58\" r=\"6.11\" fill=\"#3f7fa6\"/><circle cx=\"61\" cy=\"58\" r=\"3.12\" fill=\"#101820\"/><circle cx=\"57.58\" cy=\"54.58\" r=\"1.83\" fill=\"#fff\"/></g>", "long-zoom": "<g transform=\"translate(54 54) scale(.88) translate(-54 -54)\"><rect x=\"74\" y=\"37\" width=\"9\" height=\"6.5\" rx=\"1.1\" fill=\"#7d8984\"/><path fill=\"none\" stroke=\"#1c2322\" stroke-width=\"0.65\" stroke-linecap=\"round\" d=\"M75.8 38.7V41.6M77.6 38.7V41.6M79.4 38.7V41.6M81.2 38.7V41.6\"/><path fill=\"#1c2322\" d=\"M42 45L48.5 29.5Q49.5 27 52 27H66Q68.5 27 69.5 29.5L76 45Z\"/><path fill=\"#46524e\" d=\"M52 27H66Q68.5 27 69.5 29.5L70.3 31.5H47.7L48.5 29.5Q49.5 27 52 27Z\"/><rect x=\"54.5\" y=\"25.6\" width=\"9\" height=\"2.4\" rx=\"0.5\" fill=\"#7d8984\"/><rect x=\"56.5\" y=\"25.6\" width=\"5\" height=\"0.9\" rx=\"0\" fill=\"#1c2322\"/><rect x=\"23\" y=\"41.5\" width=\"62\" height=\"37\" rx=\"6\" fill=\"#2b3432\"/><path fill=\"#46524e\" d=\"M29 41.5H79A6 6 0 0 1 85 47.5V48H23V47.5A6 6 0 0 1 29 41.5Z\"/><rect x=\"23\" y=\"48\" width=\"62\" height=\"0.9\" rx=\"0\" fill=\"#1c2322\"/><rect x=\"24\" y=\"40\" width=\"9\" height=\"3.5\" rx=\"1\" fill=\"#7d8984\"/><rect x=\"25.3\" y=\"38\" width=\"6.4\" height=\"2.4\" rx=\"1.1\" fill=\"#bfc7c2\"/><path fill=\"#171d1c\" d=\"M23.3 43H33.8Q36.8 43 36.8 47Q33.8 58.2 35.8 77Q35.5 81 32.3 81H24.3Q20.3 81 20.3 77V46Q20.3 43 23.3 43Z\"/><circle cx=\"60\" cy=\"60\" r=\"23.5\" fill=\"#111615\"/><circle cx=\"60\" cy=\"60\" r=\"21.55\" fill=\"#59645f\"/><circle cx=\"60\" cy=\"60\" r=\"19.09\" fill=\"#111615\"/><circle cx=\"60\" cy=\"60\" r=\"16.16\" fill=\"#39464a\"/><circle cx=\"60\" cy=\"60\" r=\"12.74\" fill=\"#3f7fa6\"/><circle cx=\"60\" cy=\"60\" r=\"6.5\" fill=\"#101820\"/><circle cx=\"52.87\" cy=\"52.87\" r=\"3.82\" fill=\"#fff\"/></g>", "rx1": "<g transform=\"translate(54 54) scale(.88) translate(-54 -54)\"><rect x=\"28\" y=\"39\" width=\"8\" height=\"3.5\" rx=\"1\" fill=\"#7d8984\"/><rect x=\"29.3\" y=\"37\" width=\"5.4\" height=\"2.4\" rx=\"1.1\" fill=\"#bfc7c2\"/><rect x=\"39\" y=\"37\" width=\"8\" height=\"5.5\" rx=\"1.1\" fill=\"#7d8984\"/><path fill=\"none\" stroke=\"#1c2322\" stroke-width=\"0.65\" stroke-linecap=\"round\" d=\"M41 38.7V40.6M43 38.7V40.6M45 38.7V40.6\"/><rect x=\"49.5\" y=\"38.9\" width=\"11\" height=\"2.4\" rx=\"0.5\" fill=\"#7d8984\"/><rect x=\"51.5\" y=\"38.9\" width=\"7\" height=\"0.9\" rx=\"0\" fill=\"#1c2322\"/><rect x=\"69\" y=\"38.5\" width=\"12\" height=\"3\" rx=\"1\" fill=\"#1c2322\"/><rect x=\"25\" y=\"40.5\" width=\"58\" height=\"34\" rx=\"3.5\" fill=\"#2b3432\"/><path fill=\"#46524e\" d=\"M28.5 40.5H79.5A3.5 3.5 0 0 1 83 44V46H25V44A3.5 3.5 0 0 1 28.5 40.5Z\"/><rect x=\"25\" y=\"46\" width=\"58\" height=\"0.9\" rx=\"0\" fill=\"#1c2322\"/><circle cx=\"35\" cy=\"51\" r=\"1.3\" fill=\"#f2d43b\"/><circle cx=\"57\" cy=\"59\" r=\"18.5\" fill=\"#7d8984\"/><circle cx=\"57\" cy=\"59\" r=\"16.45\" fill=\"#111615\"/><circle cx=\"57\" cy=\"59\" r=\"12.34\" fill=\"#39464a\"/><circle cx=\"57\" cy=\"59\" r=\"9.05\" fill=\"#3f7fa6\"/><circle cx=\"57\" cy=\"59\" r=\"4.61\" fill=\"#101820\"/><circle cx=\"51.93\" cy=\"53.93\" r=\"2.71\" fill=\"#fff\"/></g>", "rx0": "<g transform=\"translate(54 54) scale(.88) translate(-54 -54)\"><rect x=\"37\" y=\"36.5\" width=\"9\" height=\"3.5\" rx=\"1\" fill=\"#bfc7c2\"/><rect x=\"49\" y=\"37.2\" width=\"6\" height=\"2.5\" rx=\"0.8\" fill=\"#7d8984\"/><rect x=\"30\" y=\"38.5\" width=\"48\" height=\"34\" rx=\"3.5\" fill=\"#2b3432\"/><path fill=\"#46524e\" d=\"M33.5 38.5H74.5A3.5 3.5 0 0 1 78 42V43H30V42A3.5 3.5 0 0 1 33.5 38.5Z\"/><rect x=\"30\" y=\"43\" width=\"48\" height=\"0.9\" rx=\"0\" fill=\"#1c2322\"/><circle cx=\"33.5\" cy=\"46.5\" r=\"0.9\" fill=\"#59645f\"/><circle cx=\"33.5\" cy=\"69\" r=\"0.9\" fill=\"#59645f\"/><circle cx=\"74.5\" cy=\"46.5\" r=\"0.9\" fill=\"#59645f\"/><circle cx=\"74.5\" cy=\"69\" r=\"0.9\" fill=\"#59645f\"/><rect x=\"46.5\" y=\"46\" width=\"23\" height=\"23\" rx=\"4\" fill=\"#171d1c\"/><circle cx=\"58\" cy=\"57.5\" r=\"10\" fill=\"#7d8984\"/><circle cx=\"58\" cy=\"57.5\" r=\"9\" fill=\"#111615\"/><circle cx=\"58\" cy=\"57.5\" r=\"6.4\" fill=\"#3f7fa6\"/><circle cx=\"58\" cy=\"57.5\" r=\"3.26\" fill=\"#101820\"/><circle cx=\"54.42\" cy=\"53.92\" r=\"1.92\" fill=\"#fff\"/><circle cx=\"39\" cy=\"51\" r=\"1.3\" fill=\"#f2d43b\"/></g>", "zv-1": "<g transform=\"translate(54 54) scale(.88) translate(-54 -54)\"><rect x=\"28\" y=\"39\" width=\"8\" height=\"3.5\" rx=\"1\" fill=\"#7d8984\"/><rect x=\"29.3\" y=\"37\" width=\"5.4\" height=\"2.4\" rx=\"1.1\" fill=\"#bfc7c2\"/><rect x=\"42\" y=\"38.4\" width=\"16\" height=\"4\" rx=\"1.6\" fill=\"#1c2322\"/><circle cx=\"44.2\" cy=\"40\" r=\"0.6\" fill=\"#59645f\"/><circle cx=\"46.4\" cy=\"40\" r=\"0.6\" fill=\"#59645f\"/><circle cx=\"48.6\" cy=\"40\" r=\"0.6\" fill=\"#59645f\"/><circle cx=\"50.8\" cy=\"40\" r=\"0.6\" fill=\"#59645f\"/><circle cx=\"53\" cy=\"40\" r=\"0.6\" fill=\"#59645f\"/><circle cx=\"55.2\" cy=\"40\" r=\"0.6\" fill=\"#59645f\"/><rect x=\"63\" y=\"38.7\" width=\"6\" height=\"3\" rx=\"1\" fill=\"#c8402f\"/><rect x=\"26\" y=\"40.5\" width=\"56\" height=\"34\" rx=\"4.5\" fill=\"#2b3432\"/><path fill=\"#46524e\" d=\"M30.5 40.5H77.5A4.5 4.5 0 0 1 82 45V45H26V45A4.5 4.5 0 0 1 30.5 40.5Z\"/><rect x=\"26\" y=\"45\" width=\"56\" height=\"0.9\" rx=\"0\" fill=\"#1c2322\"/><path fill=\"#171d1c\" d=\"M29 46H33Q36 46 36 50Q33.5 57.4 35 70.5Q34.7 74.5 31.5 74.5H30Q26 74.5 26 70.5V49Q26 46 29 46Z\"/><circle cx=\"40\" cy=\"50\" r=\"1.3\" fill=\"#f2d43b\"/><circle cx=\"58.5\" cy=\"58.5\" r=\"16.5\" fill=\"#bfc7c2\"/><circle cx=\"58.5\" cy=\"58.5\" r=\"14.07\" fill=\"#7d8984\"/><circle cx=\"58.5\" cy=\"58.5\" r=\"12.13\" fill=\"#151b1b\"/><circle cx=\"58.5\" cy=\"58.5\" r=\"9.22\" fill=\"#39464a\"/><circle cx=\"58.5\" cy=\"58.5\" r=\"6.3\" fill=\"#3f7fa6\"/><circle cx=\"58.5\" cy=\"58.5\" r=\"3.21\" fill=\"#101820\"/><circle cx=\"54.97\" cy=\"54.97\" r=\"1.89\" fill=\"#fff\"/></g>", "zv-e10": "<g transform=\"translate(54 54) scale(.88) translate(-54 -54)\"><rect x=\"25.5\" y=\"38\" width=\"9\" height=\"3.5\" rx=\"1\" fill=\"#7d8984\"/><rect x=\"26.8\" y=\"36\" width=\"6.4\" height=\"2.4\" rx=\"1.1\" fill=\"#bfc7c2\"/><rect x=\"39.5\" y=\"37.4\" width=\"15\" height=\"4\" rx=\"1.6\" fill=\"#1c2322\"/><circle cx=\"41.7\" cy=\"39\" r=\"0.6\" fill=\"#59645f\"/><circle cx=\"43.9\" cy=\"39\" r=\"0.6\" fill=\"#59645f\"/><circle cx=\"46.1\" cy=\"39\" r=\"0.6\" fill=\"#59645f\"/><circle cx=\"48.3\" cy=\"39\" r=\"0.6\" fill=\"#59645f\"/><circle cx=\"50.5\" cy=\"39\" r=\"0.6\" fill=\"#59645f\"/><rect x=\"57\" y=\"37.9\" width=\"10\" height=\"2.4\" rx=\"0.5\" fill=\"#7d8984\"/><rect x=\"59\" y=\"37.9\" width=\"6\" height=\"0.9\" rx=\"0\" fill=\"#1c2322\"/><rect x=\"72\" y=\"37.8\" width=\"6\" height=\"3\" rx=\"1\" fill=\"#c8402f\"/><rect x=\"23\" y=\"39.5\" width=\"62\" height=\"36\" rx=\"5\" fill=\"#2b3432\"/><path fill=\"#46524e\" d=\"M28 39.5H80A5 5 0 0 1 85 44.5V45H23V44.5A5 5 0 0 1 28 39.5Z\"/><rect x=\"23\" y=\"45\" width=\"62\" height=\"0.9\" rx=\"0\" fill=\"#1c2322\"/><path fill=\"#171d1c\" d=\"M25 41.5H33.5Q36.5 41.5 36.5 45.5Q33.5 55.3 35.5 72Q35.2 76 32 76H26Q22 76 22 72V44.5Q22 41.5 25 41.5Z\"/><circle cx=\"39.7\" cy=\"50\" r=\"1.3\" fill=\"#f2d43b\"/><circle cx=\"60\" cy=\"58.5\" r=\"17.5\" fill=\"#bfc7c2\"/><circle cx=\"60\" cy=\"58.5\" r=\"15.56\" fill=\"#111615\"/><circle cx=\"60\" cy=\"58.5\" r=\"11.67\" fill=\"#39464a\"/><circle cx=\"60\" cy=\"58.5\" r=\"8.56\" fill=\"#3f7fa6\"/><circle cx=\"60\" cy=\"58.5\" r=\"4.36\" fill=\"#101820\"/><circle cx=\"55.21\" cy=\"53.71\" r=\"2.57\" fill=\"#fff\"/></g>"};
 const SHAPE_OF=[[/^(ILCE-5[01]00)$/,"a5100"],[/^(ILCE-6[0134]00A?)$/,"a6400"],[/^(ILCE-6[56]00)$/,"a6600"],[/^(ILCE-(7M[23]|7RM[234]A?|7SM2|9|9M2))$/,"full-size"],[/^(ILCE-7[RS]?)$/,"full-size-first"],[/^(ILCE-7C)$/,"a7c"],[/^(ILCA-(77|99)M2)$/,"a-mount"],[/^(DSC-RX100M[2-7]A?)$/,"pocket"],[/^(DSC-(HX[569]0V?|HX80|HX9[59]|WX220|WX3[05]0|WX500))$/,"travel"],[/^(DSC-(RX10(M[234])?|HX400V?))$/,"long-zoom"],[/^(DSC-RX1RM2)$/,"rx1"],[/^(DSC-RX0(M2)?)$/,"rx0"],[/^(ZV-1A?)$/,"zv-1"],[/^(ZV-E10)$/,"zv-e10"]];
 const code=ssid=>(ssid.split(":")[1]||"").trim().toUpperCase();
@@ -424,14 +424,13 @@ const camIcon=ssid=>{const k=shape(ssid);return `<div class="ico ${k?"cam":""}" 
 /* ILCE-7RM3 -> Sony a7R III, DSC-RX100M7 -> Sony RX100 VII */
 const model=c=>{const m=code(c.ssid).match(/^(ILCE|ILCA|DSC|ZV)-(\w+?)(?:M(\d)(A?))?$/);
   return m?`Sony ${{DSC:"",ZV:"ZV-"}[m[1]]??"a"}${m[2]}${m[3]?" "+["","I","II","III","IV","V","VI","VII","VIII","IX"][m[3]]+m[4]:""}`:c.ssid};
-/* In the order new cameras get them, so that neighbours look different. */
+/* In the order new cameras get them. */
 const COLORS=["grey","blue","orange","purple","teal","yellow"];
 /* The first color that the fewest cameras have. */
 const nextColor=()=>{const uses=COLORS.map(k=>S.cams.filter(c=>c.color===k).length);return COLORS[uses.indexOf(Math.min(...uses))]};
-/* What the user calls the camera, or its model. */
 const nameOf=c=>c.name||model(c);
 const menuFor=c=>{const k=c&&code(c.ssid);return k==="ILCE-5100"?"Wireless":k==="ILCE-6400"?"Network":"Network or Wireless"};
-/* Folder choices: label, full path. The first is the default and needs no extra access. */
+/* Label and full path. The first is the default and needs no extra access. */
 const DIRS=[["Pictures/Drossel","/storage/emulated/0/Pictures/Drossel"],["DCIM/Drossel","/storage/emulated/0/DCIM/Drossel"],["Pictures/Sony","/storage/emulated/0/Pictures/Sony"],["SD card/Drossel","/storage/1A2B-3C4D/Drossel"]];
 const dir=()=>DIRS[S.dir][0];
 const wait=ms=>new Promise(r=>setTimeout(r,ms));
@@ -454,7 +453,7 @@ const how=(c,mode)=>{
     :[`Press MENU, then open ${menuFor(c)}`,"Choose Send to Smartphone",mode==="pick"?"Choose Select on This Device and pick your photos":"Choose Select on Smartphone"];
   return `<div class="how">${list.map((t,i)=>`<p>${i+1}. ${t}</p>`).join("")}</div>`};
 
-/* The same as in docs/icon.svg, cropped like a launcher does. */
+/* docs/icon.svg, cropped like a launcher does. */
 const APP_ICON=`<svg viewBox="18 18 72 72" width="36" height="36" style="border-radius:50%;display:block" aria-hidden="true"><path fill="#bcd9e4" d="M0 0h108v108H0z"/><g transform="translate(-5 1)"><path fill="#f2a51a" d="M70 41Q82 43 92 53.500L70 54Z"/><path fill="#d98a10" d="M70 54L92 53.500Q82 62 70 63Z"/><path fill="#1d1d20" d="M4 108V62C4 36 24 21 44 21C64 21 76 36 76 54C76 74 84 88 86 108Z"/><circle cx="50" cy="50" r="18" fill="#f2a51a"/><circle cx="50" cy="50" r="15" fill="#0c0c0e"/><circle cx="50" cy="50" r="11.500" fill="#39464a"/><circle cx="50" cy="50" r="8.500" fill="#3f7fa6"/><circle cx="50" cy="50" r="4.300" fill="#101820"/><circle cx="45" cy="45" r="2.700" fill="#fff"/></g></svg>`;
 function home(){
   const cards=S.cams.map(c=>{
@@ -474,7 +473,7 @@ function home(){
 function used(cam){cam.last="Last used today";cam.used=Date.now()}
 function help(){
   if(!S.help)return "";
-  /* One of each model, because the menus are the same. Starts with the camera used last. */
+  /* One of each model. Starts with the camera used last. */
   const cams=[...new Map(S.cams.map(c=>[code(c.ssid),c])).values()],ids=cams.map(c=>code(c.ssid));
   const last=S.cams.reduce((a,c)=>(c.used||0)>(a.used||0)?c:a,S.cams[0]);
   const now=[S.helpCam,last&&code(last.ssid)].find(k=>ids.includes(k)),cam=cams[ids.indexOf(now)];
@@ -500,7 +499,6 @@ function settings(){
    <div class="set"><a href="https://mafflin.github.io/drossel/privacy.html" target="_blank" rel="noopener" data-privacy>${ic("shield")}<b class="grow">Privacy policy</b>${ic("out")}</a></div>
    ${S.noBrowser?`<p class="err" role="status" style="padding:0 16px;overflow-wrap:anywhere">This phone has no browser. The privacy policy is at https://mafflin.github.io/drossel/privacy.html</p>`:""}</div>`;
 }
-/* Picked photos: one tap, no choosing. */
 function fetching(){
   return `<div class="top"><button class="ib" data-a="back" aria-label="Back">${ic("back")}</button><h1 class="grow">${esc(nameOf(S.cam))}</h1></div>
    <div class="scroll fetch"><div id="fetchbox"></div><div class="grid">${T.ids.map(id=>tile(byId(id),true)).join("")}</div></div>`;
@@ -534,7 +532,7 @@ function add(){
    <label class="f ${manual?"":"all"}"><input name="pw" autocomplete="off" autocapitalize="off" spellcheck="false" placeholder=" " value="${esc(d.pw)}"><b>Password</b><small>At least 8 characters. You only need to enter it once.</small></label>
    <button class="btn w" id="savecam" ${validDraft(d)?"":"disabled"}>Save</button></form>`;
 }
-/* The camera's picture and name. Nothing while a typed Wi-Fi name isn't recognized. */
+/* Empty while a typed Wi-Fi name isn't recognized. */
 const found=d=>d.step==="manual"&&!shape(d.ssid)&&model(d)===d.ssid?"":`<div class="row">${camIcon(d.ssid)}<h2>${esc(model(d))}</h2></div>`;
 function connecting(){
   const e=S.err;
@@ -588,7 +586,7 @@ function stats(){
   return {ok:c("ok"),bad:c("bad"),n:q.length,now,left,pct:(c("ok")+c("bad")+(now?now.p:0))/q.length*100};
 }
 const eta=l=>{const s=l/3.3;return s>90?`about ${Math.round(s/60)} min left`:`about ${Math.max(1,Math.ceil(s))} s left`};
-/* The app shows the size of the current photo. Browse all shows the time left. */
+/* Picked photos show the size of the current one. Browse all shows the time left. */
 const note=s=>T.pick?(s.now?`${(byId(s.now.id).size*s.now.p).toFixed(1)} of ${mb(byId(s.now.id).size)}`:"&nbsp;"):eta(s.left);
 const NO_ROOM=["Couldn't save to your phone","Check that there's enough free space, then try again."];
 function xferBar(){
@@ -629,7 +627,6 @@ function rename(){
    <label class="f"><input name="camname" maxlength="30" autocomplete="off" placeholder="${esc(model(c))}" value="${esc(nameOf(c))}"><b>Name</b></label>
    <div class="acts" style="margin-top:24px"><button type="button" class="btn x" data-a="norename">Cancel</button><button class="btn x">Save</button></div></form></div>`;
 }
-/* Tapping a color applies it right away. */
 function coloring(){
   const c=S.cams.find(c=>c.id===S.coloring);if(!c)return "";
   return `<div class="layer scrim mid" style="z-index:19"><div class="dlg" role="dialog" aria-modal="true" aria-labelledby="ct"><h2 id="ct">Card color</h2>
@@ -643,14 +640,14 @@ function picker(){
    <div class="acts"><button class="btn x" data-a="nodir">Cancel</button><button class="btn" data-a="usedir">Use this folder</button></div></div></div>`;
 }
 const ask=d=>new Promise(r=>{S.dialog={...d,r};render();$("[data-a=dyes]").focus()});
-/* Saving goes on while this is open. If it ends first, the question closes. */
+/* If saving ends first, the question closes. */
 const askStop=()=>ask({title:"Stop the transfer?",text:"Photos already saved stay on your phone.",yes:"Stop",no:"Keep going",live:1});
 const closeStop=()=>{if(S.dialog&&S.dialog.live)answer(false)};
 function answer(v){const d=S.dialog;S.dialog=null;render();d.r(v)}
 
 /* The screen drawn last, and whether the floating button is only an icon. */
 let drawn=null,fabSmall=false,lastTop=0;
-/* The second step of adding a camera counts as a screen of its own, one level deeper. */
+/* The second step of adding a camera counts as its own screen. */
 const screenKey=()=>S.screen==="add"&&S.draft.step?"add2":S.screen;
 const depth=k=>k==="home"?0:k==="add2"?2:1;
 const tint=()=>{const b=$("#app .scroll");$("#app").classList.toggle("under",!!b&&b.scrollTop>0)};
@@ -687,7 +684,7 @@ function render(){
 
 /* ---------- connecting ---------- */
 const NO_WIFI={title:"Couldn't join the camera's Wi-Fi",text:"Check that Send to Smartphone is open and the password matches the one on the camera's screen.",edit:1};
-/* again: a retry. Photos saved before it still count, and an open connection is reused. */
+/* again: a retry. Saved photos still count, and an open connection is reused. */
 async function connect(cam,mode,again){
   const me=++run,alive=()=>me===run;
   const linked=!!again&&S.linked;
@@ -734,14 +731,14 @@ async function connect(cam,mode,again){
   }
   used(cam);S.screen="photos";render();
   while(S.loaded<S.photos.length){await wait(650);if(!alive())return;S.loaded=Math.min(S.loaded+60,S.photos.length);
-    /* Don't redraw under a finger: a press in progress would be lost. */
+    /* Redrawing would lose a press in progress. */
     while(press){await wait(80);if(!alive())return}
     render()}
 }
 const forgetLink=()=>{run++;S.linked=false;T=null;S.screen="home";S.selecting=false;S.sel.clear()};
 
 /* ---------- transfer ---------- */
-/* Everything arrived, so close the camera's transfer mode. After a failure it stays open. */
+/* Closes the camera's transfer mode, except after a failure. */
 function endPick(){T.st="end";if(!T.q.some(j=>j.st==="bad")){S.linked=false;used(S.cam)}}
 function save(ps){
   ps=ps.filter(p=>!p.saved&&!job(p.id));if(!ps.length)return;
@@ -789,7 +786,7 @@ async function goBack(){
     return}
   /* Leaves the camera, also while its photos are still loading. */
   if(["connecting","fetching","remote"].includes(S.screen)||S.screen==="photos"&&S.loaded<S.photos.length){forgetLink();return render()}
-  /* Back to finding a camera. A chosen one is forgotten, but typed text stays. */
+  /* Forgets a chosen camera, but keeps typed text. */
   if(S.screen==="add"&&S.draft.step&&!S.draft.id){const d=S.draft;if(d.step==="password")d.ssid=d.pw="";d.step=null;return render()}
   if(S.screen!=="home"){S.screen="home";S.draft=null;render()}
 }
@@ -803,7 +800,7 @@ const A={
     if(strike("nofind")){d.notfound=true;return render()}
     const ssid=S.cams.some(c=>/6400/.test(c.ssid))?"DIRECT-abE0:ILCE-5100":"DIRECT-cdE1:ILCE-6400";
     if(!await ask({sys:1,title:"Choose a device for Drossel",text:ssid,yes:"Choose"})||S.draft!==d)return;
-    /* The app leaves the password empty. Filled in here to save typing. */
+    /* Unlike in the app, the password is filled in. */
     d.ssid=ssid;d.pw=d.pw||"mockup12";d.step="password";render();$("[name=pw]").focus()},
   manual(){const d=S.draft;d.looking=d.notfound=false;d.step="manual";render();$("[name=ssid]").focus()},
   edit(){const c=S.cam;forgetLink();S.draft={id:c.id,ssid:c.ssid,pw:c.pw,step:"manual"};S.screen="add";render();$("[name=pw]").focus()},
@@ -853,7 +850,7 @@ const A={
 };
 const app=$("#app");
 let press=null,ignoreClick=false;
-/* Scrolling tints the top bar. Scrolling down shrinks the floating button, and up brings its label back. */
+/* Tints the top bar. The floating button only has its label while scrolling up. */
 app.addEventListener("scroll",e=>{
   if(e.target!==$("#app .scroll"))return;
   tint();
@@ -906,7 +903,7 @@ let hold=null,drag=null;
 function lift(card,id,y){
   hold=null;
   const cards=$$(".card.move"),from=cards.indexOf(card),box=$(".scroll");
-  /* The distance between two cards, including the gap. */
+  /* Including the gap. */
   const slot=Math.abs(cards[from?0:1].offsetTop-card.offsetTop)/(from||1);
   drag={card,cards,from,to:from,id,y,slot,box,top:box.scrollTop};
   ignoreClick=true;card.classList.add("lift");card.style.transform="scale(1.03)";
@@ -925,7 +922,7 @@ function drop(keep){
   if(!keep)cards.forEach(c=>c.style.transform="");
   card.classList.remove("lift");card.style.transform=`translateY(${(to-from)*slot}px)`;
   moveCam(from,to);
-  /* Draw the new order once the card has settled, unless something else was drawn meanwhile. */
+  /* Once the card has settled. */
   setTimeout(()=>{if(card.isConnected)render()},190)}
 app.addEventListener("pointerdown",e=>{
   const card=e.target.closest(".card.move");
@@ -936,7 +933,7 @@ addEventListener("pointermove",e=>{
   if(drag&&e.pointerId===drag.id)dragTo(e.clientY)});
 addEventListener("pointerup",e=>{if((drag||hold||{}).id===e.pointerId)drop(true)});
 addEventListener("pointercancel",e=>{if((drag||hold||{}).id===e.pointerId)drop(false)});
-/* Otherwise the list would scroll under the finger that holds the card. */
+/* Otherwise the list would scroll, too. */
 app.addEventListener("touchmove",e=>{if(drag)e.preventDefault()},{passive:false});
 app.addEventListener("contextmenu",e=>{if(e.target.closest(".card.move"))e.preventDefault()});
 app.addEventListener("keydown",e=>{
@@ -949,19 +946,19 @@ app.addEventListener("keydown",e=>{
   toast(`${nameOf(S.cams[to])}: ${to+1} of ${S.cams.length}`)});
 
 /* ---------- remote control ---------- */
-/* What our cameras offered when probed. Others are assumed to work like the a6400. */
+/* As measured. Other models are assumed to work like the a6400. */
 const CAPS={"ILCE-5100":{half:false,timers:[0,2],ev:9,shot:2000,fps:19,read:[["Mode","S"],["ISO","Auto"],["Shutter","1/30"],["Aperture","F2"],["WB","Auto"]]},
   "ILCE-6400":{half:true,burst:true,timers:[0,2,5,10],ev:15,shot:1400,fps:24,read:[["Mode","M"],["ISO","Auto"],["Shutter","1/80"],["Aperture","F4.5"],["WB","Auto"]],
-    /* Values under the picture that can be changed from here. On the a5100 they're only text. */
+    /* Changeable values. On the a5100, they're only text. */
     set:{Aperture:"4.5 5.0 5.6 6.3 6.4 7.1 8.0 9.0 10 11 13 14 16 18 20 22".split(" ").map(v=>"F"+v.replace(".0","")),
       Shutter:`30" 25" 20" 15" 13" 10" 8" 6" 5" 4" 3.2" 2.5" 2" 1.6" 1.3" 1" 0.8" 0.6" 0.5" 0.4" 1/3 1/4 1/5 1/6 1/8 1/10 1/13 1/15 1/20 1/25 1/30 1/40 1/50 1/60 1/80 1/100 1/125 1/160 1/200 1/250 1/320 1/400 1/500 1/640 1/800 1/1000 1/1250 1/1600 1/2000 1/2500 1/3200 1/4000`.split(" "),
       ISO:"Auto 100 125 160 200 250 320 400 500 640 800 1000 1250 1600 2000 2500 3200 4000 5000 6400 8000 10000 12800 16000 20000 25600 32000 40000 51200 64000 80000 102400".split(" "),
       WB:["Auto","Daylight","Shade","Cloudy","Incand.","Fluor −1","Fluor 0","Fluor +1","Fluor +2","Flash"]}}};
-/* What screen readers say, and roughly how each one tints the picture. */
+/* For screen readers. */
 const WB_NAMES={"Incand.":"Incandescent","Fluor −1":"Fluorescent: Warm White","Fluor 0":"Fluorescent: Cool White","Fluor +1":"Fluorescent: Day White","Fluor +2":"Fluorescent: Daylight"};
 const WB_TINTS={Shade:"#ff9a3c50",Cloudy:"#ffb05c38","Incand.":"#3c7dff60","Fluor −1":"#5c8cff48","Fluor 0":"#8c8cff38","Fluor +1":"#c08cff28","Fluor +2":"#ff9cc828",Flash:"#ffc07828"};
 const caps=()=>CAPS[code(S.cam.ssid)]||CAPS["ILCE-6400"];
-/* The live view's own state. It repaints parts of the screen, because redrawing all would stop the picture. */
+/* The live view's state. It has its own rpaint(), because render() would stop the picture. */
 let R={};
 function remote(){
   return `<div id="live"><div class="top"><button class="ib" data-a="back" aria-label="Leave">${ic("x")}</button><div id="mode" role="img" aria-label="Mode: ${caps().read[0][1]}">${caps().read[0][1]}</div></div>
@@ -976,7 +973,7 @@ function live(me){
   $("#pic canvas").onclick=()=>{R.drawer=null;rpaint()};
   if(c.burst)$("#burst").onclick=()=>{setBurst(!R.burst);rpaint()};
   if(scenario()==="rload"){R.loading=true;setTimeout(()=>{if(me==run){R.loading=false;setScenario("none");rpaint()}},3000)}
-  /* The picture stutters, then a tip. It gives way to every other message. */
+  /* Other messages replace the tip. */
   if(scenario()==="rslow"){R.slow=true;setTimeout(()=>{if(me==run){R.tip=["Slow? Try turning Bluetooth off",""];rpaint()}},3000);setTimeout(()=>{if(me==run){R.slow=false;R.tip=null;setScenario("none");rpaint()}},13000)}
   shutter(me);rpaint();
   let t0=performance.now(),next=0;const started=t0;let paused=false;
@@ -990,19 +987,19 @@ function live(me){
   requestAnimationFrame(frame);
 }
 const evText=n=>{if(!n)return"0";const a=Math.abs(n),w=Math.floor(a/3),f=["","⅓","⅔"][a%3];return(n>0?"+":"−")+(w||"")+f};
-/* What a value can be changed to, or nothing if only the camera itself can change it. */
+/* Empty if only the camera can change it. */
 const optionsFor=k=>{const c=caps();return k=="Exposure"?Array.from({length:2*c.ev+1},(_,i)=>i-c.ev):k=="Timer"?(R.burst?null:c.timers):c.set?.[k]};
-/* Burst and self-timer are assumed to exclude each other, like in the camera's own menu. */
+/* Assumes that burst and self-timer exclude each other, like in the camera's menu. */
 const setBurst=on=>{R.burst=on;if(on){R.timer=0;if(R.drawer=="Timer")R.drawer=null}};
 const valOf=k=>k=="Exposure"?R.ev:k=="Timer"?R.timer:R.read[k];
 const setVal=(k,v)=>{if(k=="Exposure")R.ev=v;else if(k=="Timer")R.timer=v;else R.read[k]=v};
 const valText=(k,v)=>k=="Exposure"?evText(v):k=="Timer"?(v?v+" s":"Off"):v;
 const longName=k=>({Exposure:"Exposure compensation",Timer:"Self-timer",WB:"White balance"}[k]||k);
-/* Google's icon for ISO is the same as for exposure, so ISO is written out, like on cameras. */
+/* ISO is written out, because Google's icon is the same as for exposure. */
 const WB_ICONS={Auto:"wbAuto",Daylight:"wbSun",Shade:"wbShade",Cloudy:"wbCloud","Incand.":"wbBulb",Flash:"wbFlash"};
 const sign=k=>k=="ISO"?`<b class="iso">ISO</b>`:ic(k=="WB"?WB_ICONS[R.read.WB]||"wbTube":k);
 const ROW=["WB","Shutter","Aperture","Exposure","ISO"];
-/* One row: white can be changed, grey can't, and the open one is blue. The timer is next to the shutter, the mode at the top. */
+/* White can be changed, grey can't, and the open one is blue. */
 function paintRead(){
   const locked=R.busy||R.lost,m=$("#timer"),time=valText("Timer",R.timer);
   m.disabled=locked||!optionsFor("Timer");m.classList.toggle("on",R.drawer=="Timer");
@@ -1016,14 +1013,14 @@ function paintRead(){
     if(twice&&k in USUAL){setVal(k,USUAL[k]);R.drawer=k;$("#dial").dataset.for=""}else R.drawer=R.drawer==k?null:k;
     rpaint();$(`[data-d=${k}]`).focus()});
 }
-/* What a double tap on a value sets. */
+/* Set by a double tap. */
 const USUAL={Exposure:0,ISO:"Auto"};
-/* Long dials are rulers, with numbers only at these values. ISO 100 has no room next to Auto. */
+/* Rulers only have numbers at these values. ISO 100 has no room next to Auto. */
 const FULL={Exposure:v=>v%3==0,Shutter:v=>`30" 15" 8" 4" 2" 1" 0.5" 1/4 1/8 1/15 1/30 1/60 1/125 1/250 1/500 1/1000 1/2000 1/4000`.split(" ").includes(v),
   ISO:v=>v=="Auto"||v>100&&Number.isInteger(Math.log2(v/100))};
-/* The dial: the value under the mark is chosen. Swipe or drag it, tap a value, or use the arrow keys. */
+/* Swipe or drag it, tap a value, or use the arrow keys. */
 function dial(k){
-  /* Upright it's horizontal, sideways vertical. The position counts from the first value either way. */
+  /* Vertical if sideways. The position counts from the first value either way. */
   const d=$("#dial"),options=optionsFor(k),tall=$("#phone").classList.contains("land"),full=FULL[k],STOP=full?(tall?16:20):tall?44:64;
   const pos=()=>tall?-strip.scrollTop:strip.scrollLeft,put=p=>{if(tall)strip.scrollTop=-p;else strip.scrollLeft=p},along=e=>tall?-e.clientY:e.clientX;
   d.innerHTML=`<div class="strip" style="--stop:${STOP}px" role="slider" tabindex="0" aria-label="${longName(k)}" aria-valuemin="0" aria-valuemax="${options.length-1}">${options.map(v=>full&&!full(v)?`<span class="minor"></span>`:`<span>${esc(valText(k,v))}</span>`).join("")}</div>`;
@@ -1038,7 +1035,7 @@ function dial(k){
   const refuse=()=>{if(R.drawer!=k||!strike("rset"))return;setVal(k,first);d.dataset.for="";const said=R.focus=["The camera didn't accept the change","bad"];rpaint();setTimeout(()=>{if(R.focus===said){R.focus=null;rpaint()}},3500)};
   strip.onscroll=()=>{if(!strip.isConnected)return;const i=clamp(Math.round(pos()/STOP));if(i==at||R.drawer!=k)return;at=i;setVal(k,options[i]);mark();paintRead();navigator.vibrate?.(5);clearTimeout(refusal);refusal=setTimeout(refuse,900)};
   strip.onkeydown=e=>{const by={ArrowLeft:-1,ArrowDown:-1,ArrowRight:1,ArrowUp:1}[e.key];if(by){e.preventDefault();go(at+by)}};
-  /* Fingers scroll it by themselves. This is only for the mouse. */
+  /* Only for the mouse. */
   strip.onpointerdown=e=>{moved=false;if(e.pointerType!="mouse"||e.button)return;clearTimeout(snap);strip.setPointerCapture(e.pointerId);strip.style.scrollSnapType="none";drag={x:along(e),from:pos(),lastX:along(e),lastT:e.timeStamp,speed:0}};
   strip.onpointermove=e=>{if(!drag)return;const x=along(e);if(Math.abs(x-drag.x)>4)moved=true;
     const dt=e.timeStamp-drag.lastT;if(dt>0)drag.speed=(x-drag.lastX)/dt;drag.lastX=x;drag.lastT=e.timeStamp;
@@ -1078,7 +1075,6 @@ function shutter(me){
   b.onpointerup=()=>up(false);b.onpointercancel=()=>up(true);b.oncontextmenu=e=>e.preventDefault();
   b.onkeydown=e=>{if((e.key==" "||e.key=="Enter")&&!e.repeat){e.preventDefault();press()}};b.onkeyup=e=>{if(e.key==" "||e.key=="Enter"){e.preventDefault();up(false)}};b.onblur=()=>up(true);
 }
-/* Shoots until the shutter is released, or the finger slides off it. */
 async function burst(me){
   const b=$("#shutter"),f=$("#flash");R.busy=R.bursting=true;R.blur=0;R.focus=["Taking photos…","busy"];rpaint();
   b.classList.remove("busy");b.classList.add("half");
@@ -1104,7 +1100,7 @@ async function shoot(me,focused){
   setTimeout(()=>{if(me==run&&R.focus===done){R.focus=null;rpaint()}},2000);
   rpaint();
 }
-/* A blackbird on a branch, swaying a little, so it's clear that the picture is live. */
+/* Sways a little, to show that the picture is live. */
 function liveScene(cv,t){
   const g=cv.getContext("2d"),s=Math.sin(t/900),q=Math.sin(t/310);
   g.filter=`blur(${R.blur}px) brightness(${Math.pow(2,R.ev/3*.55)})`;

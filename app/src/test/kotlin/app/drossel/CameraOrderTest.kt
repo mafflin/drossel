@@ -21,7 +21,13 @@ import org.junit.runner.RunWith
 import org.robolectric.RobolectricTestRunner
 import org.robolectric.annotation.Config
 
-/** Moving cameras on the home screen, which has room for all three. */
+/** Long enough to scroll to the last card. */
+private const val SCROLL_TO_END_MS = 3_000L
+
+/** Long enough to notice if it scrolls. */
+private const val NO_SCROLL_MS = 2_000L
+
+/** The screen has room for all three cameras. */
 @RunWith(RobolectricTestRunner::class)
 @Config(qualifiers = "w400dp-h900dp")
 class CameraOrderTest {
@@ -43,9 +49,12 @@ class CameraOrderTest {
 
     private fun assertOrder(vararg names: String) {
         screen.waitForIdle()
-        assertEquals(names.toList(), store.cameras.value.map { it.name.removePrefix("Sony ") })
-        val tops = names.map {
-            screen.onNodeWithText("Sony $it").fetchSemanticsNode().boundsInRoot.top
+        assertEquals(
+            names.toList(),
+            store.cameras.value.map { camera -> camera.name.removePrefix("Sony ") },
+        )
+        val tops = names.map { name ->
+            screen.onNodeWithText("Sony $name").fetchSemanticsNode().boundsInRoot.top
         }
         assertEquals(tops.sorted(), tops, "Shown in another order")
     }
@@ -55,7 +64,7 @@ class CameraOrderTest {
     /** Drags by [cards] places. The cards are 12 dp apart, and all have the same height. */
     private fun SemanticsNodeInteraction.drag(
         cards: Float,
-        hold: Long = 1_000,
+        hold: Long = CARD_HOLD_MS,
         cancel: Boolean = false,
     ) {
         val slot =
@@ -109,15 +118,15 @@ class CameraOrderTest {
     @Config(qualifiers = "w400dp-h400dp")
     fun `holding a card at the edge scrolls`() {
         card("a5100").performTouchInput { down(center) }
-        screen.mainClock.advanceTimeBy(1_000)
+        screen.mainClock.advanceTimeBy(CARD_HOLD_MS)
         val height = screen.onRoot().fetchSemanticsNode().size.height
         card("a5100").performTouchInput { moveBy(Offset(0f, height * 0.6f)) }
-        screen.mainClock.advanceTimeBy(3_000)
+        screen.mainClock.advanceTimeBy(SCROLL_TO_END_MS)
         screen.onRoot().performTouchInput { up() }
         screen.waitForIdle()
         assertEquals(
             listOf("Sony a6400", "Sony RX100 VII", "Sony a5100"),
-            store.cameras.value.map { it.name },
+            store.cameras.value.map { camera -> camera.name },
         )
         card("a5100").assertIsDisplayed()
         card("a6400").assertDoesNotExist()
@@ -128,14 +137,14 @@ class CameraOrderTest {
     fun `holding a card that is cut off doesn't scroll`() {
         val before = card("a6400").fetchSemanticsNode().boundsInRoot.top
         card("a6400").performTouchInput { down(center) }
-        screen.mainClock.advanceTimeBy(1_000)
+        screen.mainClock.advanceTimeBy(CARD_HOLD_MS)
         card("a6400").performTouchInput { moveBy(Offset(0f, 1f)) }
-        screen.mainClock.advanceTimeBy(2_000)
+        screen.mainClock.advanceTimeBy(NO_SCROLL_MS)
         card("a6400").performTouchInput { up() }
         screen.waitForIdle()
         assertEquals(
             listOf("Sony a5100", "Sony a6400", "Sony RX100 VII"),
-            store.cameras.value.map { it.name },
+            store.cameras.value.map { camera -> camera.name },
         )
         assertEquals(before, card("a6400").fetchSemanticsNode().boundsInRoot.top)
     }
@@ -148,9 +157,12 @@ class CameraOrderTest {
                 .config
                 .getOrNull(SemanticsActions.CustomActions)
                 .orEmpty()
-        assertEquals(listOf("Move down"), actions("a5100").map { it.label })
-        assertEquals(listOf("Move up", "Move down"), actions("a6400").map { it.label })
-        assertEquals(listOf("Move up"), actions("RX100 VII").map { it.label })
+        assertEquals(listOf("Move down"), actions("a5100").map { action -> action.label })
+        assertEquals(
+            listOf("Move up", "Move down"),
+            actions("a6400").map { action -> action.label },
+        )
+        assertEquals(listOf("Move up"), actions("RX100 VII").map { action -> action.label })
         screen.runOnUiThread { actions("RX100 VII").single().action() }
         assertOrder("a5100", "RX100 VII", "a6400")
     }

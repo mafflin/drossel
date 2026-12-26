@@ -18,14 +18,13 @@ import org.junit.Test
 import org.junit.runner.RunWith
 import org.robolectric.RobolectricTestRunner
 
-/** What the fetch screen says when everything is on the phone. */
 @RunWith(RobolectricTestRunner::class)
 class FetchResultTest {
     @get:Rule val screen = createAndroidComposeRule<MainActivity>()
 
     private fun show(vararg statuses: PhotoStatus, skippedRaw: Int = 0, skippedSmall: Int = 0) {
-        val items = statuses.mapIndexed { i, status ->
-            PhotoItem(Photo("$i", "DSC$i.JPG", null, true, null, emptyList()), status)
+        val items = statuses.mapIndexed { index, status ->
+            PhotoItem(Photo("$index", "DSC$index.JPG", null, true, null, emptyList()), status)
         }
         val fetch =
             Fetch(
@@ -75,9 +74,9 @@ class FetchResultTest {
     @Test
     fun `trying again starts at the top, where Cancel is`() {
         val items =
-            List(40) {
+            List(40) { index ->
                 PhotoItem(
-                    Photo("$it", "DSC$it.JPG", null, true, null, emptyList()),
+                    Photo("$index", "DSC$index.JPG", null, true, null, emptyList()),
                     PhotoStatus.WAITING,
                 )
             }

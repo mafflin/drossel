@@ -66,7 +66,7 @@ private val Dark =
         onErrorContainer = Color(0xFFE6E8EA),
     )
 
-/** Colors for the remote control, which is always dark, that the theme has no name for. */
+/** Colors that the theme has no name for. The remote control is always dark. */
 object RemoteColors {
     val backdrop = Color(0xFF111111)
     val track = Color(0xFF444444)
@@ -74,10 +74,10 @@ object RemoteColors {
     val good = Color(0xFF7EE095)
 }
 
-/** For a camera's [card] and the round [button]s on it. The text has the theme's usual colors. */
+/** For a camera's [card] and the round [button]s on it. */
 class CameraColors(val card: Color, val button: Color)
 
-// Made with Material's tonal palettes. The tones are 92 and 84, or 20 and 32 in dark mode.
+// From Material's tonal palettes: tones 92 and 84, or 20 and 32 in dark mode.
 private val LightCameras =
     mapOf(
         CameraColor.BLUE to CameraColors(Color(0xFFD8EBFA), Color(0xFFB1D6F2)),
@@ -98,11 +98,13 @@ private val DarkCameras =
 
 private val LocalIsDark = staticCompositionLocalOf { false }
 
-/** Grey isn't in the lists above, because it's the theme's usual color for cards. */
+/** Grey isn't listed above, because it's the theme's usual color for cards. */
 @Composable
-fun cameraColors(color: CameraColor): CameraColors =
-    (if (LocalIsDark.current) DarkCameras else LightCameras)[color]
-        ?: with(MaterialTheme.colorScheme) { CameraColors(surfaceContainer, secondaryContainer) }
+fun cameraColors(color: CameraColor): CameraColors {
+    val cameras = if (LocalIsDark.current) DarkCameras else LightCameras
+    val scheme = MaterialTheme.colorScheme
+    return cameras[color] ?: CameraColors(scheme.surfaceContainer, scheme.secondaryContainer)
+}
 
 @Composable
 fun DrosselTheme(dark: Boolean = isSystemInDarkTheme(), content: @Composable () -> Unit) {

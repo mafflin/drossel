@@ -1,14 +1,9 @@
 package app.drossel
 
-import drossel.camera.CameraException
 import drossel.camera.FakeCamera
 import drossel.camera.FakeCamera.Reply
-import drossel.camera.Photo
-import drossel.camera.PhotoFile
 import drossel.camera.SonyCamera
-import java.io.ByteArrayOutputStream
 import java.io.IOException
-import java.io.OutputStream
 import kotlin.test.AfterTest
 import kotlin.test.Test
 import kotlin.test.assertContentEquals
@@ -32,7 +27,7 @@ class PickedPhotosTest {
         FakeWifi({
             SonyCamera(client(), fake.address, timeout = 1.seconds, retryDelay = 1.milliseconds)
         })
-    private val library = FakeLibrary()
+    private val library = FileLibrary()
     private val picked =
         PickedPhotos(wifi, library, patience = 300.milliseconds, retryDelay = 10.milliseconds)
     private val camera = SavedCamera("DIRECT-xxE0:ILCE-5100", "12345678")
@@ -47,39 +42,16 @@ class PickedPhotosTest {
             }
             .build()
 
-    private class FakeLibrary : PhotoLibrary {
-        val files = mutableMapOf<String, ByteArray>()
-        val keys = mutableSetOf<String>()
-        var full = false
-        var available = true
-        var goneAfterFirst = false
-
-        override suspend fun isAvailable() = available
-
-        override suspend fun isSaved(camera: SavedCamera, photo: Photo) = photo.key in keys
-
-        override suspend fun save(
-            camera: SavedCamera,
-            photo: Photo,
-            file: PhotoFile,
-            write: suspend (open: () -> OutputStream) -> Unit,
-        ) {
-            if (full || !available) throw CameraException.CannotSave(IOException("full or gone"))
-            if (goneAfterFirst) available = false
-            lateinit var output: ByteArrayOutputStream
-            write { ByteArrayOutputStream().also { output = it } }
-            files[file.saveName] = output.toByteArray()
-            keys += photo.key
-        }
-    }
-
     /** Puts photos in the camera's picked list and makes them downloadable. */
     private fun pick(vararg names: String) {
         fake.folder(
             "PushRoot",
-            names.mapIndexed { i, name ->
-                if (name.endsWith(".ARW")) fake.photo("$i", name, original = null)
-                else fake.photo("$i", name)
+            names.mapIndexed { index, name ->
+                if (name.endsWith(".ARW")) {
+                    fake.photo("$index", name, original = null)
+                } else {
+                    fake.photo("$index", name)
+                }
             },
         )
         for (name in names) {
@@ -95,7 +67,7 @@ class PickedPhotosTest {
     }
 
     private val closedOnCamera
-        get() = fake.soapActions.any { "X_TransferEnd" in it }
+        get() = fake.soapActions.any { action -> "X_TransferEnd" in action }
 
     @AfterTest
     fun stop() {
@@ -113,7 +85,7 @@ class PickedPhotosTest {
         assertEquals(2, result.count(PhotoStatus.SAVED))
         assertEquals(setOf("DSC1.JPG", "DSC2.JPG"), library.files.keys)
         assertContentEquals(bytes, library.files["DSC1.JPG"])
-        assertTrue(result.items.all { it.thumbnail != null })
+        assertTrue(result.items.all { item -> item.thumbnail != null })
         assertTrue(closedOnCamera)
         assertEquals(0, wifi.open)
     }
@@ -127,7 +99,7 @@ class PickedPhotosTest {
         val result = fetch()
         assertEquals(1, result.count(PhotoStatus.SAVED))
         assertEquals(1, result.count(PhotoStatus.ALREADY_SAVED))
-        assertEquals(1, fake.photoRequests.count { it == "ORG_DSC1.JPG" })
+        assertEquals(1, fake.photoRequests.count { request -> request == "ORG_DSC1.JPG" })
     }
 
     @Test
@@ -136,7 +108,7 @@ class PickedPhotosTest {
         val result = fetch()
         assertEquals(Step.DONE, result.step)
         assertEquals(2, result.skippedRaw)
-        assertEquals(listOf("DSC1.JPG"), result.items.map { it.photo.name })
+        assertEquals(listOf("DSC1.JPG"), result.items.map { item -> item.photo.name })
         assertEquals(setOf("DSC1.JPG"), library.files.keys)
         assertTrue(closedOnCamera)
     }
@@ -202,7 +174,7 @@ class PickedPhotosTest {
     fun `small copies are noticed next to RAW photos`() {
         fake.folder(
             "PushRoot",
-            listOf("DSC1.ARW", "DSC2.JPG").map { fake.photo(it, it, original = null) },
+            listOf("DSC1.ARW", "DSC2.JPG").map { name -> fake.photo(name, name, original = null) },
         )
         assertEquals(Problem.SMALL_COPIES, fetch().problem)
     }
@@ -240,7 +212,7 @@ class PickedPhotosTest {
         // Still "3 saved", not "1 saved, 2 already on your phone".
         assertEquals(3, second.count(PhotoStatus.SAVED))
         assertEquals(1, wifi.joins, "A working connection is reused")
-        assertEquals(1, fake.photoRequests.count { it == "ORG_DSC1.JPG" })
+        assertEquals(1, fake.photoRequests.count { request -> request == "ORG_DSC1.JPG" })
         assertTrue(closedOnCamera)
     }
 
@@ -301,7 +273,7 @@ class PickedPhotosTest {
             Reply(200, bytes)
         }
         val job = launch(Dispatchers.Default) { picked.fetch(camera) }
-        picked.state.first { it != null && it.count(PhotoStatus.SAVING) == 1 }
+        picked.state.first { fetch -> fetch != null && fetch.count(PhotoStatus.SAVING) == 1 }
         job.cancelAndJoin()
         picked.close()
         assertNull(picked.state.value)

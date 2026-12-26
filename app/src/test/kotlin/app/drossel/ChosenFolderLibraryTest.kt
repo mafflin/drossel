@@ -45,10 +45,7 @@ class ChosenFolderLibraryTest {
     private val photo =
         Photo("1", "DSC1.JPG", LocalDateTime.of(2026, 12, 24, 12, 0), true, file, emptyList())
 
-    /**
-     * Stands in for Android's own provider of folders. File IDs look like
-     * `primary:Pictures/Sony/DSC1.JPG`.
-     */
+    /** Like Android's own, with file IDs such as `primary:Pictures/Sony/DSC1.JPG`. */
     class FakeFolders : ContentProvider() {
         val folders = mutableSetOf("primary:Pictures/Sony", "1A2B-3C4D:Drossel")
         val files = mutableMapOf<String, File>()
@@ -80,9 +77,11 @@ class ChosenFolderLibraryTest {
                     val name = extras.getString("_display_name")!!
                     // Like Android, never overwrites a file.
                     val newId =
-                        generateSequence(0) { it + 1 }
-                            .map { if (it == 0) "$id/$name" else "$id/($it) $name" }
-                            .first { it !in files }
+                        generateSequence(0) { number -> number + 1 }
+                            .map { number ->
+                                if (number == 0) "$id/$name" else "$id/($number) $name"
+                            }
+                            .first { candidate -> candidate !in files }
                     files[newId] = File.createTempFile("photo", null, context!!.cacheDir)
                     return Bundle().apply {
                         putParcelable(
@@ -115,14 +114,10 @@ class ChosenFolderLibraryTest {
             require(id in folders || (id in files && id.substringBeforeLast('/') in folders)) {
                 "Missing"
             }
-            return MatrixCursor(columns!!).apply {
-                addRow(
-                    columns.map {
-                        if (it == "flags") DocumentsContract.Document.FLAG_DIR_SUPPORTS_CREATE
-                        else id
-                    }
-                )
-            }
+            val flags = DocumentsContract.Document.FLAG_DIR_SUPPORTS_CREATE
+            val cursor = MatrixCursor(columns!!)
+            cursor.addRow(columns.map { column -> if (column == "flags") flags else id })
+            return cursor
         }
     }
 
@@ -132,7 +127,9 @@ class ChosenFolderLibraryTest {
         DocumentsContract.buildTreeDocumentUri(authority, id)
 
     private fun save() = runBlocking {
-        library.save(camera, photo, file) { open -> open().use { it.write(byteArrayOf(1, 2, 3)) } }
+        library.save(camera, photo, file) { open ->
+            open().use { output -> output.write(byteArrayOf(1, 2, 3)) }
+        }
     }
 
     private fun isSaved() = runBlocking { library.isSaved(camera, photo) }
@@ -208,7 +205,7 @@ class ChosenFolderLibraryTest {
         save()
         storage.folders += card
         save()
-        assertEquals(emptyList(), storage.files.keys.filter { it.startsWith(card) })
+        assertEquals(emptyList(), storage.files.keys.filter { id -> id.startsWith(card) })
     }
 
     @Test
@@ -248,15 +245,19 @@ class ChosenFolderLibraryTest {
 
     @Test
     fun `names and paths`() {
-        fun names(id: String) =
-            SaveFolder.Chosen(tree(id)).let { it.name(context.resources) to it.path }
         val phone = SaveFolder.Default.path.removeSuffix("/Pictures/Drossel")
-        assertEquals("Pictures/Sony" to "$phone/Pictures/Sony", names("primary:Pictures/Sony"))
-        assertEquals("SD card/Drossel" to "/storage/1A2B-3C4D/Drossel", names("1A2B-3C4D:Drossel"))
-        assertEquals("SD card" to "/storage/1A2B-3C4D", names("1A2B-3C4D:"))
-        assertEquals("Documents/Sony" to "$phone/Documents/Sony", names("home:Sony"))
+        checkFolder("primary:Pictures/Sony", "Pictures/Sony", "$phone/Pictures/Sony")
+        checkFolder("1A2B-3C4D:Drossel", "SD card/Drossel", "/storage/1A2B-3C4D/Drossel")
+        checkFolder("1A2B-3C4D:", "SD card", "/storage/1A2B-3C4D")
+        checkFolder("home:Sony", "Documents/Sony", "$phone/Documents/Sony")
         assertEquals(tree("home:"), "content://$LOCAL/tree/home%3A".toUri())
-        assertEquals("Documents", names("home:").first)
+        assertEquals("Documents", SaveFolder.Chosen(tree("home:")).name(context.resources))
+    }
+
+    private fun checkFolder(id: String, name: String, path: String) {
+        val chosen = SaveFolder.Chosen(tree(id))
+        assertEquals(name, chosen.name(context.resources))
+        assertEquals(path, chosen.path)
     }
 
     private companion object {

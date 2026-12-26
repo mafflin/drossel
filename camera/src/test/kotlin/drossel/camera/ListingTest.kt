@@ -37,7 +37,7 @@ class ListingTest {
         assertFalse(photo.isOriginalWithheld)
         assertEquals(
             listOf(PhotoFile.Kind.THUMBNAIL, PhotoFile.Kind.SMALL, PhotoFile.Kind.LARGE),
-            photo.previews.map { it.kind },
+            photo.previews.map { preview -> preview.kind },
         )
         val original = photo.original!!
         assertEquals(PhotoFile.Kind.ORIGINAL, original.kind)
@@ -63,8 +63,8 @@ class ListingTest {
         assertEquals(emptyList(), camera.pickedPhotos())
         val photos = camera.allPhotos().toList().flatten()
         assertEquals(29, photos.size)
-        assertTrue(photos.none { it.picked || it.isOriginalWithheld })
-        val days = photos.map { it.takenAt!!.dayOfMonth }.distinct()
+        assertTrue(photos.none { photo -> photo.picked || photo.isOriginalWithheld })
+        val days = photos.map { photo -> photo.takenAt!!.dayOfMonth }.distinct()
         assertEquals(listOf(10, 9, 8, 7, 6, 5), days)
     }
 
@@ -76,10 +76,12 @@ class ListingTest {
         val pages = camera.allPhotos().take(3).toList()
         assertEquals(
             listOf(21, 20, 19),
-            pages.map { page -> page.map { it.takenAt!!.dayOfMonth }.distinct().single() },
+            pages.map { page ->
+                page.map { photo -> photo.takenAt!!.dayOfMonth }.distinct().single()
+            },
         )
-        assertEquals(listOf(5, 6, 4), pages.map { it.size })
-        assertTrue(pages.flatten().all { it.original?.size != null })
+        assertEquals(listOf(5, 6, 4), pages.map { page -> page.size })
+        assertTrue(pages.flatten().all { photo -> photo.original?.size != null })
     }
 
     @Test
@@ -118,7 +120,8 @@ class ListingTest {
         fake.folder("PhotoRoot", listOf(fake.photo("1", "DSC1.JPG")))
         assertEquals(emptyList(), camera.pickedPhotos())
         assertEquals(1, fake.soapBodies.size)
-        assertEquals(listOf(false), camera.allPhotos().toList().flatten().map { it.picked })
+        val photos = camera.allPhotos().toList().flatten()
+        assertEquals(listOf(false), photos.map { photo -> photo.picked })
     }
 
     @Test
@@ -135,11 +138,15 @@ class ListingTest {
             listOf("""<container id="a&amp;b"/>""", """<container id="day2"/>"""),
             cap = 1,
         )
-        fake.folder("a&amp;b", (1..120).map { fake.photo("a$it", "DSC$it.JPG") }, cap = 7)
-        fake.folder("day2", (1..60).map { fake.photo("b$it", "DSC9$it.JPG") })
+        fake.folder(
+            "a&amp;b",
+            (1..120).map { number -> fake.photo("a$number", "DSC$number.JPG") },
+            cap = 7,
+        )
+        fake.folder("day2", (1..60).map { number -> fake.photo("b$number", "DSC9$number.JPG") })
         val photos = camera.allPhotos().toList().flatten()
         assertEquals(180, photos.size)
-        assertEquals(180, photos.distinctBy { it.id }.size)
+        assertEquals(180, photos.distinctBy { photo -> photo.id }.size)
     }
 
     @Test
@@ -233,7 +240,7 @@ class ListingTest {
                 fake.photo("3", "DSC3.JPG"),
             ),
         )
-        assertEquals(listOf("DSC3.JPG"), camera.pickedPhotos().map { it.name })
+        assertEquals(listOf("DSC3.JPG"), camera.pickedPhotos().map { photo -> photo.name })
     }
 
     @Test

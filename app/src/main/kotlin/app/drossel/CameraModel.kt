@@ -1,6 +1,5 @@
 package app.drossel
 
-/** Body shapes we have an icon for. */
 enum class CameraShape {
     A5100,
     A6400,
@@ -18,9 +17,9 @@ enum class CameraShape {
     ZV_E10,
 }
 
-/** Sony's camera series, as they start a model code. */
+/** How Sony's model codes start. */
 private enum class Series(
-    /** What the name on the box has in its place. */
+    /** Its replacement in the name on the box. */
     val prefix: String
 ) {
     ILCE("a"),
@@ -29,31 +28,27 @@ private enum class Series(
     ZV("ZV-"),
 }
 
-/** What a camera's Wi-Fi name, such as `DIRECT-xxE0:ILCE-5100`, says about the camera. */
+/** [code] is the end of the Wi-Fi name, such as `DIRECT-xxE0:ILCE-5100`. */
 @JvmInline
 value class CameraModel(val code: String) {
 
-    /** Null if we don't know this model. That doesn't mean it won't work. */
+    /** Null for unknown models, which may still work. */
     val shape: CameraShape?
         get() = SHAPES.firstOrNull { [pattern, _] -> pattern.matches(code) }?.second
 
-    /** The name on the box: `ILCE-7RM3` is the "Sony a7R III". Null if it isn't a Sony code. */
+    /** `ILCE-7RM3` is the "Sony a7R III". Null if it isn't a Sony code. */
     val displayName: String?
         get() {
             val [series, name, version, revision] =
                 CODE.matchEntire(code)?.destructured ?: return null
             val prefix = Series.valueOf(series).prefix
-            val suffix =
-                version
-                    .toIntOrNull()
-                    ?.let { ROMAN.getOrNull(it) }
-                    ?.let { " $it$revision" }
-                    .orEmpty()
+            val numeral = version.toIntOrNull()?.let(ROMAN::getOrNull)
+            val suffix = if (numeral == null) "" else " $numeral$revision"
             return "Sony $prefix$name$suffix"
         }
 
     companion object {
-        /** Our own cameras, the only ones whose menus are known. */
+        /** The models with known menus. */
         const val A5100 = "ILCE-5100"
         const val A6400 = "ILCE-6400"
 

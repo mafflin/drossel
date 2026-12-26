@@ -12,16 +12,14 @@ import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
 
-/** Where new photos are saved. */
 sealed interface SaveFolder {
-    /** Short name, for example `Pictures/Drossel`. */
+    /** For example `Pictures/Drossel`. */
     fun name(resources: Resources): String
 
-    /** Full path, only for showing it. */
+    /** Only for showing it. */
     val path: String
 
     data object Default : SaveFolder {
-        /** Within the phone's storage. */
         val relativePath = "${Environment.DIRECTORY_PICTURES}/Drossel"
 
         override fun name(resources: Resources) = relativePath
@@ -30,10 +28,7 @@ sealed interface SaveFolder {
             get() = "$phoneStorage/$relativePath"
     }
 
-    /**
-     * Chosen with Android's folder picker. Its ID looks like `primary:Pictures/Sony` or
-     * `1A2B-3C4D:Sony`.
-     */
+    /** From Android's folder picker. IDs look like `primary:Pictures/Sony` or `1A2B-3C4D:Sony`. */
     data class Chosen(val uri: Uri) : SaveFolder {
         private val id
             get() = DocumentsContract.getTreeDocumentId(uri)
@@ -41,54 +36,53 @@ sealed interface SaveFolder {
         private val volume
             get() = id.substringBefore(':')
 
-        private val folder
-            get() =
-                id.substringAfter(':', "").let {
-                    // Some Android versions have a separate ID for the Documents folder.
-                    if (volume == DOCUMENTS) "${Environment.DIRECTORY_DOCUMENTS}/$it".trimEnd('/')
-                    else it
-                }
+        private val folder: String
+            get() {
+                val name = id.substringAfter(':', "")
+                if (volume != DOCUMENTS) return name
+                // Some Android versions have a separate ID for it.
+                return "${Environment.DIRECTORY_DOCUMENTS}/$name".trimEnd('/')
+            }
 
         private val isOnPhone
             get() = volume == PHONE || volume == DOCUMENTS
 
         override fun name(resources: Resources) =
-            if (isOnPhone) folder
-            else "${resources.getString(R.string.sd_card)}/$folder".trimEnd('/')
+            if (isOnPhone) {
+                folder
+            } else {
+                "${resources.getString(R.string.sd_card)}/$folder".trimEnd('/')
+            }
 
-        override val path
-            get() = "${if (isOnPhone) phoneStorage else "/storage/$volume"}/$folder".trimEnd('/')
+        override val path: String
+            get() {
+                val root = if (isOnPhone) phoneStorage else "/storage/$volume"
+                return "$root/$folder".trimEnd('/')
+            }
     }
 
     private companion object {
-        /**
-         * Android's names for the phone's own storage and its Documents folder. Others are SD
-         * cards.
-         */
+        /** Android's volume names. Any others are SD cards. */
         const val PHONE = "primary"
         const val DOCUMENTS = "home"
 
-        @Suppress("DEPRECATION") // Apps shouldn't open files there, but showing the path is fine.
+        @Suppress("DEPRECATION") // Showing the path is fine.
         val phoneStorage: String
             get() = Environment.getExternalStorageDirectory().path
     }
 }
 
-/** Remembers where the user wants new photos. */
 class FolderStore(context: Context) {
     private val resolver = context.contentResolver
-    private val preferences = context.getSharedPreferences("settings", Context.MODE_PRIVATE)
+    private val preferences = context.getSharedPreferences(PREFERENCES, Context.MODE_PRIVATE)
     private val _folder = MutableStateFlow(load())
     val folder: StateFlow<SaveFolder> = _folder.asStateFlow()
 
-    /**
-     * Uses the folder that Android's picker returned. Returns false if it isn't on the phone or its
-     * SD card: cloud folders need internet, which the camera's Wi-Fi doesn't have.
-     */
+    /** Returns false for cloud folders, because the camera's Wi-Fi has no internet. */
     fun choose(uri: Uri): Boolean {
         if (uri.authority != LOCAL_FILES) return false
         try {
-            // Access to earlier folders is kept, to recognise the photos saved there.
+            // Earlier folders stay accessible, to recognise photos saved there.
             resolver.takePersistableUriPermission(uri, READ_AND_WRITE)
         } catch (_: SecurityException) {
             return false
@@ -104,10 +98,11 @@ class FolderStore(context: Context) {
     }
 
     private fun load(): SaveFolder =
-        preferences.getString(KEY, null)?.let { SaveFolder.Chosen(it.toUri()) }
+        preferences.getString(KEY, null)?.let { uri -> SaveFolder.Chosen(uri.toUri()) }
             ?: SaveFolder.Default
 
     private companion object {
+        const val PREFERENCES = "settings"
         const val KEY = "folder"
         const val LOCAL_FILES = "com.android.externalstorage.documents"
         const val READ_AND_WRITE =

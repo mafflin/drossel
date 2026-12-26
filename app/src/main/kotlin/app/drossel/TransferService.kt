@@ -22,13 +22,10 @@ import kotlinx.coroutines.flow.distinctUntilChanged
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.launch
 
-/**
- * Keeps the app running during a transfer, also with the screen off, and shows how it's going. The
- * transfer itself runs in [CameraWork].
- */
+/** Keeps the app running during a transfer, which itself runs in [CameraWork]. */
 class TransferService : Service() {
     private val scope = MainScope()
-    private var watching: Job? = null
+    private var watchJob: Job? = null
     private val app
         get() = application as DrosselApp
 
@@ -50,25 +47,28 @@ class TransferService : Service() {
             )
         )
         notifications.cancel(RESULT)
-        // Always needed, even if the transfer has already ended. Otherwise Android stops the app.
+        // Needed even if the transfer has already ended. Otherwise Android stops the app.
         startForeground(
             PROGRESS,
             notification(progress()),
             ServiceInfo.FOREGROUND_SERVICE_TYPE_CONNECTED_DEVICE,
         )
-        watching?.cancel()
-        watching = scope.launch {
+        watchJob?.cancel()
+        watchJob = scope.launch {
             val updates = launch { showProgress() }
-            app.work.isTransferring.first { !it }
+            app.work.isTransferring.first { isTransferring -> !isTransferring }
             updates.cancel()
             stopForeground(STOP_FOREGROUND_REMOVE)
-            if (!app.isVisible)
-                resultNotice(app.pickedPhotos.state.value, app.browsePhotos.state.value)?.let {
-                    notifications.notify(RESULT, notification(it))
-                }
+            if (!app.isVisible) showResult()
             stopSelf(startId)
         }
         return START_NOT_STICKY
+    }
+
+    private fun showResult() {
+        val notice =
+            resultNotice(app.pickedPhotos.state.value, app.browsePhotos.state.value) ?: return
+        notifications.notify(RESULT, notification(notice))
     }
 
     private fun progress() =
@@ -80,10 +80,10 @@ class TransferService : Service() {
             }
             .distinctUntilChanged()
             .conflate()
-            .collect {
-                // The limit is for when something hangs. Each photo that arrives extends it.
+            .collect { notice ->
+                // Limited in case something hangs. Each photo extends it.
                 awake.acquire(AWAKE.inWholeMilliseconds)
-                notifications.notify(PROGRESS, notification(it))
+                notifications.notify(PROGRESS, notification(notice))
                 delay(UPDATE_INTERVAL)
             }
     }
@@ -117,19 +117,17 @@ class TransferService : Service() {
     companion object {
         const val PROGRESS = 1
         const val RESULT = 2
-        /** Android ignores updates that come faster. */
+        /** Android ignores faster updates. */
         private val UPDATE_INTERVAL = 1.seconds
         private const val CHANNEL = "transfers"
         private const val ASK_TO_STOP = "app.drossel.ASK_TO_STOP"
         private val AWAKE = 10.minutes
-        private const val MAX_PERCENT = 100
 
         fun start(context: Context) {
             try {
                 context.startForegroundService(Intent(context, TransferService::class.java))
             } catch (_: IllegalStateException) {
-                // Not allowed because the app was just left. The transfer goes on for as long as
-                // Android lets it.
+                // The app was just left. The transfer goes on for as long as Android lets it.
             }
         }
 

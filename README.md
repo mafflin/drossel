@@ -57,7 +57,7 @@ Open the project in Android Studio, or build it with `./gradlew assembleDebug`. 
 installs next to the one from the store. All checks:
 
 ```
-./gradlew testDebugUnitTest :camera:test lintDebug spotlessCheck
+./gradlew testDebugUnitTest :camera:test lintDebug spotlessCheck detekt
 ```
 
 - `camera/` talks to the camera and has no Android code: SOAP for photos (`SonyCamera`), JSON for the

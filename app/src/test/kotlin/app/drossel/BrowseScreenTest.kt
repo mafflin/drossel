@@ -1,99 +1,23 @@
 package app.drossel
 
-import androidx.activity.compose.setContent
-import androidx.compose.ui.test.SemanticsMatcher
 import androidx.compose.ui.test.assertIsDisplayed
-import androidx.compose.ui.test.assertIsEnabled
 import androidx.compose.ui.test.assertIsNotEnabled
-import androidx.compose.ui.test.hasClickAction
-import androidx.compose.ui.test.hasSetTextAction
-import androidx.compose.ui.test.hasText
-import androidx.compose.ui.test.junit4.v2.createAndroidComposeRule
 import androidx.compose.ui.test.onNodeWithContentDescription
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
 import androidx.compose.ui.test.performScrollTo
-import androidx.compose.ui.test.performTextReplacement
-import app.drossel.ui.DrosselRoot
-import drossel.camera.FakeCamera
 import drossel.camera.FakeCamera.Reply
-import drossel.camera.SonyCamera
-import java.util.concurrent.CountDownLatch
 import kotlin.test.assertEquals
 import kotlin.test.assertTrue
-import kotlin.time.Duration.Companion.seconds
-import org.junit.After
-import org.junit.Before
-import org.junit.Rule
 import org.junit.Test
-import org.junit.runner.RunWith
-import org.robolectric.RobolectricTestRunner
 import org.robolectric.annotation.Config
 
-/** Browse all, from the list of cameras to saved photos, with a fake camera and storage. */
-@RunWith(RobolectricTestRunner::class)
-@Config(application = BrowseScreenTest.App::class)
-class BrowseScreenTest {
-    class App : DrosselApp() {
-        val fake = FakeCamera()
-        public override val wifi =
-            FakeWifi({ SonyCamera(address = fake.address, timeout = 5.seconds) })
-        public override val library = MemoryLibrary()
-    }
-
-    @get:Rule val screen = createAndroidComposeRule<MainActivity>()
-
-    private val app
-        get() = screen.activity.application as App
-
-    private val model by lazy { screen.newViewModel() }
-
-    @Before
-    fun start() {
-        app.cameras.forgetAll()
-        app.fake.folder(
-            "PhotoRoot",
-            (1..3).map { app.fake.photo("$it", "DSC$it.JPG", date = "2020-01-0${it}T12:00:00") },
-        )
-        for (i in 1..3) app.fake.photos["ORG_DSC$i.JPG"] = { Reply(200, ByteArray(1000)) }
-        screen.runOnUiThread {
-            app.cameras.save(SavedCamera("DIRECT-xxE0:ILCE-5100", "12345678"))
-            screen.activity.setContent { DrosselRoot(model) }
-        }
-    }
-
-    @After
-    fun close() {
-        screen.runOnUiThread { model.leaveCamera() }
-        app.fake.close()
-    }
-
-    private fun waitFor(what: SemanticsMatcher) = screen.waitFor {
-        screen.onAllNodes(what).fetchSemanticsNodes().isNotEmpty()
-    }
-
-    /** The question has the same title as its button. */
-    private fun confirmDisconnect() =
-        screen.onNode(hasText("Disconnect") and hasClickAction()).performClick()
-
-    /** Until the camera has answered and the app has left its Wi-Fi. */
-    private fun waitUntilDisconnected() = screen.waitFor { app.browsePhotos.state.value == null }
-
-    private fun waitFor(text: String) = waitFor(hasText(text))
-
-    private fun tap(text: String) = screen.onNodeWithText(text).performClick()
-
-    private fun tapIcon(name: String) = screen.onNodeWithContentDescription(name).performClick()
-
-    private fun browseAll() {
-        tapIcon("Browse all")
-        waitFor("Save all 3")
-    }
-
+class BrowseScreenTest : BrowseScreenTestSetup() {
     /** Makes saving DSC3, the first in line, take until the test ends. */
     private fun getStuck() {
+        val untilTestEnds = 8_000L
         app.fake.photos["ORG_DSC3.JPG"] = {
-            Thread.sleep(8_000)
+            Thread.sleep(untilTestEnds)
             Reply(500)
         }
     }
@@ -120,21 +44,7 @@ class BrowseScreenTest {
         confirmDisconnect()
         waitFor("Get picked photos")
         waitUntilDisconnected()
-        assertTrue(app.fake.soapActions.any { "X_TransferEnd" in it })
-    }
-
-    @Test
-    fun `renaming a connected camera also renames its open photos`() {
-        browseAll()
-        screen.runOnUiThread { model.open(Screen.Home) }
-        tapIcon("More options for Sony a5100")
-        tap("Rename")
-        screen.onNode(hasSetTextAction()).performTextReplacement("Holiday")
-        tap("Save")
-        tapIcon("Browse all")
-        waitFor("Save all 3")
-        screen.onNodeWithText("Holiday").assertIsDisplayed()
-        assertEquals(1, app.wifi.links.size, "Connected again")
+        assertTrue(app.fake.soapActions.any { action -> "X_TransferEnd" in action })
     }
 
     @Test
@@ -163,95 +73,13 @@ class BrowseScreenTest {
         screen.onNodeWithText("Save all 3").assertIsDisplayed()
     }
 
-    /** Libraries bring translated texts, which replace ours if they have the same name. */
+    /** Translated texts from libraries replace the app's texts of the same name. */
     @Test
     @Config(qualifiers = "en-rGB")
     fun `the number of selected photos in British English`() {
         browseAll()
         tapIcon("DSC2.JPG")
         screen.onNodeWithText("1 selected").assertIsDisplayed()
-    }
-
-    @Test
-    fun `going home stays connected`() {
-        browseAll()
-        screen.back()
-        waitFor("Connected")
-        browseAll()
-        assertEquals(1, app.wifi.joins)
-        screen.back()
-        waitFor("Connected")
-        app.wifi.lose()
-        screen.waitForIdle()
-        screen.onNodeWithText("Connected").assertDoesNotExist()
-    }
-
-    @Test
-    fun `disconnect from the camera on its card`() {
-        screen.runOnUiThread { app.cameras.save(SavedCamera("DIRECT-xxE1:ILCE-6400", "12345678")) }
-        screen.onNodeWithContentDescription("Disconnect").assertDoesNotExist()
-        screen.runOnUiThread {
-            model.browseAll(app.cameras.cameras.value.first { "5100" in it.ssid })
-        }
-        waitFor("Save all 3")
-        screen.back()
-        waitFor("Connected")
-
-        // Fails if the other camera's card has one too.
-        tapIcon("Disconnect")
-        tap("Cancel")
-        screen.onNodeWithText("Connected").assertIsDisplayed()
-        assertTrue(app.fake.soapActions.none { "X_TransferEnd" in it })
-
-        tapIcon("Disconnect")
-        confirmDisconnect()
-        waitUntilDisconnected()
-        screen.onNodeWithText("Connected").assertDoesNotExist()
-        assertTrue(app.fake.soapActions.any { "X_TransferEnd" in it })
-        screen.onNodeWithContentDescription("Disconnect").assertDoesNotExist()
-    }
-
-    @Test
-    fun `a camera that disconnects slowly doesn't get in the way`() {
-        val mayEnd = CountDownLatch(1)
-        app.fake.beforeEnd = { mayEnd.await() }
-        browseAll()
-        screen.back()
-        waitFor("Connected")
-        tapIcon("Disconnect")
-        confirmDisconnect()
-        waitFor("Disconnecting…")
-        screen.onNodeWithText("Connected").assertDoesNotExist()
-        screen.onNodeWithContentDescription("Disconnect").assertDoesNotExist()
-        screen.onNodeWithText("Get picked photos").assertIsNotEnabled()
-        screen.onNodeWithContentDescription("Browse all").assertIsNotEnabled()
-        screen.onNodeWithContentDescription("Remote control").assertIsNotEnabled()
-
-        tapIcon("Add camera")
-        mayEnd.countDown()
-        waitUntilDisconnected()
-        screen.waitForIdle()
-        assertEquals(Screen.Details(null), model.screen.value)
-
-        screen.runOnUiThread { model.open(Screen.Home) }
-        screen.onNodeWithText("Disconnecting…").assertDoesNotExist()
-        screen.onNodeWithText("Get picked photos").assertIsEnabled()
-    }
-
-    @Test
-    fun `losing the camera closes the question about disconnecting`() {
-        browseAll()
-        screen.back()
-        waitFor("Connected")
-        tapIcon("Disconnect")
-        screen
-            .onNodeWithText("This closes Send to Smartphone", substring = true)
-            .assertIsDisplayed()
-        app.wifi.lose()
-        screen.waitForIdle()
-        screen
-            .onNodeWithText("This closes Send to Smartphone", substring = true)
-            .assertDoesNotExist()
     }
 
     @Test
@@ -289,17 +117,6 @@ class BrowseScreenTest {
         tap("Stop")
         waitFor("Save all 3")
         assertEquals(emptyList(), app.library.saved.toList())
-    }
-
-    @Test
-    fun `swiping back goes home and stays connected`() {
-        browseAll()
-        screen.swipeBack()
-        screen.onNodeWithText("Get picked photos").assertExists()
-        assertEquals(Screen.Browse, model.screen.value)
-        screen.back()
-        waitFor("Connected")
-        assertEquals(Screen.Home, model.screen.value)
     }
 
     @Test

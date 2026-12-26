@@ -29,7 +29,7 @@ import org.junit.runner.RunWith
 import org.robolectric.RobolectricTestRunner
 import org.robolectric.annotation.Config
 
-/** Leaving the app's fetch screen while a photo is being saved. */
+/** Leaving the fetch screen while a photo is being saved. */
 @RunWith(RobolectricTestRunner::class)
 @Config(application = LeavingTest.App::class)
 class LeavingTest {

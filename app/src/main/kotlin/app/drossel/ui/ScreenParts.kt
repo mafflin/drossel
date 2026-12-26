@@ -43,7 +43,7 @@ fun TopBar(
     actions: @Composable RowScope.() -> Unit = {},
 ) = TopBar({ Text(title) }, onBack, isScrolled = isScrolled, actions = actions)
 
-/** [isScrolled] is whether there is something behind the bar, which then gets a slight tint. */
+/** [isScrolled] tints the bar slightly. */
 @Composable
 fun TopBar(
     title: @Composable () -> Unit,
@@ -77,21 +77,22 @@ fun TopBar(
             },
     )
 
-/** For the top bar, and for what belongs to it. */
+/** For the top bar and what belongs to it. */
 @Composable
 fun barColor(isScrolled: Boolean) =
     with(MaterialTheme.colorScheme) { if (isScrolled) surfaceContainer else surface }
 
-/** For cards, and for what looks like one. */
 val CardShape = RoundedCornerShape(20.dp)
 
-/** For the main button of a screen. */
-fun Modifier.mainButtonHeight() = heightIn(min = 56.dp)
+val MAIN_BUTTON_HEIGHT = 56.dp
+
+fun Modifier.mainButtonHeight() = heightIn(min = MAIN_BUTTON_HEIGHT)
+
+private val TILE_MIN_SIZE = 110.dp
 
 /** Screen readers read this out when it changes. */
 fun Modifier.announced() = semantics { liveRegion = LiveRegionMode.Polite }
 
-/** The photos of a transfer or a card. */
 @Composable
 fun PhotoGrid(
     modifier: Modifier = Modifier,
@@ -100,7 +101,7 @@ fun PhotoGrid(
     content: LazyGridScope.() -> Unit,
 ) =
     LazyVerticalGrid(
-        GridCells.Adaptive(minSize = 110.dp),
+        GridCells.Adaptive(minSize = TILE_MIN_SIZE),
         modifier,
         state,
         contentPadding,
@@ -109,7 +110,7 @@ fun PhotoGrid(
         content = content,
     )
 
-/** Decodes [jpeg] in the background, because the screen can't be drawn meanwhile. */
+/** Runs in the background, to not block drawing. */
 suspend fun decodePicture(jpeg: ByteArray): ImageBitmap? =
     withContext(Dispatchers.Default) {
         BitmapFactory.decodeByteArray(jpeg, 0, jpeg.size)?.asImageBitmap()

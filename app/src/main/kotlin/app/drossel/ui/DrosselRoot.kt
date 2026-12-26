@@ -17,13 +17,16 @@ import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalResources
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import app.drossel.AppViewModel
+import app.drossel.Browse
+import app.drossel.Fetch
+import app.drossel.Remote
+import app.drossel.SaveFolder
+import app.drossel.SavedCamera
 import app.drossel.Screen
 import app.drossel.Step
 
 @Composable
 fun DrosselRoot(model: AppViewModel) = DrosselTheme {
-    val cameras by model.cameras.collectAsStateWithLifecycle()
-    val knowsMoving by model.knowsMoving.collectAsStateWithLifecycle()
     val screen by model.screen.collectAsStateWithLifecycle()
     val fetch by model.fetch.collectAsStateWithLifecycle()
 
@@ -34,156 +37,192 @@ fun DrosselRoot(model: AppViewModel) = DrosselTheme {
 
     val isAskedToStop by model.isAskedToStop.collectAsStateWithLifecycle()
 
-    AskToNotify(
-        isSaving =
-            fetch?.let { it.isRunning && it.step == Step.SAVE } ?: (browse?.isSaving == true),
-        model::shouldAskToNotify,
-    )
+    AskToNotify(isSaving(fetch, browse), model::shouldAskToNotify)
 
-    val current = screen
-    val place =
-        when {
-            fetch != null -> Place.FETCH
-            current is Screen.Browse && browse != null -> Place.BROWSE
-            current is Screen.Remote && remote != null -> Place.REMOTE
-            current is Screen.Details -> Place.DETAILS
-            current is Screen.Settings -> Place.SETTINGS
-            else -> Place.HOME
-        }
+    val place = placeOf(screen, fetch, browse, remote)
     val shownFetch = keepLast(fetch)
     val shownBrowse = keepLast(browse)
     val shownRemote = keepLast(remote)
-    val shownDetails = keepLast(current as? Screen.Details)
-    // Gives each new camera an empty form, even while the last one still fades out.
+    val shownDetails = keepLast(screen as? Screen.Details)
+    // Gives each new camera an empty form, even while the last one fades out.
     var timesAdding by rememberSaveable { mutableIntStateOf(0) }
 
     val swipe = remember(place) { BackSwipe() }
     AnimatedScreens(place, previous = Place.HOME, swipe, Place::depth) { shown ->
-        val isLeaving = LocalIsLeaving.current
+        val mustAsk = isAskedToStop && !LocalIsLeaving.current
         when (shown) {
             Place.FETCH ->
-                shownFetch?.let { running ->
-                    FetchScreen(
-                        fetch = running,
-                        folderName = folderName,
-                        actions =
-                            ProblemActions(
-                                retry = { model.getPicked(running.camera) },
-                                checkPassword = {
-                                    model.leaveCamera(Screen.Details(running.camera))
-                                },
-                                openSettings = { model.leaveCamera(Screen.Settings) },
-                                browseAll = { model.browseAll(running.camera) },
-                            ),
-                        onLeave = { model.leaveCamera() },
-                        isAskedToStop = isAskedToStop && !isLeaving,
-                        onStopQuestionShown = model::onStopQuestionShown,
-                    )
-                }
+                shownFetch?.let { running -> FetchPlace(model, running, folderName, mustAsk) }
             Place.BROWSE ->
-                shownBrowse?.let { card ->
-                    BrowseScreen(
-                        browse = card,
-                        folderName = folderName,
-                        choice = model.choice,
-                        thumbnails = model.thumbnails,
-                        actions =
-                            BrowseActions(
-                                problem =
-                                    ProblemActions(
-                                        retry = model::retryBrowse,
-                                        checkPassword = {
-                                            model.leaveCamera(Screen.Details(card.camera))
-                                        },
-                                        openSettings = { model.leaveCamera(Screen.Settings) },
-                                    ),
-                                save = model::save,
-                                cancelTransfer = model::cancelTransfer,
-                                disconnect = model::finishOnCamera,
-                                // Stays connected, so the photos are there right away next time.
-                                goHome = { model.open(Screen.Home) },
-                                leave = { model.leaveCamera() },
-                            ),
-                        swipe = swipe,
-                        isAskedToStop = isAskedToStop && !isLeaving,
-                        onStopQuestionShown = model::onStopQuestionShown,
-                    )
-                }
-            Place.REMOTE ->
-                shownRemote?.let { control ->
-                    RemoteScreen(
-                        remote = control,
-                        pictures = model.livePicture,
-                        problemActions =
-                            ProblemActions(
-                                retry = { model.openRemote(control.camera) },
-                                checkPassword = {
-                                    model.leaveCamera(Screen.Details(control.camera))
-                                },
-                                openSettings = {},
-                            ),
-                        actions =
-                            RemoteActions(
-                                setWatched = model::setWatched,
-                                shoot = model::takePhoto,
-                                startBurst = model::startBurst,
-                                stopBurst = model::stopBurst,
-                                holdFocus = model::holdFocus,
-                                releaseFocus = model::releaseFocus,
-                                change = model::changeSetting,
-                                loadWhiteBalances = model::loadWhiteBalances,
-                                leave = { model.leaveCamera() },
-                            ),
-                    )
-                }
+                shownBrowse?.let { open -> BrowsePlace(model, open, folderName, swipe, mustAsk) }
+            Place.REMOTE -> shownRemote?.let { control -> RemotePlace(model, control) }
             Place.DETAILS ->
                 shownDetails?.let { details ->
-                    SwipeBackHandler(swipe) { model.open(Screen.Home) }
-                    key(timesAdding) {
-                        DetailsScreen(
-                            camera = details.camera,
-                            onSave = { ssid, password ->
-                                model.saveCamera(details.camera, ssid, password)
-                            },
-                            onBack = { model.open(Screen.Home) },
-                        )
-                    }
+                    key(timesAdding) { DetailsPlace(model, details.camera, swipe) }
                 }
-            Place.SETTINGS -> {
-                SwipeBackHandler(swipe) { model.open(Screen.Home) }
-                SettingsScreen(
-                    folder = folder,
-                    onChoose = model::chooseFolder,
-                    onUseDefault = model::useDefaultFolder,
-                    onBack = { model.open(Screen.Home) },
-                )
-            }
+            Place.SETTINGS -> SettingsPlace(model, folder, swipe)
             Place.HOME ->
-                HomeScreen(
-                    cameras = cameras,
-                    connected = browse?.takeIf { it.isConnected }?.camera?.ssid,
-                    disconnecting = browse?.takeIf { it.isFinishing }?.camera?.ssid,
-                    onGetPicked = model::getPicked,
-                    onBrowseAll = model::browseAll,
-                    onRemote = model::openRemote,
-                    onDisconnect = model::finishOnCamera,
-                    onAdd = {
-                        timesAdding++
-                        model.open(Screen.Details(null))
-                    },
-                    onRename = model::renameCamera,
-                    onColor = model::setCameraColor,
-                    onForget = model::forget,
-                    onMove = model::moveCamera,
-                    showMoveTip = !knowsMoving && cameras.size > 1,
-                    onDismissMoveTip = model::dismissMoveTip,
-                    onSettings = { model.open(Screen.Settings) },
-                )
+                HomePlace(model, browse) {
+                    timesAdding++
+                    model.open(Screen.Details(null))
+                }
         }
     }
 }
 
-/** What's on screen. Unlike [Screen], it stays the same while a camera sends news. */
+private fun isSaving(fetch: Fetch?, browse: Browse?): Boolean {
+    if (fetch != null) return fetch.isRunning && fetch.step == Step.SAVE
+    return browse?.isSaving == true
+}
+
+private fun placeOf(screen: Screen, fetch: Fetch?, browse: Browse?, remote: Remote?) =
+    when {
+        fetch != null -> Place.FETCH
+        screen is Screen.Browse && browse != null -> Place.BROWSE
+        screen is Screen.Remote && remote != null -> Place.REMOTE
+        screen is Screen.Details -> Place.DETAILS
+        screen is Screen.Settings -> Place.SETTINGS
+        else -> Place.HOME
+    }
+
+@Composable
+private fun FetchPlace(
+    model: AppViewModel,
+    fetch: Fetch,
+    folderName: String,
+    isAskedToStop: Boolean,
+) =
+    FetchScreen(
+        fetch = fetch,
+        folderName = folderName,
+        actions =
+            ProblemActions(
+                retry = { model.getPicked(fetch.camera) },
+                checkPassword = { model.leaveCamera(Screen.Details(fetch.camera)) },
+                openSettings = { model.leaveCamera(Screen.Settings) },
+                browseAll = { model.browseAll(fetch.camera) },
+            ),
+        onLeave = { model.leaveCamera() },
+        isAskedToStop = isAskedToStop,
+        onStopQuestionShown = model::onStopQuestionShown,
+    )
+
+@Composable
+private fun BrowsePlace(
+    model: AppViewModel,
+    browse: Browse,
+    folderName: String,
+    swipe: BackSwipe,
+    isAskedToStop: Boolean,
+) {
+    val problemActions =
+        ProblemActions(
+            retry = model::retryBrowse,
+            checkPassword = { model.leaveCamera(Screen.Details(browse.camera)) },
+            openSettings = { model.leaveCamera(Screen.Settings) },
+        )
+    BrowseScreen(
+        browse = browse,
+        folderName = folderName,
+        choice = model.choice,
+        thumbnails = model.thumbnails,
+        actions =
+            BrowseActions(
+                problem = problemActions,
+                save = model::save,
+                cancelTransfer = model::cancelTransfer,
+                disconnect = model::finishOnCamera,
+                goHome = { model.open(Screen.Home) },
+                leave = { model.leaveCamera() },
+            ),
+        swipe = swipe,
+        isAskedToStop = isAskedToStop,
+        onStopQuestionShown = model::onStopQuestionShown,
+    )
+}
+
+@Composable
+private fun RemotePlace(model: AppViewModel, remote: Remote) =
+    RemoteScreen(
+        remote = remote,
+        pictures = model.livePicture,
+        problemActions =
+            ProblemActions(
+                retry = { model.openRemote(remote.camera) },
+                checkPassword = { model.leaveCamera(Screen.Details(remote.camera)) },
+                openSettings = {},
+            ),
+        actions =
+            RemoteActions(
+                setWatched = model::setWatched,
+                shooting =
+                    ShootingActions(
+                        shoot = model::takePhoto,
+                        startBurst = model::startBurst,
+                        stopBurst = model::stopBurst,
+                        holdFocus = model::holdFocus,
+                        releaseFocus = model::releaseFocus,
+                    ),
+                change = model::changeSetting,
+                loadWhiteBalances = model::loadWhiteBalances,
+                leave = { model.leaveCamera() },
+            ),
+    )
+
+@Composable
+private fun DetailsPlace(model: AppViewModel, camera: SavedCamera?, swipe: BackSwipe) {
+    SwipeBackHandler(swipe) { model.open(Screen.Home) }
+    DetailsScreen(
+        camera = camera,
+        onSave = { ssid, password -> model.saveCamera(camera, ssid, password) },
+        onBack = { model.open(Screen.Home) },
+    )
+}
+
+@Composable
+private fun SettingsPlace(model: AppViewModel, folder: SaveFolder, swipe: BackSwipe) {
+    SwipeBackHandler(swipe) { model.open(Screen.Home) }
+    SettingsScreen(
+        folder = folder,
+        onChoose = model::chooseFolder,
+        onUseDefault = model::useDefaultFolder,
+        onBack = { model.open(Screen.Home) },
+    )
+}
+
+@Composable
+private fun HomePlace(model: AppViewModel, browse: Browse?, onAdd: () -> Unit) {
+    val cameras by model.cameras.collectAsStateWithLifecycle()
+    val knowsMoving by model.knowsMoving.collectAsStateWithLifecycle()
+    HomeScreen(
+        cameras = cameras,
+        connected = if (browse?.isConnected == true) browse.camera.ssid else null,
+        disconnecting = if (browse?.isFinishing == true) browse.camera.ssid else null,
+        showMoveTip = !knowsMoving && cameras.size > 1,
+        actions =
+            HomeActions(
+                camera =
+                    CameraActions(
+                        getPicked = model::getPicked,
+                        browseAll = model::browseAll,
+                        openRemote = model::openRemote,
+                        disconnect = model::finishOnCamera,
+                    ),
+                list =
+                    CameraListActions(
+                        add = onAdd,
+                        rename = model::renameCamera,
+                        setColor = model::setCameraColor,
+                        forget = model::forget,
+                        move = model::moveCamera,
+                    ),
+                dismissMoveTip = model::dismissMoveTip,
+                openSettings = { model.open(Screen.Settings) },
+            ),
+    )
+}
+
+/** Unlike [Screen], it stays the same while a camera sends news. */
 private enum class Place(val depth: Int) {
     HOME(0),
     SETTINGS(1),
@@ -195,7 +234,7 @@ private enum class Place(val depth: Int) {
 
 private class Last<T>(var value: T)
 
-/** [value], or the last one if there's none any more: a screen that fades out still shows it. */
+/** Keeps the last [value] for a screen that fades out. */
 @Composable
 private fun <T : Any> keepLast(value: T?): T? {
     val last = remember { Last(value) }
@@ -203,21 +242,18 @@ private fun <T : Any> keepLast(value: T?): T? {
     return last.value
 }
 
-/** Asks once whether the app may show how a transfer is going, when the first one starts. */
+/** Asks once, when the first transfer starts. */
 @Composable
 private fun AskToNotify(isSaving: Boolean, shouldAsk: () -> Boolean) {
     if (Build.VERSION.SDK_INT < Build.VERSION_CODES.TIRAMISU) return
     val context = LocalContext.current
-    // Transfers work the same whatever the answer is.
+    // Transfers also work without it.
     val permission =
         rememberLauncherForActivityResult(ActivityResultContracts.RequestPermission()) {}
     LaunchedEffect(isSaving) {
+        if (!isSaving) return@LaunchedEffect
         val name = Manifest.permission.POST_NOTIFICATIONS
-        if (
-            isSaving &&
-                context.checkSelfPermission(name) != PackageManager.PERMISSION_GRANTED &&
-                shouldAsk()
-        )
-            permission.launch(name)
+        val isGranted = context.checkSelfPermission(name) == PackageManager.PERMISSION_GRANTED
+        if (!isGranted && shouldAsk()) permission.launch(name)
     }
 }

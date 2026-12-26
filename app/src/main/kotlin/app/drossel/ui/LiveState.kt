@@ -1,0 +1,167 @@
+package app.drossel.ui
+
+import androidx.activity.compose.BackHandler
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.MutableState
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberUpdatedState
+import androidx.compose.runtime.saveable.rememberSaveable
+import androidx.compose.runtime.setValue
+import app.drossel.Remote
+import app.drossel.RemoteSetting
+import app.drossel.SettingChange
+import kotlin.time.Duration.Companion.seconds
+import kotlinx.coroutines.delay
+
+/** What stays the same when the camera sends news. */
+class LiveInput(opened: MutableState<RemoteSetting?>) {
+    var opened by opened
+    var press by mutableStateOf(Press.NONE)
+    val dial = DialState()
+    val lastTap = LastTap()
+}
+
+/** The camera's latest news, together with what the user is doing. */
+class LiveState(
+    val remote: Remote,
+    val actions: RemoteActions,
+    val changeable: Set<RemoteSetting>,
+    val canFocus: Boolean,
+    private val input: LiveInput,
+) {
+    val dial = input.dial
+
+    val isLost = remote.problem != null
+    val isLoading = remote.isLoadingSettings && !isLost
+    private val isLocked = remote.isShooting || remote.isFocusHeld || isLost
+
+    /** All at once. Otherwise the missing settings would look broken. */
+    val loadedStatus = remote.status.takeIf { !isLoading }
+
+    var press
+        get() = input.press
+        set(newPress) {
+            input.press = newPress
+            if (newPress == Press.ON) dial.stop()
+        }
+
+    /** The setting on the dial. It stays open while a photo is taken. */
+    val open: RemoteSetting?
+        get() {
+            if (isLost || isLoading) return null
+            val opened = input.opened ?: return null
+            val canStayOpen = opened in changeable || isLocked
+            return if (canStayOpen) opened else null
+        }
+
+    fun canChange(setting: RemoteSetting) = !isLocked && setting in changeable
+
+    fun show(setting: RemoteSetting?) {
+        dial.stop()
+        input.opened = setting
+    }
+
+    /** Unlike [show], doesn't choose what's under the mark. */
+    fun forgetOpened() {
+        input.opened = null
+    }
+
+    /** [usual] is for a double tap, and null if there is no usual value. */
+    fun tap(setting: RemoteSetting, usual: SettingChange?) {
+        // Waiting for a second tap would slow down the first.
+        val isSecond = input.lastTap.isSecond(setting)
+        when {
+            setting == RemoteSetting.BURST -> actions.change(SettingChange.Burst(!remote.isBurst))
+            isSecond && usual != null -> reset(setting, usual)
+            else -> show(if (setting == open) null else setting)
+        }
+    }
+
+    fun reset(setting: RemoteSetting, usual: SettingChange) {
+        actions.change(usual)
+        input.opened = setting
+    }
+}
+
+@Composable
+fun rememberLiveState(remote: Remote, actions: RemoteActions): LiveState {
+    val opened = rememberSaveable { mutableStateOf<RemoteSetting?>(null) }
+    val input = remember(opened) { LiveInput(opened) }
+    return LiveState(remote, actions, rememberChangeable(remote), rememberCanFocus(remote), input)
+}
+
+/** A busy camera offers less, which isn't worth a redraw. */
+@Composable
+private fun rememberChangeable(remote: Remote): Set<RemoteSetting> {
+    var changeable by remember { mutableStateOf(changeableSettings(remote.status)) }
+    val changeableNow =
+        remote.status
+            ?.takeIf { status -> !remote.isShooting && !remote.isFocusHeld && status.isIdle }
+            ?.let(::changeableSettings)
+    LaunchedEffect(changeableNow) {
+        if (changeableNow == null) return@LaunchedEffect
+        changeable = changeable + changeableNow
+        delay(GAP)
+        changeable = changeableNow
+    }
+    return changeable
+}
+
+/** How long the camera may leave out a setting before it counts as not changeable. */
+private val GAP = 2.seconds
+
+/** Like the settings, only updated while the camera isn't busy. */
+@Composable
+private fun rememberCanFocus(remote: Remote): Boolean {
+    var canFocus by remember { mutableStateOf(remote.status?.canFocus == true) }
+    LaunchedEffect(remote.status, remote.canShoot, remote.isFocusHeld) {
+        val status = remote.status ?: return@LaunchedEffect
+        val isCameraFree = remote.canShoot && !remote.isFocusHeld && status.isIdle
+        if (isCameraFree) canFocus = status.canFocus
+    }
+    return canFocus
+}
+
+/** Closes the dial when its setting goes away, and loads what it needs. */
+@Composable
+fun KeepDialUpToDate(live: LiveState) {
+    val open = live.open
+    val whiteBalances = live.remote.whiteBalances
+    LaunchedEffect(open == null) { if (open == null) live.forgetOpened() }
+    LaunchedEffect(whiteBalances) {
+        val hasNone = whiteBalances?.isEmpty() == true
+        if (hasNone && open == RemoteSetting.WHITE_BALANCE) live.forgetOpened()
+    }
+    // Not on tap, because Android may also restore the open dial.
+    LaunchedEffect(open) {
+        if (open == RemoteSetting.WHITE_BALANCE) live.actions.loadWhiteBalances()
+    }
+    BackHandler(enabled = open != null && !LocalIsLeaving.current) { live.show(null) }
+}
+
+class OpenDial(
+    val setting: RemoteSetting,
+    val values: DialValues,
+    /** With other values, the same position means something else. */
+    val isCurrent: () -> Boolean,
+)
+
+/** Null while the dial is closed. */
+@Composable
+fun rememberOpenDial(live: LiveState): OpenDial? {
+    val remote = live.remote
+    val setting = live.open
+    val status = remote.status
+    val values =
+        if (setting == null || status == null) {
+            null
+        } else {
+            dialValues(setting, status, remote.whiteBalances.orEmpty(), live.actions.change)
+        }
+    val latest by rememberUpdatedState(setting to values?.texts)
+    if (setting == null || values == null) return null
+    return OpenDial(setting, values, isCurrent = { latest == setting to values.texts })
+}

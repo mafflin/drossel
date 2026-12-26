@@ -1,0 +1,187 @@
+package drossel.camera
+
+import java.io.IOException
+import java.util.concurrent.TimeUnit
+import java.util.concurrent.atomic.AtomicInteger
+import kotlin.time.Duration.Companion.seconds
+import kotlin.time.TimeSource
+import kotlinx.coroutines.delay
+import kotlinx.coroutines.flow.MutableSharedFlow
+import kotlinx.coroutines.flow.SharedFlow
+import kotlinx.coroutines.flow.asSharedFlow
+import kotlinx.coroutines.sync.Mutex
+import kotlinx.coroutines.sync.withLock
+import kotlinx.serialization.SerializationException
+import kotlinx.serialization.json.Json
+import kotlinx.serialization.json.JsonArray
+import kotlinx.serialization.json.JsonElement
+import kotlinx.serialization.json.JsonObject
+import kotlinx.serialization.json.JsonPrimitive
+import kotlinx.serialization.json.buildJsonObject
+import kotlinx.serialization.json.intOrNull
+import kotlinx.serialization.json.put
+import okhttp3.HttpUrl
+import okhttp3.MediaType.Companion.toMediaType
+import okhttp3.OkHttpClient
+import okhttp3.Request
+import okhttp3.RequestBody.Companion.toRequestBody
+import okhttp3.Response
+
+/** Sends the requests of [SonyRemote]. */
+internal class RemoteCalls(
+    client: OkHttpClient,
+    private val timing: RemoteTiming,
+    private val log: (String) -> Unit,
+) {
+    // An automatic retry could take a second photo.
+    private val client =
+        client.forCamera(timing.timeout).newBuilder().retryOnConnectionFailure(false).build()
+    private val quickClient = this.client.forCamera(timing.quickTimeout)
+    private val patientClient =
+        this.client
+            .newBuilder()
+            .readTimeout(timing.shootingTimeout.inWholeMilliseconds, TimeUnit.MILLISECONDS)
+            .build()
+
+    /** Where the camera takes requests. Null until that's known. */
+    @Volatile var address: HttpUrl? = null
+
+    /** Live view pictures so far, for the log. */
+    private val pictures = AtomicInteger()
+
+    private val _unanswered = MutableSharedFlow<Unit>(extraBufferCapacity = 8)
+
+    /** Emits for each request without an answer, even if a retry works. */
+    val unanswered: SharedFlow<Unit> = _unanswered.asSharedFlow()
+
+    /** It's not known whether cameras can handle parallel requests. */
+    private val oneAtATime = Mutex()
+
+    fun countPicture() {
+        pictures.incrementAndGet()
+    }
+
+    /** Only for requests that may arrive twice. Others get their turn between tries. */
+    suspend fun repeat(
+        method: String,
+        vararg params: JsonElement,
+        version: String = FIRST_VERSION,
+    ): JsonArray {
+        val failures = Failures()
+        while (true) {
+            val problem =
+                try {
+                    return callQuickly(method, *params, version = version)
+                } catch (e: CameraException) {
+                    e
+                }
+            // There's always a second try, even if the first took long to fail.
+            val isFinal = problem is CameraException.Declined
+            if (isFinal || failures.haveLasted(timing.repeatTime)) throw problem
+            failures.add()
+            delay(timing.retryDelay)
+        }
+    }
+
+    suspend fun callQuickly(
+        method: String,
+        vararg params: JsonElement,
+        version: String = FIRST_VERSION,
+    ): JsonArray = oneAtATime.withLock { send(method, params.toList(), version, quickClient) }
+
+    suspend fun call(method: String): JsonArray = oneAtATime.withLock {
+        send(method, params = emptyList(), FIRST_VERSION, client)
+    }
+
+    /** Holds up all other requests during [shoot], which may only use [callPatiently]. */
+    suspend fun <T> withoutOthers(shoot: suspend () -> T): T = oneAtATime.withLock { shoot() }
+
+    /** Waits as long as an exposure may take. Only within [withoutOthers]. */
+    suspend fun callPatiently(method: String): JsonArray =
+        send(method, params = emptyList(), FIRST_VERSION, patientClient)
+
+    /** Null if the camera has nothing at [url]. */
+    suspend fun fetchText(url: HttpUrl): String? =
+        quickClient.fetch(request(url).build()) { response ->
+            if (response.isOk) response.body.string() else null
+        }
+
+    suspend fun <T> fetch(url: HttpUrl, read: (Response) -> T): T =
+        client.fetch(request(url).build(), read)
+
+    private suspend fun send(
+        method: String,
+        params: List<JsonElement>,
+        version: String,
+        client: OkHttpClient,
+    ): JsonArray {
+        val start = TimeSource.Monotonic.markNow()
+        val picturesBefore = pictures.get()
+        val describeWait = {
+            val milliseconds = start.elapsedNow().inWholeMilliseconds
+            "$milliseconds ms, ${pictures.get() - picturesBefore} pictures meanwhile"
+        }
+        try {
+            val result = post(method, params, version, client)
+            if (start.elapsedNow() >= SLOW) log("$method took ${describeWait()}")
+            return result
+        } catch (e: CameraException) {
+            log("$method failed after ${describeWait()}: ${e.reason}")
+            if (e is CameraException.Unreachable) _unanswered.tryEmit(Unit)
+            throw e
+        }
+    }
+
+    private suspend fun post(
+        method: String,
+        params: List<JsonElement>,
+        version: String,
+        client: OkHttpClient,
+    ): JsonArray {
+        val body = buildJsonObject {
+            put("method", method)
+            put("params", JsonArray(params))
+            put("id", REQUEST_ID)
+            put("version", version)
+        }
+        val url = checkNotNull(address) { "Call connect() first" }
+        val request = request(url).post(body.toString().toRequestBody(JSON)).build()
+        val reply =
+            try {
+                client.fetch(request) { response ->
+                    response.requireOk(method)
+                    response.body.string()
+                }
+            } catch (e: IOException) {
+                throw CameraException.Unreachable(e)
+            }
+        return readResult(reply, method)
+    }
+
+    private fun readResult(reply: String, method: String): JsonArray {
+        val json =
+            try {
+                Json.parseToJsonElement(reply) as? JsonObject
+            } catch (e: SerializationException) {
+                throw CameraException.BadReply(method, e)
+            }
+        val error = json?.get("error") as? JsonArray
+        if (error != null) {
+            val code = (error.firstOrNull() as? JsonPrimitive)?.intOrNull
+            throw CameraException.Declined(code ?: UNKNOWN_ERROR, method)
+        }
+        return json?.get("result") as? JsonArray ?: throw CameraException.BadReply(method)
+    }
+
+    // Reusing a connection that the camera has closed would fail.
+    private fun request(url: HttpUrl) = Request.Builder().url(url).header("Connection", "close")
+
+    companion object {
+        const val FIRST_VERSION = "1.0"
+
+        private const val REQUEST_ID = 1
+        private const val UNKNOWN_ERROR = 0
+        private val SLOW = 1.5.seconds
+        private val JSON = "application/json; charset=utf-8".toMediaType()
+    }
+}

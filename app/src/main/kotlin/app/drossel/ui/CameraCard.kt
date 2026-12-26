@@ -10,7 +10,6 @@ import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.height
-import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.widthIn
@@ -49,23 +48,37 @@ import androidx.compose.ui.unit.dp
 import app.drossel.R
 import app.drossel.SavedCamera
 
-/** [onMoveUp] and [onMoveDown] are for screen readers. They're null where the card can't go. */
+class CardActions(
+    val getPicked: () -> Unit,
+    val browseAll: () -> Unit,
+    val openRemote: () -> Unit,
+    val disconnect: () -> Unit,
+    val menu: CardMenuActions,
+    val moves: CardMoves,
+)
+
+class CardMenuActions(
+    val rename: () -> Unit,
+    val chooseColor: () -> Unit,
+    val forget: () -> Unit,
+)
+
+/** For screen readers. Null where the card can't go. */
+class CardMoves(val up: (() -> Unit)?, val down: (() -> Unit)?)
+
+enum class CardStatus {
+    NOT_CONNECTED,
+    CONNECTED,
+    DISCONNECTING,
+}
+
 @Composable
 fun CameraCard(
     camera: SavedCamera,
-    modifier: Modifier,
-    onMoveUp: (() -> Unit)?,
-    onMoveDown: (() -> Unit)?,
-    isConnected: Boolean,
-    isDisconnecting: Boolean,
+    status: CardStatus,
     canUse: Boolean,
-    onGetPicked: () -> Unit,
-    onBrowseAll: () -> Unit,
-    onRemote: () -> Unit,
-    onDisconnect: () -> Unit,
-    onRename: () -> Unit,
-    onColor: () -> Unit,
-    onForget: () -> Unit,
+    actions: CardActions,
+    modifier: Modifier,
 ) {
     val colors = cameraColors(camera.color)
     Card(
@@ -73,120 +86,132 @@ fun CameraCard(
         shape = CardShape,
         colors = CardDefaults.cardColors(colors.card, MaterialTheme.colorScheme.onSurface),
     ) {
-        val moves =
-            listOf(R.string.move_up to onMoveUp, R.string.move_down to onMoveDown).mapNotNull {
-                [label, move] ->
-                val text = stringResource(label)
-                move?.let {
-                    CustomAccessibilityAction(text) {
-                        it()
-                        true
-                    }
-                }
-            }
-        val name: @Composable (Modifier) -> Unit = { nameModifier ->
-            Column(nameModifier.semantics(mergeDescendants = true) { customActions = moves }) {
-                Text(camera.name, style = MaterialTheme.typography.titleLarge)
-                Text(
-                    when {
-                        isDisconnecting -> stringResource(R.string.disconnecting)
-                        isConnected -> stringResource(R.string.connected)
-                        else ->
-                            camera.lastUsed?.let {
-                                val now = System.currentTimeMillis()
-                                val day =
-                                    DateUtils.getRelativeTimeSpanString(
-                                        it,
-                                        now,
-                                        DateUtils.DAY_IN_MILLIS,
-                                    )
-                                stringResource(
-                                    R.string.last_used,
-                                    day.toString().replaceFirstChar(Char::lowercase),
-                                )
-                            } ?: stringResource(R.string.never_used)
-                    },
-                    style = MaterialTheme.typography.bodyMedium,
-                    color =
-                        MaterialTheme.colorScheme.run {
-                            if (isConnected && !isDisconnecting) tertiary else onSurfaceVariant
-                        },
-                )
-            }
-        }
-        val disconnectButton =
-            @Composable {
-                if (isConnected && !isDisconnecting) {
-                    IconButton(onDisconnect) {
-                        Icon(
-                            painterResource(R.drawable.ic_disconnect),
-                            stringResource(R.string.disconnect),
-                        )
-                    }
-                }
-            }
-        val getPicked: @Composable (Modifier) -> Unit = { buttonModifier ->
-            Button(
-                onGetPicked,
-                buttonModifier.heightIn(min = 56.dp),
-                enabled = canUse,
-                contentPadding = PaddingValues(horizontal = 12.dp, vertical = 8.dp),
-            ) {
-                Text(
-                    stringResource(R.string.get_picked),
-                    style = MaterialTheme.typography.titleMedium,
-                    textAlign = TextAlign.Center,
-                )
-            }
-        }
-        val roundButtons =
-            @Composable {
-                val color = colors.button
-                RoundButton(R.string.browse_all, R.drawable.ic_grid, color, canUse, onBrowseAll)
-                RoundButton(R.string.remote_control, R.drawable.ic_remote, color, canUse, onRemote)
-            }
-
         if (isSideways()) {
-            Row(
-                Modifier.padding(start = 16.dp, end = 8.dp, top = 12.dp, bottom = 12.dp),
-                horizontalArrangement = Arrangement.spacedBy(8.dp),
-                verticalAlignment = Alignment.CenterVertically,
-            ) {
-                CameraIcon(camera.model)
-                name(Modifier.weight(1f).padding(start = 4.dp))
-                disconnectButton()
-                getPicked(Modifier.widthIn(min = 176.dp))
-                roundButtons()
-                CardMenu(camera.name, onRename, onColor, onForget)
-            }
+            WideCard(camera, status, canUse, actions, colors.button)
         } else {
-            Column(Modifier.padding(16.dp)) {
-                Row(verticalAlignment = Alignment.CenterVertically) {
-                    CameraIcon(camera.model)
-                    name(Modifier.weight(1f).padding(horizontal = 12.dp))
-                    disconnectButton()
-                    CardMenu(camera.name, onRename, onColor, onForget)
-                }
-                Spacer(Modifier.height(14.dp))
-                Row(
-                    horizontalArrangement = Arrangement.spacedBy(8.dp),
-                    verticalAlignment = Alignment.CenterVertically,
-                ) {
-                    getPicked(Modifier.weight(1f))
-                    roundButtons()
-                }
-            }
+            NarrowCard(camera, status, canUse, actions, colors.button)
         }
     }
 }
 
 @Composable
-private fun CardMenu(
-    name: String,
-    onRename: () -> Unit,
-    onColor: () -> Unit,
-    onForget: () -> Unit,
-) = Box {
+private fun WideCard(
+    camera: SavedCamera,
+    status: CardStatus,
+    canUse: Boolean,
+    actions: CardActions,
+    buttonColor: Color,
+) =
+    Row(
+        Modifier.padding(start = 16.dp, end = 8.dp, top = 12.dp, bottom = 12.dp),
+        horizontalArrangement = Arrangement.spacedBy(8.dp),
+        verticalAlignment = Alignment.CenterVertically,
+    ) {
+        CameraIcon(camera.model)
+        NameAndStatus(camera, status, actions, Modifier.weight(1f).padding(start = 4.dp))
+        if (status == CardStatus.CONNECTED) DisconnectButton(actions.disconnect)
+        GetPickedButton(canUse, actions.getPicked, Modifier.widthIn(min = 176.dp))
+        RoundButtons(buttonColor, canUse, actions)
+        CardMenu(camera.name, actions.menu)
+    }
+
+@Composable
+private fun NarrowCard(
+    camera: SavedCamera,
+    status: CardStatus,
+    canUse: Boolean,
+    actions: CardActions,
+    buttonColor: Color,
+) =
+    Column(Modifier.padding(16.dp)) {
+        Row(verticalAlignment = Alignment.CenterVertically) {
+            CameraIcon(camera.model)
+            NameAndStatus(camera, status, actions, Modifier.weight(1f).padding(horizontal = 12.dp))
+            if (status == CardStatus.CONNECTED) DisconnectButton(actions.disconnect)
+            CardMenu(camera.name, actions.menu)
+        }
+        Spacer(Modifier.height(14.dp))
+        Row(
+            horizontalArrangement = Arrangement.spacedBy(8.dp),
+            verticalAlignment = Alignment.CenterVertically,
+        ) {
+            GetPickedButton(canUse, actions.getPicked, Modifier.weight(1f))
+            RoundButtons(buttonColor, canUse, actions)
+        }
+    }
+
+@Composable
+private fun NameAndStatus(
+    camera: SavedCamera,
+    status: CardStatus,
+    actions: CardActions,
+    modifier: Modifier,
+) {
+    val moves =
+        listOfNotNull(
+            actions.moves.up?.let { move -> moveAction(R.string.move_up, move) },
+            actions.moves.down?.let { move -> moveAction(R.string.move_down, move) },
+        )
+    val scheme = MaterialTheme.colorScheme
+    Column(modifier.semantics(mergeDescendants = true) { customActions = moves }) {
+        Text(camera.name, style = MaterialTheme.typography.titleLarge)
+        Text(
+            when (status) {
+                CardStatus.DISCONNECTING -> stringResource(R.string.disconnecting)
+                CardStatus.CONNECTED -> stringResource(R.string.connected)
+                CardStatus.NOT_CONNECTED -> lastUsedText(camera.lastUsed)
+            },
+            style = MaterialTheme.typography.bodyMedium,
+            color =
+                if (status == CardStatus.CONNECTED) scheme.tertiary else scheme.onSurfaceVariant,
+        )
+    }
+}
+
+@Composable
+private fun moveAction(@StringRes label: Int, move: () -> Unit) =
+    CustomAccessibilityAction(stringResource(label)) {
+        move()
+        true
+    }
+
+@Composable
+private fun lastUsedText(lastUsed: Long?): String {
+    if (lastUsed == null) return stringResource(R.string.never_used)
+    val now = System.currentTimeMillis()
+    val day = DateUtils.getRelativeTimeSpanString(lastUsed, now, DateUtils.DAY_IN_MILLIS)
+    return stringResource(R.string.last_used, day.toString().replaceFirstChar(Char::lowercase))
+}
+
+@Composable
+private fun DisconnectButton(onDisconnect: () -> Unit) =
+    IconButton(onDisconnect) {
+        Icon(painterResource(R.drawable.ic_disconnect), stringResource(R.string.disconnect))
+    }
+
+@Composable
+private fun GetPickedButton(canUse: Boolean, onGetPicked: () -> Unit, modifier: Modifier) =
+    Button(
+        onGetPicked,
+        modifier.mainButtonHeight(),
+        enabled = canUse,
+        contentPadding = PaddingValues(horizontal = 12.dp, vertical = 8.dp),
+    ) {
+        Text(
+            stringResource(R.string.get_picked),
+            style = MaterialTheme.typography.titleMedium,
+            textAlign = TextAlign.Center,
+        )
+    }
+
+@Composable
+private fun RoundButtons(color: Color, canUse: Boolean, actions: CardActions) {
+    RoundButton(R.string.browse_all, R.drawable.ic_grid, color, canUse, actions.browseAll)
+    RoundButton(R.string.remote_control, R.drawable.ic_remote, color, canUse, actions.openRemote)
+}
+
+@Composable
+private fun CardMenu(name: String, actions: CardMenuActions) = Box {
     var isOpen by remember { mutableStateOf(false) }
     IconButton({ isOpen = true }) {
         Icon(painterResource(R.drawable.ic_more), stringResource(R.string.more_label, name))
@@ -194,9 +219,9 @@ private fun CardMenu(
     DropdownMenu(isOpen, { isOpen = false }) {
         val items =
             listOf(
-                R.string.rename to onRename,
-                R.string.color to onColor,
-                R.string.forget to onForget,
+                R.string.rename to actions.rename,
+                R.string.color to actions.chooseColor,
+                R.string.forget to actions.forget,
             )
         for ([label, action] in items) {
             DropdownMenuItem(
@@ -228,7 +253,7 @@ private fun RoundButton(
     ) {
         FilledTonalIconButton(
             onClick,
-            Modifier.size(56.dp),
+            Modifier.size(MAIN_BUTTON_HEIGHT),
             enabled,
             colors =
                 IconButtonDefaults.filledTonalIconButtonColors(

@@ -64,19 +64,10 @@ fun RenameDialog(camera: SavedCamera, onRename: (String) -> Unit, onDismiss: () 
             LaunchedEffect(Unit) { field.requestFocus() }
             OutlinedTextField(
                 value = name,
-                onValueChange = {
-                    // Selecting text also ends up here, and a default name may be longer.
-                    name =
-                        if (it.text == name.text) {
-                            it
-                        } else {
-                            // Doesn't leave half an emoji at the end.
-                            it.copy(
-                                it.text
-                                    .take(SavedCamera.MAX_NAME_LENGTH)
-                                    .dropLastWhile(Char::isHighSurrogate)
-                            )
-                        }
+                onValueChange = { newName ->
+                    // Also runs when selecting text, and a default name may be longer.
+                    val isEdited = newName.text != name.text
+                    name = if (isEdited) shortened(newName) else newName
                 },
                 modifier = Modifier.fillMaxWidth().focusRequester(field),
                 label = { Text(stringResource(R.string.camera_name)) },
@@ -94,38 +85,51 @@ fun RenameDialog(camera: SavedCamera, onRename: (String) -> Unit, onDismiss: () 
     )
 }
 
-/** Tapping a color chooses it right away, so there's nothing to confirm. */
+private fun shortened(name: TextFieldValue): TextFieldValue {
+    val start = name.text.take(SavedCamera.MAX_NAME_LENGTH)
+    // Never cuts an emoji in half.
+    return name.copy(start.dropLastWhile(Char::isHighSurrogate))
+}
+
 @Composable
 fun ColorDialog(current: CameraColor, onChoose: (CameraColor) -> Unit, onDismiss: () -> Unit) {
     AlertDialog(
         onDismissRequest = onDismiss,
         title = { Text(stringResource(R.string.color_title)) },
-        text = {
-            BoxWithConstraints {
-                // One row if there's room, usually when the phone is sideways. Otherwise two.
-                val count = CameraColor.entries.size
-                val swatch = 64.dp * LocalDensity.current.fontScale.coerceAtLeast(1f)
-                val perRow = if (maxWidth >= swatch * count) count else count / 2
-                Column(
-                    Modifier.verticalScroll(rememberScrollState()).selectableGroup(),
-                    verticalArrangement = Arrangement.spacedBy(8.dp),
-                ) {
-                    for (row in CameraColor.entries.chunked(perRow)) {
-                        // No gaps, so that large names have as much room as possible.
-                        Row {
-                            for (color in row) {
-                                Swatch(color, color == current, Modifier.weight(1f)) {
-                                    onChoose(color)
-                                }
-                            }
-                        }
-                    }
-                }
-            }
-        },
+        text = { Swatches(current, onChoose) },
         confirmButton = { TextButton(onDismiss) { Text(stringResource(R.string.cancel)) } },
     )
 }
+
+@Composable
+private fun Swatches(current: CameraColor, onChoose: (CameraColor) -> Unit) = BoxWithConstraints {
+    // One row if there's room, otherwise two.
+    val count = CameraColor.entries.size
+    val swatch = SWATCH_MIN_WIDTH * LocalDensity.current.fontScale.coerceAtLeast(1f)
+    val perRow = if (maxWidth >= swatch * count) count else count / 2
+    Column(
+        Modifier.verticalScroll(rememberScrollState()).selectableGroup(),
+        verticalArrangement = Arrangement.spacedBy(8.dp),
+    ) {
+        for (colors in CameraColor.entries.chunked(perRow)) SwatchRow(colors, current, onChoose)
+    }
+}
+
+/** No gaps, to leave room for long names. */
+@Composable
+private fun SwatchRow(
+    colors: List<CameraColor>,
+    current: CameraColor,
+    onChoose: (CameraColor) -> Unit,
+) = Row {
+    for (color in colors) {
+        Swatch(color, color == current, Modifier.weight(1f)) { onChoose(color) }
+    }
+}
+
+/** With the usual text size, for the color's name. */
+private val SWATCH_MIN_WIDTH = 64.dp
+private val SWATCH_SIZE = 48.dp
 
 @Composable
 private fun Swatch(
@@ -144,7 +148,7 @@ private fun Swatch(
         horizontalAlignment = Alignment.CenterHorizontally,
     ) {
         Box(
-            Modifier.size(48.dp)
+            Modifier.size(SWATCH_SIZE)
                 .background(cameraColors(color).button, CircleShape)
                 .border(
                     if (isChosen) 2.dp else 1.dp,

@@ -35,7 +35,7 @@ class CameraColorTest {
         get() = (screen.activity.application as DrosselApp).cameras
 
     private val colors
-        get() = store.cameras.value.map { it.color }
+        get() = store.cameras.value.map { camera -> camera.color }
 
     private val model by lazy { screen.newViewModel() }
 
@@ -81,7 +81,7 @@ class CameraColorTest {
 
     @Test
     fun `colors start over when all are used`() {
-        screen.runOnUiThread { for (i in 1..4) add("ILCE-$i") }
+        screen.runOnUiThread { for (number in 1..4) add("ILCE-$number") }
         assertEquals(CameraColor.entries + GREY, colors)
     }
 
@@ -140,23 +140,23 @@ class CameraColorTest {
     @Test
     fun `cameras saved before colors existed get one for good`() {
         val saved =
-            listOf("ILCE-5100", "ILCE-6400").joinToString(prefix = "[", postfix = "]") {
-                """{"ssid":"${ssid(it)}","password":"12345678"}"""
+            listOf("ILCE-5100", "ILCE-6400").joinToString(prefix = "[", postfix = "]") { code ->
+                """{"ssid":"${ssid(code)}","password":"12345678"}"""
             }
         val preferences = screen.activity.getSharedPreferences("cameras", Context.MODE_PRIVATE)
         preferences.edit(commit = true) { putString("cameras", saved) }
         val old = CameraStore(screen.activity)
-        assertEquals(listOf(GREY, BLUE), old.cameras.value.map { it.color })
+        assertEquals(listOf(GREY, BLUE), old.cameras.value.map { camera -> camera.color })
         // Stored right away, not only with the next change.
         val stored = JSONArray(preferences.getString("cameras", null))
         assertEquals(
             listOf("GREY", "BLUE"),
-            List(stored.length()) { stored.getJSONObject(it).getString("color") },
+            List(stored.length()) { index -> stored.getJSONObject(index).getString("color") },
         )
         old.move(ssid("ILCE-6400"), 0)
         assertEquals(
             listOf(BLUE, GREY),
-            CameraStore(screen.activity).cameras.value.map { it.color },
+            CameraStore(screen.activity).cameras.value.map { camera -> camera.color },
         )
     }
 }

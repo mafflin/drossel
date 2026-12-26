@@ -11,22 +11,19 @@ import drossel.camera.PhotoFile
 import java.io.IOException
 import java.io.OutputStream
 import kotlinx.coroutines.Dispatchers
-import kotlinx.coroutines.NonCancellable
 import kotlinx.coroutines.withContext
 
-/**
- * The photos on the phone. Problems with its storage are reported as [CameraException.CannotSave].
- */
+/** Reports storage problems as [CameraException.CannotSave]. */
 interface PhotoLibrary {
-    /** False if the folder to save to is missing or the app lost access to it. */
+    /** False if the folder is missing or the app lost access to it. */
     suspend fun isAvailable(): Boolean = true
 
-    /** True if this app saved [photo] before and it's still on the phone. */
+    /** Whether this app saved [photo] and it's still on the phone. */
     suspend fun isSaved(camera: SavedCamera, photo: Photo): Boolean
 
     /**
-     * Saves [file]. [write] gets a function that opens the empty destination, which it may call
-     * again to start over. If [write] fails, nothing is left behind.
+     * [write] gets a function that opens the empty destination, which it may call again to start
+     * over. If [write] fails, nothing is left behind.
      */
     suspend fun save(
         camera: SavedCamera,
@@ -36,7 +33,7 @@ interface PhotoLibrary {
     )
 }
 
-/** Saves to the folder that's set at the moment. */
+/** Saves to the folder from the settings. */
 class PhoneLibrary(private val context: Context, private val folders: FolderStore) : PhotoLibrary {
     private val saved = SavedPhotos(context)
     private val default = MediaStoreLibrary(context, saved)
@@ -63,7 +60,7 @@ class PhoneLibrary(private val context: Context, private val folders: FolderStor
     }
 }
 
-/** Saves to Pictures/Drossel, where every gallery app finds the photos. Needs no permission. */
+/** Saves to Pictures/Drossel, which needs no permission. */
 class MediaStoreLibrary(context: Context, private val saved: SavedPhotos) : PhotoLibrary {
     private val resolver: ContentResolver = context.contentResolver
 
@@ -78,23 +75,31 @@ class MediaStoreLibrary(context: Context, private val saved: SavedPhotos) : Phot
     ) =
         withContext(Dispatchers.IO) {
             val uri = create(file)
+            var isComplete = false
             try {
                 write { resolver.openEmptied(uri) }
-                // Until now, other apps couldn't see the photo.
-                val done = ContentValues().apply { put(MediaStore.MediaColumns.IS_PENDING, 0) }
-                val updated = storage { resolver.update(uri, done, null, null) }
-                if (updated != 1) throw CameraException.CannotSave(IOException("$uri is gone"))
-            } catch (e: Throwable) {
-                try {
-                    withContext(NonCancellable) { resolver.delete(uri, null, null) }
-                } catch (_: RuntimeException) {
-                    // The first problem is the one worth reporting. Android removes pending files
-                    // itself.
-                }
-                throw e
+                publish(uri)
+                isComplete = true
+            } finally {
+                if (!isComplete) delete(uri)
             }
             saved.add(camera, photo, uri)
         }
+
+    /** Makes the photo visible to other apps. */
+    private fun publish(uri: Uri) {
+        val done = ContentValues().apply { put(MediaStore.MediaColumns.IS_PENDING, 0) }
+        val updated = storage { resolver.update(uri, done, null, null) }
+        if (updated != 1) throw CameraException.CannotSave(IOException("$uri is gone"))
+    }
+
+    private fun delete(uri: Uri) {
+        try {
+            resolver.delete(uri, null, null)
+        } catch (_: RuntimeException) {
+            // Android removes pending files itself.
+        }
+    }
 
     private fun create(file: PhotoFile): Uri {
         val values =

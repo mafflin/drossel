@@ -1,41 +1,22 @@
 package app.drossel.ui
 
-import androidx.compose.foundation.Image
 import androidx.compose.foundation.layout.Arrangement
-import androidx.compose.foundation.layout.Box
-import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.PaddingValues
-import androidx.compose.foundation.layout.Row
-import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
-import androidx.compose.foundation.layout.fillMaxWidth
-import androidx.compose.foundation.layout.height
-import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
-import androidx.compose.foundation.layout.requiredSize
-import androidx.compose.foundation.layout.size
-import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.lazy.LazyColumn
+import androidx.compose.foundation.lazy.LazyListState
 import androidx.compose.foundation.lazy.itemsIndexed
 import androidx.compose.foundation.lazy.rememberLazyListState
-import androidx.compose.foundation.shape.CircleShape
-import androidx.compose.material3.Button
-import androidx.compose.material3.ExtendedFloatingActionButton
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
-import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Scaffold
-import androidx.compose.material3.Text
-import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
-import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
-import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.draw.clip
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.input.nestedscroll.NestedScrollConnection
@@ -43,186 +24,169 @@ import androidx.compose.ui.input.nestedscroll.NestedScrollSource
 import androidx.compose.ui.input.nestedscroll.nestedScroll
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.res.stringResource
-import androidx.compose.ui.semantics.heading
-import androidx.compose.ui.semantics.semantics
-import androidx.compose.ui.text.TextStyle
-import androidx.compose.ui.text.font.Font
-import androidx.compose.ui.text.font.FontFamily
-import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
-import androidx.compose.ui.unit.sp
 import androidx.compose.ui.zIndex
 import app.drossel.CameraColor
 import app.drossel.R
 import app.drossel.SavedCamera
 
+class HomeActions(
+    val camera: CameraActions,
+    val list: CameraListActions,
+    val dismissMoveTip: () -> Unit,
+    val openSettings: () -> Unit,
+)
+
+/** What a camera is used for. */
+class CameraActions(
+    val getPicked: (SavedCamera) -> Unit,
+    val browseAll: (SavedCamera) -> Unit,
+    val openRemote: (SavedCamera) -> Unit,
+    val disconnect: () -> Unit,
+)
+
+/** Changes to the saved cameras. */
+class CameraListActions(
+    val add: () -> Unit,
+    val rename: (ssid: String, name: String) -> Unit,
+    val setColor: (ssid: String, color: CameraColor) -> Unit,
+    val forget: (SavedCamera) -> Unit,
+    val move: (ssid: String, index: Int) -> Unit,
+)
+
 @Composable
 fun HomeScreen(
     cameras: List<SavedCamera>,
-    /** Wi-Fi name of the camera that's still connected for Browse all, if any. */
+    /** Wi-Fi name of the camera that's still connected for Browse all. */
     connected: String?,
-    /**
-     * Wi-Fi name of the camera that's closing Send to Smartphone, if any. No other camera can be
-     * used meanwhile.
-     */
+    /** Wi-Fi name of the camera that's disconnecting. No other can be used meanwhile. */
     disconnecting: String?,
-    onGetPicked: (SavedCamera) -> Unit,
-    onBrowseAll: (SavedCamera) -> Unit,
-    onRemote: (SavedCamera) -> Unit,
-    onDisconnect: () -> Unit,
-    onAdd: () -> Unit,
-    onRename: (ssid: String, name: String) -> Unit,
-    onColor: (ssid: String, color: CameraColor) -> Unit,
-    onForget: (SavedCamera) -> Unit,
-    onMove: (ssid: String, index: Int) -> Unit,
     showMoveTip: Boolean,
-    onDismissMoveTip: () -> Unit,
-    onSettings: () -> Unit,
+    actions: HomeActions,
 ) {
-    var showHelp by rememberSaveable { mutableStateOf(false) }
-    var renaming by rememberSaveable { mutableStateOf<String?>(null) }
-    var coloring by rememberSaveable { mutableStateOf<String?>(null) }
-    var forgetting by remember { mutableStateOf<SavedCamera?>(null) }
-    // Losing the camera also closes the question.
-    var isAskingToDisconnect by remember(connected) { mutableStateOf(false) }
+    val dialogs = rememberHomeDialogs(connected)
     val list = rememberLazyListState()
     val direction = remember { ScrollDirection() }
-    val drag = rememberCardDrag(list, cameras.map { it.ssid }, onMove)
-    val shown = drag.order?.mapNotNull { ssid -> cameras.find { it.ssid == ssid } } ?: cameras
+    val drag = rememberCardDrag(list, cameras.map { camera -> camera.ssid }, actions.list.move)
+    val draggedOrder =
+        drag.order?.mapNotNull { ssid -> cameras.find { camera -> camera.ssid == ssid } }
+    val shown = draggedOrder ?: cameras
 
     Scaffold(
         topBar = {
-            TopBar({ AppMark() }, isScrolled = list.canScrollBackward) {
-                IconButton({ showHelp = true }) {
-                    Icon(painterResource(R.drawable.ic_help), stringResource(R.string.help_label))
-                }
-                IconButton(onSettings) {
-                    Icon(painterResource(R.drawable.ic_settings), stringResource(R.string.settings))
-                }
-            }
+            HomeTopBar(
+                isScrolled = list.canScrollBackward,
+                onHelp = { dialogs.isHelpOpen = true },
+                actions.openSettings,
+            )
         },
         floatingActionButton = {
-            // Out of the way while scrolling down.
-            if (cameras.isNotEmpty())
-                AddButton(onAdd, isWide = !direction.isDown || !list.canScrollBackward)
+            if (cameras.isNotEmpty()) {
+                val isWide = !direction.isDown || !list.canScrollBackward
+                AddButton(actions.list.add, isWide)
+            }
         },
         contentWindowInsets = ScreenInsets,
     ) { insets ->
-        LazyColumn(
-            Modifier.fillMaxSize().padding(insets).nestedScroll(direction).then(drag.gestures),
-            list,
-            contentPadding =
-                PaddingValues(16.dp, 16.dp, 16.dp, if (cameras.isEmpty()) 16.dp else ADD_SPACE),
-            verticalArrangement = Arrangement.spacedBy(12.dp),
-            userScrollEnabled = drag.dragged == null,
-        ) {
-            if (cameras.isEmpty()) item { FirstCamera(onAdd) }
-            itemsIndexed(shown, key = { _, camera -> camera.ssid }) { index, camera ->
-                CameraCard(
-                    camera,
-                    if (camera.ssid == drag.dragged) {
-                        Modifier.zIndex(1f).graphicsLayer {
-                            translationY = drag.offset
-                            scaleX = 1.03f
-                            scaleY = 1.03f
-                            shadowElevation = 8.dp.toPx()
-                            shape = CardShape
-                        }
-                    } else {
-                        Modifier.animateItem()
-                    },
-                    onMoveUp = { onMove(camera.ssid, index - 1) }.takeIf { index > 0 },
-                    onMoveDown =
-                        { onMove(camera.ssid, index + 1) }.takeIf { index < shown.lastIndex },
-                    isConnected = camera.ssid == connected,
-                    isDisconnecting = camera.ssid == disconnecting,
-                    canUse = disconnecting == null,
-                    onGetPicked = { onGetPicked(camera) },
-                    onBrowseAll = { onBrowseAll(camera) },
-                    onRemote = { onRemote(camera) },
-                    onDisconnect = { isAskingToDisconnect = true },
-                    onRename = { renaming = camera.ssid },
-                    onColor = { coloring = camera.ssid },
-                    onForget = { forgetting = camera },
-                )
-            }
-            if (showMoveTip) item { MoveTip(onDismissMoveTip) }
+        val modifier = Modifier.fillMaxSize().padding(insets).nestedScroll(direction)
+        CameraList(shown, list, drag, showMoveTip, actions, modifier) { index, camera, cardModifier
+            ->
+            CameraCard(
+                camera,
+                cardStatus(camera, connected, disconnecting),
+                canUse = disconnecting == null,
+                cardActions(camera, index, shown.lastIndex, actions, dialogs),
+                cardModifier,
+            )
         }
     }
+    HomeDialogs(cameras, dialogs, actions)
+}
 
-    if (showHelp) HelpSheet(cameras, onDismiss = { showHelp = false })
-
-    cameras
-        .find { it.ssid == renaming }
-        ?.let { camera ->
-            RenameDialog(
-                camera,
-                onRename = {
-                    onRename(camera.ssid, it)
-                    renaming = null
-                },
-                onDismiss = { renaming = null },
-            )
+@Composable
+private fun CameraList(
+    cameras: List<SavedCamera>,
+    list: LazyListState,
+    drag: CardDrag,
+    showMoveTip: Boolean,
+    actions: HomeActions,
+    modifier: Modifier,
+    card: @Composable (index: Int, camera: SavedCamera, modifier: Modifier) -> Unit,
+) {
+    val bottomSpace = if (cameras.isEmpty()) 16.dp else ADD_SPACE
+    LazyColumn(
+        modifier.then(drag.gestures),
+        list,
+        contentPadding = PaddingValues(16.dp, 16.dp, 16.dp, bottomSpace),
+        verticalArrangement = Arrangement.spacedBy(12.dp),
+        userScrollEnabled = drag.dragged == null,
+    ) {
+        if (cameras.isEmpty()) item { FirstCamera(actions.list.add) }
+        itemsIndexed(cameras, key = { _, camera -> camera.ssid }) { index, camera ->
+            val isDragged = camera.ssid == drag.dragged
+            card(index, camera, if (isDragged) Modifier.lifted(drag) else Modifier.animateItem())
         }
-
-    cameras
-        .find { it.ssid == coloring }
-        ?.let { camera ->
-            ColorDialog(
-                camera.color,
-                onChoose = {
-                    onColor(camera.ssid, it)
-                    coloring = null
-                },
-                onDismiss = { coloring = null },
-            )
-        }
-
-    // Going home while photos are being saved stops the transfer, so nothing is being saved here.
-    if (isAskingToDisconnect)
-        DisconnectDialog(
-            saving = false,
-            onDisconnect = onDisconnect,
-            onDismiss = { isAskingToDisconnect = false },
-        )
-
-    forgetting?.let { camera ->
-        ForgetDialog(
-            camera,
-            onForget = {
-                onForget(camera)
-                forgetting = null
-            },
-            onDismiss = { forgetting = null },
-        )
+        if (showMoveTip) item { MoveTip(actions.dismissMoveTip) }
     }
 }
 
-/** The font file only has the letters of the app's name. Its license is in `assets/licenses`. */
-private val NameStyle = TextStyle(fontFamily = FontFamily(Font(R.font.chewy)), fontSize = 26.sp)
-
-/** The app's icon and name, as the heading of this screen. */
 @Composable
-private fun AppMark() =
-    Row(
-        horizontalArrangement = Arrangement.spacedBy(10.dp),
-        verticalAlignment = Alignment.CenterVertically,
-    ) {
-        Box(Modifier.size(36.dp).clip(CircleShape), contentAlignment = Alignment.Center) {
-            // Launchers show the middle two thirds of these layers, so draw them larger and clip.
-            for (layer in
-                listOf(R.drawable.ic_launcher_background, R.drawable.ic_launcher_foreground)) {
-                Image(
-                    painterResource(layer),
-                    contentDescription = null,
-                    Modifier.requiredSize(54.dp),
-                )
-            }
+private fun HomeTopBar(isScrolled: Boolean, onHelp: () -> Unit, onSettings: () -> Unit) =
+    TopBar({ AppMark() }, isScrolled = isScrolled) {
+        IconButton(onHelp) {
+            Icon(painterResource(R.drawable.ic_help), stringResource(R.string.help_label))
         }
-        Text(stringResource(R.string.app_name), Modifier.semantics { heading() }, style = NameStyle)
+        IconButton(onSettings) {
+            Icon(painterResource(R.drawable.ic_settings), stringResource(R.string.settings))
+        }
     }
 
-/** Which way the list was scrolled last. The list itself forgets that once it stops. */
+private fun cardStatus(camera: SavedCamera, connected: String?, disconnecting: String?) =
+    when (camera.ssid) {
+        disconnecting -> CardStatus.DISCONNECTING
+        connected -> CardStatus.CONNECTED
+        else -> CardStatus.NOT_CONNECTED
+    }
+
+private fun cardActions(
+    camera: SavedCamera,
+    index: Int,
+    lastIndex: Int,
+    actions: HomeActions,
+    dialogs: HomeDialogState,
+) =
+    CardActions(
+        getPicked = { actions.camera.getPicked(camera) },
+        browseAll = { actions.camera.browseAll(camera) },
+        openRemote = { actions.camera.openRemote(camera) },
+        disconnect = { dialogs.isAskingToDisconnect = true },
+        menu =
+            CardMenuActions(
+                rename = { dialogs.ssidToRename = camera.ssid },
+                chooseColor = { dialogs.ssidToColor = camera.ssid },
+                forget = { dialogs.cameraToForget = camera },
+            ),
+        moves =
+            CardMoves(
+                up = { actions.list.move(camera.ssid, index - 1) }.takeIf { index > 0 },
+                down = { actions.list.move(camera.ssid, index + 1) }.takeIf { index < lastIndex },
+            ),
+    )
+
+private fun Modifier.lifted(drag: CardDrag) =
+    zIndex(1f).graphicsLayer {
+        translationY = drag.offset
+        scaleX = LIFTED_SCALE
+        scaleY = LIFTED_SCALE
+        shadowElevation = LIFTED_SHADOW.toPx()
+        shape = CardShape
+    }
+
+/** For the card that's being dragged. */
+private const val LIFTED_SCALE = 1.03f
+private val LIFTED_SHADOW = 8.dp
+
+/** The list itself forgets its last direction once it stops. */
 private class ScrollDirection : NestedScrollConnection {
     var isDown by mutableStateOf(false)
         private set
@@ -237,52 +201,5 @@ private class ScrollDirection : NestedScrollConnection {
     }
 }
 
-/** At the end of the list, so that [AddButton] doesn't cover the last card. */
+/** Keeps [AddButton] from covering the last card. */
 private val ADD_SPACE = 88.dp
-
-/** Floats over the list. Its text is only there when it [isWide], and not for screen readers. */
-@Composable
-private fun AddButton(onAdd: () -> Unit, isWide: Boolean) =
-    ExtendedFloatingActionButton(
-        text = { Text(stringResource(R.string.add_camera)) },
-        icon = { Icon(painterResource(R.drawable.ic_plus), stringResource(R.string.add_camera)) },
-        onClick = onAdd,
-        expanded = isWide,
-        containerColor = MaterialTheme.colorScheme.secondaryContainer,
-    )
-
-@Composable
-private fun FirstCamera(onAdd: () -> Unit) =
-    Column(
-        Modifier.fillMaxWidth().padding(vertical = 40.dp, horizontal = 16.dp),
-        horizontalAlignment = Alignment.CenterHorizontally,
-    ) {
-        Text(stringResource(R.string.add_first_title), style = MaterialTheme.typography.titleLarge)
-        Spacer(Modifier.height(8.dp))
-        Text(
-            stringResource(R.string.add_first_text),
-            color = MaterialTheme.colorScheme.onSurfaceVariant,
-            textAlign = TextAlign.Center,
-        )
-        Spacer(Modifier.height(24.dp))
-        Button(onAdd, Modifier.heightIn(min = 48.dp)) {
-            Icon(painterResource(R.drawable.ic_plus), contentDescription = null)
-            Spacer(Modifier.width(8.dp))
-            Text(stringResource(R.string.add_camera))
-        }
-    }
-
-@Composable
-private fun MoveTip(onDismiss: () -> Unit) =
-    Row(
-        Modifier.fillMaxWidth().padding(start = 16.dp),
-        verticalAlignment = Alignment.CenterVertically,
-    ) {
-        Text(
-            stringResource(R.string.move_tip),
-            Modifier.weight(1f),
-            style = MaterialTheme.typography.bodyMedium,
-            color = MaterialTheme.colorScheme.onSurfaceVariant,
-        )
-        TextButton(onDismiss) { Text(stringResource(R.string.got_it)) }
-    }

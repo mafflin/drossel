@@ -1,5 +1,6 @@
 package drossel.camera
 
+import java.io.IOException
 import java.net.HttpURLConnection
 import java.net.Proxy
 import java.util.concurrent.TimeUnit
@@ -17,10 +18,9 @@ import okhttp3.OkHttpClient
 import okhttp3.Request
 import okhttp3.Response
 
-/** Every camera has this address on its own Wi-Fi. */
 internal const val CAMERA_HOST = "192.168.122.1"
 
-/** How long the camera may take to accept a connection, and between two parts of a reply. */
+/** For connecting, and between two parts of a reply. */
 internal val REQUEST_TIMEOUT = 15.seconds
 
 internal fun OkHttpClient.forCamera(timeout: Duration): OkHttpClient =
@@ -34,14 +34,13 @@ internal fun OkHttpClient.forCamera(timeout: Duration): OkHttpClient =
 internal val Response.isOk: Boolean
     get() = code == HttpURLConnection.HTTP_OK
 
-/** [what] says what was asked for, for the error message. */
 internal fun Response.requireOk(what: String) {
     if (!isOk) throw CameraException.Refused(code, what)
 }
 
 /**
- * Runs a request on a background thread. Cancelling closes the connection right away, and this only
- * returns once [read] has stopped, so nothing is still writing to a file.
+ * Cancelling closes the connection right away. This only returns once [read] has stopped, so
+ * nothing is still writing to a file.
  */
 internal suspend fun <T> OkHttpClient.fetch(request: Request, read: (Response) -> T): T {
     val call = newCall(request)
@@ -61,8 +60,12 @@ internal suspend fun <T> OkHttpClient.fetch(request: Request, read: (Response) -
                 canceller.cancel()
             }
         }
-    } catch (e: Exception) {
-        // A cancelled request fails with an IOException. Report it as the cancellation it is.
+    } catch (e: IOException) {
+        // A cancelled request fails with an IOException, so report the cancellation instead.
+        currentCoroutineContext().ensureActive()
+        throw e
+    } catch (e: CameraException) {
+        // The same, if [read] has wrapped it.
         currentCoroutineContext().ensureActive()
         throw e
     }

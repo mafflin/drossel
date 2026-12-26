@@ -1,6 +1,7 @@
 package drossel.camera
 
 import java.io.IOException
+import java.io.InputStream
 import java.io.OutputStream
 import java.time.LocalDate
 import kotlin.time.Duration
@@ -22,7 +23,7 @@ import okhttp3.RequestBody.Companion.toRequestBody
 import okhttp3.Response
 
 public data class CameraInfo(
-    /** Sony's model code, for example `ILCE-5100`, or null if the camera doesn't say. */
+    /** For example `ILCE-5100`. Null if the camera doesn't say. */
     val model: String?
 )
 
@@ -30,9 +31,7 @@ public data class CameraInfo(
  * A Sony camera in Send to Smartphone mode.
  *
  * The phone must already be on the camera's Wi-Fi. On Android, pass a [client] that uses that
- * network's socket factory, or requests may go out over mobile data.
- *
- * Nothing here changes or deletes photos on the camera.
+ * network's socket factory, or requests may go over mobile data.
  */
 public class SonyCamera(
     client: OkHttpClient = OkHttpClient(),
@@ -42,10 +41,9 @@ public class SonyCamera(
 ) {
     private val client = client.forCamera(timeout)
 
-    /** The camera is slow and handles one thing at a time, so listings and downloads take turns. */
+    /** The camera can only handle one listing or download at a time. */
     private val oneAtATime = Mutex()
 
-    /** Checks that the camera answers, and finds out its model. */
     public suspend fun connect(): CameraInfo {
         for (path in DESCRIPTIONS) {
             val model =
@@ -61,53 +59,42 @@ public class SonyCamera(
         return CameraInfo(model = null)
     }
 
-    /**
-     * The photos picked on the camera with Select on This Device. Empty if there are none. Never
-     * falls back to the whole card.
-     */
+    /** The photos picked on the camera with Select on This Device. */
     public suspend fun pickedPhotos(): List<Photo> =
         try {
-            browse(PICKED, picked = true).toList().flatten().distinctBy { it.id }
+            browse(PICKED, picked = true).toList().flatten().distinctBy(Photo::id)
         } catch (_: CameraException.Refused) {
             emptyList() // How cameras answer in Select on Smartphone mode.
         }
 
     /**
-     * Every photo the camera offers, page by page as they arrive, without duplicates. The newest
-     * day comes first if the camera has a folder for each day. The order within a day depends on
-     * the camera, so sort by [Photo.takenAt] to display them.
+     * Emits page by page, without duplicates. The newest day usually comes first, but the order
+     * within a day depends on the camera, so sort by [Photo.takenAt].
      */
     public fun allPhotos(): Flow<List<Photo>> = flow {
         val picked = pickedPhotos()
         if (picked.isNotEmpty()) emit(picked)
-        val seen = picked.mapTo(HashSet()) { it.id }
+        val seenIds = picked.mapTo(HashSet(), Photo::id)
         browse(WHOLE_CARD, picked = false, isOptional = picked.isNotEmpty()).collect { page ->
-            val new = page.filter { seen.add(it.id) }
-            if (new.isNotEmpty()) emit(new)
+            val newPhotos = page.filter { photo -> seenIds.add(photo.id) }
+            if (newPhotos.isNotEmpty()) emit(newPhotos)
         }
     }
 
-    /** Shows "Transferring" on the camera. Optional: returns false if the camera won't. */
+    /** Optional: shows "Transferring" on the camera. Returns false if it refuses. */
     public suspend fun startTransfer(): Boolean = push("X_TransferStart")
 
-    /**
-     * Closes Send to Smartphone on the camera, which also ends its Wi-Fi. Only call this once
-     * everything is saved. Returns false if the camera won't.
-     */
+    /** Closes Send to Smartphone, which also ends the Wi-Fi. Returns false if refused. */
     public suspend fun finishTransfer(): Boolean = push("X_TransferEnd", "<ErrCode>0</ErrCode>")
 
     /**
-     * Downloads [file], returning its size in bytes.
+     * Downloads [file] and returns its size in bytes.
      *
-     * The camera can't resume, so if the connection drops, the download restarts from the
-     * beginning. [open] is called for every attempt and must return an empty destination. The
-     * stream is always closed. After any exception, including cancellation, the destination holds
-     * an incomplete file that the caller should delete.
+     * The camera can't resume, so every attempt starts over: [open] must return an empty
+     * destination each time. The stream is always closed. After any exception, including
+     * cancellation, the caller should delete the incomplete file.
      *
-     * [attempts] is how often to try before giving up on a connection that keeps dropping.
-     *
-     * [onProgress] gets the bytes received in this attempt and the total, if known. It runs on a
-     * background thread.
+     * [onProgress] gets the bytes of this attempt and the total, if known, on a background thread.
      */
     public suspend fun download(
         file: PhotoFile,
@@ -136,37 +123,50 @@ public class SonyCamera(
         open: () -> OutputStream,
         onProgress: (Long, Long?) -> Unit,
     ): Long {
-        val total = response.body.contentLength().takeIf { it >= 0 } ?: file.size
-        val input = response.body.byteStream()
+        val total = response.body.contentLength().takeIf { length -> length >= 0 } ?: file.size
         val output = saving(open)
-        var received = 0L
+        var received: Long? = null
         try {
-            val buffer = ByteArray(BUFFER_BYTES)
-            while (true) {
-                val count = input.read(buffer)
-                if (count < 0) break
-                saving { output.write(buffer, 0, count) }
-                received += count
-                onProgress(received, total)
-            }
-        } catch (e: Throwable) {
-            try {
-                output.close()
-            } catch (_: IOException) {
-                // The first problem is the one worth reporting.
-            }
-            throw e
+            received =
+                copy(response.body.byteStream(), output) { bytes -> onProgress(bytes, total) }
+        } finally {
+            if (received == null) closeAfterProblem(output)
         }
-        // Closing can fail too: some storage only reports that it's full at this point.
+        // Some storage only reports that it's full when closing.
         saving { output.close() }
-        val expected = file.size ?: total
-        if (received == 0L || (expected != null && received != expected)) {
+        val expected = file.size ?: total ?: received
+        if (received == 0L || received != expected) {
             throw IOException("Received $received of $expected bytes")
         }
         return received
     }
 
-    /** Separates problems with the phone's storage from problems with the connection. */
+    /** Returns the number of bytes. */
+    private fun copy(
+        input: InputStream,
+        output: OutputStream,
+        onProgress: (received: Long) -> Unit,
+    ): Long {
+        val buffer = ByteArray(BUFFER_BYTES)
+        var received = 0L
+        while (true) {
+            val count = input.read(buffer)
+            if (count < 0) return received
+            saving { output.write(buffer, 0, count) }
+            received += count
+            onProgress(received)
+        }
+    }
+
+    private fun closeAfterProblem(output: OutputStream) {
+        try {
+            output.close()
+        } catch (_: IOException) {
+            // The first problem is the one worth reporting.
+        }
+    }
+
+    /** Tells storage problems from connection problems. */
     private inline fun <T> saving(block: () -> T): T =
         try {
             block()
@@ -175,8 +175,8 @@ public class SonyCamera(
         }
 
     /**
-     * Lists a folder and everything below it, starting with the newest day. If [isOptional], the
-     * camera may refuse [root], but not what's below it, because then photos would be missing.
+     * Includes subfolders, newest day first. If [isOptional], the camera may refuse [root], but not
+     * its subfolders, because then photos would be missing.
      */
     private fun browse(
         root: String,
@@ -187,28 +187,40 @@ public class SonyCamera(
         val folders = ArrayDeque(listOf(root))
         while (folders.isNotEmpty()) {
             val folder = folders.removeFirst()
-            val found = mutableListOf<Folder>()
-            var start = 0
-            do {
-                val reply =
-                    try {
-                        fetchPage(folder, start)
-                    } catch (e: CameraException.Refused) {
-                        if (isOptional && folder == root && start == 0) return@flow
-                        throw e
-                    }
-                val page =
-                    withContext(Dispatchers.Default) {
-                        parseBrowsePage(reply, address.host, picked)
-                    }
+            val subfolders = mutableListOf<Folder>()
+            pages(folder, picked, isOptional && folder == root).collect { page ->
                 if (page.photos.isNotEmpty()) emit(page.photos)
-                found += page.folders.filter { seen.add(it.id) }
-                // Step by what was returned: the camera may send fewer than requested.
-                start += page.returned
-            } while (page.returned > 0 && start < page.total)
-            folders += found.sortedByDescending { it.day ?: LocalDate.MIN }.map { it.id }
+                subfolders += page.folders.filter { subfolder -> seen.add(subfolder.id) }
+            }
+            subfolders.sortByDescending { subfolder -> subfolder.day ?: LocalDate.MIN }
+            folders += subfolders.map(Folder::id)
         }
     }
+
+    /** Without subfolders. If [isOptional], the camera may refuse [folder]. */
+    private fun pages(folder: String, picked: Boolean, isOptional: Boolean): Flow<BrowsePage> =
+        flow {
+            var start = 0
+            do {
+                val mayBeRefused = isOptional && start == 0
+                val reply = fetchPage(folder, start, mayBeRefused) ?: return@flow
+                val page = parse(reply, picked)
+                emit(page)
+                // The camera may send fewer than requested.
+                start += page.returned
+            } while (page.returned > 0 && start < page.total)
+        }
+
+    private suspend fun parse(reply: String, picked: Boolean): BrowsePage =
+        withContext(Dispatchers.Default) { parseBrowsePage(reply, address.host, picked) }
+
+    /** Null if the camera refuses and [mayBeRefused]. */
+    private suspend fun fetchPage(folder: String, start: Int, mayBeRefused: Boolean): String? =
+        try {
+            fetchPage(folder, start)
+        } catch (e: CameraException.Refused) {
+            if (mayBeRefused) null else throw e
+        }
 
     private suspend fun fetchPage(folder: String, start: Int): String {
         val request =
@@ -232,7 +244,10 @@ public class SonyCamera(
             false
         }
 
-    private fun get(path: String): Request = Request.Builder().url(address.resolve(path)!!).build()
+    private fun get(path: String): Request = Request.Builder().url(resolve(path)).build()
+
+    private fun resolve(path: String): HttpUrl =
+        checkNotNull(address.resolve(path)) { "Not a path: $path" }
 
     private fun soap(path: String, service: String, action: String, arguments: String): Request {
         val body =
@@ -241,7 +256,7 @@ public class SonyCamera(
                 """s:encodingStyle="http://schemas.xmlsoap.org/soap/encoding/"><s:Body>""" +
                 """<u:$action xmlns:u="$service">$arguments</u:$action></s:Body></s:Envelope>"""
         return Request.Builder()
-            .url(address.resolve(path)!!)
+            .url(resolve(path))
             .header("SOAPACTION", "\"$service#$action\"")
             .post(body.toRequestBody(XML))
             .build()
@@ -258,7 +273,6 @@ public class SonyCamera(
         }
 
     public companion object {
-        /** The WX350 is said to use 10.0.0.1 instead, which isn't supported. */
         public val DEFAULT_ADDRESS: HttpUrl = "http://$CAMERA_HOST:64321/".toHttpUrl()
 
         private const val PICKED = "PushRoot"
@@ -271,7 +285,7 @@ public class SonyCamera(
         private const val PUSH_CONTROL = "/upnp/control/XPushList"
         private const val PUSH_SERVICE = "urn:schemas-sony-com:service:XPushList:1"
 
-        /** The a5100 has the first and third, the a6400 names its model in the second. */
+        /** The a5100 has the first and third, the a6400 the second. */
         private val DESCRIPTIONS = listOf("/DmsDescPush.xml", "/dd.xml", "/DigitalImagingDesc.xml")
         private val XML = "text/xml; charset=utf-8".toMediaType()
 

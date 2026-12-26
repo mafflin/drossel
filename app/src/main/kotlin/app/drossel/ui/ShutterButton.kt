@@ -12,7 +12,9 @@ import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.State
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -36,144 +38,170 @@ import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.unit.dp
 import app.drossel.R
 
-/** A finger on the shutter. [AWAY] has slid off it, so letting go doesn't take a photo. */
+/** After [AWAY], letting go doesn't take a photo. */
 enum class Press {
     NONE,
     ON,
     AWAY,
 }
 
-/**
- * Tap to shoot. If [canHold], holding it focuses and letting go shoots. Every [onHold] is followed
- * by either [onShoot] or [onCancelHold].
- *
- * If [isBurst], it shoots from touching it until letting go or sliding off. With a keyboard or a
- * screen reader, one press starts and the next one stops.
- */
+class ShutterState(
+    val isEnabled: Boolean,
+    val isBusy: Boolean,
+    val canHold: Boolean,
+    /**
+     * Shoots until letting go or sliding off. With a keyboard or a screen reader, one press starts
+     * and the next one stops.
+     */
+    val isBurst: Boolean,
+    val isBursting: Boolean,
+)
+
+/** Every [hold] is followed by either [shoot] or [cancelHold]. */
+class ShutterActions(
+    val press: (Press) -> Unit,
+    val shoot: () -> Unit,
+    val hold: () -> Unit,
+    val cancelHold: () -> Unit,
+    val startBurst: () -> Unit,
+    val stopBurst: () -> Unit,
+)
+
 @Composable
-fun ShutterButton(
-    press: Press,
-    onPress: (Press) -> Unit,
-    enabled: Boolean,
-    isBusy: Boolean,
-    canHold: Boolean,
-    isBurst: Boolean,
-    isBursting: Boolean,
-    onShoot: () -> Unit,
-    onHold: () -> Unit,
-    onCancelHold: () -> Unit,
-    onStartBurst: () -> Unit,
-    onStopBurst: () -> Unit,
-    modifier: Modifier = Modifier,
-) {
-    // The gesture must go on when these change, because holding the focus changes what the camera
-    // offers.
-    val isEnabled by rememberUpdatedState(enabled)
-    val holds by rememberUpdatedState(canHold)
-    val tell by rememberUpdatedState(onPress)
-    val shoot by rememberUpdatedState(onShoot)
-    val hold by rememberUpdatedState(onHold)
-    val cancelHold by rememberUpdatedState(onCancelHold)
-    val shootsBurst by rememberUpdatedState(isBurst)
-    val startBurst by rememberUpdatedState(onStartBurst)
-    val stopBurst by rememberUpdatedState(onStopBurst)
-    val isRunning by rememberUpdatedState(isBursting)
+fun ShutterButton(press: Press, state: ShutterState, actions: ShutterActions) {
+    // Holding the focus changes these, which must not end the gesture.
+    val latestState = rememberUpdatedState(state)
+    val latestActions = rememberUpdatedState(actions)
+    val finger = remember { ShutterFinger(latestState, latestActions) }
     val label = stringResource(R.string.shutter)
     val stopLabel = stringResource(R.string.stop_burst)
-    val click = {
-        when {
-            isRunning -> stopBurst()
-            isEnabled && shootsBurst -> startBurst()
-            isEnabled -> shoot()
-        }
-    }
+    val isVisible = state.isEnabled || state.isBusy || state.isBursting
 
     Box(
-        modifier
-            .size(84.dp)
-            .alpha(if (enabled || isBusy || isBursting) 1f else 0.38f)
+        Modifier.size(SHUTTER_SIZE)
+            .alpha(if (isVisible) 1f else DISABLED_ALPHA)
             .semantics {
                 role = Role.Button
                 contentDescription = label
-                if (!enabled && !isBursting) disabled()
-                onClick(if (isBursting) stopLabel else null) {
-                    val canClick = isRunning || isEnabled
-                    click()
-                    canClick
-                }
+                if (!state.isEnabled && !state.isBursting) disabled()
+                onClick(if (state.isBursting) stopLabel else null) { finger.click() }
             }
-            .onKeyEvent {
-                val isPress =
-                    it.key == Key.Enter || it.key == Key.Spacebar || it.key == Key.DirectionCenter
-                if (isPress && it.type == KeyEventType.KeyUp) click()
-                isPress
-            }
+            .onPressKey { finger.click() }
             .focusable()
-            .pointerInput(Unit) {
-                awaitEachGesture {
-                    awaitFirstDown().consume()
-                    if (isRunning) stopBurst() // Started without a finger.
-                    if (!isEnabled) return@awaitEachGesture
-                    if (shootsBurst) {
-                        tell(Press.ON)
-                        startBurst()
-                        try {
-                            awaitRelease { isAway -> if (isAway) stopBurst() }
-                        } finally {
-                            // Also gets here when Android takes the touch away.
-                            tell(Press.NONE)
-                            stopBurst()
-                        }
-                        return@awaitEachGesture
-                    }
-                    var away = false
-                    var held = false
-                    var shoots = false
-                    val onMove = { isAway: Boolean ->
-                        if (isAway != away) {
-                            away = isAway
-                            tell(if (isAway) Press.AWAY else Press.ON)
-                        }
-                    }
-                    tell(Press.ON)
-                    try {
-                        // Null if the finger is still down after that time.
-                        var released =
-                            if (holds) withTimeoutOrNull(HOLD_MS) { awaitRelease(onMove) }
-                            else awaitRelease(onMove)
-                        if (released == null) {
-                            held = true
-                            hold()
-                            released = awaitRelease(onMove)
-                        }
-                        shoots = released && !away
-                    } finally {
-                        // Also gets here when the screen closes under the finger.
-                        tell(Press.NONE)
-                        if (held && !shoots) cancelHold()
-                    }
-                    if (shoots) shoot()
-                }
-            },
+            .pointerInput(Unit) { awaitEachGesture { with(finger) { awaitPress() } } },
         contentAlignment = Alignment.Center,
     ) {
-        if (isBusy) {
-            CircularProgressIndicator(
-                Modifier.fillMaxSize(),
-                color = Color.White,
-                strokeWidth = 5.dp,
-                trackColor = RemoteColors.track,
-            )
-        } else {
-            Box(Modifier.fillMaxSize().border(5.dp, Color.White, CircleShape))
+        ShutterRing(state.isBusy)
+        ShutterDisc(press, state.isBusy)
+    }
+}
+
+private fun Modifier.onPressKey(onPress: () -> Unit) = onKeyEvent { event ->
+    val isPressKey = event.key in PRESS_KEYS
+    if (isPressKey && event.type == KeyEventType.KeyUp) onPress()
+    isPressKey
+}
+
+@Composable
+private fun ShutterRing(isBusy: Boolean) {
+    if (isBusy) {
+        CircularProgressIndicator(
+            Modifier.fillMaxSize(),
+            color = Color.White,
+            strokeWidth = RING_WIDTH,
+            trackColor = RemoteColors.track,
+        )
+    } else {
+        Box(Modifier.fillMaxSize().border(RING_WIDTH, Color.White, CircleShape))
+    }
+}
+
+@Composable
+private fun ShutterDisc(press: Press, isBusy: Boolean) {
+    val color =
+        when {
+            isBusy || press == Press.AWAY -> RemoteColors.inactive
+            press == Press.ON -> MaterialTheme.colorScheme.primary
+            else -> Color.White
         }
-        val color =
-            when {
-                isBusy || press == Press.AWAY -> RemoteColors.inactive
-                press == Press.ON -> MaterialTheme.colorScheme.primary
-                else -> Color.White
+    val size = if (press == Press.NONE) DISC_SIZE else PRESSED_DISC_SIZE
+    Box(Modifier.size(size).background(color, CircleShape))
+}
+
+/** Turns touches and clicks into actions. */
+private class ShutterFinger(
+    latestState: State<ShutterState>,
+    latestActions: State<ShutterActions>,
+) {
+    private val state by latestState
+    private val actions by latestActions
+
+    private var isAway = false
+
+    /** For a keyboard or a screen reader. Returns false if there was nothing to do. */
+    fun click(): Boolean {
+        when {
+            state.isBursting -> actions.stopBurst()
+            !state.isEnabled -> return false
+            state.isBurst -> actions.startBurst()
+            else -> actions.shoot()
+        }
+        return true
+    }
+
+    suspend fun AwaitPointerEventScope.awaitPress() {
+        awaitFirstDown().consume()
+        if (state.isBursting) actions.stopBurst() // Started without a finger.
+        when {
+            !state.isEnabled -> return
+            state.isBurst -> awaitBurst()
+            else -> awaitPhoto()
+        }
+    }
+
+    private suspend fun AwaitPointerEventScope.awaitBurst() {
+        actions.press(Press.ON)
+        actions.startBurst()
+        try {
+            awaitRelease { isNowAway -> if (isNowAway) actions.stopBurst() }
+        } finally {
+            // Also if Android takes the touch away.
+            actions.press(Press.NONE)
+            actions.stopBurst()
+        }
+    }
+
+    private suspend fun AwaitPointerEventScope.awaitPhoto() {
+        var isHeld = false
+        var shoots = false
+        isAway = false
+        actions.press(Press.ON)
+        try {
+            var isReleased = awaitShortPress()
+            if (isReleased == null) {
+                isHeld = true
+                actions.hold()
+                isReleased = awaitRelease(::onMove)
             }
-        Box(Modifier.size(if (press == Press.NONE) 64.dp else 54.dp).background(color, CircleShape))
+            shoots = isReleased && !isAway
+        } finally {
+            // Also if the screen closes under the finger.
+            actions.press(Press.NONE)
+            if (isHeld && !shoots) actions.cancelHold()
+        }
+        if (shoots) actions.shoot()
+    }
+
+    /** Null if the finger is still down after a moment. */
+    private suspend fun AwaitPointerEventScope.awaitShortPress(): Boolean? {
+        if (!state.canHold) return awaitRelease(::onMove)
+        return withTimeoutOrNull(HOLD_MS) { awaitRelease(::onMove) }
+    }
+
+    private fun onMove(isNowAway: Boolean) {
+        if (isNowAway == isAway) return
+        isAway = isNowAway
+        actions.press(if (isNowAway) Press.AWAY else Press.ON)
     }
 }
 
@@ -184,17 +212,23 @@ private suspend fun AwaitPointerEventScope.awaitRelease(
     while (true) {
         val changes = awaitPointerEvent().changes
         val finger = changes.first()
-        if (changes.none { it.pressed }) return changes.none { it.isConsumed }
+        val isReleased = changes.none { change -> change.pressed }
+        if (isReleased) return changes.none { change -> change.isConsumed }
         val center = Offset(size.width / 2f, size.height / 2f)
         onMove((finger.position - center).getDistance() > size.width * AWAY_DISTANCE)
-        changes.forEach { it.consume() }
+        for (change in changes) change.consume()
     }
 }
 
+private val PRESS_KEYS = setOf(Key.Enter, Key.Spacebar, Key.DirectionCenter)
+
+private val SHUTTER_SIZE = 84.dp
+private val RING_WIDTH = 5.dp
+private val DISC_SIZE = 64.dp
+private val PRESSED_DISC_SIZE = 54.dp
+private const val DISABLED_ALPHA = 0.38f
+
 private const val HOLD_MS = 300L
 
-/**
- * From the middle of the button, compared to its width. A bit outside the button still counts as on
- * it.
- */
+/** From the button's middle, compared to its width. A bit outside still counts as on it. */
 private const val AWAY_DISTANCE = 0.85f

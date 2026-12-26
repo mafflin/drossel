@@ -43,72 +43,70 @@ import app.drossel.R
 import app.drossel.RemoteSetting
 import drossel.camera.ExposureMode
 import drossel.camera.RemoteStatus
-import drossel.camera.WhiteBalance
 
-/** One of the camera's values. */
-class Reading(
-    val setting: RemoteSetting,
-    val value: String,
-    /** For screen readers, because [value] may be shortened. */
-    val fullValue: String,
-    /** If null, there's no fitting one, and [sign] is shown instead. */
-    @DrawableRes val icon: Int?,
-    @StringRes val sign: Int,
-) {
-    /** Whether it's next to the shutter. */
-    val isBeside
-        get() = setting == RemoteSetting.TIMER || setting == RemoteSetting.BURST
-}
-
-fun changeableSettings(status: RemoteStatus?): Set<RemoteSetting> =
-    RemoteSetting.entries.filterTo(mutableSetOf()) { status != null && it.canSet(status) }
-
-/** One row, or two if the text is too large for that. */
+/** One row, or two for large text. */
 @Composable
 fun ReadingRows(readings: List<Reading>, reading: @Composable (Reading, Modifier) -> Unit) =
     BoxWithConstraints(Modifier.fillMaxWidth().padding(start = 6.dp, end = 6.dp, top = 10.dp)) {
         val count = readings.size.coerceAtLeast(1)
-        val isOneRow = maxWidth / count >= 62.dp * LocalDensity.current.fontScale
+        val isOneRow = maxWidth / count >= READING_MIN_WIDTH * LocalDensity.current.fontScale
+        val perRow = if (isOneRow) count else (count + 1) / 2
         Column {
-            for (row in readings.chunked(if (isOneRow) count else (count + 1) / 2)) {
-                Row { for (one in row) reading(one, Modifier.weight(1f).heightIn(min = 52.dp)) }
-            }
+            for (rowReadings in readings.chunked(perRow)) ReadingRow(rowReadings, reading)
         }
     }
 
-/** Takes the place of the values, and as much space as one row or column of them. */
+@Composable
+private fun ReadingRow(readings: List<Reading>, reading: @Composable (Reading, Modifier) -> Unit) =
+    Row {
+        for (shown in readings) {
+            reading(shown, Modifier.weight(1f).heightIn(min = READING_MIN_HEIGHT))
+        }
+    }
+
+/** With the usual text size. */
+private val READING_MIN_WIDTH = 62.dp
+val READING_MIN_HEIGHT = 52.dp
+
+/** Takes as much space as one row or column of values. */
 @Composable
 fun LoadingReadings(isVertical: Boolean) {
-    val content: @Composable () -> Unit = {
-        CircularProgressIndicator(
-            Modifier.size(20.dp),
-            color = Color.White,
-            strokeWidth = 3.dp,
-            trackColor = RemoteColors.track,
-        )
-        Text(
-            stringResource(R.string.loading_settings),
-            color = MaterialTheme.colorScheme.outline,
-            style = MaterialTheme.typography.bodyMedium,
-            textAlign = TextAlign.Center,
-        )
-    }
-    if (isVertical)
+    if (isVertical) {
         Column(
             Modifier.fillMaxWidth().announced(),
             horizontalAlignment = Alignment.CenterHorizontally,
             verticalArrangement = Arrangement.spacedBy(8.dp),
         ) {
-            content()
+            LoadingSignAndText()
         }
-    else
+    } else {
         Row(
-            Modifier.fillMaxWidth().padding(top = 10.dp).heightIn(min = 52.dp).announced(),
+            Modifier.fillMaxWidth()
+                .padding(top = 10.dp)
+                .heightIn(min = READING_MIN_HEIGHT)
+                .announced(),
             horizontalArrangement = Arrangement.spacedBy(12.dp, Alignment.CenterHorizontally),
             verticalAlignment = Alignment.CenterVertically,
         ) {
-            content()
+            LoadingSignAndText()
         }
+    }
+}
+
+@Composable
+private fun LoadingSignAndText() {
+    CircularProgressIndicator(
+        Modifier.size(20.dp),
+        color = Color.White,
+        strokeWidth = 3.dp,
+        trackColor = RemoteColors.track,
+    )
+    Text(
+        stringResource(R.string.loading_settings),
+        color = MaterialTheme.colorScheme.outline,
+        style = MaterialTheme.typography.bodyMedium,
+        textAlign = TextAlign.Center,
+    )
 }
 
 @Composable
@@ -129,13 +127,13 @@ fun FixedReading(reading: Reading, modifier: Modifier) {
 @Composable
 fun ReadingButton(
     reading: Reading,
-    /** What the dial is passing at the moment. */
+    /** The value that the dial is passing. */
     preview: String?,
     /** Null if the icon stays the same. */
     @DrawableRes previewIcon: Int?,
     isOpen: Boolean,
     enabled: Boolean,
-    /** What a double tap does. */
+    /** For a double tap. */
     onReset: (() -> Unit)?,
     modifier: Modifier,
     onClick: () -> Unit,
@@ -148,9 +146,9 @@ fun ReadingButton(
         preview ?: reading.value,
         previewIcon ?: reading.icon,
         color = if (isOpen) MaterialTheme.colorScheme.primary else Color.White,
-        // Still readable while it's disabled, because it's also what the photo is taken with.
+        // Readable while disabled, because the photo is taken with it.
         modifier
-            .alpha(if (enabled) 1f else 0.6f)
+            .alpha(if (enabled) 1f else DISABLED_ALPHA)
             .clip(RoundedCornerShape(12.dp))
             .clickable(enabled = enabled, role = Role.Button, onClick = onClick)
             .semantics {
@@ -184,27 +182,16 @@ private fun ReadingText(
         verticalArrangement = Arrangement.spacedBy(3.dp, Alignment.CenterVertically),
     ) {
         val typography = MaterialTheme.typography
+        val iconSize = if (reading.isBeside) BESIDE_ICON_SIZE else ICON_SIZE
         if (icon != null) {
             Icon(
                 painterResource(icon),
                 contentDescription = null,
-                // As large as the one on the other side of the shutter.
-                Modifier.size(if (reading.isBeside) 28.dp else 24.dp),
+                Modifier.size(iconSize),
                 tint = color,
             )
         } else {
-            // Like the icons, it doesn't grow with the text.
-            val [size, height] = with(LocalDensity.current) { 14.dp.toSp() to 20.dp.toSp() }
-            Box(Modifier.height(24.dp), contentAlignment = Alignment.Center) {
-                Text(
-                    stringResource(reading.sign),
-                    Modifier.clearAndSetSemantics {},
-                    color = color,
-                    fontWeight = FontWeight.Bold,
-                    style = typography.labelLarge.copy(fontSize = size, lineHeight = height),
-                    maxLines = 1,
-                )
-            }
+            ReadingSign(reading.sign, color)
         }
         Text(
             value,
@@ -216,50 +203,25 @@ private fun ReadingText(
         )
     }
 
-/** Null if the camera doesn't say. */
+/** Like the icons, it doesn't grow with the text. */
 @Composable
-fun readingOf(setting: RemoteSetting, status: RemoteStatus?): Reading? {
-    val value = status?.let { valueText(setting, it) } ?: return null
-    val icon =
-        when (setting) {
-            RemoteSetting.WHITE_BALANCE ->
-                status.whiteBalance?.let(WhiteBalance::of)?.let(::whiteBalanceIcon)
-            RemoteSetting.SHUTTER_SPEED -> R.drawable.ic_shutter_speed
-            RemoteSetting.APERTURE -> R.drawable.ic_aperture
-            RemoteSetting.EXPOSURE -> R.drawable.ic_exposure
-            // Google's icon for it is the same as for the exposure.
-            RemoteSetting.ISO -> null
-            RemoteSetting.TIMER -> R.drawable.ic_timer
-            RemoteSetting.BURST ->
-                if (status.isBurst == true) R.drawable.ic_burst else R.drawable.ic_single
-        }
-    val sign = if (setting == RemoteSetting.WHITE_BALANCE) R.string.wb else setting.label
-    return Reading(setting, value, fullValueText(setting, status).orEmpty(), icon, sign)
+private fun ReadingSign(@StringRes sign: Int, color: Color) {
+    val density = LocalDensity.current
+    val size = with(density) { SIGN_SIZE.toSp() }
+    val height = with(density) { SIGN_LINE_HEIGHT.toSp() }
+    Box(Modifier.height(ICON_SIZE), contentAlignment = Alignment.Center) {
+        Text(
+            stringResource(sign),
+            Modifier.clearAndSetSemantics {},
+            color = color,
+            fontWeight = FontWeight.Bold,
+            style = MaterialTheme.typography.labelLarge.copy(fontSize = size, lineHeight = height),
+            maxLines = 1,
+        )
+    }
 }
 
-/** What's in the row, in that order. */
-@Composable
-fun readings(status: RemoteStatus?): List<Reading> =
-    (RemoteSetting.entries - RemoteSetting.TIMER - RemoteSetting.BURST).mapNotNull {
-        readingOf(it, status)
-    }
-
-@DrawableRes
-fun whiteBalanceIcon(value: WhiteBalance): Int =
-    when (value) {
-        WhiteBalance.AUTO -> R.drawable.ic_wb_auto
-        WhiteBalance.DAYLIGHT -> R.drawable.ic_wb_daylight
-        WhiteBalance.SHADE -> R.drawable.ic_wb_shade
-        WhiteBalance.CLOUDY -> R.drawable.ic_wb_cloudy
-        WhiteBalance.INCANDESCENT -> R.drawable.ic_wb_incandescent
-        WhiteBalance.FLUORESCENT_WARM_WHITE,
-        WhiteBalance.FLUORESCENT_COOL_WHITE,
-        WhiteBalance.FLUORESCENT_DAY_WHITE,
-        WhiteBalance.FLUORESCENT_DAYLIGHT -> R.drawable.ic_wb_fluorescent
-        WhiteBalance.FLASH -> R.drawable.ic_wb_flash
-    }
-
-/** The exposure mode, which only the camera can change. */
+/** Can only be changed on the camera. */
 @Composable
 fun ModeText(status: RemoteStatus?, isNarrow: Boolean, modifier: Modifier = Modifier) {
     val auto = stringResource(R.string.auto)
@@ -273,6 +235,7 @@ fun ModeText(status: RemoteStatus?, isNarrow: Boolean, modifier: Modifier = Modi
             ExposureMode.SUPERIOR_AUTO -> "$auto+"
             null -> status?.exposureMode ?: return
         }
+    val isSmall = isNarrow && text.length > LARGE_MODE_LENGTH
     val label = stringResource(R.string.exposure_mode)
     val typography = MaterialTheme.typography
     Text(
@@ -282,14 +245,14 @@ fun ModeText(status: RemoteStatus?, isNarrow: Boolean, modifier: Modifier = Modi
             stateDescription = text
         },
         color = MaterialTheme.colorScheme.outline,
-        style = if (isNarrow && text.length > 2) typography.bodyMedium else typography.titleLarge,
+        style = if (isSmall) typography.bodyMedium else typography.titleLarge,
         overflow = TextOverflow.Ellipsis,
         softWrap = false,
         maxLines = 1,
     )
 }
 
-/** Recognises a double tap. */
+/** Recognises double taps. */
 class LastTap {
     private var setting: RemoteSetting? = null
     private var time = 0L
@@ -304,3 +267,12 @@ class LastTap {
 }
 
 private const val DOUBLE_TAP_MS = 350L
+
+private val ICON_SIZE = 24.dp
+private val BESIDE_ICON_SIZE = 28.dp
+private val SIGN_SIZE = 14.dp
+private val SIGN_LINE_HEIGHT = 20.dp
+private const val DISABLED_ALPHA = 0.6f
+
+/** Longer modes only fit in small letters if there's little room. */
+private const val LARGE_MODE_LENGTH = 2

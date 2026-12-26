@@ -25,7 +25,10 @@ import org.robolectric.RobolectricTestRunner
 import org.robolectric.Shadows.shadowOf
 import org.robolectric.annotation.Config
 
-/** The way from the home screen to others, and back. */
+/** While the old screen is still visible. */
+private const val DURING_SWIPE_END_MS = 50L
+private const val DURING_TRANSITION_MS = 100L
+
 @RunWith(RobolectricTestRunner::class)
 @Config(qualifiers = "w400dp-h400dp")
 class NavigationTest {
@@ -116,7 +119,7 @@ class NavigationTest {
         screen.waitForIdle()
         screen.mainClock.autoAdvance = false
         screen.back()
-        screen.mainClock.advanceTimeBy(50)
+        screen.mainClock.advanceTimeBy(DURING_SWIPE_END_MS)
         screen.onNodeWithText("Save").assertExists()
         screen.onRoot().performTouchInput { click(place) }
         screen.mainClock.autoAdvance = true
@@ -136,7 +139,7 @@ class NavigationTest {
         name.performScrollTo().performTextInput("DIRECT-x:ILCE-7")
         screen.mainClock.autoAdvance = false
         screen.onNodeWithContentDescription("Back").performClick()
-        screen.mainClock.advanceTimeBy(100)
+        screen.mainClock.advanceTimeBy(DURING_TRANSITION_MS)
         screen.onNodeWithText("DIRECT-x:ILCE-7").assertExists()
         addButton.performClick()
         screen.mainClock.autoAdvance = true

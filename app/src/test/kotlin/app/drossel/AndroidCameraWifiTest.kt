@@ -47,7 +47,7 @@ class AndroidCameraWifiTest {
     @Test
     fun `connects, notices a lost connection and releases it`() {
         val network = ShadowNetwork.newInstance(5)
-        val link = assertNotNull(join { it.onAvailable(network) })
+        val link = assertNotNull(join { callback -> callback.onAvailable(network) })
         assertTrue(link.isUp)
         var lost = 0
         link.onLost { lost++ }
@@ -80,7 +80,7 @@ class AndroidCameraWifiTest {
         assertEquals(0, shadowOf(wifi).activeLockCount)
     }
 
-    @Test fun `camera not found`() = assertNull(join { it.onUnavailable() })
+    @Test fun `camera not found`() = assertNull(join { callback -> callback.onUnavailable() })
 
     @Test
     @Config(shadows = [Refusing::class])

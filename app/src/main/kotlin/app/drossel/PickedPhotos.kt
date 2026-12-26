@@ -11,23 +11,21 @@ import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
 
-/** One round of fetching picked photos, from joining the Wi-Fi to the last saved photo. */
 data class Fetch(
     val camera: SavedCamera,
     val step: Step = Step.JOIN,
-    /** If set, the fetch has stopped at [step]. */
     val problem: Problem? = null,
     val items: List<PhotoItem> = emptyList(),
-    /** Picked RAW photos, which the camera can't send. */
+    /** The camera can't send RAW photos. */
     val skippedRaw: Int = 0,
-    /** Other picked photos that the camera only offers as small copies. */
+    /** Other photos that are only offered as small copies. */
     val skippedSmall: Int = 0,
     val received: Long = 0,
     val total: Long? = null,
 ) {
-    fun count(status: PhotoStatus): Int = items.count { it.status == status }
+    fun count(status: PhotoStatus): Int = items.count { item -> item.status == status }
 
-    /** Photos to save in this round, leaving out those that were on the phone before. */
+    /** Without photos that were already on the phone. */
     val wanted: Int
         get() = items.size - count(PhotoStatus.ALREADY_SAVED)
 
@@ -44,7 +42,7 @@ data class Fetch(
             )
 }
 
-/** Fetches the photos picked on the camera and saves them, without asking anything. */
+/** Saves the photos picked on the camera. */
 class PickedPhotos(
     wifi: CameraWifi,
     private val library: PhotoLibrary,
@@ -56,21 +54,18 @@ class PickedPhotos(
 
     private val session = CameraSession(wifi, library, patience, retryDelay)
 
-    /**
-     * Fetches the picked photos from [camera]. To retry after a problem, call it again: photos that
-     * were saved are skipped, but still count as saved.
-     */
+    /** Call it again to retry. Photos saved before are skipped, but still count as saved. */
     suspend fun fetch(camera: SavedCamera) {
         val savedEarlier =
             _state.value
-                ?.takeIf { it.camera.ssid == camera.ssid }
+                ?.takeIf { fetch -> fetch.camera.ssid == camera.ssid }
                 ?.items
                 .orEmpty()
-                .filter { it.status == PhotoStatus.SAVED }
-                .mapTo(HashSet()) { it.photo.key }
-        // Keep the old items until there's a new list, so a second retry still knows them.
-        _state.update { old ->
-            Fetch(camera, items = old?.items?.takeIf { savedEarlier.isNotEmpty() }.orEmpty())
+                .filter { item -> item.status == PhotoStatus.SAVED }
+                .mapTo(HashSet()) { item -> item.photo.key }
+        // Keep the old items until there's a new list, for a second retry.
+        _state.update { oldFetch ->
+            Fetch(camera, items = oldFetch?.items?.takeIf { savedEarlier.isNotEmpty() }.orEmpty())
         }
         try {
             run(camera, savedEarlier)
@@ -79,10 +74,10 @@ class PickedPhotos(
         }
     }
 
-    /** Leaves the camera's Wi-Fi, but still shows how the current round went. */
+    /** Keeps showing the result. */
     fun disconnect() = session.disconnect()
 
-    /** Leaves the camera's Wi-Fi and forgets the current round. Cancel [fetch] first. */
+    /** Also forgets the result. Cancel [fetch] first. */
     fun close() {
         session.disconnect()
         _state.value = null
@@ -92,86 +87,105 @@ class PickedPhotos(
         if (!library.isAvailable()) return stop(Problem.FOLDER)
         if (!session.join(camera)) return stop(Problem.WIFI)
 
-        change { it.copy(step = Step.FIND) }
+        change { fetch -> fetch.copy(step = Step.FIND) }
         session.find()
 
-        change { it.copy(step = Step.LIST) }
-        val picked = session.camera.pickedPhotos().sortedByDescending { it.takenAt }
-        if (picked.isEmpty()) return stop(Problem.NOTHING_PICKED)
-        if (picked.areSmallCopies()) return stop(Problem.SMALL_COPIES)
-        val [photos, skipped] = picked.partition { it.original != null }
-        if (photos.isEmpty()) return stop(Problem.ONLY_RAW)
+        change { fetch -> fetch.copy(step = Step.LIST) }
+        val picked = session.camera.pickedPhotos().sortedByDescending(Photo::takenAt)
+        val problem = problemWith(picked)
+        if (problem != null) return stop(problem)
 
-        val items = photos.map { photo ->
-            val status =
-                when {
-                    photo.key in savedEarlier -> PhotoStatus.SAVED
-                    library.isSaved(camera, photo) -> PhotoStatus.ALREADY_SAVED
-                    else -> PhotoStatus.WAITING
-                }
-            PhotoItem(photo, status)
+        val [photos, skipped] = picked.partition { photo -> photo.original != null }
+        val items = photos.map { photo -> PhotoItem(photo, status(camera, photo, savedEarlier)) }
+        show(items, skipped)
+        saveWaiting(camera, items)
+        if (_state.value?.count(PhotoStatus.FAILED) != 0) return stop(Problem.SOME_FAILED)
+        finish()
+    }
+
+    private fun problemWith(picked: List<Photo>): Problem? =
+        when {
+            picked.isEmpty() -> Problem.NOTHING_PICKED
+            picked.areSmallCopies() -> Problem.SMALL_COPIES
+            picked.all { photo -> photo.original == null } -> Problem.ONLY_RAW
+            else -> null
         }
-        val [raw, small] = skipped.partition { it.isRaw }
-        change {
-            it.copy(
+
+    private suspend fun status(camera: SavedCamera, photo: Photo, savedEarlier: Set<String>) =
+        when {
+            photo.key in savedEarlier -> PhotoStatus.SAVED
+            library.isSaved(camera, photo) -> PhotoStatus.ALREADY_SAVED
+            else -> PhotoStatus.WAITING
+        }
+
+    private fun show(items: List<PhotoItem>, skipped: List<Photo>) {
+        val [raw, small] = skipped.partition(Photo::isRaw)
+        change { fetch ->
+            fetch.copy(
                 step = Step.SAVE,
                 items = items,
                 skippedRaw = raw.size,
                 skippedSmall = small.size,
             )
         }
-        if (items.any { it.status == PhotoStatus.WAITING }) session.camera.startTransfer()
+    }
 
+    private suspend fun saveWaiting(camera: SavedCamera, items: List<PhotoItem>) {
+        val waiting = items.filter { item -> item.status == PhotoStatus.WAITING }
+        if (waiting.isNotEmpty()) session.camera.startTransfer()
         coroutineScope {
-            loadThumbnails(photos)
-            for (item in items) {
-                if (item.status == PhotoStatus.WAITING) save(camera, item.photo)
-            }
+            loadThumbnails(items.map(PhotoItem::photo))
+            for (item in waiting) save(camera, item.photo)
         }
+    }
 
-        if (_state.value?.count(PhotoStatus.FAILED) != 0) return stop(Problem.SOME_FAILED)
+    private suspend fun finish() {
         try {
             session.camera.finishTransfer()
         } catch (_: CameraException.Unreachable) {
-            // It may switch off its Wi-Fi before answering. Everything is saved, so that's fine.
+            // It may switch off its Wi-Fi before answering.
         }
         session.disconnect()
-        change { it.copy(step = Step.DONE) }
+        change { fetch -> fetch.copy(step = Step.DONE) }
     }
 
     private suspend fun save(camera: SavedCamera, photo: Photo) {
-        change { it.copy(received = 0, total = photo.original?.size) }
+        change { fetch -> fetch.copy(received = 0, total = photo.original?.size) }
         setStatus(photo, PhotoStatus.SAVING)
         val saved =
             session.save(camera, photo) { received, total ->
-                change { it.copy(received = received, total = total) }
+                change { fetch -> fetch.copy(received = received, total = total) }
             }
         setStatus(photo, if (saved) PhotoStatus.SAVED else PhotoStatus.FAILED)
     }
 
-    /** Runs next to the downloads. The camera handles one request at a time, so they take turns. */
+    /** Takes turns with the downloads. */
     private fun CoroutineScope.loadThumbnails(photos: List<Photo>) = launch {
         for (photo in photos) {
             try {
                 val thumbnail = Thumbnail(session.thumbnail(photo) ?: continue)
-                changeItem(photo) { it.copy(thumbnail = thumbnail) }
+                changeItem(photo) { item -> item.copy(thumbnail = thumbnail) }
             } catch (_: CameraException) {
-                return@launch // Nice to have. A real problem shows up in the downloads.
+                return@launch // Real problems show up in the downloads.
             }
         }
     }
 
     private fun stop(problem: Problem) {
         if (!problem.keepsConnection) session.disconnect()
-        change { it.copy(problem = problem, items = it.items.withoutSaving()) }
+        change { fetch -> fetch.copy(problem = problem, items = fetch.items.withoutSaving()) }
     }
 
     private fun setStatus(photo: Photo, status: PhotoStatus) =
-        changeItem(photo) { it.copy(status = status) }
+        changeItem(photo) { item -> item.copy(status = status) }
 
     private fun changeItem(photo: Photo, edit: (PhotoItem) -> PhotoItem) = change { fetch ->
-        fetch.copy(items = fetch.items.map { if (it.photo.id == photo.id) edit(it) else it })
+        val items =
+            fetch.items.map { item ->
+                if (item.photo.id == photo.id) edit(item) else item
+            }
+        fetch.copy(items = items)
     }
 
-    private fun change(edit: (Fetch) -> Fetch) = _state.update { it?.let(edit) }
+    private fun change(edit: (Fetch) -> Fetch) = _state.update { fetch -> fetch?.let(edit) }
 }

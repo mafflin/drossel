@@ -1,13 +1,6 @@
 package app.drossel.ui
 
-import android.text.format.DateFormat
 import androidx.activity.compose.BackHandler
-import androidx.annotation.StringRes
-import androidx.compose.animation.animateColorAsState
-import androidx.compose.foundation.background
-import androidx.compose.foundation.border
-import androidx.compose.foundation.combinedClickable
-import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.PaddingValues
@@ -21,69 +14,38 @@ import androidx.compose.foundation.layout.only
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.windowInsetsPadding
-import androidx.compose.foundation.lazy.grid.LazyGridState
 import androidx.compose.foundation.lazy.grid.items
 import androidx.compose.foundation.lazy.grid.rememberLazyGridState
-import androidx.compose.foundation.rememberScrollState
-import androidx.compose.foundation.shape.CircleShape
-import androidx.compose.foundation.verticalScroll
-import androidx.compose.material3.ButtonDefaults
-import androidx.compose.material3.FilterChip
-import androidx.compose.material3.FilterChipDefaults
-import androidx.compose.material3.Icon
-import androidx.compose.material3.IconButton
-import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Scaffold
-import androidx.compose.material3.Text
-import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
-import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.movableContentOf
-import androidx.compose.runtime.mutableStateOf
-import androidx.compose.runtime.produceState
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.graphics.Color
-import androidx.compose.ui.graphics.asImageBitmap
 import androidx.compose.ui.platform.LocalLayoutDirection
-import androidx.compose.ui.platform.LocalLocale
-import androidx.compose.ui.res.painterResource
-import androidx.compose.ui.res.stringResource
-import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.selected
-import androidx.compose.ui.semantics.semantics
-import androidx.compose.ui.text.style.TextAlign
-import androidx.compose.ui.unit.dp
 import app.drossel.Browse
 import app.drossel.PhotoChoice
 import app.drossel.PhotoItem
 import app.drossel.R
 import app.drossel.Step
 import app.drossel.Thumbnails
-import java.time.LocalDate
-import java.time.format.DateTimeFormatter
+import app.drossel.ids
 
 class BrowseActions(
     val problem: ProblemActions,
     val save: (ids: Set<String>) -> Unit,
     val cancelTransfer: () -> Unit,
     val disconnect: () -> Unit,
-    /** Leaves the screen, but not the camera. */
+    /** Stays connected. */
     val goHome: () -> Unit,
-    /** Stops everything and leaves the camera. */
+    /** Stops everything and disconnects. */
     val leave: () -> Unit,
 )
 
-private enum class Question {
-    LEAVE,
-    CANCEL,
-}
-
-/** Everything on the camera's card, to choose what to save. */
 @Composable
 fun BrowseScreen(
     browse: Browse,
@@ -91,387 +53,194 @@ fun BrowseScreen(
     choice: PhotoChoice,
     thumbnails: Thumbnails,
     actions: BrowseActions,
-    /** Shows the home screen while swiping back, when that's all Back does. */
     swipe: BackSwipe,
     isAskedToStop: Boolean,
     onStopQuestionShown: () -> Unit,
 ) {
-    // Also while a lost camera is being connected again.
-    val saving = browse.isSaving || browse.isReconnecting
+    val questions = rememberBrowseQuestions(browse.isTransferring)
     if (browse.isLoading) KeepScreenOn()
 
-    // After connecting again, the camera has new IDs and the old choice means nothing.
+    // After connecting again, the camera has new IDs.
     val selected =
-        remember(choice.ids, browse.items) { browse.items.filter { it.photo.id in choice.ids } }
+        remember(choice.ids, browse.items) {
+            browse.items.filter { item -> item.photo.id in choice.ids }
+        }
 
-    // Not saved for later: a question must not turn up again out of nowhere.
-    var question by remember(saving) { mutableStateOf<Question?>(null) }
-    var isAskingToDisconnect by remember { mutableStateOf(false) }
-    LaunchedEffect(isAskedToStop) {
-        if (!isAskedToStop) return@LaunchedEffect
-        if (saving) question = Question.CANCEL
-        onStopQuestionShown()
+    AnswerStopRequest(isAskedToStop, onStopQuestionShown) {
+        if (browse.isTransferring) questions.stop = Question.CANCEL
     }
-    val isLeaving = LocalIsLeaving.current
-    val onlyGoesHome =
-        !choice.isSelecting && !saving && browse.step == Step.DONE && browse.problem == null
+    val onlyGoesHome = onlyGoesHome(browse, choice)
     val onBack = {
         when {
             choice.isSelecting -> choice.stop()
-            saving -> question = Question.LEAVE
+            browse.isTransferring -> questions.stop = Question.LEAVE
             onlyGoesHome -> actions.goHome()
             else -> actions.leave()
         }
     }
-    BackHandler(!onlyGoesHome && !isLeaving, onBack)
-    // Not just `goHome`: the camera may be lost, for example, before the finger lifts.
+    BackHandler(!onlyGoesHome && !LocalIsLeaving.current, onBack)
+    // Not just `goHome`, because the camera may be lost during the swipe.
     SwipeBackHandler(swipe, onlyGoesHome, onBack)
-    if (saving && question != null && !isLeaving) {
-        StopDialog(
-            onStop = {
-                val leave = question == Question.LEAVE
-                question = null
-                if (leave) actions.leave() else actions.cancelTransfer()
-            },
-            onKeepGoing = { question = null },
-        )
-    }
-    if (isAskingToDisconnect && !isLeaving)
-        DisconnectDialog(
-            saving,
-            onDisconnect = actions.disconnect,
-            onDismiss = { isAskingToDisconnect = false },
-        )
+    if (!LocalIsLeaving.current) BrowseDialogs(browse, questions, actions)
 
     if (browse.items.isEmpty() && browse.step != Step.DONE) {
-        Scaffold(
-            topBar = { TopBar(browse.camera.name, onBack) },
-            contentWindowInsets = ScreenInsets,
-        ) { insets ->
-            Box(Modifier.fillMaxSize().padding(insets)) {
-                Connecting(browse.step, R.string.step_browse, browse.problem) {
-                    browse.problem?.let {
-                        ProblemCard(
-                            it,
-                            browse.camera,
-                            CameraMode.BROWSE,
-                            folderName,
-                            actions.problem,
-                        )
-                    }
+        ConnectingToBrowse(browse, folderName, actions, onBack)
+    } else {
+        ListedPhotos(browse, folderName, choice, selected, thumbnails, actions, questions, onBack)
+    }
+}
+
+val Browse.isTransferring
+    get() = isSaving || isReconnecting
+
+/** Whether Back leaves the camera connected and stops nothing. */
+private fun onlyGoesHome(browse: Browse, choice: PhotoChoice): Boolean {
+    val isIdle = browse.step == Step.DONE && !browse.isTransferring && browse.problem == null
+    return isIdle && !choice.isSelecting
+}
+
+@Composable
+private fun ConnectingToBrowse(
+    browse: Browse,
+    folderName: String,
+    actions: BrowseActions,
+    onBack: () -> Unit,
+) =
+    Scaffold(
+        topBar = { TopBar(browse.camera.name, onBack) },
+        contentWindowInsets = ScreenInsets,
+    ) { insets ->
+        Box(Modifier.fillMaxSize().padding(insets)) {
+            Connecting(browse.step, R.string.step_browse, browse.problem) {
+                browse.problem?.let { problem ->
+                    ProblemCard(
+                        problem,
+                        browse.camera,
+                        CameraMode.BROWSE,
+                        folderName,
+                        actions.problem,
+                    )
                 }
             }
         }
-        return
     }
 
-    val shown =
-        remember(browse.items, choice.onlyNew) {
-            if (choice.onlyNew) browse.items.filterNot { it.isSaved } else browse.items
-        }
-
-    val isSideways = isSideways()
-    val hasFilter = browse.items.isNotEmpty()
+@Composable
+private fun ListedPhotos(
+    browse: Browse,
+    folderName: String,
+    choice: PhotoChoice,
+    selected: List<PhotoItem>,
+    thumbnails: Thumbnails,
+    actions: BrowseActions,
+    questions: BrowseQuestions,
+    onBack: () -> Unit,
+) {
+    val shown = rememberFiltered(browse.items, choice.onlyNew)
     val grid = rememberLazyGridState()
     val isScrolled = shown.isNotEmpty() && grid.canScrollBackward
     Scaffold(
         topBar = {
             if (choice.isSelecting) {
-                TopBar(
-                    { Text(stringResource(R.string.selected_count, selected.size)) },
-                    onBack = choice::stop,
-                    backIcon = R.drawable.ic_close,
-                    backLabel = R.string.stop_selecting,
-                    tinted = true,
-                ) {
-                    if (isSideways && hasFilter)
-                        Filter(choice, Modifier.padding(horizontal = 8.dp), tinted = true)
-                    TextButton(
-                        { choice.set(shown.ids(), true) },
-                        colors =
-                            ButtonDefaults.textButtonColors(
-                                contentColor = MaterialTheme.colorScheme.onPrimaryContainer
-                            ),
-                    ) {
-                        Text(stringResource(R.string.select_all))
-                    }
-                }
+                SelectingTopBar(browse, choice, shown, selected.size)
             } else {
-                TopBar(browse.camera.name, onBack, isScrolled) {
-                    if (isSideways && hasFilter) Filter(choice, Modifier.padding(horizontal = 8.dp))
-                    IconButton(choice::start, enabled = shown.isNotEmpty()) {
-                        Icon(
-                            painterResource(R.drawable.ic_select),
-                            stringResource(R.string.select_photos),
-                        )
-                    }
-                    IconButton(
-                        { isAskingToDisconnect = true },
-                        enabled = browse.step == Step.DONE && browse.isConnected,
-                    ) {
-                        Icon(
-                            painterResource(R.drawable.ic_disconnect),
-                            stringResource(R.string.disconnect),
-                        )
-                    }
+                BrowseTopBar(browse, choice, isScrolled, canSelect = shown.isNotEmpty(), onBack) {
+                    questions.isAskingToDisconnect = true
                 }
             }
         },
-        // Has no background, so it floats over the photos.
         bottomBar = {
-            val newestBar =
-                @Composable {
-                    TransferBar(
-                        browse,
-                        folderName,
-                        actions,
-                        onCancel = {
-                            if (saving) question = Question.CANCEL else actions.cancelTransfer()
-                        },
-                    )
-                }
-            val currentBar by rememberUpdatedState(newestBar)
-            // Moves between the layouts below. A new one wouldn't be read out when saving ends.
-            val transferBar = remember { movableContentOf { currentBar() } }
-            val saveBar =
-                @Composable {
-                    SaveBar(browse, shown, selected.takeIf { choice.isSelecting }) { ids ->
-                        choice.stop()
-                        actions.save(ids)
-                    }
-                }
-            val bottom =
-                Modifier.fillMaxWidth()
-                    .windowInsetsPadding(
-                        ScreenInsets.only(WindowInsetsSides.Horizontal + WindowInsetsSides.Bottom)
-                    )
-            // The result of a transfer has too many buttons to share the width.
-            if (isSideways && browse.isSaving) {
-                Row(bottom, verticalAlignment = Alignment.CenterVertically) {
-                    Box(Modifier.weight(1f)) { transferBar() }
-                    saveBar()
-                }
-            } else {
-                Column(bottom, horizontalAlignment = Alignment.CenterHorizontally) {
-                    transferBar()
-                    saveBar()
-                }
-            }
+            BottomBars(
+                browse,
+                transferBar = { BrowseTransferBar(browse, folderName, actions, questions) },
+                saveBar = { BrowseSaveBar(browse, choice, shown, selected, actions.save) },
+            )
         },
         contentWindowInsets = ScreenInsets,
     ) { insets ->
-        val direction = LocalLayoutDirection.current
-        // What the bars at the bottom cover. The photos can be scrolled out from behind them.
-        val covered = PaddingValues(bottom = insets.calculateBottomPadding())
-        // Changes together with the top bar.
-        val tint by
-            animateColorAsState(
-                barColor(isScrolled && !choice.isSelecting),
-                MaterialTheme.motionScheme.defaultEffectsSpec(),
-            )
         Column(Modifier.fillMaxSize().padding(top = insets.calculateTopPadding())) {
-            val sides =
-                Modifier.padding(
-                    start = insets.calculateStartPadding(direction),
-                    end = insets.calculateEndPadding(direction),
-                )
-            Column(Modifier.fillMaxWidth().background(tint).then(sides)) {
-                if (!isSideways && hasFilter) Filter(choice, Modifier.padding(horizontal = 16.dp))
-                if (browse.isLoading && !browse.isReconnecting) {
-                    Text(
-                        stringResource(R.string.loading, browse.items.size),
-                        Modifier.padding(horizontal = 16.dp, vertical = 4.dp),
-                        style = MaterialTheme.typography.bodyMedium,
-                        color = MaterialTheme.colorScheme.onSurfaceVariant,
-                    )
-                }
-            }
-            Box(sides) {
-                when {
-                    shown.isNotEmpty() ->
-                        Photos(
-                            shown,
-                            choice.ids.takeIf { choice.isSelecting },
-                            thumbnails,
-                            grid,
-                            covered,
-                            choice::set,
-                        )
-                    browse.isLoading -> Unit
-                    browse.items.isEmpty() && browse.hasHidden ->
-                        Message(R.string.no_jpeg_title, R.string.no_jpeg_text, covered)
-                    browse.items.isEmpty() ->
-                        Message(R.string.empty_title, R.string.empty_text, covered)
-                    else -> Message(R.string.all_saved_title, R.string.all_saved_text, covered)
+            val covered = PaddingValues(bottom = insets.calculateBottomPadding())
+            PhotosHeader(browse, choice, isScrolled, Modifier.sidesOf(insets))
+            Box(Modifier.sidesOf(insets)) {
+                if (shown.isEmpty()) {
+                    NoPhotos(browse, covered)
+                } else {
+                    Photos(shown, choice, thumbnails, grid, covered)
                 }
             }
         }
     }
 }
 
-/**
- * Shows all photos, or only those that aren't saved yet. [tinted] is for the top bar while
- * selecting.
- */
 @Composable
-private fun Filter(choice: PhotoChoice, modifier: Modifier, tinted: Boolean = false) =
-    Row(modifier, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-        val scheme = MaterialTheme.colorScheme
-        val textColor = if (tinted) scheme.onPrimaryContainer else scheme.onSurfaceVariant
-        val colors =
-            FilterChipDefaults.filterChipColors(
-                labelColor = textColor,
-                selectedContainerColor = if (tinted) scheme.primary else scheme.primaryContainer,
-                selectedLabelColor = if (tinted) scheme.onPrimary else scheme.onPrimaryContainer,
-            )
-        for ([label, onlyNew] in
-            listOf(R.string.filter_all to false, R.string.filter_new to true)) {
-            val isOn = choice.onlyNew == onlyNew
-            FilterChip(
-                selected = isOn,
-                onClick = { choice.filter(onlyNew) },
-                label = { Text(stringResource(label)) },
-                colors = colors,
-                border =
-                    if (tinted) {
-                        FilterChipDefaults.filterChipBorder(
-                            enabled = true,
-                            selected = isOn,
-                            borderColor = textColor,
-                        )
-                    } else {
-                        FilterChipDefaults.filterChipBorder(enabled = true, selected = isOn)
-                    },
-            )
-        }
+private fun rememberFiltered(photos: List<PhotoItem>, onlyNew: Boolean) =
+    remember(photos, onlyNew) {
+        if (onlyNew) photos.filterNot { item -> item.isSaved } else photos
     }
 
-fun List<PhotoItem>.ids() = mapTo(HashSet()) { it.photo.id }
-
-/** The photos by day. [chosen] is null while not selecting. */
 @Composable
-private fun Photos(
-    photos: List<PhotoItem>,
-    chosen: Set<String>?,
-    thumbnails: Thumbnails,
-    grid: LazyGridState,
-    padding: PaddingValues,
-    onToggle: (ids: Set<String>, on: Boolean) -> Unit,
+private fun BrowseSaveBar(
+    browse: Browse,
+    choice: PhotoChoice,
+    shown: List<PhotoItem>,
+    selected: List<PhotoItem>,
+    onSave: (ids: Set<String>) -> Unit,
+) =
+    SaveBar(browse, shown, selected.takeIf { choice.isSelecting }) { ids ->
+        choice.stop()
+        onSave(ids)
+    }
+
+@Composable
+private fun Modifier.sidesOf(insets: PaddingValues): Modifier {
+    val direction = LocalLayoutDirection.current
+    return padding(
+        start = insets.calculateStartPadding(direction),
+        end = insets.calculateEndPadding(direction),
+    )
+}
+
+@Composable
+private fun BrowseTransferBar(
+    browse: Browse,
+    folderName: String,
+    actions: BrowseActions,
+    questions: BrowseQuestions,
+) =
+    TransferBar(
+        browse,
+        folderName,
+        actions,
+        onCancel = {
+            if (browse.isTransferring) {
+                questions.stop = Question.CANCEL
+            } else {
+                actions.cancelTransfer()
+            }
+        },
+    )
+
+@Composable
+private fun BottomBars(
+    browse: Browse,
+    transferBar: @Composable () -> Unit,
+    saveBar: @Composable () -> Unit,
 ) {
-    val days = remember(photos) { photos.groupBy { it.photo.takenAt?.toLocalDate() } }
-    PhotoGrid(Modifier.fillMaxSize(), grid, padding) {
-        for ([day, items] in days) {
-            stickyHeader(key = "day $day") {
-                val ids = remember(items) { items.ids() }
-                val all = chosen != null && chosen.containsAll(ids)
-                DayHeader(dayName(day), all, onToggle = { onToggle(ids, !all) })
-            }
-            items(items, key = { it.photo.id }) { item ->
-                val id = item.photo.id
-                val on = chosen?.contains(id)
-                BrowseTile(item, on, thumbnails, onClick = { onToggle(setOf(id), on != true) })
-            }
+    val latestTransferBar by rememberUpdatedState(transferBar)
+    // Movable, because a new one wouldn't be read out when saving ends.
+    val movableTransferBar = remember { movableContentOf { latestTransferBar() } }
+    val sides = WindowInsetsSides.Horizontal + WindowInsetsSides.Bottom
+    val modifier = Modifier.fillMaxWidth().windowInsetsPadding(ScreenInsets.only(sides))
+    // The result has too many buttons to share the width.
+    if (isSideways() && browse.isSaving) {
+        Row(modifier, verticalAlignment = Alignment.CenterVertically) {
+            Box(Modifier.weight(1f)) { movableTransferBar() }
+            saveBar()
+        }
+    } else {
+        Column(modifier, horizontalAlignment = Alignment.CenterHorizontally) {
+            movableTransferBar()
+            saveBar()
         }
     }
 }
-
-@Composable
-private fun DayHeader(day: String, allSelected: Boolean, onToggle: () -> Unit) =
-    Row(
-        Modifier.fillMaxWidth()
-            .background(MaterialTheme.colorScheme.background)
-            .padding(start = 16.dp, end = 4.dp),
-        verticalAlignment = Alignment.CenterVertically,
-    ) {
-        Text(day, Modifier.weight(1f), style = MaterialTheme.typography.titleSmall)
-        val label =
-            stringResource(if (allSelected) R.string.clear_day else R.string.select_day, day)
-        TextButton(onToggle, Modifier.semantics { contentDescription = label }) {
-            Text(stringResource(if (allSelected) R.string.clear else R.string.select))
-        }
-    }
-
-@Composable
-private fun dayName(day: LocalDate?): String {
-    val today = LocalDate.now()
-    val locale = LocalLocale.current.platformLocale
-    return when (day) {
-        null -> stringResource(R.string.no_date)
-        today -> stringResource(R.string.today)
-        today.minusDays(1) -> stringResource(R.string.yesterday)
-        else ->
-            remember(day, locale) {
-                val parts = if (day.year == today.year) "EEEdMMM" else "EEEdMMMyyyy"
-                day.format(
-                    DateTimeFormatter.ofPattern(
-                        DateFormat.getBestDateTimePattern(locale, parts),
-                        locale,
-                    )
-                )
-            }
-    }
-}
-
-/** [selected] is null while not selecting. A tap selects, just like a long press. */
-@Composable
-private fun BrowseTile(
-    item: PhotoItem,
-    selected: Boolean?,
-    thumbnails: Thumbnails,
-    onClick: () -> Unit,
-) {
-    val image by
-        produceState(thumbnails.recent(item.photo), item.photo.id) {
-            if (value == null) value = thumbnails.get(item.photo)
-        }
-    val bitmap = image
-    val colors = MaterialTheme.colorScheme
-    Box(
-        Modifier.combinedClickable(onClick = onClick, onLongClick = onClick).semantics(
-            mergeDescendants = true
-        ) {
-            if (selected != null) this.selected = selected
-        }
-    ) {
-        PhotoTile(
-            item,
-            remember(bitmap) { bitmap?.asImageBitmap() },
-            faded = item.isSaved,
-            selected = selected == true,
-        )
-        val corner = Modifier.align(Alignment.TopStart).padding(6.dp)
-        when (selected) {
-            true -> Mark(R.drawable.ic_check, colors.primary, colors.onPrimary, 24, corner)
-            false ->
-                Box(
-                    corner
-                        .size(24.dp)
-                        .background(Color.Black.copy(alpha = 0.3f), CircleShape)
-                        .border(2.dp, Color.White, CircleShape)
-                )
-            null -> Unit
-        }
-    }
-}
-
-@Composable
-private fun Message(@StringRes title: Int, @StringRes text: Int, padding: PaddingValues) =
-    Column(
-        Modifier.fillMaxSize()
-            .verticalScroll(rememberScrollState())
-            .padding(padding)
-            .padding(horizontal = 32.dp, vertical = 64.dp),
-        verticalArrangement = Arrangement.spacedBy(8.dp),
-        horizontalAlignment = Alignment.CenterHorizontally,
-    ) {
-        Text(
-            stringResource(title),
-            style = MaterialTheme.typography.titleLarge,
-            textAlign = TextAlign.Center,
-        )
-        Text(
-            stringResource(text),
-            color = MaterialTheme.colorScheme.onSurfaceVariant,
-            textAlign = TextAlign.Center,
-        )
-    }

@@ -8,16 +8,15 @@ import kotlin.time.Duration
 import kotlin.time.Duration.Companion.seconds
 import kotlin.time.DurationUnit
 
-/** What a notification says about a transfer. */
+/** The content of a notification. */
 data class TransferNotice(
     val title: String,
     val text: String,
-    /** Null while it's not known yet, or no longer matters. */
     val percent: Int? = null,
     val canCancel: Boolean = false,
 )
 
-/** For a transfer that's running. Only one of [fetch] and [browse] can be saving. */
+/** Only one of [fetch] and [browse] can be saving. */
 fun Context.progressNotice(fetch: Fetch?, browse: Browse?): TransferNotice {
     val camera = (fetch?.camera ?: browse?.camera)?.name.orEmpty()
     return when {
@@ -25,7 +24,7 @@ fun Context.progressNotice(fetch: Fetch?, browse: Browse?): TransferNotice {
         fetch == null && browse?.transfer != null && !browse.isReconnecting ->
             saving(
                 browse.progress,
-                browse.transfer.timeLeft?.let { timeLeft(it) } ?: camera,
+                browse.transfer.timeLeft?.let { duration -> timeLeft(duration) } ?: camera,
             )
         fetch == null && browse?.isReconnecting == true ->
             TransferNotice(getString(R.string.reconnecting), camera)
@@ -41,7 +40,7 @@ private fun Context.saving(progress: SavingProgress, text: String) =
         canCancel = true,
     )
 
-/** For a transfer that has ended, or null if there's nothing to say. */
+/** Null if there's nothing to say. */
 fun Context.resultNotice(fetch: Fetch?, browse: Browse?): TransferNotice? {
     val camera = fetch?.camera ?: browse?.camera ?: return null
     val problem = if (fetch != null) fetch.problem else browse?.problem
@@ -74,7 +73,7 @@ fun Context.timeLeft(left: Duration): String {
     }
 }
 
-/** Anything longer is given in minutes. */
+/** Anything longer is shown in minutes. */
 private val LONGEST_IN_SECONDS = 90.seconds
 
 @get:StringRes

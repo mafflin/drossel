@@ -15,34 +15,33 @@ import kotlin.math.abs
 import kotlin.time.Duration
 import kotlin.time.Duration.Companion.seconds
 import kotlin.time.TimeSource
+import kotlinx.coroutines.CancellableContinuation
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.suspendCancellableCoroutine
 import okhttp3.OkHttpClient
 
-/** A connection to a camera. Closing it returns the phone to its usual Wi-Fi. */
+/** Closing it returns the phone to its usual Wi-Fi. */
 interface CameraLink : AutoCloseable {
+    /** Only works in Send to Smartphone mode. */
     val camera: SonyCamera
 
-    /**
-     * Only works while the camera is in its remote control mode, and [camera] only while it isn't.
-     */
+    /** Only works in remote control mode. */
     val remote: SonyRemote
     val isUp: Boolean
 
-    /** Calls [action] if the connection is lost, but not when it's closed. May use any thread. */
+    /** Not called on [close]. May use any thread. */
     fun onLost(action: () -> Unit) {}
 
     override fun close()
 }
 
-/**
- * How long to keep trying to reach a camera after joining its Wi-Fi, and how long to wait in
- * between.
- */
 val PATIENCE = 10.seconds
 val RETRY_DELAY = 1.seconds
 
-/** Runs [connect] until the camera answers. It may need a moment after the Wi-Fi is up. */
+/** Worth logging, in dBm. */
+private const val SIGNAL_CHANGE = 10
+
+/** The camera may need a moment after the Wi-Fi is up. */
 suspend fun CameraLink.untilItAnswers(
     patience: Duration,
     retryDelay: Duration,
@@ -50,29 +49,26 @@ suspend fun CameraLink.untilItAnswers(
 ) {
     val start = TimeSource.Monotonic.markNow()
     while (true) {
-        try {
-            return connect()
-        } catch (e: CameraException.Unreachable) {
-            if (!isUp || start.elapsedNow() + retryDelay > patience) throw e
-        }
+        val problem =
+            try {
+                return connect()
+            } catch (e: CameraException.Unreachable) {
+                e
+            }
+        if (!isUp || start.elapsedNow() + retryDelay > patience) throw problem
         delay(retryDelay)
     }
 }
 
 fun interface CameraWifi {
     /**
-     * Joins the camera's Wi-Fi. Returns null if that didn't work. Android doesn't say why: the
-     * camera may be off, the password wrong, or the user may have tapped Cancel.
+     * Returns null if it didn't work. Android doesn't say whether the camera is off, the password
+     * is wrong or the user cancelled.
      */
     suspend fun join(camera: SavedCamera): CameraLink?
 }
 
-/**
- * Asks Android to answer faster and save less power. It only does so while the app is visible.
- * Otherwise some phones lose touch with the camera for seconds, above all while Bluetooth is on. On
- * a Pixel 10, about 7 requests a minute took over 3 seconds, while a Mac got every reply within
- * 1.1.
- */
+/** Keeps Wi-Fi responsive while the app is visible. Without it, some phones stall for seconds. */
 fun lowLatency(wifi: WifiManager): AutoCloseable {
     val lock = wifi.createWifiLock(WifiManager.WIFI_MODE_FULL_LOW_LATENCY, "drossel:remote")
     lock.acquire()
@@ -84,60 +80,59 @@ class AndroidCameraWifi(
     private val log: (String) -> Unit = {},
 ) : CameraWifi {
 
-    override suspend fun join(camera: SavedCamera): CameraLink? {
+    override suspend fun join(camera: SavedCamera): CameraLink? =
+        suspendCancellableCoroutine { continuation ->
+            val callback = JoinCallback(continuation)
+            continuation.invokeOnCancellation { release(callback) }
+            try {
+                connectivity.requestNetwork(requestFor(camera), callback, TIMEOUT_MS)
+            } catch (_: RuntimeException) {
+                // For example with too many open requests.
+                if (continuation.isActive) continuation.resume(null)
+            }
+        }
+
+    private fun requestFor(camera: SavedCamera): NetworkRequest {
         val wifi =
             WifiNetworkSpecifier.Builder()
                 .setSsid(camera.ssid)
                 .setWpa2Passphrase(camera.password)
                 .build()
-        val request =
-            NetworkRequest.Builder()
-                .addTransportType(NetworkCapabilities.TRANSPORT_WIFI)
-                .removeCapability(NetworkCapabilities.NET_CAPABILITY_INTERNET)
-                .setNetworkSpecifier(wifi)
-                .build()
+        return NetworkRequest.Builder()
+            .addTransportType(NetworkCapabilities.TRANSPORT_WIFI)
+            .removeCapability(NetworkCapabilities.NET_CAPABILITY_INTERNET)
+            .setNetworkSpecifier(wifi)
+            .build()
+    }
 
-        return suspendCancellableCoroutine { waiting ->
-            val callback =
-                object : ConnectivityManager.NetworkCallback() {
-                    private var link: Link? = null
-                    private var signal: Int? = null
+    private inner class JoinCallback(
+        private val continuation: CancellableContinuation<CameraLink?>
+    ) : ConnectivityManager.NetworkCallback() {
+        private var link: Link? = null
+        private var loggedSignal: Int? = null
 
-                    /** At first and after larger changes. */
-                    private fun logSignal(capabilities: NetworkCapabilities) {
-                        val wifi = capabilities.transportInfo as? WifiInfo ?: return
-                        if (signal?.let { abs(it - wifi.rssi) < 10 } == true) return
-                        signal = wifi.rssi
-                        log(
-                            "Wi-Fi: ${wifi.rssi} dBm, ${wifi.linkSpeed} Mbps, ${wifi.frequency} MHz"
-                        )
-                    }
+        override fun onAvailable(network: Network) {
+            if (link != null || !continuation.isActive) return
+            val newLink = Link(network, this)
+            link = newLink
+            continuation.resume(newLink)
+        }
 
-                    override fun onAvailable(network: Network) {
-                        if (link != null || !waiting.isActive) return
-                        link = Link(network, this).also { waiting.resume(it) }
-                    }
+        override fun onUnavailable() {
+            if (continuation.isActive) continuation.resume(null)
+        }
 
-                    override fun onCapabilitiesChanged(
-                        network: Network,
-                        capabilities: NetworkCapabilities,
-                    ) = logSignal(capabilities)
+        override fun onLost(network: Network) {
+            link?.lost()
+        }
 
-                    override fun onUnavailable() {
-                        if (waiting.isActive) waiting.resume(null)
-                    }
-
-                    override fun onLost(network: Network) {
-                        link?.lost()
-                    }
-                }
-            waiting.invokeOnCancellation { release(callback) }
-            try {
-                connectivity.requestNetwork(request, callback, TIMEOUT_MS)
-            } catch (_: RuntimeException) {
-                // Rare, for example when the app has too many open requests.
-                if (waiting.isActive) waiting.resume(null)
-            }
+        /** Logs the signal, but skips small changes. */
+        override fun onCapabilitiesChanged(network: Network, capabilities: NetworkCapabilities) {
+            val wifi = capabilities.transportInfo as? WifiInfo ?: return
+            val lastSignal = loggedSignal
+            if (lastSignal != null && abs(lastSignal - wifi.rssi) < SIGNAL_CHANGE) return
+            loggedSignal = wifi.rssi
+            log("Wi-Fi: ${wifi.rssi} dBm, ${wifi.linkSpeed} Mbps, ${wifi.frequency} MHz")
         }
     }
 
@@ -153,8 +148,7 @@ class AndroidCameraWifi(
         network: Network,
         private val callback: ConnectivityManager.NetworkCallback,
     ) : CameraLink {
-        // Without this socket factory, Android may send requests over mobile data, because the
-        // camera's Wi-Fi has no internet.
+        // Without this, requests may go over mobile data, because the camera has no internet.
         private val client = OkHttpClient.Builder().socketFactory(network.socketFactory).build()
         override val camera = SonyCamera(client)
         override val remote = SonyRemote(client, log = log)
@@ -181,7 +175,7 @@ class AndroidCameraWifi(
     }
 
     private companion object {
-        /** Includes the time the user needs to answer Android's prompt. */
+        /** Includes answering Android's prompt. */
         const val TIMEOUT_MS = 90_000
     }
 }

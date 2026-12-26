@@ -1,6 +1,6 @@
 package drossel.camera
 
-/** Sony's names of the remote control's functions. What a camera offers depends on its settings. */
+/** Sony's names of the remote control's functions. */
 internal object RemoteFunction {
     const val GET_VERSIONS = "getVersions"
     const val GET_AVAILABLE = "getAvailableApiList"

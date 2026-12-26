@@ -11,10 +11,8 @@ import drossel.camera.PhotoFile
 import java.io.IOException
 import java.io.OutputStream
 import kotlinx.coroutines.Dispatchers
-import kotlinx.coroutines.NonCancellable
 import kotlinx.coroutines.withContext
 
-/** Saves to a folder the user chose, using the access that Android's folder picker gave. */
 class ChosenFolderLibrary(
     context: Context,
     private val folder: SaveFolder.Chosen,
@@ -37,13 +35,14 @@ class ChosenFolderLibrary(
     ) =
         withContext(Dispatchers.IO) {
             val uri = create(file)
-            // Other apps can already see the file. If this app is killed now, it's deleted later.
+            // If the app is killed now, the file is deleted later.
             saved.addUnfinished(uri)
+            var isComplete = false
             try {
                 write { resolver.openEmptied(uri) }
-            } catch (e: Throwable) {
-                withContext(NonCancellable) { saved.deleteUnfinished() }
-                throw e
+                isComplete = true
+            } finally {
+                if (!isComplete) saved.deleteUnfinished()
             }
             saved.add(camera, photo, uri)
         }
@@ -58,14 +57,16 @@ class ChosenFolderLibrary(
         }
 }
 
-/** The folder itself, for a [tree] that Android's folder picker returned. */
+/** [tree] is from Android's folder picker. */
 private fun directoryOf(tree: Uri) =
     DocumentsContract.buildDocumentUriUsingTree(tree, DocumentsContract.getTreeDocumentId(tree))
 
 /** False if the folder is missing or the app lost access to it. */
 internal fun ContentResolver.canSaveTo(tree: Uri): Boolean =
     try {
-        val allowed = persistedUriPermissions.any { it.uri == tree && it.isWritePermission }
+        val allowed = persistedUriPermissions.any { permission ->
+            permission.uri == tree && permission.isWritePermission
+        }
         allowed &&
             query(directoryOf(tree), arrayOf(Document.COLUMN_FLAGS), null, null, null)?.use { row ->
                 row.moveToFirst() && row.getInt(0) and Document.FLAG_DIR_SUPPORTS_CREATE != 0

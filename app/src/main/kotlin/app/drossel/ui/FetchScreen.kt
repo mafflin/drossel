@@ -1,12 +1,14 @@
 package app.drossel.ui
 
 import androidx.activity.compose.BackHandler
+import androidx.annotation.PluralsRes
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.lazy.grid.GridItemSpan
+import androidx.compose.foundation.lazy.grid.LazyGridState
 import androidx.compose.foundation.lazy.grid.items
 import androidx.compose.foundation.lazy.grid.rememberLazyGridState
 import androidx.compose.material3.Button
@@ -31,6 +33,7 @@ import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.clearAndSetSemantics
 import androidx.compose.ui.unit.dp
 import app.drossel.Fetch
+import app.drossel.PhotoItem
 import app.drossel.PhotoStatus
 import app.drossel.R
 import app.drossel.Step
@@ -46,82 +49,104 @@ fun FetchScreen(
 ) {
     if (fetch.isRunning && fetch.step < Step.SAVE) KeepScreenOn()
 
-    // Back and Cancel are easy to hit by accident, so they ask first while photos are being saved.
+    // Back and Cancel are easy to hit by accident, so they ask first.
     val saving = fetch.isRunning && fetch.step == Step.SAVE
     var asking by rememberSaveable(saving) { mutableStateOf(false) }
-    LaunchedEffect(isAskedToStop) {
-        if (!isAskedToStop) return@LaunchedEffect
-        if (saving) asking = true
-        onStopQuestionShown()
-    }
+    AnswerStopRequest(isAskedToStop, onStopQuestionShown) { if (saving) asking = true }
     val onBack = { if (saving) asking = true else onLeave() }
     val isLeaving = LocalIsLeaving.current
     BackHandler(!isLeaving, onBack)
-    // Also check `saving`: a restored `asking` may be left over from an earlier transfer.
-    if (saving && asking && !isLeaving)
-        StopDialog(onStop = onLeave, onKeepGoing = { asking = false })
+    // A restored `asking` may be from an earlier transfer.
+    val showsQuestion = saving && asking && !isLeaving
+    if (showsQuestion) StopDialog(onStop = onLeave, onKeepGoing = { asking = false })
 
-    val problemCard: @Composable () -> Unit = {
-        fetch.problem?.let { problem ->
-            ProblemCard(
-                problem,
-                fetch.camera,
-                CameraMode.PICK,
-                folderName,
-                actions,
-                saved =
-                    if (fetch.step == Step.SAVE) {
-                        stringResource(
-                            R.string.saved_so_far,
-                            fetch.count(PhotoStatus.SAVED),
-                            fetch.wanted,
-                        )
-                    } else {
-                        null
-                    },
-            )
-        }
-    }
-
-    // Connecting again starts at the top again, where the card is.
+    // Connecting again scrolls back to the card.
     val grid = key(fetch.step < Step.SAVE) { rememberLazyGridState() }
     Scaffold(
         topBar = { TopBar(fetch.camera.name, onBack, isScrolled = grid.canScrollBackward) },
         contentWindowInsets = ScreenInsets,
     ) { insets ->
         Column(Modifier.fillMaxSize().padding(insets)) {
-            if (fetch.step < Step.SAVE) {
-                Connecting(fetch.step, R.string.step_list, fetch.problem, problemCard = problemCard)
-            } else {
-                // The card scrolls with the photos, so bring it back when there's news.
-                LaunchedEffect(saving) { if (!saving) grid.animateScrollToItem(0) }
-                PhotoGrid(state = grid) {
-                    item(span = { GridItemSpan(maxLineSpan) }) {
-                        Box(Modifier.padding(horizontal = 12.dp, vertical = 8.dp).announced()) {
-                            when {
-                                fetch.problem != null -> problemCard()
-                                fetch.step == Step.DONE -> DoneCard(fetch, folderName, onLeave)
-                                else -> SavingCard(fetch, onCancel = onBack)
-                            }
-                        }
-                    }
-                    items(fetch.items, key = { it.photo.id }) { item ->
-                        val image by
-                            produceState<ImageBitmap?>(null, item.thumbnail) {
-                                value = item.thumbnail?.let { decodePicture(it.jpeg) }
-                            }
-                        PhotoTile(item, image, faded = !item.isSaved)
-                    }
-                }
-            }
+            FetchSteps(fetch, folderName, grid, actions, onLeave, onCancel = onBack)
         }
     }
 }
 
 @Composable
+private fun FetchSteps(
+    fetch: Fetch,
+    folderName: String,
+    grid: LazyGridState,
+    actions: ProblemActions,
+    onLeave: () -> Unit,
+    onCancel: () -> Unit,
+) {
+    if (fetch.step < Step.SAVE) {
+        Connecting(fetch.step, R.string.step_list, fetch.problem) {
+            FetchProblem(fetch, folderName, actions)
+        }
+    } else {
+        FetchedPhotos(fetch, grid) { FetchCard(fetch, folderName, actions, onLeave, onCancel) }
+    }
+}
+
+@Composable
+private fun FetchCard(
+    fetch: Fetch,
+    folderName: String,
+    actions: ProblemActions,
+    onLeave: () -> Unit,
+    onCancel: () -> Unit,
+) {
+    when {
+        fetch.problem != null -> FetchProblem(fetch, folderName, actions)
+        fetch.step == Step.DONE -> DoneCard(fetch, folderName, onLeave)
+        else -> SavingCard(fetch, onCancel)
+    }
+}
+
+@Composable
+private fun FetchProblem(fetch: Fetch, folderName: String, actions: ProblemActions) {
+    val problem = fetch.problem ?: return
+    val saved = fetch.count(PhotoStatus.SAVED)
+    val soFar = stringResource(R.string.saved_so_far, saved, fetch.wanted)
+    ProblemCard(
+        problem,
+        fetch.camera,
+        CameraMode.PICK,
+        folderName,
+        actions,
+        saved = if (fetch.step == Step.SAVE) soFar else null,
+    )
+}
+
+/** Below a [card] that says how it's going. */
+@Composable
+private fun FetchedPhotos(fetch: Fetch, grid: LazyGridState, card: @Composable () -> Unit) {
+    val isSaving = fetch.isRunning && fetch.step == Step.SAVE
+    // Brings the card back when there's news.
+    LaunchedEffect(isSaving) { if (!isSaving) grid.animateScrollToItem(0) }
+    PhotoGrid(state = grid) {
+        item(span = { GridItemSpan(maxLineSpan) }) {
+            Box(Modifier.padding(horizontal = 12.dp, vertical = 8.dp).announced()) { card() }
+        }
+        items(fetch.items, key = { item -> item.photo.id }) { item -> FetchedPhoto(item) }
+    }
+}
+
+@Composable
+private fun FetchedPhoto(item: PhotoItem) {
+    val image by
+        produceState<ImageBitmap?>(null, item.thumbnail) {
+            value = item.thumbnail?.let { thumbnail -> decodePicture(thumbnail.jpeg) }
+        }
+    PhotoTile(item, image, faded = !item.isSaved)
+}
+
+@Composable
 private fun SavingCard(fetch: Fetch, onCancel: () -> Unit) {
     val progress = fetch.progress
-    val total = fetch.total?.takeIf { it > 0 }
+    val total = fetch.total?.takeIf { bytes -> bytes > 0 }
     StatusCard(
         stringResource(R.string.saving, progress.current, progress.total),
         buttons = { TextButton(onCancel) { Text(stringResource(R.string.cancel)) } },
@@ -133,7 +158,7 @@ private fun SavingCard(fetch: Fetch, onCancel: () -> Unit) {
                     fetch.received / BYTES_PER_MB,
                     total / BYTES_PER_MB,
                 ),
-                // Changes many times a second, so don't read it out.
+                // Changes too often to read it out.
                 Modifier.clearAndSetSemantics {},
                 color = MaterialTheme.colorScheme.onSurfaceVariant,
             )
@@ -147,9 +172,14 @@ private fun DoneCard(fetch: Fetch, folderName: String, onLeave: () -> Unit) {
     val context = LocalContext.current
     val saved = fetch.count(PhotoStatus.SAVED)
     val already = fetch.count(PhotoStatus.ALREADY_SAVED)
+    val title =
+        if (saved > 0) {
+            pluralStringResource(R.plurals.photos_saved, saved, saved)
+        } else {
+            stringResource(R.string.already_title)
+        }
     StatusCard(
-        if (saved > 0) pluralStringResource(R.plurals.photos_saved, saved, saved)
-        else stringResource(R.string.already_title),
+        title,
         buttons = {
             Button({ openGallery(context) }) { Text(stringResource(R.string.open_gallery)) }
             TextButton(onLeave) { Text(stringResource(R.string.done)) }
@@ -157,19 +187,16 @@ private fun DoneCard(fetch: Fetch, folderName: String, onLeave: () -> Unit) {
     ) {
         // Photos saved before may be in another folder.
         if (saved > 0) Text(stringResource(R.string.saved_where, folderName))
-        if (saved > 0 && already > 0)
-            Text(pluralStringResource(R.plurals.already_saved, already, already))
-        if (fetch.skippedRaw > 0)
-            Text(pluralStringResource(R.plurals.raw_skipped, fetch.skippedRaw, fetch.skippedRaw))
-        if (fetch.skippedSmall > 0)
-            Text(
-                pluralStringResource(
-                    R.plurals.small_skipped,
-                    fetch.skippedSmall,
-                    fetch.skippedSmall,
-                )
-            )
+        if (saved > 0) CountText(R.plurals.already_saved, already)
+        CountText(R.plurals.raw_skipped, fetch.skippedRaw)
+        CountText(R.plurals.small_skipped, fetch.skippedSmall)
     }
+}
+
+/** Nothing if [count] is 0. */
+@Composable
+private fun CountText(@PluralsRes text: Int, count: Int) {
+    if (count > 0) Text(pluralStringResource(text, count, count))
 }
 
 private const val BYTES_PER_MB = 1e6

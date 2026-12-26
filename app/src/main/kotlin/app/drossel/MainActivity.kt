@@ -15,7 +15,7 @@ class MainActivity : ComponentActivity() {
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
         enableEdgeToEdge()
-        // Not after rotating the phone, because then it's still the old intent.
+        // After rotating the phone, it's still the old intent.
         if (savedInstanceState == null) handle(intent)
         setContent { DrosselRoot(model) }
     }

@@ -29,8 +29,8 @@ import org.robolectric.annotation.Config
 class MediaStoreLibraryTest {
     private val storage =
         Robolectric.buildContentProvider(FakeStorage::class.java).create("media").get()
-    private val library =
-        RuntimeEnvironment.getApplication().let { MediaStoreLibrary(it, SavedPhotos(it)) }
+    private val app = RuntimeEnvironment.getApplication()
+    private val library = MediaStoreLibrary(app, SavedPhotos(app))
     private val camera = SavedCamera("DIRECT-xxE0:ILCE-5100", "12345678")
     private val file =
         PhotoFile("http://192.168.122.1/a".toHttpUrl(), "DSC1.JPG", PhotoFile.Kind.ORIGINAL, 3)
@@ -87,14 +87,17 @@ class MediaStoreLibraryTest {
             order: String?,
         ): Cursor {
             step("query")
-            return MatrixCursor(columns!!).apply {
-                pending?.let { addRow(columns.map { name -> if (name == "is_pending") it else 0 }) }
-            }
+            val cursor = MatrixCursor(columns!!)
+            val isPending = pending ?: return cursor
+            cursor.addRow(columns.map { name -> if (name == "is_pending") isPending else 0 })
+            return cursor
         }
     }
 
     private fun save() = runBlocking {
-        library.save(camera, photo, file) { open -> open().use { it.write(byteArrayOf(1, 2, 3)) } }
+        library.save(camera, photo, file) { open ->
+            open().use { output -> output.write(byteArrayOf(1, 2, 3)) }
+        }
     }
 
     private fun isSaved() = runBlocking { library.isSaved(camera, photo) }

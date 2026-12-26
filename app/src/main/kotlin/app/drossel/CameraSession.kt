@@ -8,23 +8,17 @@ import kotlin.time.Duration
 import kotlin.time.Duration.Companion.milliseconds
 import kotlin.time.TimeSource
 
-/**
- * Whether the camera is set to send small copies. That affects all photos, so it isn't the reason
- * if only some lack their original.
- */
+/** Whether the camera is set to send small copies, which affects all photos. */
 fun List<Photo>.areSmallCopies(): Boolean =
-    any { it.isOriginalWithheld } && none { it.original != null }
+    any(Photo::isOriginalWithheld) && none { photo -> photo.original != null }
 
-/** What picked photos and Browse all share: the connection to a camera, and saving from it. */
+/** Shared by [PickedPhotos] and [BrowsePhotos]. */
 class CameraSession(
     private val wifi: CameraWifi,
     private val library: PhotoLibrary,
-    /**
-     * How long to keep trying to reach the camera, which may need a moment after the Wi-Fi is up.
-     */
     private val patience: Duration = PATIENCE,
     private val retryDelay: Duration = RETRY_DELAY,
-    /** Called when the Wi-Fi drops, on any thread. */
+    /** May use any thread. */
     private val onLost: () -> Unit = {},
 ) {
     private var link: CameraLink? = null
@@ -36,11 +30,12 @@ class CameraSession(
     val camera: SonyCamera
         get() = checkNotNull(link) { "Not connected" }.camera
 
-    /** Joins the camera's Wi-Fi, or keeps the current connection if it's still up. */
+    /** Keeps the current connection if it's still up. */
     suspend fun join(camera: SavedCamera): Boolean {
         if (!isUp) {
             disconnect()
-            link = wifi.join(camera)?.also { it.onLost(onLost) }
+            link = wifi.join(camera)
+            link?.onLost(onLost)
         }
         return link != null
     }
@@ -50,7 +45,7 @@ class CameraSession(
         checkNotNull(link) { "Not connected" }
             .untilItAnswers(patience, retryDelay) { camera.connect() }
 
-    /** Saves [photo]. Returns false if only this photo failed, so the next one is worth trying. */
+    /** Returns false if only this photo failed. */
     suspend fun save(
         from: SavedCamera,
         photo: Photo,
@@ -68,24 +63,25 @@ class CameraSession(
         } catch (_: CameraException.Refused) {
             false
         } catch (_: CameraException.IncompleteDownload) {
-            // Is it just this photo, or is the camera gone? If it's gone, this throws.
+            // Throws if the camera is gone.
             camera.connect()
             false
         }
     }
 
-    /** Data arrives many times a second, which is more often than the screen needs to change. */
-    private fun isTimeToReport() =
-        (reported.elapsedNow() >= REPORT_INTERVAL).also {
-            if (it) reported = TimeSource.Monotonic.markNow()
-        }
+    /** Data arrives more often than the screen needs to change. */
+    private fun isTimeToReport(): Boolean {
+        if (reported.elapsedNow() < REPORT_INTERVAL) return false
+        reported = TimeSource.Monotonic.markNow()
+        return true
+    }
 
-    /** A small JPEG of [photo], or null if there is none. */
+    /** A JPEG, or null if the camera has none. */
     suspend fun thumbnail(photo: Photo): ByteArray? {
         val file = photo.previews.firstOrNull() ?: return null
         val bytes = ByteArrayOutputStream()
         return try {
-            // Trying again would only keep the photos to save waiting.
+            // More attempts would hold up saving.
             camera.download(file, open = { bytes.apply { reset() } }, attempts = 1)
             bytes.toByteArray()
         } catch (_: CameraException.Refused) {
@@ -93,7 +89,7 @@ class CameraSession(
         }
     }
 
-    /** What stopped the work, for a [CameraException] that wasn't just about one photo. */
+    /** For exceptions that weren't just about one photo. */
     suspend fun problem(e: CameraException, whileConnected: Boolean): Problem =
         when (e) {
             is CameraException.Unreachable ->

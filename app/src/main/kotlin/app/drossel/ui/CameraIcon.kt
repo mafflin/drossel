@@ -37,10 +37,10 @@ fun CameraIcon(model: CameraModel) {
             null -> null
         }
     if (drawing != null) {
-        Image(painterResource(drawing), contentDescription = null, Modifier.size(60.dp))
+        Image(painterResource(drawing), contentDescription = null, Modifier.size(CAMERA_ICON_SIZE))
     } else {
         Box(
-            Modifier.size(60.dp)
+            Modifier.size(CAMERA_ICON_SIZE)
                 .background(MaterialTheme.colorScheme.primaryContainer, RoundedCornerShape(16.dp)),
             contentAlignment = Alignment.Center,
         ) {
@@ -52,3 +52,5 @@ fun CameraIcon(model: CameraModel) {
         }
     }
 }
+
+private val CAMERA_ICON_SIZE = 60.dp

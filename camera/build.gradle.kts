@@ -18,6 +18,8 @@ java {
     targetCompatibility = JavaVersion.VERSION_17
 }
 
+tasks.named("detekt") { dependsOn("detektMain", "detektTest", "detektTestFixtures") }
+
 dependencies {
     api(libs.coroutines.core)
     api(libs.okhttp)
