@@ -3,26 +3,22 @@
 ## Short
 
 ```
-Copy photos from your Sony camera and control it from your phone
+Copy photos from your Sony camera and control it remotely over Wi-Fi.
 ```
 
 ## Full
 
 ```
-Drossel copies photos from your Sony camera to your phone over Wi-Fi.
+• Copy photos from your camera to your phone in full quality
+• Choose them on the camera or on your phone
+• See through your camera on your phone
+• Take photos and record videos without touching the camera
+• Set a timer and change the exposure
+• Set aperture, shutter speed, ISO and white balance, or shoot bursts, if your camera supports it
 
-• Get the photos you picked on the camera
-• Or browse the whole card and choose on your phone
-• Saves original JPEGs and skips photos you already have
-• Keeps saving in the background
-• Control the camera from your phone: live view, shutter, self-timer and exposure compensation
-• Record videos on the camera's card from your phone
-• Change white balance, shutter speed, aperture and ISO, and shoot bursts, if your camera allows it
+To use the remote control, open "Smart Remote Embedded" or "Ctrl w/ Smartphone" in your camera's menu. If you can't find either, your camera may not support it.
 
-Tested with the Sony a5100 and a6400. Other Sony cameras with Send to Smartphone may work.
-Remote control needs Smart Remote Embedded or Ctrl w/ Smartphone on the camera.
-
-RAW photos and videos can't be copied to the phone.
+RAW photos and videos can't be copied to your phone.
 
 Not affiliated with Sony.
 ```
