@@ -20,10 +20,10 @@ private fun nowMs() = TimeUnit.NANOSECONDS.toMillis(System.nanoTime())
 class RemoteBurstTest : RemoteControlTestSetup() {
     private suspend fun switchToBurst() {
         control.set(SettingChange.Burst(true))
-        assertTrue(now.isBurst)
+        assertTrue(now.shootsBursts)
         untilCalled("setContShootingMode")
         delay(100.milliseconds)
-        assertTrue(now.isBurst && now.canShoot)
+        assertTrue(now.shootsBursts && now.canShoot)
         assertNull(now.result)
     }
 
@@ -129,7 +129,7 @@ class RemoteBurstTest : RemoteControlTestSetup() {
         control.set(SettingChange.Burst(true))
         assertEquals(0, now.status?.selfTimer)
         delay(200.milliseconds)
-        assertTrue(now.isBurst)
+        assertTrue(now.shootsBursts)
         assertEquals(0, now.status?.selfTimer)
     }
 

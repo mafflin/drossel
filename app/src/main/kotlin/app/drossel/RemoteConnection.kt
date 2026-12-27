@@ -15,7 +15,11 @@ class RemoteConnection(
     val remote: SonyRemote,
     val display: RemoteDisplay,
     val log: (String) -> Unit,
+    /** For what goes on while the phone sleeps. */
+    val clock: TimeSource,
 )
+
+private val GOOD_OUTCOMES = setOf(Outcome.TAKEN, Outcome.BURST_TAKEN, Outcome.VIDEO_SAVED)
 
 /** Shows results for a moment. */
 class OutcomeMessage(private val connection: RemoteConnection, private val times: MessageTimes) {
@@ -23,14 +27,14 @@ class OutcomeMessage(private val connection: RemoteConnection, private val times
 
     fun show(outcome: Outcome) {
         val display = connection.display
-        // A failed setting matters more than a taken photo.
-        val isPhoto = outcome == Outcome.TAKEN || outcome == Outcome.BURST_TAKEN
-        if (isPhoto && display.current?.result == Outcome.NOT_CHANGED) return
+        // A failed setting matters more than a taken photo or video.
+        val isGood = outcome in GOOD_OUTCOMES
+        if (isGood && display.current?.result == Outcome.NOT_CHANGED) return
         hideJob?.cancel()
         display.change { remote -> remote.copy(result = outcome) }
         hideJob =
             connection.scope.launch {
-                delay(if (isPhoto) times.takenTime else times.problemTime)
+                delay(if (isGood) times.successTime else times.problemTime)
                 display.change { remote -> remote.copy(result = null) }
             }
     }

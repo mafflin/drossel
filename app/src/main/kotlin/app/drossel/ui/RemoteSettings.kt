@@ -6,6 +6,7 @@ import androidx.compose.ui.res.stringResource
 import app.drossel.R
 import app.drossel.RemoteSetting
 import app.drossel.SettingChange
+import app.drossel.showsVideo
 import drossel.camera.ExposureCompensation
 import drossel.camera.RemoteStatus
 import drossel.camera.WhiteBalance
@@ -49,8 +50,9 @@ fun dialValues(
         RemoteSetting.ISO -> isoValues(status, change)
         RemoteSetting.EXPOSURE -> exposureValues(status.exposureCompensation, change)
         RemoteSetting.TIMER -> timerValues(status, change)
-        // Its button switches between the two values.
-        RemoteSetting.BURST -> DialValues(emptyList(), -1, null) {}
+        // Their buttons switch between two values.
+        RemoteSetting.BURST,
+        RemoteSetting.VIDEO -> DialValues(texts = emptyList(), current = -1, ruler = null) {}
     }
 
 @Composable
@@ -174,6 +176,16 @@ fun valueText(setting: RemoteSetting, status: RemoteStatus): String? =
             status.isBurst?.let { isBurst ->
                 stringResource(if (isBurst) R.string.burst else R.string.single)
             }
+        RemoteSetting.VIDEO -> videoText(status)
+    }
+
+/** Null for a camera that can't switch, and only shows that with videos. */
+@Composable
+private fun videoText(status: RemoteStatus): String? =
+    when {
+        status.showsVideo -> stringResource(R.string.video)
+        status.canSetVideo -> stringResource(R.string.photo)
+        else -> null
     }
 
 @Composable

@@ -37,6 +37,7 @@ internal class RemoteCalls(
     private val client =
         client.forCamera(timing.timeout).newBuilder().retryOnConnectionFailure(false).build()
     private val quickClient = this.client.forCamera(timing.quickTimeout)
+    private val videoClient = this.client.forCamera(timing.videoTimeout)
     private val patientClient =
         this.client
             .newBuilder()
@@ -92,6 +93,12 @@ internal class RemoteCalls(
     suspend fun call(method: String): JsonArray = oneAtATime.withLock {
         send(method, params = emptyList(), FIRST_VERSION, client)
     }
+
+    /** For starting videos and switching to them, which takes longer than other settings. */
+    suspend fun callForVideo(method: String, vararg params: JsonElement): JsonArray =
+        oneAtATime.withLock {
+            send(method, params.toList(), FIRST_VERSION, videoClient)
+        }
 
     /** Holds up all other requests during [shoot], which may only use [callPatiently]. */
     suspend fun <T> withoutOthers(shoot: suspend () -> T): T = oneAtATime.withLock { shoot() }

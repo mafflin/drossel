@@ -1,5 +1,6 @@
 package app.drossel.ui
 
+import androidx.annotation.StringRes
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.focusable
@@ -9,6 +10,7 @@ import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.shape.CircleShape
+import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.runtime.Composable
@@ -38,11 +40,17 @@ import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.unit.dp
 import app.drossel.R
 
-/** After [AWAY], letting go doesn't take a photo. */
+/** After [AWAY], letting go does nothing. */
 enum class Press {
     NONE,
     ON,
     AWAY,
+}
+
+enum class ShutterLook(@StringRes val label: Int) {
+    PHOTO(R.string.shutter),
+    RECORD(R.string.record_video),
+    STOP(R.string.stop_recording),
 }
 
 class ShutterState(
@@ -55,6 +63,7 @@ class ShutterState(
      */
     val isBurst: Boolean,
     val isBursting: Boolean,
+    val look: ShutterLook,
 )
 
 /** Every [hold] is followed by either [shoot] or [cancelHold]. */
@@ -73,7 +82,7 @@ fun ShutterButton(press: Press, state: ShutterState, actions: ShutterActions) {
     val latestState = rememberUpdatedState(state)
     val latestActions = rememberUpdatedState(actions)
     val finger = remember { ShutterFinger(latestState, latestActions) }
-    val label = stringResource(R.string.shutter)
+    val label = stringResource(state.look.label)
     val stopLabel = stringResource(R.string.stop_burst)
     val isVisible = state.isEnabled || state.isBusy || state.isBursting
 
@@ -92,7 +101,7 @@ fun ShutterButton(press: Press, state: ShutterState, actions: ShutterActions) {
         contentAlignment = Alignment.Center,
     ) {
         ShutterRing(state.isBusy)
-        ShutterDisc(press, state.isBusy)
+        ShutterDisc(press, state)
     }
 }
 
@@ -117,15 +126,23 @@ private fun ShutterRing(isBusy: Boolean) {
 }
 
 @Composable
-private fun ShutterDisc(press: Press, isBusy: Boolean) {
+private fun ShutterDisc(press: Press, state: ShutterState) {
     val color =
         when {
-            isBusy || press == Press.AWAY -> RemoteColors.inactive
+            state.isBusy || press == Press.AWAY -> RemoteColors.inactive
+            state.look != ShutterLook.PHOTO -> RemoteColors.recording
             press == Press.ON -> MaterialTheme.colorScheme.primary
             else -> Color.White
         }
-    val size = if (press == Press.NONE) DISC_SIZE else PRESSED_DISC_SIZE
-    Box(Modifier.size(size).background(color, CircleShape))
+    val isSquare = state.look == ShutterLook.STOP && !state.isBusy
+    val size =
+        when {
+            isSquare -> STOP_SQUARE_SIZE
+            press == Press.NONE -> DISC_SIZE
+            else -> PRESSED_DISC_SIZE
+        }
+    val shape = if (isSquare) RoundedCornerShape(STOP_SQUARE_CORNER) else CircleShape
+    Box(Modifier.size(size).background(color, shape))
 }
 
 /** Turns touches and clicks into actions. */
@@ -226,6 +243,8 @@ private val SHUTTER_SIZE = 84.dp
 private val RING_WIDTH = 5.dp
 private val DISC_SIZE = 64.dp
 private val PRESSED_DISC_SIZE = 54.dp
+private val STOP_SQUARE_SIZE = 32.dp
+private val STOP_SQUARE_CORNER = 8.dp
 private const val DISABLED_ALPHA = 0.38f
 
 private const val HOLD_MS = 300L

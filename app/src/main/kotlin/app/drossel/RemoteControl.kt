@@ -2,6 +2,7 @@ package app.drossel
 
 import drossel.camera.CameraException
 import java.io.IOException
+import kotlin.time.TimeSource
 import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.NonCancellable
 import kotlinx.coroutines.coroutineScope
@@ -22,6 +23,7 @@ class RemoteControl(
     private val speedUp: () -> AutoCloseable = { AutoCloseable {} },
     private val isBluetoothOn: () -> Boolean = { false },
     private val log: (String) -> Unit = {},
+    private val clock: TimeSource = TimeSource.Monotonic,
 ) {
     private val display = RemoteDisplay()
 
@@ -86,11 +88,8 @@ class RemoteControl(
         display.change { remote -> remote.copy(step = Step.LIST) }
         try {
             coroutineScope {
-                launch {
-                    linkLost.await()
-                    throw CameraException.Unreachable(IOException("The Wi-Fi is gone"))
-                }
-                val connection = RemoteConnection(this, link.remote, display, log)
+                launch { failOnceLost(linkLost) }
+                val connection = RemoteConnection(this, link.remote, display, log, clock)
                 val newSession = RemoteSession(connection, watchers, times, isBluetoothOn)
                 session = newSession
                 newSession.run(onLive)
@@ -122,6 +121,20 @@ class RemoteControl(
         session?.burst?.stop()
     }
 
+    /** Switches between photos and videos. */
+    fun switchVideoMode() {
+        session?.video?.switchVideoMode()
+    }
+
+    fun startOrStopVideo() {
+        session?.video?.startOrStop()
+    }
+
+    /** Calls [onStopped] once the video is saved, but not if that fails. */
+    fun stopVideo(onStopped: () -> Unit) {
+        session?.video?.stop(onStopped)
+    }
+
     /** Shows the new value right away, and the camera's own again if the change fails. */
     fun set(wanted: SettingChange) {
         session?.settings?.change(wanted)
@@ -130,6 +143,11 @@ class RemoteControl(
     /** Fills [Remote.whiteBalances], which aren't in the status. */
     fun loadWhiteBalances() {
         session?.settings?.loadWhiteBalances()
+    }
+
+    private suspend fun failOnceLost(linkLost: CompletableDeferred<Unit>) {
+        linkLost.await()
+        throw CameraException.Unreachable(IOException("The Wi-Fi is gone"))
     }
 
     private fun problemFor(e: CameraException): Problem =
@@ -145,10 +163,12 @@ class RemoteControl(
         display.change { remote ->
             remote.copy(
                 problem = problem,
+                mayHaveBeenRecording = remote.mayBeRecording,
                 isShooting = false,
                 countdown = null,
                 isFocusHeld = false,
                 isBursting = false,
+                videoStep = null,
                 result = null,
             )
         }

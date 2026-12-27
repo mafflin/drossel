@@ -128,7 +128,7 @@ public class SonyRemote(
 
     public suspend fun setBurst(isBurst: Boolean) {
         val mode = JsonPrimitive(if (isBurst) BURST else SINGLE)
-        calls.callQuickly(RemoteFunction.SET_CONTINUOUS, JsonObject(mapOf(SHOOTING_MODE to mode)))
+        calls.callQuickly(RemoteFunction.SET_CONTINUOUS, JsonObject(mapOf(CONTINUOUS_MODE to mode)))
     }
 
     /** Always call [stopBurst] later, even if this gets no answer. */
@@ -138,6 +138,22 @@ public class SonyRemote(
 
     public suspend fun stopBurst() {
         calls.repeat(RemoteFunction.STOP_CONTINUOUS)
+    }
+
+    /** The status follows after a few seconds. */
+    public suspend fun setVideoMode(isVideo: Boolean) {
+        val kind = JsonPrimitive(if (isVideo) VIDEO else PHOTO)
+        calls.callForVideo(RemoteFunction.SET_SHOOTING_KIND, kind)
+    }
+
+    /** The camera records until [stopVideo], even if it loses the connection. */
+    public suspend fun startVideo() {
+        calls.callForVideo(RemoteFunction.START_VIDEO)
+    }
+
+    /** The video is saved once [RemoteStatus.isIdle]. */
+    public suspend fun stopVideo() {
+        calls.repeat(RemoteFunction.STOP_VIDEO)
     }
 
     public suspend fun setSelfTimer(seconds: Int) {

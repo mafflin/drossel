@@ -5,7 +5,7 @@ import drossel.camera.RemoteStatus
 import drossel.camera.SonyRemote
 import drossel.camera.WhiteBalance
 
-/** In the order they're shown, except for [TIMER] and [BURST], which are next to the shutter. */
+/** In the order they're shown. The last three are next to the shutter. */
 enum class RemoteSetting(@StringRes val label: Int) {
     WHITE_BALANCE(R.string.white_balance),
     SHUTTER_SPEED(R.string.shutter_speed),
@@ -13,7 +13,9 @@ enum class RemoteSetting(@StringRes val label: Int) {
     EXPOSURE(R.string.exposure_compensation),
     ISO(R.string.iso),
     TIMER(R.string.self_timer),
-    BURST(R.string.shooting);
+    BURST(R.string.shooting),
+    /** Whether the camera takes photos or videos. Changed with [VideoTrigger]. */
+    VIDEO(R.string.shooting);
 
     fun canSet(status: RemoteStatus): Boolean =
         when (this) {
@@ -28,6 +30,7 @@ enum class RemoteSetting(@StringRes val label: Int) {
                     status.selfTimer != null &&
                     status.selfTimerChoices.size > 1
             BURST -> status.canSetBurst
+            VIDEO -> status.canSetVideo
         }
 }
 

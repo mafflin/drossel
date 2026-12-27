@@ -32,6 +32,7 @@ class RemoteSession(
     val settings = SettingSender(connection, monitor, message, times.settings)
     val photo = PhotoTrigger(connection, monitor, settings, message, times.shooting)
     val burst = BurstTrigger(connection, monitor, settings, message, times.shooting)
+    val video = VideoTrigger(connection, monitor, settings, message, times.video)
 
     /** Never returns. Fails when the camera is gone. */
     suspend fun run(onLive: () -> Unit) {
@@ -53,8 +54,9 @@ class RemoteSession(
             val isLoading = monitor.isLoading
             delay(if (isLoading) connectionTimes.loadingDelay else connectionTimes.statusDelay)
             watchers.first { count -> count > 0 }
-            // Bursts and settings ask for the status themselves, so don't hold them up.
-            if (!burst.isRunning && !settings.isSending) monitor.refresh()
+            // The others ask for the status themselves, so don't hold them up.
+            val isAsked = burst.isRunning || video.isRunning || settings.isSending
+            if (!isAsked) monitor.refresh()
         }
     }
 
@@ -69,7 +71,7 @@ class RemoteSession(
                 } else {
                     delay(times.connection.hiddenDelay)
                     photo.releaseFocus()
-                    burst.stop()
+                    burst.stop() // A video goes on.
                     viewJob?.cancelAndJoin()
                 }
             }
@@ -85,19 +87,25 @@ class RemoteSession(
         }
     }
 
-    /** Ends what the camera would otherwise go on doing. */
+    /**
+     * Ends what the camera would otherwise go on doing. A video goes on, unless it was told to
+     * stop.
+     */
     suspend fun letGo(link: CameraLink) {
         if (burst.mustBeStopped && link.isUp) {
-            withTimeoutOrNull(STOP_TIMEOUT) { stopBurstIfPossible() }
+            withTimeoutOrNull(STOP_TIMEOUT) { stopIfPossible(burst::tellToStop) }
+        }
+        if (video.mustBeStopped && link.isUp) {
+            withTimeoutOrNull(STOP_TIMEOUT) { stopIfPossible(video::tellToStop) }
         }
         if (monitor.mayHoldFocus && link.isUp) {
             withTimeoutOrNull(RELEASE_TIMEOUT) { photo.tellToRelease() }
         }
     }
 
-    private suspend fun stopBurstIfPossible() {
+    private suspend fun stopIfPossible(tellToStop: suspend () -> Unit) {
         try {
-            burst.tellToStop()
+            tellToStop()
         } catch (_: CameraException) {
             // The camera is gone.
         }
@@ -106,7 +114,7 @@ class RemoteSession(
     private companion object {
         val RELEASE_TIMEOUT = 500.milliseconds
 
-        /** Longer, because otherwise the camera goes on taking photos. */
+        /** Longer, because otherwise the camera goes on shooting. */
         val STOP_TIMEOUT = 3.seconds
     }
 }

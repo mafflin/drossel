@@ -11,7 +11,7 @@ import kotlinx.serialization.json.intOrNull
 public data class RemoteStatus(
     /** Sony's names of the functions that work right now. */
     val functions: Set<String>,
-    /** False while taking or saving a photo, for example. */
+    /** False while taking or saving a photo, or recording a video, for example. */
     val isIdle: Boolean,
     /** The a5100 never reports it. */
     val focus: Focus?,
@@ -32,6 +32,11 @@ public data class RemoteStatus(
     val isBurst: Boolean?,
     /** Whether the camera supports both single photos and bursts. */
     val hasBurst: Boolean,
+    /** Whether the camera is set to videos instead of photos. */
+    val isVideo: Boolean,
+    val isRecording: Boolean,
+    /** Seconds since the start of the recording. Not every camera reports it. */
+    val recordingTime: Int?,
     /** Like the other choices, also filled if only the camera itself can change it. */
     val apertureChoices: List<String>,
     /** Without BULB, which would expose until told to stop. */
@@ -71,6 +76,14 @@ public data class RemoteStatus(
     val canSetBurst: Boolean
         get() = hasBurst && RemoteFunction.SET_CONTINUOUS in functions
 
+    /** Whether [SonyRemote.setVideoMode] works. Otherwise only the camera itself can change it. */
+    val canSetVideo: Boolean
+        get() = RemoteFunction.SET_SHOOTING_KIND in functions
+
+    /** In continuous shooting, the camera doesn't offer single photos. */
+    val isContinuous: Boolean
+        get() = !canShoot && RemoteFunction.START_CONTINUOUS in functions
+
     /** What the camera will report after this change. */
     public fun withBurst(isBurst: Boolean): RemoteStatus {
         val single = RemoteFunction.TAKE_PHOTO
@@ -85,10 +98,6 @@ public data class RemoteStatus(
         val timer = if (isBurst && selfTimer != null) TIMER_OFF else selfTimer
         return copy(isBurst = isBurst, selfTimer = timer, functions = newFunctions)
     }
-
-    /** In continuous shooting, the camera doesn't offer single photos. */
-    val isContinuous: Boolean
-        get() = !canShoot && RemoteFunction.START_CONTINUOUS in functions
 
     public companion object {
         public const val AUTO_ISO: String = "AUTO"
@@ -151,7 +160,13 @@ public data class ExposureCompensation(
 private const val NO_APERTURE = "--"
 private const val BULB = "BULB"
 
+/** Entry types that are also the name of the field with their value. */
+private const val CAMERA_STATUS = "cameraStatus"
+private const val FOCUS_STATUS = "focusStatus"
+private const val RECORDING_TIME = "recordingTime"
+
 private const val IDLE = "IDLE"
+private const val RECORDING = "MovieRecording"
 
 private const val EXPOSURE_MODE = "exposureMode"
 private const val F_NUMBER = "fNumber"
@@ -173,7 +188,11 @@ private val USUAL_VALUES =
 private const val THIRD_STEPS = 1
 private const val HALF_STEPS = 2
 
-internal const val SHOOTING_MODE = "contShootingMode"
+private const val SHOOTING_KIND = "shootMode"
+internal const val PHOTO = "still"
+internal const val VIDEO = "movie"
+
+internal const val CONTINUOUS_MODE = "contShootingMode"
 
 internal const val SINGLE = "Single"
 internal const val BURST = "Continuous"
@@ -183,19 +202,13 @@ internal fun parseStatus(result: JsonArray): RemoteStatus {
     val entries = result.filterIsInstance<JsonObject>().associateBy { entry -> entry.text("type") }
     val compensation = entries["exposureCompensation"]
     val selfTimer = entries["selfTimer"]
-    val shootingMode = entries[SHOOTING_MODE]
+    val continuousMode = entries[CONTINUOUS_MODE]
+    val activity = entries[CAMERA_STATUS]?.text(CAMERA_STATUS)
     val current = { type: String -> entries[type]?.text(USUAL_VALUES.getValue(type)) }
     return RemoteStatus(
         functions = entries["availableApiList"]?.get("names").texts().toSet(),
-        isIdle = entries["cameraStatus"]?.text("cameraStatus") == IDLE,
-        focus =
-            when (entries["focusStatus"]?.text("focusStatus")) {
-                "Not Focusing" -> Focus.NONE
-                "Focusing" -> Focus.FOCUSING
-                "Focused" -> Focus.FOCUSED
-                "Failed" -> Focus.FAILED
-                else -> null
-            },
+        isIdle = activity == IDLE,
+        focus = parseFocus(entries[FOCUS_STATUS]?.text(FOCUS_STATUS)),
         selfTimer = selfTimer?.number("currentSelfTimer"),
         selfTimerChoices =
             (selfTimer?.get("selfTimerCandidates") as? JsonArray).orEmpty().mapNotNull { seconds ->
@@ -207,8 +220,11 @@ internal fun parseStatus(result: JsonArray): RemoteStatus {
         shutterSpeed = current(SHUTTER_SPEED),
         iso = current(ISO),
         whiteBalance = current(WHITE_BALANCE),
-        isBurst = shootingMode?.text(SHOOTING_MODE)?.let { mode -> mode != SINGLE },
-        hasBurst = shootingMode?.get("candidate").texts().containsAll(listOf(SINGLE, BURST)),
+        isBurst = continuousMode?.text(CONTINUOUS_MODE)?.let { mode -> mode != SINGLE },
+        hasBurst = continuousMode?.get("candidate").texts().containsAll(listOf(SINGLE, BURST)),
+        isVideo = entries[SHOOTING_KIND]?.text("currentShootMode") == VIDEO,
+        isRecording = activity == RECORDING,
+        recordingTime = entries[RECORDING_TIME]?.number(RECORDING_TIME),
         apertureChoices = entries[F_NUMBER]?.get("fNumberCandidates").texts() - NO_APERTURE,
         shutterSpeedChoices = entries[SHUTTER_SPEED]?.get("shutterSpeedCandidates").texts() - BULB,
         isoChoices = entries[ISO]?.get("isoSpeedRateCandidates").texts(),
@@ -220,6 +236,15 @@ internal fun parseStatus(result: JsonArray): RemoteStatus {
 internal fun parseWhiteBalances(result: JsonArray): List<WhiteBalance> =
     (result.getOrNull(1) as? JsonArray).orEmpty().mapNotNull { entry ->
         (entry as? JsonObject)?.text("whiteBalanceMode")?.let(WhiteBalance::of)
+    }
+
+private fun parseFocus(name: String?): Focus? =
+    when (name) {
+        "Not Focusing" -> Focus.NONE
+        "Focusing" -> Focus.FOCUSING
+        "Focused" -> Focus.FOCUSED
+        "Failed" -> Focus.FAILED
+        else -> null
     }
 
 private fun parseCompensation(entry: JsonObject): ExposureCompensation? {

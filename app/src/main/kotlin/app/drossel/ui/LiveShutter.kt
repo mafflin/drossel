@@ -28,14 +28,20 @@ import app.drossel.RemoteSetting
 fun ShutterRow(live: LiveState, dial: OpenDial?) {
     Row(verticalAlignment = Alignment.CenterVertically) {
         Box(Modifier.weight(1f), contentAlignment = Alignment.Center) {
-            BesideReading(live, dial, RemoteSetting.BURST)
+            BesideReading(live, dial, shootingSetting(live.remote))
         }
         LiveShutter(live)
         Box(Modifier.weight(1f), contentAlignment = Alignment.Center) {
-            BesideReading(live, dial, RemoteSetting.TIMER)
+            if (!live.remote.showsVideo) BesideReading(live, dial, RemoteSetting.TIMER)
         }
     }
     Hint(live.remote, live.press, Modifier.padding(top = 12.dp))
+}
+
+/** If a camera has both, videos can be chosen on the camera. */
+private fun shootingSetting(remote: Remote): RemoteSetting {
+    val hasBurst = remote.status?.isBurst != null
+    return if (hasBurst && !remote.showsVideo) RemoteSetting.BURST else RemoteSetting.VIDEO
 }
 
 /** For the settings next to the shutter. */
@@ -54,16 +60,17 @@ private fun LiveShutter(live: LiveState) {
         live.press,
         ShutterState(
             isEnabled = remote.canShoot,
-            isBusy = remote.isShooting && !remote.isBursting,
-            canHold = live.canFocus,
-            isBurst = remote.isBurst,
+            isBusy = remote.isBusy && !remote.isBursting,
+            canHold = live.canFocus && !remote.showsVideo,
+            isBurst = remote.shootsBursts,
             isBursting = remote.isBursting,
+            look = lookOf(remote),
         ),
         ShutterActions(
             press = { newPress -> live.press = newPress },
             shoot = {
                 live.dial.stop()
-                actions.shoot()
+                if (remote.showsVideo) live.actions.video.startOrStop() else actions.shoot()
             },
             hold = actions.holdFocus,
             cancelHold = actions.releaseFocus,
@@ -76,6 +83,13 @@ private fun LiveShutter(live: LiveState) {
     )
 }
 
+private fun lookOf(remote: Remote): ShutterLook =
+    when {
+        remote.isRecording -> ShutterLook.STOP
+        remote.showsVideo -> ShutterLook.RECORD
+        else -> ShutterLook.PHOTO
+    }
+
 @Composable
 fun ShutterColumn(live: LiveState, dial: OpenDial?) {
     val fontScale = LocalDensity.current.fontScale
@@ -85,21 +99,21 @@ fun ShutterColumn(live: LiveState, dial: OpenDial?) {
         Modifier.padding(top = hintHeight, bottom = 28.dp).height(sideHeight),
         contentAlignment = Alignment.BottomCenter,
     ) {
-        BesideReading(live, dial, RemoteSetting.TIMER)
+        if (!live.remote.showsVideo) BesideReading(live, dial, RemoteSetting.TIMER)
     }
     LiveShutter(live)
     Box(
         Modifier.padding(top = 28.dp).height(sideHeight),
         contentAlignment = Alignment.TopCenter,
     ) {
-        BesideReading(live, dial, RemoteSetting.BURST)
+        BesideReading(live, dial, shootingSetting(live.remote))
     }
     Box(Modifier.height(hintHeight)) { Hint(live.remote, live.press) }
 }
 
 val HINT_WIDTH = 108.dp
 
-/** The timer and burst buttons next to the shutter. */
+/** The buttons next to the shutter. */
 private val SIDE_BUTTON_SIZE = 54.dp
 private val SIDE_ICON_HEIGHT = 38.dp
 private val SIDE_TEXT_HEIGHT = 20.dp
@@ -132,7 +146,7 @@ private fun Hint(remote: Remote, press: Press, modifier: Modifier = Modifier) {
     val text =
         when {
             remote.isBursting -> R.string.hint_stop
-            remote.isShooting && (remote.isBurst || remote.countdown != null) -> null
+            remote.isShooting && (remote.shootsBursts || remote.countdown != null) -> null
             remote.isShooting -> R.string.taking_photo
             remote.isBlocked -> null
             press == Press.AWAY -> R.string.hint_cancel

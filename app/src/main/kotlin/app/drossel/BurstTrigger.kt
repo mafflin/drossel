@@ -42,7 +42,7 @@ class BurstTrigger(
     /** Takes photos until [stop]. */
     fun start() {
         val remote = display.current ?: return
-        val isPossible = remote.canShoot && remote.isBurst
+        val isPossible = remote.canShoot && remote.shootsBursts
         if (!isPossible || monitor.mayHoldFocus) return
         val released = CompletableDeferred<Unit>()
         shutterReleased = released
@@ -51,7 +51,7 @@ class BurstTrigger(
             try {
                 settings.awaitSent()
                 // Otherwise switching to bursts has failed, which was already shown.
-                if (display.current?.isBurst == true) message.show(shoot(released))
+                if (display.current?.shootsBursts == true) message.show(shoot(released))
             } finally {
                 shutterReleased = null
                 display.change { shown -> shown.copy(isShooting = false, isBursting = false) }

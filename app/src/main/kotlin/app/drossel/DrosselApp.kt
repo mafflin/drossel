@@ -31,6 +31,7 @@ open class DrosselApp : Application() {
             speedUp = { lowLatency(getSystemService(WifiManager::class.java)) },
             isBluetoothOn = ::isBluetoothOn,
             log = log,
+            clock = SleeplessClock,
         )
     }
 

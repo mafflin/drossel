@@ -15,10 +15,11 @@ import app.drossel.Remote
 import app.drossel.SettingChange
 import kotlinx.coroutines.flow.StateFlow
 
-class RemoteActions(
+data class RemoteActions(
     /** The live view only runs while the screen is visible. */
     val setWatched: (Boolean) -> Unit,
     val shooting: ShootingActions,
+    val video: VideoActions,
     val change: (SettingChange) -> Unit,
     val loadWhiteBalances: () -> Unit,
     val leave: () -> Unit,
@@ -32,6 +33,13 @@ class ShootingActions(
     val releaseFocus: () -> Unit,
 )
 
+class VideoActions(
+    /** Between photos and videos. */
+    val switchVideoMode: () -> Unit,
+    val startOrStop: () -> Unit,
+    val stopAndLeave: () -> Unit,
+)
+
 @Composable
 fun RemoteScreen(
     remote: Remote,
@@ -43,16 +51,21 @@ fun RemoteScreen(
         actions.setWatched(true)
         onStopOrDispose { actions.setWatched(false) }
     }
-    BackHandler(!LocalIsLeaving.current, actions.leave)
+    val question = rememberLeaveQuestion(remote)
+    LeaveDialog(question, onStop = actions.video.stopAndLeave)
+    val leave = { if (remote.mustStopVideo) question.isAsking = true else actions.leave() }
+    BackHandler(!LocalIsLeaving.current, leave)
     if (remote.problem == null) KeepScreenOn()
 
     if (remote.isLive) {
         // Always dark, to judge the picture and not glare at night.
-        DrosselTheme(dark = true) { LiveScreen(remote, pictures, problemActions.retry, actions) }
+        DrosselTheme(dark = true) {
+            LiveScreen(remote, pictures, problemActions.retry, actions.copy(leave = leave))
+        }
         return
     }
     Scaffold(
-        topBar = { TopBar(remote.camera.name, actions.leave) },
+        topBar = { TopBar(remote.camera.name, leave) },
         contentWindowInsets = ScreenInsets,
     ) { insets ->
         Box(Modifier.fillMaxSize().padding(insets)) {

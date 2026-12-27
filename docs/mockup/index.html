@@ -170,7 +170,7 @@ h1,h2{font-size:22px;line-height:28px;font-weight:400}
 #flash.on{animation:blink .22s}@keyframes blink{30%{opacity:1}}
 /* Just above the picture, or on it if there's no room. --gap is the space above the picture. */
 #pill{--gap:calc((100cqh - min(100cqh,100cqw*424/640))/2);position:absolute;z-index:2;left:50%;top:calc(var(--gap) + 10px - clamp(0px,(var(--gap) - 50px)*999,53px));height:33px;transform:translateX(-50%);background:#000b;padding:6px 14px;border-radius:18px;font-size:14px;white-space:nowrap;display:flex;align-items:center;gap:8px}
-#pill i{width:10px;height:10px;border-radius:50%;background:#fff}#pill.good i{background:#7ee095}#pill.bad i{background:#ffb4ab}#pill.busy i{animation:fade .7s infinite alternate}@keyframes fade{to{opacity:.2}}
+#pill i{width:10px;height:10px;border-radius:50%;background:#fff}#pill.good i{background:#7ee095}#pill.bad i{background:#ffb4ab}#pill.rec i{background:#f2453d}#pill.rec{font-variant-numeric:tabular-nums}#pill.busy i,#pill.rec i{animation:fade .7s infinite alternate}@keyframes fade{to{opacity:.2}}
 #count{position:absolute;inset:0;display:grid;place-items:center;font-size:110px;font-weight:300;text-shadow:0 2px 20px #000a}
 #read{grid-area:read;display:flex;padding:10px 6px 0;font-size:16px;line-height:1.25;font-variant-numeric:tabular-nums}
 #read>*{flex:1 1 0;min-width:0;padding:0;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:3px;min-height:48px;white-space:nowrap}
@@ -196,13 +196,15 @@ h1,h2{font-size:22px;line-height:28px;font-weight:400}
 /* At the top, away from the controls, because only the camera can change it. */
 #mode{margin-left:auto;padding:0 20px;font-size:20px;line-height:24px;color:#a9adb2;white-space:nowrap}
 .land #mode{margin:auto 0 0;padding:0}
-/* Next to the shutter: single or burst on the left, the self-timer on the right. */
+/* Next to the shutter: single or burst, or photo or video, on the left. The self-timer on the right. */
 .side{justify-self:center;min-width:54px;min-height:54px;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:3px;font-size:13px;color:#fff}
 .side svg{width:28px;height:28px}
-.side.on{color:var(--acc)}.side:disabled{opacity:.6}
+.side.on{color:var(--acc)}.side:disabled{opacity:.6}.side.fixed{color:#a9adb2;opacity:1}
 #shutter{width:84px;height:84px;border-radius:50%;border:5px solid #fff;display:grid;place-items:center;touch-action:none;position:relative}
 #shutter b{width:64px;height:64px;border-radius:50%;background:#fff;transition:.12s}
-#shutter.half b{transform:scale(.84);background:var(--acc)}#shutter.away b{background:#777}
+#shutter.half b{transform:scale(.84);background:var(--acc)}
+/* Red for videos: a disc to start, a square to stop. */
+#shutter.video b{background:#f2453d}#shutter.rec b{transform:scale(.5);border-radius:16px}#shutter.away b{background:#777}
 #shutter.busy{border-color:#444;border-top-color:#fff;animation:spin 1s linear infinite}#shutter.busy b{background:#777}
 #hint{font-size:13px;color:#a9adb2;text-align:center;margin-top:12px;min-height:20px;line-height:20px}
 #lost{background:#55201c;border-radius:20px;padding:10px 14px;font-size:14px}#lost b{font-size:16px;font-weight:500}.live #ctl{min-height:166px}
@@ -212,7 +214,7 @@ h1,h2{font-size:22px;line-height:28px;font-weight:400}
 .land #live .top{height:auto;padding:6px 0 20px;flex-direction:column}
 .land #read{flex-direction:column-reverse;padding:6px 0;font-size:15px;min-height:0}.land #read>*{min-height:40px}
 .land #ctl{padding:0;min-height:0}.land #shoot{height:100%;grid-template:1fr auto 1fr/1fr;justify-items:center}
-.land #timer{order:-1;align-self:end;margin-bottom:28px}.land #shutter{order:0}.land #burst{order:1;align-self:start;margin-top:28px}
+.land #timer{order:-1;align-self:end;margin-bottom:28px}.land #shutter{order:0}.land #burst,.land #video{order:1;align-self:start;margin-top:28px}
 .land #shoot>span{order:1}
 .land #hint{position:absolute;right:0;bottom:8px;width:108px;padding:0 6px;margin:0;font-size:12px;line-height:16px;min-height:0}
 .land #lost{position:absolute;z-index:3;left:58px;right:286px;bottom:10px}
@@ -339,6 +341,7 @@ const SYMBOLS={
   /* center_focus_strong */ remote:"M200-120q-33 0-56.5-23.5T120-200v-120q0-17 11.5-28.5T160-360q17 0 28.5 11.5T200-320v120h120q17 0 28.5 11.5T360-160q0 17-11.5 28.5T320-120H200Zm560 0H640q-17 0-28.5-11.5T600-160q0-17 11.5-28.5T640-200h120v-120q0-17 11.5-28.5T800-360q17 0 28.5 11.5T840-320v120q0 33-23.5 56.5T760-120ZM120-640v-120q0-33 23.5-56.5T200-840h120q17 0 28.5 11.5T360-800q0 17-11.5 28.5T320-760H200v120q0 17-11.5 28.5T160-600q-17 0-28.5-11.5T120-640Zm640 0v-120H640q-17 0-28.5-11.5T600-800q0-17 11.5-28.5T640-840h120q33 0 56.5 23.5T840-760v120q0 17-11.5 28.5T800-600q-17 0-28.5-11.5T760-640ZM338.5-338.5Q280-397 280-480t58.5-141.5Q397-680 480-680t141.5 58.5Q680-563 680-480t-58.5 141.5Q563-280 480-280t-141.5-58.5ZM565-395q35-35 35-85t-35-85q-35-35-85-35t-85 35q-35 35-35 85t35 85q35 35 85 35t85-35Zm-85-85Z",
   /* image */ single:"M200-120q-33 0-56.5-23.5T120-200v-560q0-33 23.5-56.5T200-840h560q33 0 56.5 23.5T840-760v560q0 33-23.5 56.5T760-120H200Zm0-80h560v-560H200v560Zm0 0v-560 560Zm80-80h400q12 0 18-11t-2-21L586-459q-6-8-16-8t-16 8L450-320l-74-99q-6-8-16-8t-16 8l-80 107q-8 10-2 21t18 11Z",
   /* photo_library */ burst:"m530-460-46-60q-6-8-16-8t-16 8l-67 88q-8 10-2.5 21t18.5 11h318q13 0 18.5-11t-2.5-21l-97-127q-6-8-16-8t-16 8l-76 99ZM320-240q-33 0-56.5-23.5T240-320v-480q0-33 23.5-56.5T320-880h480q33 0 56.5 23.5T880-800v480q0 33-23.5 56.5T800-240H320Zm0-80h480v-480H320v480ZM160-80q-33 0-56.5-23.5T80-160v-520q0-17 11.5-28.5T120-720q17 0 28.5 11.5T160-680v520h520q17 0 28.5 11.5T720-120q0 17-11.5 28.5T680-80H160Zm160-720v480-480Z",
+  /* videocam */ video:"M160-160q-33 0-56.5-23.5T80-240v-480q0-33 23.5-56.5T160-800h480q33 0 56.5 23.5T720-720v180l126-126q10-10 22-5t12 19v344q0 14-12 19t-22-5L720-420v180q0 33-23.5 56.5T640-160H160Zm0-80h480v-480H160v480Zm0 0v-480 480Z",
   /* timer */ timer:"M400-840q-17 0-28.5-11.5T360-880q0-17 11.5-28.5T400-920h160q17 0 28.5 11.5T600-880q0 17-11.5 28.5T560-840H400Zm108.5 428.5Q520-423 520-440v-160q0-17-11.5-28.5T480-640q-17 0-28.5 11.5T440-600v160q0 17 11.5 28.5T480-400q17 0 28.5-11.5Zm-168 303Q275-137 226-186t-77.5-114.5Q120-366 120-440t28.5-139.5Q177-645 226-694t114.5-77.5Q406-800 480-800q62 0 119 20t107 58l28-28q11-11 28-11t28 11q11 11 11 28t-11 28l-28 28q38 50 58 107t20 119q0 74-28.5 139.5T734-186q-49 49-114.5 77.5T480-80q-74 0-139.5-28.5ZM678-242q82-82 82-198t-82-198q-82-82-198-82t-198 82q-82 82-82 198t82 198q82 82 198 82t198-82ZM480-440Z",
   /* camera */ Aperture:"M491-600h285q-27-69-82.5-118.5T566-788l-92 158q-6 10 0 20t17 10Zm-144 50q6 10 17 10t17-10l143-246q-11-2-22-3t-22-1q-66 0-123 25t-101 67l91 158ZM170-400h183q11 0 17.5-10t.5-20L228-676q-32 41-50 90.5T160-480q0 21 2.5 40.5T170-400Zm224 228 91-158q6-10-.5-20T467-360H184q27 69 82.5 118.5T394-172Zm86 12q66 0 123-25t101-67l-91-158q-6-10-17-10t-17 10L436-164q11 2 21.5 3t22.5 1Zm252-124q32-41 50-90.5T800-480q0-21-2.5-40.5T790-560H607q-11 0-17.5 10t-.5 20l143 246ZM480-480Zm0 400q-82 0-155-31.5t-127.5-86Q143-252 111.5-325T80-480q0-83 31.5-155.5t86-127Q252-817 325-848.5T480-880q83 0 155.5 31.5t127 86q54.5 54.5 86 127T880-480q0 82-31.5 155t-86 127.5q-54.5 54.5-127 86T480-80Z",
   /* shutter_speed */ Shutter:"M400-840q-17 0-28.5-11.5T360-880q0-17 11.5-28.5T400-920h160q17 0 28.5 11.5T600-880q0 17-11.5 28.5T560-840H400Zm80 760q-75 0-140.5-28.5T225-186q-49-49-77-114.5T120-440q0-74 28.5-139.5T226-694q49-49 114.5-77.5T480-800q63 0 120 21t104 59l30-30q11-11 27.5-11.5T790-750q11 11 11.5 27.5T791-694l-29 30q36 47 57 104t21 120q0 74-28 139.5T735-186q-49 49-114.5 77.5T480-80Zm0-360Zm35-80h204q11 0 17-8.5t2-18.5q-17-46-55-85.5T601-692q-7-3-14.5-1t-11.5 9l-78 134q-6 10 .5 20t17.5 10Zm-88 10 103-178q5-9 1-18t-15-11q-51-6-102 5.5T321-671q-6 5-8 12.5t2 14.5l78 134q6 10 17 10t17-10Zm-52 110q11 0 17.5-10t.5-20L291-607q-5-9-15.5-9.5T258-609q-29 41-45 90.5T202-418q1 8 6.5 13t13.5 5h153Zm88 70q6-10-.5-20T445-360H241q-11 0-17 8.5t-2 18.5q17 46 55 85.5t82 59.5q7 3 14.5 1t11.5-9l78-134Zm104-40q-6-10-17-10t-17 10L430-193q-5 9-1 18.5t15 11.5q49 9 102-4t93-42q6-5 8-12.5t-2-14.5l-78-134Zm0-80 102 177q5 9 15.5 9.5T702-271q31-38 46.5-90t9.5-101q-1-8-6.5-13t-13.5-5H585q-11 0-17.5 10t-.5 20Z",
@@ -390,6 +393,9 @@ const SCENARIOS={
     rfocus:["Focus fails","no photo"],
     rno:["Camera declines","no photo"],
     runsure:["Shutter reply lost","maybe a photo"],
+    rdial:["Dial on video","a6400 only"],
+    rnovideo:["Recording doesn't start","while in video mode"],
+    rnostop:["Recording doesn't stop","once"],
     rload:["Settings load slowly","for 3 seconds"],
     rslow:["Slow connection","while Bluetooth is on"],
     rset:["Setting not accepted","after turning a dial"],
@@ -536,7 +542,7 @@ function help(){
   /* In the order of the buttons on a camera's card. */
   const parts=[["check","main","Get picked photos","Pick photos on the camera and save them here.",[...send,"Select on This Device"]],
     ["grid","","Browse all","See the whole card and choose here.",[...send,"Select on Smartphone"]],
-    ["remote","","Remote control","See through the camera and take photos. On some cameras, you can hold the shutter to focus. Close Send to Smartphone first.",remote]];
+    ["remote","","Remote control","See through the camera and take photos. On some cameras, you can record videos or hold the shutter to focus. Close Send to Smartphone first.",remote]];
   return `<div class="layer scrim" data-a="closehelp"><div class="sheet help" role="dialog" aria-modal="true" aria-label="Help" tabindex="-1" data-stop style="padding:0 0 24px">
    <div style="width:32px;height:4px;border-radius:2px;background:var(--dim);margin:22px auto 16px;flex:none"></div>
    <div class="scroll" style="padding:0 24px"><div class="hhead"><h2>Help</h2>${chips}</div>
@@ -897,6 +903,10 @@ async function goBack(){
     const t=T;
     if(await askStop()&&T===t){forgetLink();render()}
     return}
+  if(S.screen==="remote"&&(R.recording||R.starting)&&!R.stopRefused&&!R.lost){
+    const me=run;
+    if(await askStopRecording()&&me===run){while(R.starting&&me===run)await wait(100);await stopRecording(me);if(me===run&&!R.recording){forgetLink();render()}}
+    return}
   /* Leaves the camera, also while its photos are still loading. */
   if(["connecting","fetching","remote"].includes(S.screen)||S.screen==="photos"&&S.loaded<S.photos.length){forgetLink();return render()}
   /* Forgets a chosen camera, but keeps typed text. */
@@ -1060,8 +1070,8 @@ app.addEventListener("keydown",e=>{
 
 /* ---------- remote control ---------- */
 /* As measured. Other models are assumed to work like the a6400. */
-const CAPS={"ILCE-5100":{half:false,timers:[0,2],ev:9,shot:2000,fps:19,read:[["Mode","S"],["ISO","Auto"],["Shutter","1/30"],["Aperture","F2"],["WB","Auto"]]},
-  "ILCE-6400":{half:true,burst:true,timers:[0,2,5,10],ev:15,shot:1400,fps:24,read:[["Mode","M"],["ISO","Auto"],["Shutter","1/80"],["Aperture","F4.5"],["WB","Auto"]],
+const CAPS={"ILCE-5100":{half:false,video:true,timers:[0,2],ev:9,videoEv:6,shot:2000,fps:19,read:[["Mode","S"],["ISO","Auto"],["Shutter","1/30"],["Aperture","F2"],["WB","Auto"]]},
+  "ILCE-6400":{half:true,burst:true,timers:[0,2,5,10],ev:15,videoEv:6,shot:1400,fps:24,read:[["Mode","M"],["ISO","Auto"],["Shutter","1/80"],["Aperture","F4.5"],["WB","Auto"]],
     /* Changeable values. On the a5100, they're only text. */
     set:{Aperture:"4.5 5.0 5.6 6.3 6.4 7.1 8.0 9.0 10 11 13 14 16 18 20 22".split(" ").map(v=>"F"+v.replace(".0","")),
       Shutter:`30" 25" 20" 15" 13" 10" 8" 6" 5" 4" 3.2" 2.5" 2" 1.6" 1.3" 1" 0.8" 0.6" 0.5" 0.4" 1/3 1/4 1/5 1/6 1/8 1/10 1/13 1/15 1/20 1/25 1/30 1/40 1/50 1/60 1/80 1/100 1/125 1/160 1/200 1/250 1/320 1/400 1/500 1/640 1/800 1/1000 1/1250 1/1600 1/2000 1/2500 1/3200 1/4000`.split(" "),
@@ -1078,31 +1088,44 @@ function remote(){
    <div id="view"><div id="pic"><canvas width="640" height="424" role="img" aria-label="Live view from ${esc(nameOf(S.cam))}"></canvas><div id="flash"></div><div id="count" hidden></div></div><div id="pill" role="status" hidden></div><div id="warn" role="alert" hidden></div></div>
    <div id="read"></div><div id="dial"></div>
    <div id="ctl"><div id="lost" role="alert" hidden></div>
-   <div id="shoot">${caps().burst?`<button id="burst" class="side"></button>`:"<span></span>"}<button id="shutter" aria-label="Take a photo"><b></b></button><button id="timer" class="side" data-d="Timer"></button></div><p id="hint"></p></div></div>`;
+   <div id="shoot">${caps().burst?`<button id="burst" class="side"></button>`:caps().video?`<button id="video" class="side"></button>`:"<span></span>"}<button id="shutter" aria-label="Take a photo"><b></b></button><button id="timer" class="side" data-d="Timer"></button></div><p id="hint"></p></div></div>`;
+}
+function wireLive(me){
+  $("#pic canvas").onclick=()=>{R.drawer=null;rpaint()};
+  if(caps().burst)$("#burst").onclick=()=>{setBurst(!R.burst);rpaint()};
+  if($("#video"))$("#video").onclick=()=>switchVideo(me);
+  shutter(me);rpaint();
 }
 function live(me){
   const c=caps();
   bird=nextBird();
   R={timer:0,ev:0,read:Object.fromEntries(c.read),drawer:null,busy:false,focus:null,blur:1.6,frozen:false,lost:false};
-  $("#pic canvas").onclick=()=>{R.drawer=null;rpaint()};
-  if(c.burst)$("#burst").onclick=()=>{setBurst(!R.burst);rpaint()};
+  /* Still recording after a lost connection. The camera doesn't say for how long. */
+  if(lostRecording==S.cam.id)R.video=R.recording=true;
+  lostRecording=null;
   if(scenario()==="rload"){R.loading=true;setTimeout(()=>{if(me==run){R.loading=false;setScenario("none");rpaint()}},3000)}
   /* Other messages replace the tip. */
   if(scenario()==="rslow"){R.slow=true;setTimeout(()=>{if(me==run){R.tip=["Slow? Try turning Bluetooth off",""];rpaint()}},3000);setTimeout(()=>{if(me==run){R.slow=false;R.tip=null;setScenario("none");rpaint()}},13000)}
-  shutter(me);rpaint();
+  wireLive(me);
   let t0=performance.now(),next=0;const started=t0;let paused=false;
   const frame=t=>{if(me!=run)return;requestAnimationFrame(frame);
-    if(scenario()==="rlost"&&t-started>3500&&!R.lost){R.lost=true;R.focus=null;R.drawer=null;rpaint()}
+    if(scenario()==="rlost"&&t-started>3500&&!R.lost){R.lost=true;R.focus=null;R.drawer=null;if(R.recording)lostRecording=S.cam.id;rpaint()}
     if(scenario()==="rpause"&&!paused){paused=true;R.frozen=true;setTimeout(()=>{if(me==run){R.wait=true;rpaint()}},1000);setTimeout(()=>{if(me==run){R.frozen=R.wait=false;setScenario("none");paused=false;rpaint()}},3000)}
     /* Where the app can change it, continuous shooting is just burst. */
     if(scenario()==="rcont"&&c.burst){if(!R.busy){setBurst(true);setScenario("none");rpaint()}}
     else if(scenario()==="rcont"!=!!R.cont){R.cont=scenario()==="rcont";rpaint()}
+    if(c.burst&&!R.busy&&!R.recording&&(scenario()==="rdial")!=!!R.video)turnDial();
     if(t<next||R.frozen||R.lost||R.exposing)return;next=t+(R.slow?450:1000/c.fps);liveScene($("#pic canvas"),t)};
   requestAnimationFrame(frame);
 }
 const evText=n=>{if(!n)return"0";const a=Math.abs(n),w=Math.floor(a/3),f=["","⅓","⅔"][a%3];return(n>0?"+":"−")+(w||"")+f};
+/* The a6400 has a dial for videos, which the app only follows. */
+const turnDial=()=>{R.video=!R.video;R.burst=false;R.timer=0;R.drawer=null;clampEv();rpaint()};
+const clampEv=()=>{const most=R.video?caps().videoEv:caps().ev;R.ev=Math.max(-most,Math.min(most,R.ev))};
+/* On the a6400, as measured in P. */
+const lockedInVideo=k=>R.video&&(k=="Aperture"||k=="Shutter"||k=="WB"&&R.recording);
 /* Empty if only the camera can change it. */
-const optionsFor=k=>{const c=caps();return k=="Exposure"?Array.from({length:2*c.ev+1},(_,i)=>i-c.ev):k=="Timer"?(R.burst?null:c.timers):c.set?.[k]};
+const optionsFor=k=>{const c=caps();const ev=R.video?c.videoEv:c.ev;return k=="Exposure"?Array.from({length:2*ev+1},(_,i)=>i-ev):k=="Timer"?(R.burst||R.video?null:c.timers):lockedInVideo(k)?null:c.set?.[k]};
 /* Assumes that burst and self-timer exclude each other, like in the camera's menu. */
 const setBurst=on=>{R.burst=on;if(on){R.timer=0;if(R.drawer=="Timer")R.drawer=null}};
 const valOf=k=>k=="Exposure"?R.ev:k=="Timer"?R.timer:R.read[k];
@@ -1118,7 +1141,7 @@ function paintRead(){
   const locked=R.busy||R.lost,m=$("#timer"),time=valText("Timer",R.timer);
   m.disabled=locked||!optionsFor("Timer");m.classList.toggle("on",R.drawer=="Timer");
   m.setAttribute("aria-label",`${longName("Timer")}: ${time}`);m.setAttribute("aria-expanded",R.drawer=="Timer");
-  m.innerHTML=ic("timer")+time;
+  m.innerHTML=ic("timer")+time;m.style.visibility=R.video?"hidden":"";
   const loading=R.loading&&!R.lost;$("#live").classList.toggle("loading",!!loading);
   $("#read").innerHTML=loading?`<span class="load" role="status"><i class="spin"></i>Loading settings…</span>`:ROW.filter(k=>valOf(k)!=null).map(k=>{const v=esc(valText(k,valOf(k))),t=sign(k)+v;
     return optionsFor(k)?`<button class="${R.drawer==k?"on":""}" data-d="${k}" aria-label="${longName(k)}: ${k=="WB"&&WB_NAMES[R.read.WB]||v}" aria-expanded="${R.drawer==k}"${locked?" disabled":""}>${t}</button>`:`<span role="img" aria-label="${longName(k)}: ${v}">${t}</span>`}).join("");
@@ -1159,31 +1182,43 @@ function dial(k){
     snap=setTimeout(()=>strip.style.scrollSnapType="",700)};
   strip.onclick=e=>{if(moved)return;const r=strip.getBoundingClientRect();const middle=tall?-(r.top+r.height/2):r.left+r.width/2;go(Math.round((pos()+along(e)-middle)/STOP))};
 }
+const recordingTime=()=>{if(!R.recordingSince)return"Recording";const s=Math.floor((performance.now()-R.recordingSince)/1000);return`${Math.floor(s/60)}:${String(s%60).padStart(2,"0")}`};
+function paintPill(){
+  const p=$("#pill"),msg=R.lost?null:R.wait&&!R.recording?["Waiting for picture…","busy"]:R.focus||(R.recording?[recordingTime(),"rec"]:R.tip);
+  p.hidden=!msg;if(!msg)return;
+  /* Screen readers don't announce a timer every second. */
+  p.setAttribute("role",msg[1]=="rec"?"timer":"status");
+  p.className=msg[1];p.innerHTML=`<i></i>${msg[0]}`;
+}
 function rpaint(){
   if(S.screen!=="remote")return;const locked=R.busy||R.lost;
   paintRead();
   const d=$("#dial");d.classList.toggle("locked",locked);d.classList.toggle("open",!!R.drawer);
   if(!R.drawer)d.innerHTML="";else if(d.dataset.for!=R.drawer)dial(R.drawer);
   d.dataset.for=R.drawer||"";
-  const p=$("#pill"),msg=R.lost?null:R.wait?["Waiting for picture…","busy"]:R.focus||R.tip;p.hidden=!msg;if(msg){p.className=msg[1];p.innerHTML=`<i></i>${msg[0]}`}
+  paintPill();
   const w=$("#warn");w.hidden=!R.cont||R.lost;const l=$("#lost");l.hidden=!R.lost;
-  if(R.lost){l.innerHTML=`<b>Camera disconnected</b><br>Open the remote control on the camera again.<div class="acts" style="margin-top:6px"><button class="btn" style="min-height:40px">Connect again</button></div>`;$("button",l).onclick=()=>{setScenario("none");connect(S.cam,"remote")}}
+  if(R.lost){l.innerHTML=`<b>Camera disconnected</b><br>${R.recording?"It may still be recording. ":""}Open the remote control on the camera again.<div class="acts" style="margin-top:6px"><button class="btn" style="min-height:40px">Connect again</button></div>`;$("button",l).onclick=()=>{setScenario("none");connect(S.cam,"remote")}}
   else if(R.cont)w.textContent="The camera is set to continuous shooting. Choose single shooting on the camera to take photos from here.";
   for(const e of["#shoot","#hint"])$(e).style.display=R.lost?"none":"";
-  const u=$("#burst");if(u){u.disabled=locked;u.classList.toggle("on",!!R.burst);u.setAttribute("aria-label",`Shooting: ${R.burst?"Burst":"Single"}`);
-    u.innerHTML=R.burst?ic("burst")+"Burst":ic("single")+"Single"}
+  const u=$("#burst");if(u){u.disabled=locked||!!R.video;u.classList.toggle("fixed",!!R.video);u.classList.toggle("on",!!R.burst);u.setAttribute("aria-label",`Shooting: ${R.video?"Video":R.burst?"Burst":"Single"}`);
+    u.innerHTML=R.video?ic("video")+"Video":R.burst?ic("burst")+"Burst":ic("single")+"Single"}
+  const v=$("#video");if(v){v.disabled=locked||!!R.recording;v.classList.toggle("fixed",!!R.recording);v.setAttribute("aria-label",`Shooting: ${R.video?"Video":"Photo"}`);v.innerHTML=R.video?ic("video")+"Video":ic("cam")+"Photo"}
+  const b=$("#shutter");b.classList.toggle("video",!!R.video);b.classList.toggle("rec",!!R.recording);
+  b.setAttribute("aria-label",R.recording?"Stop recording":R.video?"Record a video":"Take a photo");
   $("#shutter").disabled=!!R.cont;$("#shutter").classList.toggle("busy",R.busy);
   $("#pic").style.opacity=R.lost?.35:1;
-  $("#hint").textContent=R.lost||R.cont?"":R.bursting?"Release to stop":R.busy?(R.counting?"":"Taking photo…"):R.away?"Release to cancel":R.half?"Release to shoot":"";
+  $("#hint").textContent=R.lost||R.cont?"":R.bursting?"Release to stop":R.busy?(R.counting||R.video||R.switching?"":"Taking photo…"):R.away?"Release to cancel":R.half?"Release to shoot":"";
 }
 function shutter(me){
   const b=$("#shutter"),c=caps();let timer=0,down=false;
   const press=()=>{if(R.busy||R.lost||R.cont||down)return;if(R.burst)return burst(me);down=true;R.away=false;R.focus=null;rpaint();
     b.classList.add("half");
-    if(c.half)timer=setTimeout(async()=>{R.half=true;R.focus=["Focusing…","busy"];rpaint();await wait(600);if(me!=run||!R.half)return;
+    if(c.half&&!R.video)timer=setTimeout(async()=>{R.half=true;R.focus=["Focusing…","busy"];rpaint();await wait(600);if(me!=run||!R.half)return;
       if(scenario()==="rfocus"){R.focus=["Can't focus","bad"];R.blur=5}else{R.focus=["Focused","good"];R.blur=0}rpaint()},300)};
   const up=cancel=>{R.bursting=false;if(!down)return;down=false;clearTimeout(timer);b.classList.remove("half","away");const half=R.half,away=R.away||cancel;R.half=R.away=false;
-    if(away){R.focus=null;rpaint();return}shoot(me,half)};
+    if(away){R.focus=null;rpaint();return}
+    if(R.recording)stopRecording(me);else if(R.video)startRecording(me);else shoot(me,half)};
   b.onpointerdown=e=>{if(e.button)return;b.setPointerCapture(e.pointerId);press()};
   b.onpointermove=e=>{if(!down&&!R.bursting)return;const r=b.getBoundingClientRect(),out=Math.hypot(e.clientX-r.x-r.width/2,e.clientY-r.y-r.height/2)>r.width*.85;if(R.bursting){if(out)R.bursting=false;return}if(out!=!!R.away){R.away=out;b.classList.toggle("away",out);rpaint()}};
   b.onpointerup=()=>up(false);b.onpointercancel=()=>up(true);b.oncontextmenu=e=>e.preventDefault();
@@ -1199,6 +1234,38 @@ async function burst(me){
   R.busy=false;const done=R.focus=["Photos taken","good"];rpaint();
   setTimeout(()=>{if(me==run&&R.focus===done){R.focus=null;R.blur=1.6;rpaint()}},2000);
 }
+/* The camera on which a recording was running when the connection was lost. */
+let lostRecording=null;
+/* Only shown for a moment. */
+function say(me,text,kind,time){const said=R.focus=[text,kind];rpaint();setTimeout(()=>{if(me==run&&R.focus===said){R.focus=null;rpaint()}},time)}
+/* The times are measured on the a5100. False if the screen has changed meanwhile. */
+async function whileBusy(me,text,time){R.busy=true;R.focus=[text,"busy"];rpaint();await wait(time);if(me!=run)return false;R.busy=false;R.focus=null;rpaint();return!R.lost}
+async function switchVideo(me){
+  const video=!R.video;R.switching=true;R.drawer=null;
+  const done=await whileBusy(me,video?"Switching to video…":"Switching to photo…",3000);
+  if(me!=run)return;R.switching=false;if(!done)return;
+  R.video=video;R.timer=0;
+  clampEv();
+  rpaint()}
+async function startRecording(me){
+  R.stopRefused=false;R.starting=true;const isReady=await whileBusy(me,"Starting…",1000);if(me!=run)return;R.starting=false;if(!isReady)return;
+  if(strike("rnovideo"))return say(me,"The camera didn't start recording","bad",3500);
+  countRecording(me,performance.now())}
+/* Without a known start, there's no time. */
+async function countRecording(me,since){
+  R.recording=true;R.recordingSince=since;rpaint();
+  while(me==run&&R.recording&&!R.lost){paintPill();await wait(200)}}
+async function stopRecording(me){
+  if(!R.recording||R.lost)return;
+  const since=R.recordingSince;R.recording=false;R.recordingSince=null;
+  if(!await whileBusy(me,"Saving video…",1500))return;
+  if(!strike("rnostop"))return say(me,"Video saved","good",2000);
+  /* After that, leaving doesn't ask any more. */
+  R.stopRefused=true;countRecording(me,since);say(me,"Still recording. Stop it on the camera.","bad",3500)}
+/* Both the question and its answer draw the screen anew. */
+async function askStopRecording(){
+  const me=run,question=ask({title:"Stop recording?",text:"The video so far is saved on the camera's card.",yes:"Stop",no:"Keep recording"});
+  wireLive(me);const stops=await question;if(me==run)wireLive(me);return stops}
 async function shoot(me,focused){
   const c=caps();R.busy=true;
   if(R.timer){R.counting=true;R.focus=null;rpaint();for(let n=R.timer;n;n--){$("#count").hidden=false;$("#count").textContent=n;await wait(1000);if(me!=run)return}$("#count").hidden=true;R.counting=false}

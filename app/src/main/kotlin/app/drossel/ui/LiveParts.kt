@@ -66,7 +66,7 @@ fun BoxScope.Panel(color: Color, content: @Composable () -> Unit) =
 
 /** Replaces the controls. */
 @Composable
-fun LostCard(onRetry: () -> Unit) =
+fun LostCard(mayHaveBeenRecording: Boolean, onRetry: () -> Unit) =
     Surface(
         Modifier.fillMaxWidth().announced(),
         shape = CardShape,
@@ -78,7 +78,8 @@ fun LostCard(onRetry: () -> Unit) =
                 stringResource(R.string.problem_lost_title),
                 style = MaterialTheme.typography.titleMedium,
             )
-            Text(stringResource(R.string.lost_remote), style = MaterialTheme.typography.bodyMedium)
+            val text = if (mayHaveBeenRecording) R.string.lost_recording else R.string.lost_remote
+            Text(stringResource(text), style = MaterialTheme.typography.bodyMedium)
             Spacer(Modifier.height(6.dp))
             Button(onRetry) { Text(stringResource(R.string.connect_again)) }
         }

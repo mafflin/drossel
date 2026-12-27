@@ -13,6 +13,7 @@ import androidx.compose.runtime.setValue
 import app.drossel.Remote
 import app.drossel.RemoteSetting
 import app.drossel.SettingChange
+import drossel.camera.RemoteStatus
 import kotlin.time.Duration.Companion.seconds
 import kotlinx.coroutines.delay
 
@@ -36,7 +37,7 @@ class LiveState(
 
     val isLost = remote.problem != null
     val isLoading = remote.isLoadingSettings && !isLost
-    private val isLocked = remote.isShooting || remote.isFocusHeld || isLost
+    private val isLocked = remote.isBusy || remote.isFocusHeld || isLost
 
     /** All at once. Otherwise the missing settings would look broken. */
     val loadedStatus = remote.status.takeIf { !isLoading }
@@ -57,7 +58,10 @@ class LiveState(
             return if (canStayOpen) opened else null
         }
 
-    fun canChange(setting: RemoteSetting) = !isLocked && setting in changeable
+    fun canChange(setting: RemoteSetting): Boolean {
+        val isStuck = setting == RemoteSetting.VIDEO && remote.isRecording
+        return !isLocked && !isStuck && setting in changeable
+    }
 
     fun show(setting: RemoteSetting?) {
         dial.stop()
@@ -74,7 +78,9 @@ class LiveState(
         // Waiting for a second tap would slow down the first.
         val isSecond = input.lastTap.isSecond(setting)
         when {
-            setting == RemoteSetting.BURST -> actions.change(SettingChange.Burst(!remote.isBurst))
+            setting == RemoteSetting.BURST ->
+                actions.change(SettingChange.Burst(!remote.shootsBursts))
+            setting == RemoteSetting.VIDEO -> switchVideoMode()
             isSecond && usual != null -> reset(setting, usual)
             else -> show(if (setting == open) null else setting)
         }
@@ -83,6 +89,12 @@ class LiveState(
     fun reset(setting: RemoteSetting, usual: SettingChange) {
         actions.change(usual)
         input.opened = setting
+    }
+
+    /** Photos and videos have other values for the same setting. */
+    private fun switchVideoMode() {
+        show(setting = null)
+        actions.video.switchVideoMode()
     }
 }
 
@@ -97,9 +109,10 @@ fun rememberLiveState(remote: Remote, actions: RemoteActions): LiveState {
 @Composable
 private fun rememberChangeable(remote: Remote): Set<RemoteSetting> {
     var changeable by remember { mutableStateOf(changeableSettings(remote.status)) }
+    val isNothingRunning = !remote.isBusy && !remote.isFocusHeld
     val changeableNow =
         remote.status
-            ?.takeIf { status -> !remote.isShooting && !remote.isFocusHeld && status.isIdle }
+            ?.takeIf { status -> isNothingRunning && isSettled(status) }
             ?.let(::changeableSettings)
     LaunchedEffect(changeableNow) {
         if (changeableNow == null) return@LaunchedEffect
@@ -109,6 +122,9 @@ private fun rememberChangeable(remote: Remote): Set<RemoteSetting> {
     }
     return changeable
 }
+
+/** A recording lasts longer than being busy, and offers other settings. */
+private fun isSettled(status: RemoteStatus) = status.isIdle || status.isRecording
 
 /** How long the camera may leave out a setting before it counts as not changeable. */
 private val GAP = 2.seconds
@@ -139,7 +155,7 @@ fun KeepDialUpToDate(live: LiveState) {
     LaunchedEffect(open) {
         if (open == RemoteSetting.WHITE_BALANCE) live.actions.loadWhiteBalances()
     }
-    BackHandler(enabled = open != null && !LocalIsLeaving.current) { live.show(null) }
+    BackHandler(enabled = open != null && !LocalIsLeaving.current) { live.show(setting = null) }
 }
 
 class OpenDial(

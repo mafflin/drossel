@@ -11,10 +11,7 @@ import androidx.compose.ui.test.hasContentDescription
 import androidx.compose.ui.test.hasStateDescription
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
-import app.drossel.ui.ProblemActions
-import app.drossel.ui.RemoteActions
 import app.drossel.ui.RemoteScreen
-import app.drossel.ui.ShootingActions
 import drossel.camera.FakeRemote
 import drossel.camera.FakeRemote.Model
 import kotlin.test.assertEquals
@@ -96,21 +93,15 @@ class RemoteWhiteBalanceTest : RemoteScreenTestSetup() {
         // Like after Android has closed the app: the dial is remembered, its values aren't.
         val remote = checkNotNull(model.remote.value).copy(whiteBalances = null)
         var loads = 0
-        val actions =
-            RemoteActions(
-                setWatched = {},
-                shooting = ShootingActions({}, {}, {}, {}, {}),
-                change = {},
-                loadWhiteBalances = { loads++ },
-                leave = {},
-            )
-        val problems = ProblemActions({}, {}, {}, {})
+        val actions = remoteActions(loadWhiteBalances = { loads++ })
         var saved by mutableStateOf(SaveableStateRegistry(null) { true })
         var isShown by mutableStateOf(true)
         screen.runOnUiThread {
             screen.activity.setContent {
                 CompositionLocalProvider(LocalSaveableStateRegistry provides saved) {
-                    if (isShown) RemoteScreen(remote, MutableStateFlow(null), problems, actions)
+                    if (isShown) {
+                        RemoteScreen(remote, MutableStateFlow(null), noProblemActions, actions)
+                    }
                 }
             }
         }

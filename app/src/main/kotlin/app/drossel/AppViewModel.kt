@@ -57,10 +57,6 @@ class AppViewModel(application: Application) : AndroidViewModel(application) {
         )
     val screen: StateFlow<Screen> = _screen.asStateFlow()
 
-    fun open(screen: Screen) {
-        _screen.value = screen
-    }
-
     private val _isAskedToStop = MutableStateFlow(false)
 
     /** The user tapped Cancel in the notification. */
@@ -68,6 +64,10 @@ class AppViewModel(application: Application) : AndroidViewModel(application) {
 
     init {
         work.open()
+    }
+
+    fun open(screen: Screen) {
+        _screen.value = screen
     }
 
     fun askToStop() {
@@ -145,6 +145,12 @@ class AppViewModel(application: Application) : AndroidViewModel(application) {
     fun startBurst() = app.remoteControl.startBurst()
 
     fun stopBurst() = app.remoteControl.stopBurst()
+
+    fun switchVideoMode() = app.remoteControl.switchVideoMode()
+
+    fun startOrStopVideo() = app.remoteControl.startOrStopVideo()
+
+    fun stopVideoAndLeave() = app.remoteControl.stopVideo { leaveCamera() }
 
     fun holdFocus() = app.remoteControl.holdFocus()
 

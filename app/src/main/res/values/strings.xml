@@ -40,7 +40,7 @@
     <string name="help_intro">On the camera, press MENU and open what\'s shown. Then tap the button here.</string>
     <string name="help_pick_text">Pick photos on the camera and save them here.</string>
     <string name="help_browse_text">See the whole card and choose here.</string>
-    <string name="help_remote_text">See through the camera and take photos. On some cameras, you can hold the shutter to focus. Close Send to Smartphone first.</string>
+    <string name="help_remote_text">See through the camera and take photos. On some cameras, you can record videos or hold the shutter to focus. Close Send to Smartphone first.</string>
 
     <!-- What to open on the camera, one after another -->
     <string-array name="path_send_wireless">
@@ -170,6 +170,19 @@
     <string name="photos_taken">Photos taken</string>
     <string name="taking_photos">Taking photos…</string>
     <string name="taking_photo">Taking photo…</string>
+    <string name="record_video">Record a video</string>
+    <string name="stop_recording">Stop recording</string>
+    <string name="switching_to_video">Switching to video…</string>
+    <string name="switching_to_photo">Switching to photo…</string>
+    <string name="starting_video">Starting…</string>
+    <string name="recording">Recording</string>
+    <string name="saving_video">Saving video…</string>
+    <string name="video_saved">Video saved</string>
+    <string name="not_recorded">The camera didn\'t start recording</string>
+    <string name="still_recording">Still recording. Stop it on the camera.</string>
+    <string name="stop_recording_title">Stop recording?</string>
+    <string name="stop_recording_text">The video so far is saved on the camera\'s card.</string>
+    <string name="keep_recording">Keep recording</string>
     <string name="focusing">Focusing…</string>
     <string name="focused">Focused</string>
     <string name="cannot_focus">Can\'t focus</string>
@@ -182,10 +195,13 @@
     <string name="loading_settings">Loading settings…</string>
     <string name="continuous">The camera is set to continuous shooting. Choose single shooting on the camera to take photos from here.</string>
     <string name="lost_remote">Open the remote control on the camera again.</string>
+    <string name="lost_recording">It may still be recording. Open the remote control on the camera again.</string>
     <string name="connect_again">Connect again</string>
     <string name="shooting">Shooting</string>
     <string name="single">Single</string>
     <string name="burst">Burst</string>
+    <string name="photo">Photo</string>
+    <string name="video">Video</string>
     <string name="self_timer">Self-timer</string>
     <string name="exposure_compensation">Exposure compensation</string>
     <string name="off">Off</string>

@@ -47,9 +47,17 @@ private val SHORT_TIMES =
                 shortestBurst = 400.milliseconds,
                 focusStartTime = 200.milliseconds,
             ),
+        video =
+            VideoTimes(
+                checkDelay = 10.milliseconds,
+                switchTime = 400.milliseconds,
+                startTime = 400.milliseconds,
+                resendTime = 200.milliseconds,
+                savingTime = 1.seconds,
+            ),
         messages =
             MessageTimes(
-                takenTime = 200.milliseconds,
+                successTime = 200.milliseconds,
                 problemTime = 200.milliseconds,
                 slowTime = 500.milliseconds,
                 tipTime = 200.milliseconds,

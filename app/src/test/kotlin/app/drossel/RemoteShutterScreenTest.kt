@@ -150,9 +150,9 @@ class RemoteShutterScreenTest : RemoteScreenTestSetup() {
     }
 
     @Test
-    fun `a camera that can't shoot bursts from here has no button for them`() {
+    fun `a camera that can't shoot bursts from here offers photos and videos instead`() {
         startLive(Model.A5100)
         waitFor(value("Self-timer"))
-        screen.onNodeWithContentDescription("Shooting").assertDoesNotExist()
+        screen.onNode(value("Shooting") and hasStateDescription("Photo")).assertIsEnabled()
     }
 }

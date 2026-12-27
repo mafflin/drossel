@@ -13,6 +13,10 @@ import androidx.compose.ui.test.onNodeWithContentDescription
 import androidx.compose.ui.test.performClick
 import androidx.compose.ui.test.performSemanticsAction
 import app.drossel.ui.DrosselRoot
+import app.drossel.ui.ProblemActions
+import app.drossel.ui.RemoteActions
+import app.drossel.ui.ShootingActions
+import app.drossel.ui.VideoActions
 import app.drossel.ui.text
 import drossel.camera.FakeRemote
 import drossel.camera.FakeRemote.Model
@@ -93,6 +97,19 @@ abstract class RemoteScreenTestSetup {
         screen.onNodeWithContentDescription("Remote control").performClick()
         waitFor(hasContentDescription("Live view"))
     }
+
+    /** For a screen without a camera. */
+    protected val noProblemActions = ProblemActions({}, {}, {}, {})
+
+    protected fun remoteActions(loadWhiteBalances: () -> Unit = {}) =
+        RemoteActions(
+            setWatched = {},
+            shooting = ShootingActions({}, {}, {}, {}, {}),
+            video = VideoActions({}, {}, {}),
+            change = {},
+            loadWhiteBalances = loadWhiteBalances,
+            leave = {},
+        )
 
     @After
     fun close() {

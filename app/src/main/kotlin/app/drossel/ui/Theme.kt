@@ -72,6 +72,7 @@ object RemoteColors {
     val track = Color(0xFF444444)
     val inactive = Color(0xFF777777)
     val good = Color(0xFF7EE095)
+    val recording = Color(0xFFF2453D)
 }
 
 /** For a camera's [card] and the round [button]s on it. */

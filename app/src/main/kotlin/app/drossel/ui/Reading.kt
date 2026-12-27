@@ -5,8 +5,11 @@ import androidx.annotation.StringRes
 import androidx.compose.runtime.Composable
 import app.drossel.R
 import app.drossel.RemoteSetting
+import app.drossel.showsVideo
 import drossel.camera.RemoteStatus
 import drossel.camera.WhiteBalance
+
+private val BESIDE_SHUTTER = setOf(RemoteSetting.TIMER, RemoteSetting.BURST, RemoteSetting.VIDEO)
 
 class Reading(
     val setting: RemoteSetting,
@@ -19,7 +22,7 @@ class Reading(
 ) {
     /** Whether it's next to the shutter. */
     val isBeside
-        get() = setting == RemoteSetting.TIMER || setting == RemoteSetting.BURST
+        get() = setting in BESIDE_SHUTTER
 }
 
 fun changeableSettings(status: RemoteStatus?): Set<RemoteSetting> =
@@ -44,6 +47,8 @@ fun readingOf(setting: RemoteSetting, status: RemoteStatus?): Reading? {
             RemoteSetting.TIMER -> R.drawable.ic_timer
             RemoteSetting.BURST ->
                 if (status.isBurst == true) R.drawable.ic_burst else R.drawable.ic_single
+            RemoteSetting.VIDEO ->
+                if (status.showsVideo) R.drawable.ic_video else R.drawable.ic_camera
         }
     val sign = if (setting == RemoteSetting.WHITE_BALANCE) R.string.wb else setting.label
     return Reading(setting, value, fullValueText(setting, status).orEmpty(), icon, sign)
@@ -52,7 +57,7 @@ fun readingOf(setting: RemoteSetting, status: RemoteStatus?): Reading? {
 /** In the order they're shown. */
 @Composable
 fun readings(status: RemoteStatus?): List<Reading> =
-    (RemoteSetting.entries - RemoteSetting.TIMER - RemoteSetting.BURST).mapNotNull { setting ->
+    (RemoteSetting.entries - BESIDE_SHUTTER).mapNotNull { setting ->
         readingOf(setting, status)
     }
 

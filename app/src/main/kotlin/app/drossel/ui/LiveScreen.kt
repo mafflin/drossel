@@ -111,7 +111,7 @@ private fun RowScope.SidewaysPicture(
                     .verticalScroll(rememberScrollState())
                     .padding(10.dp)
             ) {
-                LostCard(onRetry)
+                LostCard(live.remote.mayHaveBeenRecording, onRetry)
             }
         }
     }
@@ -155,7 +155,11 @@ private fun UprightLive(
         Modifier.padding(start = 20.dp, end = 20.dp, top = 8.dp, bottom = 16.dp)
             .heightIn(min = CONTROLS_MIN_HEIGHT)
     ) {
-        if (live.isLost) LostCard(onRetry) else ShutterRow(live, dial)
+        if (live.isLost) {
+            LostCard(live.remote.mayHaveBeenRecording, onRetry)
+        } else {
+            ShutterRow(live, dial)
+        }
     }
 }
 
@@ -167,7 +171,7 @@ private fun PictureAndMessages(
 ) =
     Box(modifier, contentAlignment = Alignment.Center) {
         val remote = live.remote
-        LivePicture(remote, pictures, onTap = { live.show(null) })
+        LivePicture(remote, pictures, onTap = { live.show(setting = null) })
         if (!live.isLost) LiveMessage(remote, pictures)
         if (remote.isBlocked && !remote.isShooting) {
             Panel(MaterialTheme.colorScheme.errorContainer) {

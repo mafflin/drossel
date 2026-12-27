@@ -163,6 +163,12 @@ private fun RemotePlace(model: AppViewModel, remote: Remote) =
                         holdFocus = model::holdFocus,
                         releaseFocus = model::releaseFocus,
                     ),
+                video =
+                    VideoActions(
+                        switchVideoMode = model::switchVideoMode,
+                        startOrStop = model::startOrStopVideo,
+                        stopAndLeave = model::stopVideoAndLeave,
+                    ),
                 change = model::changeSetting,
                 loadWhiteBalances = model::loadWhiteBalances,
                 leave = { model.leaveCamera() },

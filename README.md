@@ -13,10 +13,11 @@ Photo transfer and remote control for Sony cameras on Android, over the camera's
 
 - **Get picked photos:** saves the photos you picked on the camera.
 - **Browse all:** shows the whole card by date, so you can choose on the phone.
-- **Remote control:** shows what the camera sees and takes photos. They stay on the camera's card.
+- **Remote control:** shows what the camera sees, takes photos and records videos. They stay on the
+  camera's card.
 - Saves original JPEGs in the background and skips photos you already have.
 
-RAW photos and videos aren't supported.
+RAW photos and videos can't be copied to the phone.
 
 ## Usage
 
@@ -48,8 +49,12 @@ Only the cameras in bold are tested. The menus of the others are from Sony's hel
 |---|---|---|
 | Copy photos | yes | yes |
 | Live view, shutter, self-timer, exposure compensation | yes | yes |
+| Record videos | yes | yes, with the mode dial on video |
 | Hold the shutter to focus | no | yes |
 | White balance, shutter speed, aperture, ISO, bursts | no | yes |
+
+The a5100 column is for its built-in Smart Remote Embedded. Sony's newer Smart Remote Control app
+offers more, but Sony no longer provides it, and it's untested with Drossel.
 
 The other cameras in the [menu table](#usage) should work, but are untested.
 

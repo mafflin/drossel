@@ -10,6 +10,7 @@ class RemoteTimes(
     val settings: SettingTimes = SettingTimes(),
     val shooting: ShootingTimes = ShootingTimes(),
     val messages: MessageTimes = MessageTimes(),
+    val video: VideoTimes = VideoTimes(),
 )
 
 class ConnectionTimes(
@@ -44,8 +45,19 @@ class ShootingTimes(
     val savingTime: Duration = 30.seconds,
 )
 
+class VideoTimes(
+    val checkDelay: Duration = 200.milliseconds,
+    /** The a5100 needs about 3 seconds. */
+    val switchTime: Duration = 8.seconds,
+    /** How long the camera may take to report the recording. */
+    val startTime: Duration = 5.seconds,
+    /** How long the camera may take to stop before it's told again. */
+    val resendTime: Duration = 3.seconds,
+    val savingTime: Duration = 30.seconds,
+)
+
 class MessageTimes(
-    val takenTime: Duration = 2.seconds,
+    val successTime: Duration = 2.seconds,
     val problemTime: Duration = 3.5.seconds,
     /** Two unanswered requests within this time mean a slow connection. */
     val slowTime: Duration = 30.seconds,

@@ -27,6 +27,8 @@ class StatusMonitor(private val connection: RemoteConnection, private val tip: B
      */
     var mayHoldFocus = false
 
+    private val recordingStart = RecordingStart(connection.clock)
+
     /** Whether some settings may still be missing. */
     val isLoading: Boolean
         get() = loading != null
@@ -122,6 +124,7 @@ class StatusMonitor(private val connection: RemoteConnection, private val tip: B
 
     private fun take(status: RemoteStatus) {
         reported = status.withGapsFilledFrom(reported)
+        recordingStart.onStatus(status.isRecording)
         show()
     }
 
@@ -131,7 +134,13 @@ class StatusMonitor(private val connection: RemoteConnection, private val tip: B
             pendingChanges.values.fold(status) { changed, pending ->
                 pending.change.applyTo(changed)
             }
-        connection.display.change { remote -> remote.copy(status = expected) }
+        connection.display.change { remote ->
+            remote.copy(
+                status = expected,
+                recordingSince = recordingStart.mark,
+                isStopRefused = remote.isStopRefused && expected.isRecording,
+            )
+        }
     }
 
     private companion object {
@@ -143,7 +152,8 @@ class StatusMonitor(private val connection: RemoteConnection, private val tip: B
 /** Keeps values that the camera leaves out for now, for example during a burst. */
 private fun RemoteStatus.withGapsFilledFrom(last: RemoteStatus?): RemoteStatus {
     // A busy camera sends empty lists, which would close the dial.
-    val isSameMode = exposureMode == null || exposureMode == last?.exposureMode
+    val isSameExposureMode = exposureMode == null || exposureMode == last?.exposureMode
+    val isSameMode = isSameExposureMode && isVideo == last?.isVideo
     val lastInSameMode = if (isSameMode) last else null
     return copy(
         whiteBalance = whiteBalance ?: last?.whiteBalance,

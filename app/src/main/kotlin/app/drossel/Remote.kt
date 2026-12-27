@@ -2,6 +2,7 @@ package app.drossel
 
 import drossel.camera.RemoteStatus
 import drossel.camera.WhiteBalance
+import kotlin.time.TimeMark
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
@@ -15,6 +16,18 @@ enum class Outcome {
     UNSURE,
     NOT_CHANGED,
     BURST_TAKEN,
+    VIDEO_SAVED,
+    NOT_RECORDED,
+    /** The camera hasn't stopped the video. */
+    STILL_RECORDING,
+}
+
+/** What [VideoTrigger] is waiting for. */
+enum class VideoStep {
+    SWITCHING_TO_VIDEO,
+    SWITCHING_TO_PHOTO,
+    STARTING,
+    SAVING,
 }
 
 /** What the screen shows of [RemoteControl]. */
@@ -32,6 +45,13 @@ data class Remote(
     val countdown: Int? = null,
     val isFocusHeld: Boolean = false,
     val isBursting: Boolean = false,
+    val videoStep: VideoStep? = null,
+    /** Null if it isn't recording, or if the start isn't known. */
+    val recordingSince: TimeMark? = null,
+    /** Whether the current recording couldn't be stopped, so that leaving is possible. */
+    val isStopRefused: Boolean = false,
+    /** Whether the camera may have been recording when the connection was lost. */
+    val mayHaveBeenRecording: Boolean = false,
     /** Null until loaded, empty if there are none. */
     val whiteBalances: List<WhiteBalance>? = null,
     /** Only set for a moment. */
@@ -44,16 +64,38 @@ data class Remote(
     val canShoot: Boolean
         get() {
             val isReady = isLive && problem == null
-            return isReady && !isShooting && !isBlocked
+            return isReady && !isBusy && !isBlocked
         }
 
-    val isBurst: Boolean
-        get() = status?.isBurst == true
+    /** Whether the camera is taking a photo, or switching, starting or saving a video. */
+    val isBusy: Boolean
+        get() = isShooting || videoStep != null
+
+    /** False while recording, even if the camera is set to bursts. */
+    val shootsBursts: Boolean
+        get() = status?.isBurst == true && !showsVideo
+
+    val showsVideo: Boolean
+        get() = status?.showsVideo == true
+
+    val isRecording: Boolean
+        get() = status?.isRecording == true
+
+    val mayBeRecording: Boolean
+        get() = isRecording || videoStep == VideoStep.STARTING
+
+    /** Whether to stop the video before leaving. */
+    val mustStopVideo: Boolean
+        get() = problem == null && mayBeRecording && !isStopRefused
 
     /** Whether the camera is set to continuous shooting, but doesn't support it remotely. */
     val isBlocked: Boolean
-        get() = status?.isContinuous == true && !isBurst
+        get() = status?.isContinuous == true && status.isBurst != true && !isRecording
 }
+
+/** Some cameras can also record while they're set to photos. */
+val RemoteStatus.showsVideo: Boolean
+    get() = isVideo || isRecording
 
 /** Holds the current [Remote] and the live view. Both are null without a camera. */
 class RemoteDisplay {

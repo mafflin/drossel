@@ -46,6 +46,8 @@ class FakeRemote(private val model: Model) : AutoCloseable {
         resource("${model.folder}/description.xml")
             .replace(Regex("http://192\\.168\\.122\\.1:\\d+/sony"), "$address/sony")
 
+    val video = FakeVideo(this, model)
+
     /** Can make the camera slow. */
     @Volatile var beforeDescription: () -> Unit = {}
 
@@ -121,6 +123,9 @@ class FakeRemote(private val model: Model) : AutoCloseable {
     }
 
     private fun usualAnswer(method: String, request: String): String {
+        video.answer(method, request)?.let { reply ->
+            return reply
+        }
         act(method, request)
         return when (method) {
             "getVersions" -> resource("${model.folder}/versions.json")

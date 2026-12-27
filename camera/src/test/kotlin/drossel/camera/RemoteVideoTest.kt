@@ -1,0 +1,154 @@
+package drossel.camera
+
+import drossel.camera.FakeRemote.Model
+import kotlin.test.Test
+import kotlin.test.assertEquals
+import kotlin.test.assertFailsWith
+import kotlin.test.assertFalse
+import kotlin.test.assertNull
+import kotlin.test.assertTrue
+import kotlin.time.Duration.Companion.seconds
+import kotlin.time.measureTime
+
+/** Longer than [impatientRemote]'s quick timeout, like the start of a recording on the a6400. */
+private const val SLOW_START_MS = 1_000L
+
+/** Longer than the time limit for videos. */
+private const val LOST_REPLY_MS = 7_000L
+
+class RemoteVideoTest : RemoteTestSetup() {
+    @Test
+    fun `the app can switch the a5100 to videos and back`() = run {
+        val remote = remote(fake(Model.A5100)).apply { connect() }
+        val photo = remote.status()
+        assertTrue(photo.canSetVideo && !photo.isVideo)
+        remote.setVideoMode(isVideo = true)
+        val video = remote.status()
+        assertTrue(video.canSetVideo && video.isVideo)
+        remote.setVideoMode(isVideo = false)
+        assertEquals(photo, remote.status())
+    }
+
+    @Test
+    fun `only the dial can switch the a6400 to videos`() = run {
+        val fake = fake(Model.A6400)
+        val remote = remote(fake).apply { connect() }
+        assertFalse(remote.status().canSetVideo || remote.status().isVideo)
+        assertFailsWith<CameraException.Declined> { remote.setVideoMode(isVideo = true) }
+        fake.video.turnDial(toVideo = true)
+        assertTrue(remote.status().isVideo)
+        assertFalse(remote.status().canSetVideo)
+    }
+
+    @Test
+    fun `videos have other settings than photos`() = run {
+        val statuses =
+            Model.entries.map { model ->
+                val fake = fake(model)
+                val remote = remote(fake).apply { connect() }
+                fake.video.turnDial(toVideo = true)
+                remote.status()
+            }
+        for (status in statuses) {
+            assertEquals(-6..6, status.exposureCompensation?.steps)
+            assertFalse(status.canShoot || status.canSetSelfTimer || status.canSetBurst)
+            assertNull(status.isBurst)
+            assertEquals(emptyList(), status.missing)
+        }
+    }
+
+    @Test
+    fun `starts and stops a recording`() = run {
+        for (model in Model.entries) checkRecording(model)
+    }
+
+    private suspend fun checkRecording(model: Model) {
+        val fake = fake(model)
+        val remote = remote(fake).apply { connect() }
+        fake.video.turnDial(toVideo = true)
+        val before = remote.status()
+        assertFalse(before.isRecording)
+        remote.startVideo()
+        val status = remote.status()
+        assertTrue(status.isRecording && status.isVideo)
+        assertFalse(status.isIdle || status.canSetVideo || status.canSetWhiteBalance)
+        assertTrue(status.canSetExposureCompensation)
+        remote.stopVideo()
+        val after = remote.status()
+        assertTrue(after.isIdle && !after.isRecording)
+        assertEquals(before, after)
+    }
+
+    @Test
+    fun `sends what the real cameras understood`() = run {
+        val fake = fake(Model.A5100)
+        val remote = remote(fake).apply { connect() }
+        fake.requests.clear()
+        remote.setVideoMode(isVideo = true)
+        remote.startVideo()
+        remote.stopVideo()
+        remote.setVideoMode(isVideo = false)
+        assertEquals(
+            listOf(
+                """{"method":"setShootMode","params":["movie"],"id":1,"version":"1.0"}""",
+                """{"method":"startMovieRec","params":[],"id":1,"version":"1.0"}""",
+                """{"method":"stopMovieRec","params":[],"id":1,"version":"1.0"}""",
+                """{"method":"setShootMode","params":["still"],"id":1,"version":"1.0"}""",
+            ),
+            fake.requests.toList(),
+        )
+    }
+
+    @Test
+    fun `waits longer for the start of a recording than for a setting`() = run {
+        val fake = fake(Model.A6400)
+        val remote = impatientRemote(fake.descriptions).apply { connect() }
+        for (method in listOf("startMovieRec", "setIsoSpeedRate")) {
+            fake.answers[method] = {
+                Thread.sleep(SLOW_START_MS)
+                FakeRemote.OK
+            }
+        }
+        remote.startVideo()
+        assertFailsWith<CameraException.Unreachable> { remote.setIso("400") }
+    }
+
+    @Test
+    fun `repeats a stop whose reply gets lost, but not a start`() = run {
+        val fake = fake(Model.A6400)
+        val remote = remote(fake, repeatTime = 10.seconds).apply { connect() }
+        fake.video.turnDial(toVideo = true)
+        fake.loses = { method, attempt -> method == "startMovieRec" && attempt == 1 }
+        assertFailsWith<CameraException.Unreachable> { remote.startVideo() }
+        assertTrue(remote.status().isRecording)
+        assertEquals(1, fake.calls.count { call -> call == "startMovieRec" })
+        fake.answers["stopMovieRec"] = { FakeRemote.OK }
+        fake.loses = { method, attempt -> method == "stopMovieRec" && attempt == 1 }
+        remote.stopVideo()
+        assertEquals(2, fake.calls.count { call -> call == "stopMovieRec" })
+    }
+
+    @Test
+    fun `reports the time of a recording if the camera does`() = run {
+        val fake = fake(Model.A6400)
+        val remote = remote(fake).apply { connect() }
+        assertNull(remote.status().recordingTime)
+        fake.video.turnDial(toVideo = true)
+        fake.status = fake.status.replace("\"recordingTime\":0", "\"recordingTime\":42")
+        assertEquals(42, remote.status().recordingTime)
+    }
+
+    @Test
+    fun `doesn't wait too long for a lost reply to the start`() = run {
+        val fake = fake(Model.A6400)
+        val remote = SonyRemote(descriptions = fake.descriptions).apply { connect() }
+        fake.answers["startMovieRec"] = {
+            Thread.sleep(LOST_REPLY_MS)
+            FakeRemote.OK
+        }
+        val time = measureTime {
+            assertFailsWith<CameraException.Unreachable> { remote.startVideo() }
+        }
+        assertTrue(time < 6.seconds, "$time")
+    }
+}
