@@ -39,7 +39,7 @@ class RemoteVideoTest : RemoteControlTestSetup() {
     private suspend fun CoroutineScope.openWithDialOnVideo(): Job {
         fake.video.turnDial(toVideo = true)
         control.setWatched(watched = true)
-        val job = launch { control.open(camera) }
+        val job = launch { openRemote() }
         until { state -> state.isLive && state.showsVideo }
         return job
     }
@@ -227,7 +227,7 @@ class RemoteVideoTest : RemoteControlTestSetup() {
         assertTrue(now.isRecording && !now.mustStopVideo)
         assertTrue(fake.video.isRecording)
 
-        val job = launch { control.open(camera) }
+        val job = launch { openRemote() }
         until { state -> state.problem == null && state.isLive && state.isRecording }
         assertNull(now.recordingSince)
         control.startOrStopVideo()

@@ -9,6 +9,7 @@ import kotlin.time.Duration.Companion.seconds
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.Flow
+import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.flow.flow
 import kotlinx.coroutines.flow.toList
 import kotlinx.coroutines.sync.Mutex
@@ -16,10 +17,8 @@ import kotlinx.coroutines.sync.withLock
 import kotlinx.coroutines.withContext
 import okhttp3.HttpUrl
 import okhttp3.HttpUrl.Companion.toHttpUrl
-import okhttp3.MediaType.Companion.toMediaType
 import okhttp3.OkHttpClient
 import okhttp3.Request
-import okhttp3.RequestBody.Companion.toRequestBody
 import okhttp3.Response
 
 public data class CameraInfo(
@@ -40,23 +39,24 @@ public class SonyCamera(
     private val retryDelay: Duration = 1.seconds,
 ) {
     private val client = client.forCamera(timeout)
+    private val calls = PhotoCalls(this.client, address)
 
     /** The camera can only handle one listing or download at a time. */
     private val oneAtATime = Mutex()
 
     public suspend fun connect(): CameraInfo {
-        for (path in DESCRIPTIONS) {
-            val model =
-                try {
-                    findModel(parseXml(fetch(get(path), path), path))
-                } catch (_: CameraException.Refused) {
-                    null // Not every model has every description.
-                } catch (_: CameraException.BadReply) {
-                    null
-                }
-            if (model != null) return CameraInfo(model)
+        val model = DESCRIPTIONS.firstNotNullOfOrNull { path ->
+            calls.fetchDescription(path)?.let(::findModel)
         }
-        return CameraInfo(model = null)
+        return CameraInfo(model)
+    }
+
+    /** Null if the camera doesn't describe itself at this address. */
+    internal suspend fun hasRemoteControl(): Boolean? {
+        val description = MODE_DESCRIPTIONS.firstNotNullOfOrNull { path ->
+            calls.fetchDescription(path)
+        }
+        return description?.let { root -> root.text(REMOTE_ADDRESS_FIELD) != null }
     }
 
     /** The photos picked on the camera with Select on This Device. */
@@ -65,6 +65,14 @@ public class SonyCamera(
             browse(PICKED, picked = true).toList().flatten().distinctBy(Photo::id)
         } catch (_: CameraException.Refused) {
             emptyList() // How cameras answer in Select on Smartphone mode.
+        }
+
+    /** Also true if only videos are picked, which [pickedPhotos] leaves out. */
+    internal suspend fun hasPickedFiles(): Boolean =
+        try {
+            pages(PICKED, picked = true, isOptional = false).first().total > 0
+        } catch (_: CameraException.Refused) {
+            false // The same as in [pickedPhotos].
         }
 
     /**
@@ -82,10 +90,11 @@ public class SonyCamera(
     }
 
     /** Optional: shows "Transferring" on the camera. Returns false if it refuses. */
-    public suspend fun startTransfer(): Boolean = push("X_TransferStart")
+    public suspend fun startTransfer(): Boolean = calls.push("X_TransferStart")
 
     /** Closes Send to Smartphone, which also ends the Wi-Fi. Returns false if refused. */
-    public suspend fun finishTransfer(): Boolean = push("X_TransferEnd", "<ErrCode>0</ErrCode>")
+    public suspend fun finishTransfer(): Boolean =
+        calls.push("X_TransferEnd", "<ErrCode>0</ErrCode>")
 
     /**
      * Downloads [file] and returns its size in bytes.
@@ -217,59 +226,9 @@ public class SonyCamera(
     /** Null if the camera refuses and [mayBeRefused]. */
     private suspend fun fetchPage(folder: String, start: Int, mayBeRefused: Boolean): String? =
         try {
-            fetchPage(folder, start)
+            oneAtATime.withLock { calls.fetchPage(folder, start) }
         } catch (e: CameraException.Refused) {
             if (mayBeRefused) null else throw e
-        }
-
-    private suspend fun fetchPage(folder: String, start: Int): String {
-        val request =
-            soap(
-                CONTENT_CONTROL,
-                CONTENT_SERVICE,
-                "Browse",
-                "<ObjectID>${escape(folder)}</ObjectID>" +
-                    "<BrowseFlag>BrowseDirectChildren</BrowseFlag>" +
-                    "<Filter>*</Filter><StartingIndex>$start</StartingIndex>" +
-                    "<RequestedCount>$PAGE_SIZE</RequestedCount><SortCriteria></SortCriteria>",
-            )
-        return oneAtATime.withLock { fetch(request, "folder listing") }
-    }
-
-    private suspend fun push(action: String, arguments: String = ""): Boolean =
-        try {
-            fetch(soap(PUSH_CONTROL, PUSH_SERVICE, action, arguments), action)
-            true
-        } catch (_: CameraException.Refused) {
-            false
-        }
-
-    private fun get(path: String): Request = Request.Builder().url(resolve(path)).build()
-
-    private fun resolve(path: String): HttpUrl =
-        checkNotNull(address.resolve(path)) { "Not a path: $path" }
-
-    private fun soap(path: String, service: String, action: String, arguments: String): Request {
-        val body =
-            """<?xml version="1.0" encoding="utf-8"?>""" +
-                """<s:Envelope xmlns:s="http://schemas.xmlsoap.org/soap/envelope/" """ +
-                """s:encodingStyle="http://schemas.xmlsoap.org/soap/encoding/"><s:Body>""" +
-                """<u:$action xmlns:u="$service">$arguments</u:$action></s:Body></s:Envelope>"""
-        return Request.Builder()
-            .url(resolve(path))
-            .header("SOAPACTION", "\"$service#$action\"")
-            .post(body.toRequestBody(XML))
-            .build()
-    }
-
-    private suspend fun fetch(request: Request, what: String): String =
-        try {
-            client.fetch(request) { response ->
-                response.requireOk(what)
-                response.body.string()
-            }
-        } catch (e: IOException) {
-            throw CameraException.Unreachable(e)
         }
 
     public companion object {
@@ -277,19 +236,15 @@ public class SonyCamera(
 
         private const val PICKED = "PushRoot"
         private const val WHOLE_CARD = "PhotoRoot"
-        private const val PAGE_SIZE = 50
         private const val BUFFER_BYTES = 64 * 1024
-
-        private const val CONTENT_CONTROL = "/upnp/control/ContentDirectory"
-        private const val CONTENT_SERVICE = "urn:schemas-upnp-org:service:ContentDirectory:1"
-        private const val PUSH_CONTROL = "/upnp/control/XPushList"
-        private const val PUSH_SERVICE = "urn:schemas-sony-com:service:XPushList:1"
 
         /** The a5100 has the first and third, the a6400 the second. */
         private val DESCRIPTIONS = listOf("/DmsDescPush.xml", "/dd.xml", "/DigitalImagingDesc.xml")
-        private val XML = "text/xml; charset=utf-8".toMediaType()
 
-        private fun escape(text: String): String =
-            text.replace("&", "&amp;").replace("<", "&lt;").replace(">", "&gt;")
+        /**
+         * `dd.xml` comes first, because the a6400's `DmsDescPush.xml` is the same in both modes.
+         */
+        private val MODE_DESCRIPTIONS =
+            listOf("/dd.xml", "/DmsDescPush.xml", "/DigitalImagingDesc.xml")
     }
 }

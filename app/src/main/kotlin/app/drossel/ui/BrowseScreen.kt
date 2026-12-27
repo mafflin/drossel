@@ -34,6 +34,7 @@ import app.drossel.R
 import app.drossel.Step
 import app.drossel.Thumbnails
 import app.drossel.ids
+import drossel.camera.CameraMode
 
 class BrowseActions(
     val problem: ProblemActions,

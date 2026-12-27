@@ -45,7 +45,11 @@ class LeavingTest {
 
     /** Fetches from a fake camera, with a photo that never finishes saving. */
     class Transfer {
-        val fake = FakeCamera().apply { folder("PushRoot", listOf(photo("1", "DSC1.JPG"))) }
+        val fake =
+            FakeCamera().apply {
+                describeA5100()
+                folder("PushRoot", listOf(photo("1", "DSC1.JPG")))
+            }
         val started = CompletableDeferred<Unit>()
         val cleanup = CompletableDeferred<Unit>()
         val closedTooEarly = AtomicInteger()
@@ -92,7 +96,7 @@ class LeavingTest {
     fun startSaving() {
         screen.runOnUiThread {
             screen.activity.setContent { DrosselRoot(model) }
-            model.getPicked(camera)
+            model.connect(camera)
         }
         // The screen says "Saving" slightly earlier, when there's nothing to clean up yet.
         screen.waitFor { transfer.started.isCompleted }

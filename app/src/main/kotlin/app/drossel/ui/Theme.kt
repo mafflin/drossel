@@ -75,8 +75,8 @@ object RemoteColors {
     val recording = Color(0xFFF2453D)
 }
 
-/** For a camera's [card] and the round [button]s on it. */
-class CameraColors(val card: Color, val button: Color)
+/** For a camera's [card], and a stronger [swatch] for choosing its color. */
+class CameraColors(val card: Color, val swatch: Color)
 
 // From Material's tonal palettes: tones 92 and 84, or 20 and 32 in dark mode.
 private val LightCameras =

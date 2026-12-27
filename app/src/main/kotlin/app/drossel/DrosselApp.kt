@@ -23,11 +23,11 @@ open class DrosselApp : Application() {
         AndroidCameraWifi(getSystemService(ConnectivityManager::class.java), log)
     }
     protected open val library: PhotoLibrary by lazy { PhoneLibrary(this, folders) }
+    val connector by lazy { CameraConnector(wifi) }
     val pickedPhotos by lazy { PickedPhotos(wifi, library) }
     val browsePhotos by lazy { BrowsePhotos(wifi, library) }
     open val remoteControl by lazy {
         RemoteControl(
-            wifi,
             speedUp = { lowLatency(getSystemService(WifiManager::class.java)) },
             isBluetoothOn = ::isBluetoothOn,
             log = log,
@@ -43,6 +43,9 @@ open class DrosselApp : Application() {
         CameraWork(CoroutineScope(SupervisorJob() + Dispatchers.Main.immediate)) {
             TransferService.start(this)
         }
+    }
+    val opener by lazy {
+        CameraOpener(work, connector, pickedPhotos, browsePhotos, remoteControl, cameras)
     }
 
     /** Can exceed 1, because a new screen may start before the old one stops. */

@@ -36,7 +36,6 @@ class RemoteVideoScreenTest : RemoteScreenTestSetup() {
         startLive(Model.A5100)
         waitFor(photoButton)
         tapValue("Shooting")
-        waitFor("Switching to video…")
         waitFor(videoButton)
         waitUntilReady()
     }
@@ -60,6 +59,17 @@ class RemoteVideoScreenTest : RemoteScreenTestSetup() {
         screen.back()
         waitFor("Stop recording?")
         assertNotNull(model.remote.value)
+    }
+
+    @Test
+    fun `says that it's switching`() {
+        startLive(Model.A5100)
+        waitFor(photoButton)
+        fake.video.isSlow = true // Otherwise it may be done before the test looks.
+
+        tapValue("Shooting")
+
+        waitFor("Switching to video…")
     }
 
     @Test
@@ -159,7 +169,7 @@ class RemoteVideoScreenTest : RemoteScreenTestSetup() {
         startRecording()
         askToLeave()
         screen.onNodeWithText("Stop").performClick()
-        waitFor("Get picked photos")
+        waitFor("Connect")
         assertFalse(fake.video.isRecording)
         assertNull(model.remote.value)
     }
@@ -176,7 +186,7 @@ class RemoteVideoScreenTest : RemoteScreenTestSetup() {
     fun `leaves without a question if nothing is recorded`() {
         startVideoMode()
         screen.back()
-        waitFor("Get picked photos")
+        waitFor("Connect")
     }
 
     @Test
@@ -249,7 +259,7 @@ class RemoteVideoScreenTest : RemoteScreenTestSetup() {
         fake.video.turnDial(toVideo = true)
         fake.video.startOnCamera()
         fake.liveView = { Thread.sleep(HANG_MS) }
-        screen.onNodeWithContentDescription("Remote control").performClick()
+        screen.onNodeWithText("Connect").performClick()
         screen.waitFor { model.remote.value?.isRecording == true }
         assertEquals(false, model.remote.value?.isLive)
         screen.onNodeWithContentDescription("Back").performClick()

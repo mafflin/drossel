@@ -10,6 +10,9 @@ enum class Step {
     DONE,
 }
 
+/** Without a [link], the camera's Wi-Fi comes first. */
+fun firstStep(link: CameraLink?): Step = if (link == null) Step.JOIN else Step.FIND
+
 enum class Problem(
     /** Whether trying again can continue right away. */
     val keepsConnection: Boolean = false

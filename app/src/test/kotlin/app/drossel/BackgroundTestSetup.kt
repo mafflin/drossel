@@ -61,6 +61,7 @@ abstract class BackgroundTestSetup {
             (1..3).map { number ->
                 app.fake.photo("$number", "DSC$number.JPG", date = "2020-01-0${number}T12:00:00")
             }
+        app.fake.describeA5100()
         app.fake.folder("PhotoRoot", photos)
         app.fake.folder("PushRoot", photos)
         for (number in 1..3) app.fake.photos["ORG_DSC$number.JPG"] = { Reply(200, ByteArray(1000)) }

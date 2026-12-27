@@ -1,0 +1,110 @@
+package app.drossel
+
+import androidx.activity.compose.setContent
+import androidx.compose.ui.test.hasContentDescription
+import androidx.compose.ui.test.hasText
+import androidx.compose.ui.test.junit4.v2.createAndroidComposeRule
+import androidx.compose.ui.test.onNodeWithText
+import androidx.compose.ui.test.performClick
+import app.drossel.ui.DrosselRoot
+import drossel.camera.FakeCamera
+import drossel.camera.FakeCamera.Reply
+import drossel.camera.FakeRemote
+import drossel.camera.FakeRemote.Model
+import drossel.camera.SonyCamera
+import drossel.camera.SonyRemote
+import java.util.concurrent.CountDownLatch
+import java.util.concurrent.TimeUnit
+import kotlin.time.Duration.Companion.seconds
+import org.junit.After
+import org.junit.Before
+import org.junit.Rule
+import org.junit.runner.RunWith
+import org.robolectric.RobolectricTestRunner
+import org.robolectric.annotation.Config
+
+/** A camera whose mode can change. At first, it shows its whole card with one photo. */
+@RunWith(RobolectricTestRunner::class)
+@Config(application = ConnectTestSetup.App::class)
+abstract class ConnectTestSetup {
+    class App : DrosselApp() {
+        val photos = FakeCamera()
+        val remote = FakeRemote(Model.A5100)
+        public override val wifi =
+            FakeWifi(
+                { SonyCamera(address = photos.address, timeout = 1.seconds) },
+                { SonyRemote(descriptions = remote.descriptions) },
+            )
+        public override val library = MemoryLibrary()
+    }
+
+    @get:Rule val screen = createAndroidComposeRule<MainActivity>()
+
+    protected val app
+        get() = screen.activity.application as App
+
+    protected val model by lazy { screen.newViewModel() }
+
+    @Before
+    fun start() {
+        app.cameras.forgetAll()
+        app.photos.describeA5100()
+        fillFolder("PhotoRoot", "DSC1.JPG")
+        screen.runOnUiThread {
+            app.cameras.save(SavedCamera("DIRECT-xxE0:ILCE-5100", "12345678"))
+            screen.activity.setContent { DrosselRoot(model) }
+        }
+    }
+
+    @After
+    fun close() {
+        screen.runOnUiThread { model.leaveCamera() }
+        app.photos.close()
+        app.remote.close()
+    }
+
+    protected fun pickOnCamera(vararg names: String) = fillFolder("PushRoot", *names)
+
+    private fun fillFolder(folder: String, vararg names: String) {
+        app.photos.folder(folder, names.map { name -> app.photos.photo(name, name) })
+        for (name in names) app.photos.photos["ORG_$name"] = { Reply(200, ByteArray(PHOTO_BYTES)) }
+    }
+
+    protected fun openRemoteOnCamera() = app.photos.stopAnswering()
+
+    /** Holds up the list of picked photos until the result is counted down. */
+    protected fun holdPickedPhotos(): CountDownLatch {
+        val mayGoOn = CountDownLatch(1)
+        val answer = app.photos.folders.getValue("PushRoot")
+        app.photos.folders["PushRoot"] = { start, count ->
+            mayGoOn.await(HOLD_SECONDS, TimeUnit.SECONDS)
+            answer(start, count)
+        }
+        return mayGoOn
+    }
+
+    /** Holds up finding the remote control until the result is counted down. */
+    protected fun holdRemote(): CountDownLatch {
+        val mayGoOn = CountDownLatch(1)
+        app.remote.beforeDescription = { mayGoOn.await(HOLD_SECONDS, TimeUnit.SECONDS) }
+        return mayGoOn
+    }
+
+    protected fun waitFor(text: String) = screen.waitFor {
+        screen.onAllNodes(hasText(text)).fetchSemanticsNodes().isNotEmpty()
+    }
+
+    protected fun waitForLiveView() = screen.waitFor {
+        screen.onAllNodes(hasContentDescription("Live view")).fetchSemanticsNodes().isNotEmpty()
+    }
+
+    protected fun tap(text: String) = screen.onNodeWithText(text).performClick()
+
+    protected companion object {
+        /** What the camera says about each photo's size. */
+        const val PHOTO_BYTES = 1000
+
+        /** So that a failed test ends. */
+        private const val HOLD_SECONDS = 10L
+    }
+}

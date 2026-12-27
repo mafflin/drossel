@@ -31,7 +31,7 @@ class BrowseScreenTest : BrowseScreenTestSetup() {
     @Test
     fun `card with only RAW photos`() {
         app.fake.folder("PhotoRoot", listOf(app.fake.photo("1", "DSC1.ARW", original = null)))
-        tapIcon("Browse all")
+        tap("Connect")
         waitFor("No JPEG photos on this card")
     }
 
@@ -48,7 +48,7 @@ class BrowseScreenTest : BrowseScreenTestSetup() {
         screen.onNodeWithText("Save remaining 2").assertIsDisplayed()
         tapIcon("Disconnect")
         confirmDisconnect()
-        waitFor("Get picked photos")
+        waitFor("Connect")
         waitUntilDisconnected()
         assertTrue(app.fake.soapActions.any { action -> "X_TransferEnd" in action })
     }
@@ -56,7 +56,7 @@ class BrowseScreenTest : BrowseScreenTestSetup() {
     @Test
     fun `save everything that is missing`() {
         app.library.saved += "DSC1.JPG"
-        tapIcon("Browse all")
+        tap("Connect")
         waitFor("Save remaining 2")
         tap("Not saved")
         screen.onNodeWithContentDescription("DSC1.JPG, saved").assertDoesNotExist()
@@ -93,7 +93,7 @@ class BrowseScreenTest : BrowseScreenTestSetup() {
     @Test
     fun `the save button says that it waits for the other photos`() {
         val mayGoOn = holdOtherPhotos()
-        tapIcon("Browse all")
+        tap("Connect")
         waitFor("Loading photos…")
         screen.onNodeWithText("Loading photos…").assertIsNotEnabled()
         tapIcon("Select photos")
@@ -120,7 +120,7 @@ class BrowseScreenTest : BrowseScreenTestSetup() {
     @Test
     fun `changing the filter drops photos that can no longer be seen`() {
         app.library.saved += "DSC3.JPG"
-        tapIcon("Browse all")
+        tap("Connect")
         waitFor("Save remaining 2")
         tapIcon("DSC3.JPG, saved")
         screen.onNodeWithText("1 selected").assertIsDisplayed()
@@ -164,7 +164,7 @@ class BrowseScreenTest : BrowseScreenTestSetup() {
         screen.back()
         tap("Keep going")
         screen.onNodeWithText("Saving 1 of 1").assertIsDisplayed()
-        screen.onNodeWithText("Get picked photos").assertDoesNotExist()
+        screen.onNodeWithText("Connect").assertDoesNotExist()
         assertEquals(Screen.Browse, model.screen.value)
     }
 
@@ -176,14 +176,15 @@ class BrowseScreenTest : BrowseScreenTestSetup() {
         waitFor("Saving 1 of 3")
         screen.back()
         tap("Stop")
-        waitFor("Get picked photos")
+        waitFor("Connect")
         screen.onNodeWithText("Connected").assertDoesNotExist()
     }
 
     @Test
-    fun `nothing picked offers Browse all`() {
-        tap("Get picked photos")
-        waitFor("No photos picked on the camera")
+    fun `only RAW photos picked offers Browse all`() {
+        app.fake.folder("PushRoot", listOf(app.fake.photo("4", "DSC4.ARW", original = null)))
+        tap("Connect")
+        waitFor("Only RAW photos picked")
         screen.onNodeWithText("Browse all").performScrollTo().performClick()
         waitFor("Save all 3")
     }

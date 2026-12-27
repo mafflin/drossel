@@ -35,6 +35,15 @@ public class SonyRemote(
     /** Emits for each request without an answer, even if a retry works. */
     public val unanswered: SharedFlow<Unit> = calls.unanswered
 
+    /** Whether the camera is in remote control mode. Needs no [connect]. */
+    internal suspend fun isOpen(): Boolean =
+        try {
+            finder.find()
+            true
+        } catch (_: CameraException.NotInRemoteMode) {
+            false
+        }
+
     /** Throws [CameraException.NotInRemoteMode] if the camera is in another mode. */
     public suspend fun connect(): CameraInfo {
         val found = finder.find()
@@ -46,42 +55,6 @@ public class SonyRemote(
                 ?: RemoteCalls.FIRST_VERSION
         waitUntilReady()
         return CameraInfo(found.model)
-    }
-
-    /** The camera adds functions during the first seconds. */
-    private suspend fun waitUntilReady() {
-        val start = TimeSource.Monotonic.markNow()
-        var shootingMode = ShootingMode.OFF
-        while (true) {
-            val functions = calls.repeat(RemoteFunction.GET_AVAILABLE).firstOrNull().texts()
-            if (RemoteFunction.START_LIVE_VIEW in functions) return
-            // The a5100 needs this first.
-            val canStart = RemoteFunction.START_SHOOTING_MODE in functions
-            if (canStart) shootingMode = startShootingMode(shootingMode)
-            // Not an error: the status says what works.
-            if (start.elapsedNow() + timing.retryDelay > timing.patience) return
-            delay(timing.retryDelay)
-        }
-    }
-
-    private enum class ShootingMode {
-        OFF,
-        /** The reply got lost. */
-        UNSURE,
-        STARTED,
-    }
-
-    private suspend fun startShootingMode(current: ShootingMode): ShootingMode {
-        if (current == ShootingMode.STARTED) return current
-        try {
-            calls.callQuickly(RemoteFunction.START_SHOOTING_MODE)
-            return ShootingMode.STARTED
-        } catch (_: CameraException.Unreachable) {
-            return ShootingMode.UNSURE
-        } catch (e: CameraException.Declined) {
-            if (current == ShootingMode.UNSURE) return current // It may be starting already.
-            throw e
-        }
     }
 
     public suspend fun status(): RemoteStatus {
@@ -188,6 +161,42 @@ public class SonyRemote(
             JsonPrimitive(hasColorTemperature),
             JsonPrimitive(NO_COLOR_TEMPERATURE),
         )
+    }
+
+    /** The camera adds functions during the first seconds. */
+    private suspend fun waitUntilReady() {
+        val start = TimeSource.Monotonic.markNow()
+        var shootingMode = ShootingMode.OFF
+        while (true) {
+            val functions = calls.repeat(RemoteFunction.GET_AVAILABLE).firstOrNull().texts()
+            if (RemoteFunction.START_LIVE_VIEW in functions) return
+            // The a5100 needs this first.
+            val canStart = RemoteFunction.START_SHOOTING_MODE in functions
+            if (canStart) shootingMode = startShootingMode(shootingMode)
+            // Not an error: the status says what works.
+            if (start.elapsedNow() + timing.retryDelay > timing.patience) return
+            delay(timing.retryDelay)
+        }
+    }
+
+    private enum class ShootingMode {
+        OFF,
+        /** The reply got lost. */
+        UNSURE,
+        STARTED,
+    }
+
+    private suspend fun startShootingMode(current: ShootingMode): ShootingMode {
+        if (current == ShootingMode.STARTED) return current
+        try {
+            calls.callQuickly(RemoteFunction.START_SHOOTING_MODE)
+            return ShootingMode.STARTED
+        } catch (_: CameraException.Unreachable) {
+            return ShootingMode.UNSURE
+        } catch (e: CameraException.Declined) {
+            if (current == ShootingMode.UNSURE) return current // It may be starting already.
+            throw e
+        }
     }
 
     public companion object {

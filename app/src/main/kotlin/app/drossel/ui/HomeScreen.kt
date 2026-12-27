@@ -39,9 +39,8 @@ class HomeActions(
 
 /** What a camera is used for. */
 class CameraActions(
-    val getPicked: (SavedCamera) -> Unit,
-    val browseAll: (SavedCamera) -> Unit,
-    val openRemote: (SavedCamera) -> Unit,
+    /** Also goes back to the photos of a connected camera. */
+    val connect: (SavedCamera) -> Unit,
     val disconnect: () -> Unit,
 )
 
@@ -57,7 +56,7 @@ class CameraListActions(
 @Composable
 fun HomeScreen(
     cameras: List<SavedCamera>,
-    /** Wi-Fi name of the camera that's still connected for Browse all. */
+    /** Wi-Fi name of the camera that's still connected, with its photos open. */
     connected: String?,
     /** Wi-Fi name of the camera that's disconnecting. No other can be used meanwhile. */
     disconnecting: String?,
@@ -156,9 +155,7 @@ private fun cardActions(
     dialogs: HomeDialogState,
 ) =
     CardActions(
-        getPicked = { actions.camera.getPicked(camera) },
-        browseAll = { actions.camera.browseAll(camera) },
-        openRemote = { actions.camera.openRemote(camera) },
+        connect = { actions.camera.connect(camera) },
         disconnect = { dialogs.isAskingToDisconnect = true },
         menu =
             CardMenuActions(

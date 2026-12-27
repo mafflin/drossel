@@ -40,6 +40,7 @@ abstract class BrowseScreenTestSetup {
     @Before
     fun start() {
         app.cameras.forgetAll()
+        app.fake.describeA5100()
         app.fake.folder(
             "PhotoRoot",
             (1..3).map { number ->
@@ -77,7 +78,7 @@ abstract class BrowseScreenTestSetup {
     protected fun tapIcon(name: String) = screen.onNodeWithContentDescription(name).performClick()
 
     protected fun browseAll() {
-        tapIcon("Browse all")
+        tap("Connect")
         waitFor("Save all 3")
     }
 }

@@ -112,10 +112,15 @@ class FakeCamera : AutoCloseable {
         exchange.send(photos[name]?.invoke(attempt) ?: Reply(404))
     }
 
-    /** Recorded from a real a5100 with one photo. */
-    fun playA5100() {
+    /** Recorded from a real a5100 in Send to Smartphone mode. */
+    fun describeA5100() {
         files["/DmsDescPush.xml"] = resource("a5100/DmsDescPush.xml")
         files["/DigitalImagingDesc.xml"] = resource("a5100/DigitalImagingDesc.xml")
+    }
+
+    /** Recorded from a real a5100 with one photo. */
+    fun playA5100() {
+        describeA5100()
         for ([folder, file] in
             mapOf(
                 "PushRoot" to "browse-PushRoot",
@@ -131,9 +136,14 @@ class FakeCamera : AutoCloseable {
 
     /** Recorded in Select on Smartphone mode: 29 photos and 2 videos from 6 days. */
     fun playA5100Card() {
-        files["/DmsDescPush.xml"] = resource("a5100/DmsDescPush.xml")
-        files["/DigitalImagingDesc.xml"] = resource("a5100/DigitalImagingDesc.xml")
+        describeA5100()
         playCard("a5100-card", "0000000002", 1..6)
+    }
+
+    /** The a6400 describes its remote control at the address for photos. */
+    fun playA6400Remote() {
+        files["/DmsDescPush.xml"] = resource("a6400-card/DmsDescPush.xml")
+        files["/dd.xml"] = resource("a6400-remote/description.xml")
     }
 
     /** Recorded in Select on Smartphone mode, but only 3 of 17 days. */

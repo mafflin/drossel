@@ -37,6 +37,7 @@ import app.drossel.PhotoItem
 import app.drossel.PhotoStatus
 import app.drossel.R
 import app.drossel.Step
+import drossel.camera.CameraMode
 
 @Composable
 fun FetchScreen(

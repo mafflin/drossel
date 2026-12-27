@@ -34,7 +34,7 @@ enum class VideoStep {
 data class Remote(
     val camera: SavedCamera,
     /** [Step.LIST] waits for the first picture, [Step.DONE] is the live view. */
-    val step: Step = Step.JOIN,
+    val step: Step = Step.FIND,
     val problem: Problem? = null,
     val status: RemoteStatus? = null,
     /** Whether [status] may still lack some values. */

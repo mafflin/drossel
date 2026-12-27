@@ -65,19 +65,35 @@ class TransferService : Service() {
         return START_NOT_STICKY
     }
 
+    override fun onDestroy() {
+        scope.cancel()
+        awake.release()
+    }
+
     private fun showResult() {
         val notice =
-            resultNotice(app.pickedPhotos.state.value, app.browsePhotos.state.value) ?: return
+            resultNotice(
+                app.connector.state.value,
+                app.pickedPhotos.state.value,
+                app.browsePhotos.state.value,
+            ) ?: return
         notifications.notify(RESULT, notification(notice))
     }
 
     private fun progress() =
-        progressNotice(app.pickedPhotos.state.value, app.browsePhotos.state.value)
+        progressNotice(
+            app.connector.state.value,
+            app.pickedPhotos.state.value,
+            app.browsePhotos.state.value,
+        )
 
     private suspend fun showProgress() {
-        combine(app.pickedPhotos.state, app.browsePhotos.state) { fetch, browse ->
-                progressNotice(fetch, browse)
-            }
+        combine(
+                app.connector.state,
+                app.pickedPhotos.state,
+                app.browsePhotos.state,
+                ::progressNotice,
+            )
             .distinctUntilChanged()
             .conflate()
             .collect { notice ->
@@ -107,11 +123,6 @@ class TransferService : Service() {
             )
         }
         return builder.build()
-    }
-
-    override fun onDestroy() {
-        scope.cancel()
-        awake.release()
     }
 
     companion object {

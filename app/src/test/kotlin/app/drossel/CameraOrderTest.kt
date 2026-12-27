@@ -104,7 +104,7 @@ class CameraOrderTest {
 
     @Test
     fun `holding a button doesn't move the card`() {
-        screen.onAllNodesWithText("Get picked photos")[0].drag(1f)
+        screen.onAllNodesWithText("Connect")[0].drag(1f)
         assertOrder("a5100", "a6400", "RX100 VII")
     }
 

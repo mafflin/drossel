@@ -113,7 +113,7 @@ class RemoteLayoutTest : RemoteScreenTestSetup() {
             if (attempt > 1) isReady.await(10, TimeUnit.SECONDS)
             if (attempt > 1) whole else partial
         }
-        screen.onNodeWithContentDescription("Remote control").performClick()
+        screen.onNodeWithText("Connect").performClick()
         waitFor(hasContentDescription("Live view"))
         screen.onNodeWithText("Loading settings…").assertIsFullyVisible()
         val others = listOf("Mode", "Self-timer", "Shooting")

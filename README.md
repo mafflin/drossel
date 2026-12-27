@@ -11,6 +11,7 @@ Photo transfer and remote control for Sony cameras on Android, over the camera's
 
 ## Features
 
+- **One button:** Connect finds out what's open on the camera and does what fits.
 - **Get picked photos:** saves the photos you picked on the camera.
 - **Browse all:** shows the whole card by date, so you can choose on the phone.
 - **Remote control:** shows what the camera sees, takes photos and records videos. They stay on the
@@ -23,14 +24,12 @@ RAW photos and videos can't be copied to the phone.
 
 1. On the camera, open **Send to Smartphone**.
 2. In the app, tap **Add camera**, choose your camera and enter the password from its screen.
-3. Choose what to send:
-   - **Select on This Device** on the camera, pick photos, then tap **Get picked photos** in the app.
-   - **Select on Smartphone** on the camera, then tap the grid button (**Browse all**) in the app.
+3. Open one of these on the camera, then tap **Connect** in the app:
+   - **Send to Smartphone > Select on This Device**, and pick photos. The app saves them right away.
+   - **Send to Smartphone > Select on Smartphone**. The app shows the whole card.
+   - The remote control.
 
-For the remote control, open it on the camera, then tap the third button on the camera's card in the
-app.
-
-Where to find both in the camera's menu:
+Where to find them in the camera's menu:
 
 | Cameras | Send photos | Remote control |
 |---|---|---|

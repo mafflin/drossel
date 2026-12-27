@@ -22,10 +22,10 @@ import okhttp3.OkHttpClient
 
 /** Closing it returns the phone to its usual Wi-Fi. */
 interface CameraLink : AutoCloseable {
-    /** Only works in Send to Smartphone mode. */
+    /** Its photos only work in Send to Smartphone mode. */
     val camera: SonyCamera
 
-    /** Only works in remote control mode. */
+    /** Only connects in remote control mode. */
     val remote: SonyRemote
     val isUp: Boolean
 
@@ -42,16 +42,16 @@ val RETRY_DELAY = 1.seconds
 private const val SIGNAL_CHANGE = 10
 
 /** The camera may need a moment after the Wi-Fi is up. */
-suspend fun CameraLink.untilItAnswers(
+suspend fun <T> CameraLink.untilItAnswers(
     patience: Duration,
     retryDelay: Duration,
-    connect: suspend () -> Unit,
-) {
+    ask: suspend () -> T,
+): T {
     val start = TimeSource.Monotonic.markNow()
     while (true) {
         val problem =
             try {
-                return connect()
+                return ask()
             } catch (e: CameraException.Unreachable) {
                 e
             }

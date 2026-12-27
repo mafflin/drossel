@@ -30,12 +30,18 @@ class CameraSession(
     val camera: SonyCamera
         get() = checkNotNull(link) { "Not connected" }.camera
 
+    /** Uses a connection that's already there. */
+    fun adopt(newLink: CameraLink) {
+        disconnect()
+        link = newLink
+        newLink.onLost(onLost)
+    }
+
     /** Keeps the current connection if it's still up. */
     suspend fun join(camera: SavedCamera): Boolean {
         if (!isUp) {
             disconnect()
-            link = wifi.join(camera)
-            link?.onLost(onLost)
+            wifi.join(camera)?.let(::adopt)
         }
         return link != null
     }
@@ -69,13 +75,6 @@ class CameraSession(
         }
     }
 
-    /** Data arrives more often than the screen needs to change. */
-    private fun isTimeToReport(): Boolean {
-        if (reported.elapsedNow() < REPORT_INTERVAL) return false
-        reported = TimeSource.Monotonic.markNow()
-        return true
-    }
-
     /** A JPEG, or null if the camera has none. */
     suspend fun thumbnail(photo: Photo): ByteArray? {
         val file = photo.previews.firstOrNull() ?: return null
@@ -102,6 +101,13 @@ class CameraSession(
     fun disconnect() {
         link?.close()
         link = null
+    }
+
+    /** Data arrives more often than the screen needs to change. */
+    private fun isTimeToReport(): Boolean {
+        if (reported.elapsedNow() < REPORT_INTERVAL) return false
+        reported = TimeSource.Monotonic.markNow()
+        return true
     }
 
     private companion object {

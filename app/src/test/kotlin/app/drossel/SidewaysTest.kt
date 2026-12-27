@@ -38,6 +38,7 @@ class SidewaysTest {
     @Before
     fun start() {
         app.cameras.forgetAll()
+        app.fake.describeA5100()
         app.fake.folder(
             "PhotoRoot",
             (1..3).map { number -> app.fake.photo("$number", "DSC$number.JPG") },
@@ -67,7 +68,7 @@ class SidewaysTest {
     private val SemanticsNodeInteraction.bounds: Rect
         get() = fetchSemanticsNode().boundsInRoot
 
-    private fun getPicked() = screen.onAllNodesWithText("Get picked photos")[0]
+    private fun connectButton() = screen.onAllNodesWithText("Connect")[0]
 
     @Test
     fun `both cameras and the add button fit`() {
@@ -76,14 +77,14 @@ class SidewaysTest {
             .assertIsDisplayed()
         screen.onNodeWithContentDescription("Add camera").assertIsDisplayed()
         val name = screen.onNodeWithText("Sony a5100").bounds
-        assertTrue(getPicked().bounds.left >= name.right, "The button isn't next to the name")
+        assertTrue(connectButton().bounds.left >= name.right, "The button isn't next to the name")
     }
 
     @Test
     @Config(fontScale = 2f)
     fun `large text keeps the upright card`() {
         val name = screen.onNodeWithText("Sony a5100").bounds
-        assertTrue(getPicked().bounds.top >= name.bottom, "The button isn't below the name")
+        assertTrue(connectButton().bounds.top >= name.bottom, "The button isn't below the name")
     }
 
     @Test
@@ -149,7 +150,7 @@ class SidewaysTest {
     @Test
     fun `a problem is next to the steps`() {
         app.wifi.works = false
-        getPicked().performClick()
+        connectButton().performClick()
         waitFor("Check password")
         val step = screen.onNodeWithText("Find the camera").bounds
         for (button in listOf("Try again", "Check password")) {

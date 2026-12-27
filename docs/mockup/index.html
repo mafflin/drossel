@@ -8,7 +8,7 @@
 <style>
 :root{--bg:#f9f9fa;--card:#eeeff1;--card2:#e2e4e7;--ink:#1b1c1e;--dim:#5b5f65;--line:#d1d4d8;--acc:#1f6488;--acctext:#1f6488;--onacc:#fff;--soft:#c9e5f4;--onsoft:#001e2d;--bad:#b3261e;--badbg:#f9dedc;--ok:#256b3a;--desk:#d7dade;--panelline:#9a9ea3}
 [data-theme=dark]{--bg:#121315;--card:#1f2123;--card2:#2d3033;--ink:#e6e8ea;--dim:#a9adb2;--line:#3d4145;--acc:#93ceec;--acctext:#93ceec;--onacc:#00344a;--soft:#164c66;--onsoft:#cde6f3;--bad:#ffb4ab;--badbg:#55201c;--ok:#8fd8a0;--desk:#090a0b;--panelline:#3d4145}
-/* Camera cards and their round buttons. Material's tones 92 and 84, or 20 and 32 in dark mode. */
+/* Camera cards, and stronger colors for choosing one. Material's tones 92 and 84, or 20 and 32 in dark mode. */
 :root{--blue:#d8ebfa;--blue2:#b1d6f2;--orange:#ffe3d4;--orange2:#ffc5a4;--purple:#f2e3fc;--purple2:#e1c9f4;--teal:#d2eee8;--teal2:#a7dcd2;--yellow:#f6e7c1;--yellow2:#e5d192}
 [data-theme=dark]{--blue:#1e3340;--blue2:#2a4f66;--orange:#452a1a;--orange2:#6b4126;--purple:#372c42;--purple2:#564468;--teal:#183531;--teal2:#1f544c;--yellow:#383012;--yellow2:#584a19}
 *{box-sizing:border-box}
@@ -70,10 +70,10 @@ h1,h2{font-size:22px;line-height:28px;font-weight:400}
 .btn.t{background:var(--card2);color:var(--ink)}
 .btn.x{background:none;color:var(--acctext);padding:0 12px}
 .btn.w{width:100%}
-.go{display:flex;gap:8px;margin-top:14px}.go .btn{min-height:56px;border-radius:28px}.go .main{flex:1;min-width:0;padding:0 12px;font-size:16px}.go .round{width:56px;padding:0;flex:none}
+.go{display:flex;gap:8px;margin-top:14px}.go .btn{min-height:56px;border-radius:28px}.go .main{flex:1;min-width:0;padding:0 12px;font-size:16px}
 .card{background:var(--card);border-radius:20px;padding:16px;margin-bottom:12px}
 /* Grey is the usual color. */
-.cc{background:var(--tint,var(--card))}.cc .round{background:var(--tint2,var(--card2))}
+.cc{background:var(--tint,var(--card))}
 [data-color=blue]{--tint:var(--blue);--tint2:var(--blue2)}[data-color=orange]{--tint:var(--orange);--tint2:var(--orange2)}[data-color=purple]{--tint:var(--purple);--tint2:var(--purple2)}[data-color=teal]{--tint:var(--teal);--tint2:var(--teal2)}[data-color=yellow]{--tint:var(--yellow);--tint2:var(--yellow2)}
 .colors{display:grid;grid-template-columns:repeat(3,1fr);gap:8px 0;margin:16px 0}.land .colors{grid-template-columns:repeat(6,1fr)}
 .colors button{display:flex;flex-direction:column;align-items:center;gap:6px;padding:8px 0;border-radius:16px;font-size:14px;line-height:20px}.colors button:hover{background:#8882}
@@ -252,7 +252,7 @@ h1,h2{font-size:22px;line-height:28px;font-weight:400}
 /* The padding leaves room for the focus ring. */
 .hchips{display:flex;gap:8px;margin:12px -24px 0;padding:5px 24px;overflow-x:auto;scrollbar-width:none}.hchips .chip{flex:none}
 .hparts section{display:flex;gap:12px;margin-top:24px}.hparts h3{margin:0;font-size:16px;line-height:24px;font-weight:500}
-.hico{width:36px;height:36px;border-radius:50%;background:var(--card2);display:grid;place-items:center;flex:none}.hico svg{width:20px;height:20px}.hico.main{background:var(--acc);color:var(--onacc)}
+.hico{width:36px;height:36px;border-radius:50%;background:var(--card2);display:grid;place-items:center;flex:none}.hico svg{width:20px;height:20px}
 .hpath{margin-top:6px;font-size:14px;line-height:22px;font-weight:500}.hpath span{white-space:nowrap}
 .land .sheet.help{max-width:760px}.land .hparts{display:grid;grid-template-columns:repeat(3,1fr);gap:20px}.land .hparts section{flex-direction:column;gap:4px;margin-top:8px}
 .land .hhead{display:flex;align-items:center;justify-content:space-between;gap:24px;margin-bottom:4px}.land .hchips{margin:0 -24px 0 0;min-width:0}
@@ -303,6 +303,12 @@ h1,h2{font-size:22px;line-height:28px;font-weight:400}
 <aside id="panel">
   <h1>Mockup controls</h1>
   <p class="dim sm">Not part of the app. Photos and transfers are simulated.</p>
+  <fieldset><legend>Open on the camera</legend>
+    <label><input type="radio" name="opened" value="browse" checked>Select on Smartphone</label>
+    <label><input type="radio" name="opened" value="pick">Select on This Device</label>
+    <label><input type="radio" name="opened" value="remote">Remote control</label>
+    <p class="dim sm">Choose before connecting. The app shows what fits.</p>
+  </fieldset>
   <div class="acts">
     <button class="btn t" id="sysback">Android back</button>
     <button class="btn t" id="leave">Leave the app</button>
@@ -370,8 +376,7 @@ const SCENARIOS={
   "Connecting":{
     nofind:["No camera found","after Choose camera"],
     password:["Wi-Fi join fails","wrong password"],
-    asleep:["Camera asleep","found Wi-Fi, no answer"],
-    rmode:["Wrong mode","remote control not open"]},
+    asleep:["Camera asleep","found Wi-Fi, no answer"]},
   "Photos":{
     garbled:["Unreadable reply","instead of the photo list"],
     lost:["Wi-Fi lost","during a transfer"],
@@ -390,6 +395,7 @@ const SCENARIOS={
     snobrowser:["No browser","after Privacy policy"]},
   "Remote control":{
     rlive:["Live view doesn't start","unexpected reply"],
+    rmode:["Wrong mode","changed while connecting"],
     rfocus:["Focus fails","no photo"],
     rno:["Camera declines","no photo"],
     runsure:["Shutter reply lost","maybe a photo"],
@@ -479,7 +485,8 @@ let toastTimer;
 function toast(t){const e=$("#toast");e.textContent=t;e.classList.add("on");clearTimeout(toastTimer);toastTimer=setTimeout(()=>e.classList.remove("on"),2800)}
 
 /* ---------- screens ---------- */
-const steps=()=>["Join the camera's Wi-Fi","Find the camera",{pick:"Find your picked photos",browse:"Load photos",remote:"Start live view"}[S.mode]];
+/* The last step appears once it's known what's open on the camera. */
+const steps=()=>["Join the camera's Wi-Fi","Find the camera",{pick:"Find your picked photos",browse:"Load photos",remote:"Start live view"}[S.mode]].filter(Boolean);
 /* The same groups as in CameraMenus.kt: models, path to send photos, path to the remote control. */
 const SEND="Send to Smartphone",CTRL="Ctrl w/ Smartphone",OWN="the camera's own remote control";
 const MENUS=[
@@ -523,9 +530,7 @@ function home(){
     return `<div ${move} data-color="${c.color}"><div class="row">${camIcon(c.ssid)}<div class="grow"><h2>${esc(nameOf(c))}</h2><p class="dim sm"${on?' style="color:var(--ok)"':""}>${sub}</p></div>
       <div class="row end" style="position:relative;gap:0">${on?`<button class="ib" data-a="finish" aria-label="Disconnect">${ic("logout")}</button>`:""}<button class="ib" data-a="menu" data-v="${c.id}" aria-haspopup="menu" aria-expanded="${S.menu===c.id}" aria-label="More options for ${esc(nameOf(c))}">${ic("more")}</button>
       ${S.menu===c.id?`<div class="menu" role="menu"><button role="menuitem" data-a="rename" data-v="${c.id}">Rename</button><button role="menuitem" data-a="color" data-v="${c.id}">Color</button><button role="menuitem" data-a="forget" data-v="${c.id}">Forget</button></div>`:""}</div></div>
-      <div class="go"><button class="btn main" data-a="pick" data-v="${c.id}" ${off}>Get picked photos</button>
-      <button class="btn t round" data-a="${on?"photos":"connect"}" data-v="${c.id}" aria-label="Browse all" title="Browse all" ${off}>${ic("grid")}</button>
-      <button class="btn t round" data-a="remote" data-v="${c.id}" aria-label="Remote control" title="Remote control" ${off}>${ic("remote")}</button></div></div>`}).join("");
+      <div class="go"><button class="btn main" data-a="${on?"photos":"connect"}" data-v="${c.id}" ${off}>${on?"Show photos":"Connect"}</button></div></div>`}).join("");
   return `<div class="top" style="padding-left:16px"><h1 class="grow brand">${APP_ICON}<span>Drossel</span></h1><button class="ib" data-a="help" aria-label="Help">${ic("help")}</button><button class="ib" data-a="settings" aria-label="Settings">${ic("gear")}</button></div>
   <div class="scroll pad ${cards?"fabbed":""}">${cards||`<div class="empty" style="padding:36px 16px"><h2>Add your first camera</h2><p>You'll need the Wi-Fi name and password from its screen.</p><button class="btn" style="margin-top:24px" data-a="add">${ic("plus")}Add camera</button></div>`}
    ${S.cams.length>1&&!S.tipped?`<div class="row" style="padding-left:16px;margin-bottom:12px"><p class="dim sm grow">Press and hold a camera to move it.</p><button class="btn x" data-a="tipped">Got it</button></div>`:""}</div>${cards?`<button class="fab ${fabSmall?"small":""}" data-a="add" aria-label="Add camera">${ic("plus")}<span>Add camera</span></button>`:""}`;
@@ -539,15 +544,14 @@ function help(){
   const now=[S.helpCam,last&&code(last.ssid)].find(k=>ids.includes(k)),cam=cams[ids.indexOf(now)];
   const chips=cams.length>1?`<div class="hchips">${cams.map((c,i)=>`<button class="chip" data-a="helpcam" data-v="${esc(ids[i])}" aria-pressed="${ids[i]===now}">${esc(model(c))}</button>`).join("")}</div>`:"";
   const {send,remote}=menusOf(cam);
-  /* In the order of the buttons on a camera's card. */
-  const parts=[["check","main","Get picked photos","Pick photos on the camera and save them here.",[...send,"Select on This Device"]],
-    ["grid","","Browse all","See the whole card and choose here.",[...send,"Select on Smartphone"]],
-    ["remote","","Remote control","See through the camera and take photos. On some cameras, you can record videos or hold the shutter to focus. Close Send to Smartphone first.",remote]];
+  const parts=[["check","Get picked photos","Pick photos on the camera and save them here.",[...send,"Select on This Device"]],
+    ["grid","Browse all","See the whole card and choose here.",[...send,"Select on Smartphone"]],
+    ["remote","Remote control","See through the camera and take photos. On some cameras, you can record videos or hold the shutter to focus. Close Send to Smartphone first.",remote]];
   return `<div class="layer scrim" data-a="closehelp"><div class="sheet help" role="dialog" aria-modal="true" aria-label="Help" tabindex="-1" data-stop style="padding:0 0 24px">
    <div style="width:32px;height:4px;border-radius:2px;background:var(--dim);margin:22px auto 16px;flex:none"></div>
    <div class="scroll" style="padding:0 24px"><div class="hhead"><h2>Help</h2>${chips}</div>
-    <p class="dim">On the camera, press MENU and open what's shown. Then tap the button here.</p>
-    <div class="hparts">${parts.map(([icon,cls,title,text,path])=>`<section><span class="hico ${cls}">${ic(icon)}</span><div><h3>${title}</h3><p class="dim sm">${text}</p><p class="hpath">${path.map(p=>`<span>${p}</span>`).join(" › ")}</p></div></section>`).join("")}</div></div></div></div>`;
+    <p class="dim">On the camera, press MENU and open one of these. Then tap Connect here.</p>
+    <div class="hparts">${parts.map(([icon,title,text,path])=>`<section><span class="hico">${ic(icon)}</span><div><h3>${title}</h3><p class="dim sm">${text}</p><p class="hpath">${path.map(p=>`<span>${p}</span>`).join(" › ")}</p></div></section>`).join("")}</div></div></div></div>`;
 }
 function settings(){
   const [n,full]=DIRS[S.dir];
@@ -602,7 +606,7 @@ function connecting(){
     return `<div class="step ${st}"><span class="dot">${st==="done"?ic("check"):st==="fail"?ic("bang"):""}</span><span>${t}</span></div>`}).join("")}
    ${e?`<div class="xf bad" style="margin:0"><h2>${e.title}</h2><p>${e.text}</p>${e.how?how(S.cam,S.mode):""}
      <div class="acts">${e.folder?`<button class="btn" data-a="fixfolder">Open settings</button><button class="btn x" data-a="retry">Try again</button>`:`<button class="btn" data-a="retry">Try again</button>`}${e.edit?`<button class="btn x" data-a="edit">Check password</button>`:""}${e.all?`<button class="btn x" data-a="browseall">Browse all</button>`:""}</div></div>`
-     :`<p class="dim sm">${S.mode==="remote"?"Keep the remote control open on the camera.":"Keep Send to Smartphone open on the camera."}</p>`}</div>`;
+     :`<p class="dim sm">Keep ${S.mode==="remote"?"the remote control":S.mode?"Send to Smartphone":"Send to Smartphone or the remote control"} open on the camera.</p>`}</div>`;
 }
 function photos(){
   const n=S.sel.size,all=shown();
@@ -719,7 +723,7 @@ async function askToNotify(){
 /* Null if no transfer is running. */
 function progressNotice(){
   const camera=S.cam&&esc(nameOf(S.cam));
-  if(S.screen==="connecting"&&S.mode==="pick"&&!S.err)return {title:"Connecting…",text:camera,endless:true};
+  if(S.screen==="connecting"&&(!S.mode||S.mode==="pick")&&!S.err)return {title:"Connecting…",text:camera,endless:true};
   if(T?.st==="joining")return {title:"Reconnecting…",text:camera,endless:true};
   if(T?.st!=="run")return null;
   const s=stats(),done=s.ok+s.bad;
@@ -799,6 +803,10 @@ setInterval(shade,1000);
 
 /* ---------- connecting ---------- */
 const NO_WIFI={title:"Couldn't join the camera's Wi-Fi",text:"Check that Send to Smartphone is open and the password matches the one on the camera's screen.",edit:1};
+/* While it isn't known what's open on the camera. */
+const NO_WIFI_ANY={...NO_WIFI,text:"Check that Send to Smartphone or the remote control is open on the camera, and that the password matches the one on its screen."};
+/* Without a mode, it depends on what's open on the camera. If nothing is picked, that's the whole card. */
+const findMode=()=>{const opened=$("[name=opened]:checked").value,isEmpty=scenario()==="empty"||opened==="pick"&&strike("nopick");return opened==="pick"&&isEmpty?"browse":opened};
 /* again: a retry. Saved photos still count, and an open connection is reused. */
 async function connect(cam,mode,again){
   const me=++run,alive=()=>me===run;
@@ -808,8 +816,7 @@ async function connect(cam,mode,again){
   Object.assign(S,{cam,screen:"connecting",step:0,err:null,linked,sel:new Set(),selecting:false,filter:"all"});
   const fail=e=>{S.err=e;S.linked=false;render()};
   render();
-  const off=mode==="remote",noWifi=off?{...NO_WIFI,text:"Check that the remote control is open on the camera and the password matches the one on its screen.",how:1}:NO_WIFI;
-  if(!off&&strike("folder"))return fail({title:"Can't save to your folder",text:`${dir()} is missing, or Drossel no longer has access to it. Choose a folder in Settings. If it's on an SD card, check that the card is in your phone.`,folder:1});
+  const noWifi=mode?NO_WIFI:NO_WIFI_ANY;
   if(!linked){
     if(!cam.known){
       if(!await ask({sys:1,title:"Connect to device?",text:`Drossel wants to use a temporary Wi-Fi network: ${esc(cam.ssid)}`,yes:"Connect"}))
@@ -821,10 +828,14 @@ async function connect(cam,mode,again){
   }
   S.step=1;S.linked=true;cam.known=true;render();
   await wait(900);if(!alive())return;
-  if(strike("asleep"))return fail({title:"The camera isn't answering",text:off?"It may have gone to sleep. Wake it and open its remote control again.":"It may have gone to sleep. Wake it and open Send to Smartphone again.",how:1});
-  if(off&&strike("rmode"))return fail({title:"The camera is in another mode",text:"Close Send to Smartphone on the camera and open its remote control:",how:1});
+  if(strike("asleep"))return fail({title:"The camera isn't answering",text:`It may have gone to sleep. Wake it and open Send to Smartphone${mode?"":" or the remote control"} again.`,how:!!mode});
+  if(!mode)mode=S.mode=findMode();
+  const off=mode==="remote";
+  /* Stays connected, so trying again is quick. */
+  if(!off&&strike("folder")){fail({title:"Can't save to your folder",text:`${dir()} is missing, or Drossel no longer has access to it. Choose a folder in Settings. If it's on an SD card, check that the card is in your phone.`,folder:1});S.linked=true;return}
   S.step=2;render();
   await wait(700);if(!alive())return;
+  if(off&&strike("rmode"))return fail({title:"The camera is in another mode",text:"Close Send to Smartphone on the camera and open its remote control:",how:1});
   if(off&&strike("rlive"))return fail({title:"Couldn't start live view",text:"The camera sent something unexpected. Close and reopen its remote control, then try again."});
   if(off){used(cam);S.screen="remote";render();return live(me)}
   if(strike("garbled"))return fail({title:"Couldn't read the photo list",text:"The camera sent something unexpected. Close and reopen Send to Smartphone, then try again."});
@@ -838,7 +849,7 @@ async function connect(cam,mode,again){
     S.loaded=S.photos.length;
     const all=S.photos.filter(p=>p.picked),small=all.length>1&&strike("onesmall")?1:0,ps=all.slice(small);
     if(onlyRaw)return fail({title:"Only RAW photos picked",text:"The camera can't send RAW photos. Pick JPEG photos instead:",how:1,all:1});
-    if(strike("nopick")||!ps.length)return fail({title:"No photos picked on the camera",text:"Pick some photos first:",how:1,all:1});
+    if(!ps.length)return fail({title:"No photos picked on the camera",text:"Pick some photos first:",how:1,all:1});
     const todo=ps.filter(p=>!p.saved),kept=S.kept.filter(j=>ps.some(p=>p.id===j.id));
     T={st:"run",q:[...kept,...todo.map(p=>({id:p.id,p:0,st:"wait"}))],pick:true,ids:ps.map(p=>p.id),skip:ps.length-todo.length-kept.length,raw:card.filter(p=>p.raw&&p.picked).length,small};
     if(!todo.length)endPick();
@@ -927,9 +938,7 @@ const A={
     d.ssid=ssid;d.pw=d.pw||"mockup12";d.step="password";render();$("[name=pw]").focus()},
   manual(){const d=S.draft;d.looking=d.notfound=false;d.step="manual";render();$("[name=ssid]").focus()},
   edit(){const c=S.cam;forgetLink();S.draft={id:c.id,ssid:c.ssid,pw:c.pw,step:"manual"};S.screen="add";render();$("[name=pw]").focus()},
-  connect(v){connect(camById(v),"browse")},
-  pick(v){connect(camById(v),"pick")},
-  remote(v){connect(camById(v),"remote")},
+  connect(v){connect(camById(v))},
   menu(v){S.menu=S.menu===+v?null:+v;render();const m=$(".menu button");if(m)m.focus()},
   rename(v){S.menu=null;S.rename=+v;render();$("[name=camname]").select()},
   norename(){S.rename=null;render()},
@@ -950,7 +959,8 @@ const A={
     if(i&&i!==S.dir&&!await ask({sys:1,title:`Allow Drossel to access ${DIRS[i][0]}?`,text:"Drossel can add photos to this folder.",yes:"Allow"}))return;
     if(strike("sfolder"))S.folderErr="Photos can't be saved there. Choose a folder on your phone or its SD card.";else S.dir=i;
     render()},
-  retry(){connect(S.cam,S.mode,true)},
+  /* Goes on with picked photos, or with a connection that's still open. */
+  retry(){connect(S.cam,T||S.linked||S.kept.length?S.mode:null,true)},
   photos(){S.screen="photos";render()},
   async forget(v){S.menu=null;const c=camById(v);
     if(await ask({title:`Forget ${esc(nameOf(c))}?`,text:"You'll need its Wi-Fi password to connect again. Saved photos stay on your phone.",yes:"Forget"})){if(S.cam===c){forgetLink();S.cam=null}S.cams=S.cams.filter(x=>x!==c);render()}},
@@ -1198,7 +1208,7 @@ function rpaint(){
   d.dataset.for=R.drawer||"";
   paintPill();
   const w=$("#warn");w.hidden=!R.cont||R.lost;const l=$("#lost");l.hidden=!R.lost;
-  if(R.lost){l.innerHTML=`<b>Camera disconnected</b><br>${R.recording?"It may still be recording. ":""}Open the remote control on the camera again.<div class="acts" style="margin-top:6px"><button class="btn" style="min-height:40px">Connect again</button></div>`;$("button",l).onclick=()=>{setScenario("none");connect(S.cam,"remote")}}
+  if(R.lost){l.innerHTML=`<b>Camera disconnected</b><br>${R.recording?"It may still be recording. ":""}Open the remote control on the camera again.<div class="acts" style="margin-top:6px"><button class="btn" style="min-height:40px">Connect again</button></div>`;$("button",l).onclick=()=>{setScenario("none");connect(S.cam)}}
   else if(R.cont)w.textContent="The camera is set to continuous shooting. Choose single shooting on the camera to take photos from here.";
   for(const e of["#shoot","#hint"])$(e).style.display=R.lost?"none":"";
   const u=$("#burst");if(u){u.disabled=locked||!!R.video;u.classList.toggle("fixed",!!R.video);u.classList.toggle("on",!!R.burst);u.setAttribute("aria-label",`Shooting: ${R.video?"Video":R.burst?"Burst":"Single"}`);

@@ -1,7 +1,6 @@
 package app.drossel.ui
 
 import android.text.format.DateUtils
-import androidx.annotation.DrawableRes
 import androidx.annotation.StringRes
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
@@ -9,27 +8,19 @@ import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
-import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.widthIn
 import androidx.compose.material3.Button
 import androidx.compose.material3.Card
 import androidx.compose.material3.CardDefaults
 import androidx.compose.material3.DropdownMenu
 import androidx.compose.material3.DropdownMenuItem
-import androidx.compose.material3.ExperimentalMaterial3Api
-import androidx.compose.material3.FilledTonalIconButton
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
-import androidx.compose.material3.IconButtonDefaults
 import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.PlainTooltip
 import androidx.compose.material3.Text
-import androidx.compose.material3.TooltipAnchorPosition
-import androidx.compose.material3.TooltipBox
-import androidx.compose.material3.TooltipDefaults
-import androidx.compose.material3.rememberTooltipState
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
@@ -37,7 +28,6 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.CustomAccessibilityAction
@@ -49,9 +39,8 @@ import app.drossel.R
 import app.drossel.SavedCamera
 
 class CardActions(
-    val getPicked: () -> Unit,
-    val browseAll: () -> Unit,
-    val openRemote: () -> Unit,
+    /** Also goes back to the photos of a connected camera. */
+    val connect: () -> Unit,
     val disconnect: () -> Unit,
     val menu: CardMenuActions,
     val moves: CardMoves,
@@ -80,16 +69,16 @@ fun CameraCard(
     actions: CardActions,
     modifier: Modifier,
 ) {
-    val colors = cameraColors(camera.color)
+    val color = cameraColors(camera.color).card
     Card(
         modifier,
         shape = CardShape,
-        colors = CardDefaults.cardColors(colors.card, MaterialTheme.colorScheme.onSurface),
+        colors = CardDefaults.cardColors(color, MaterialTheme.colorScheme.onSurface),
     ) {
         if (isSideways()) {
-            WideCard(camera, status, canUse, actions, colors.button)
+            WideCard(camera, status, canUse, actions)
         } else {
-            NarrowCard(camera, status, canUse, actions, colors.button)
+            NarrowCard(camera, status, canUse, actions)
         }
     }
 }
@@ -100,7 +89,6 @@ private fun WideCard(
     status: CardStatus,
     canUse: Boolean,
     actions: CardActions,
-    buttonColor: Color,
 ) =
     Row(
         Modifier.padding(start = 16.dp, end = 8.dp, top = 12.dp, bottom = 12.dp),
@@ -110,8 +98,7 @@ private fun WideCard(
         CameraIcon(camera.model)
         NameAndStatus(camera, status, actions, Modifier.weight(1f).padding(start = 4.dp))
         if (status == CardStatus.CONNECTED) DisconnectButton(actions.disconnect)
-        GetPickedButton(canUse, actions.getPicked, Modifier.widthIn(min = 176.dp))
-        RoundButtons(buttonColor, canUse, actions)
+        ConnectButton(status, canUse, actions.connect, Modifier.widthIn(min = 176.dp))
         CardMenu(camera.name, actions.menu)
     }
 
@@ -121,7 +108,6 @@ private fun NarrowCard(
     status: CardStatus,
     canUse: Boolean,
     actions: CardActions,
-    buttonColor: Color,
 ) =
     Column(Modifier.padding(16.dp)) {
         Row(verticalAlignment = Alignment.CenterVertically) {
@@ -131,13 +117,7 @@ private fun NarrowCard(
             CardMenu(camera.name, actions.menu)
         }
         Spacer(Modifier.height(14.dp))
-        Row(
-            horizontalArrangement = Arrangement.spacedBy(8.dp),
-            verticalAlignment = Alignment.CenterVertically,
-        ) {
-            GetPickedButton(canUse, actions.getPicked, Modifier.weight(1f))
-            RoundButtons(buttonColor, canUse, actions)
-        }
+        ConnectButton(status, canUse, actions.connect, Modifier.fillMaxWidth())
     }
 
 @Composable
@@ -190,24 +170,25 @@ private fun DisconnectButton(onDisconnect: () -> Unit) =
     }
 
 @Composable
-private fun GetPickedButton(canUse: Boolean, onGetPicked: () -> Unit, modifier: Modifier) =
+private fun ConnectButton(
+    status: CardStatus,
+    canUse: Boolean,
+    onConnect: () -> Unit,
+    modifier: Modifier,
+) {
+    val isConnected = status == CardStatus.CONNECTED
     Button(
-        onGetPicked,
+        onConnect,
         modifier.mainButtonHeight(),
         enabled = canUse,
         contentPadding = PaddingValues(horizontal = 12.dp, vertical = 8.dp),
     ) {
         Text(
-            stringResource(R.string.get_picked),
+            stringResource(if (isConnected) R.string.show_photos else R.string.connect),
             style = MaterialTheme.typography.titleMedium,
             textAlign = TextAlign.Center,
         )
     }
-
-@Composable
-private fun RoundButtons(color: Color, canUse: Boolean, actions: CardActions) {
-    RoundButton(R.string.browse_all, R.drawable.ic_grid, color, canUse, actions.browseAll)
-    RoundButton(R.string.remote_control, R.drawable.ic_remote, color, canUse, actions.openRemote)
 }
 
 @Composable
@@ -231,37 +212,6 @@ private fun CardMenu(name: String, actions: CardMenuActions) = Box {
                     action()
                 },
             )
-        }
-    }
-}
-
-@OptIn(ExperimentalMaterial3Api::class)
-@Composable
-private fun RoundButton(
-    @StringRes label: Int,
-    @DrawableRes icon: Int,
-    color: Color,
-    enabled: Boolean,
-    onClick: () -> Unit,
-) {
-    val name = stringResource(label)
-    TooltipBox(
-        positionProvider =
-            TooltipDefaults.rememberTooltipPositionProvider(TooltipAnchorPosition.Above),
-        tooltip = { PlainTooltip { Text(name) } },
-        state = rememberTooltipState(),
-    ) {
-        FilledTonalIconButton(
-            onClick,
-            Modifier.size(MAIN_BUTTON_HEIGHT),
-            enabled,
-            colors =
-                IconButtonDefaults.filledTonalIconButtonColors(
-                    containerColor = color,
-                    contentColor = MaterialTheme.colorScheme.onSecondaryContainer,
-                ),
-        ) {
-            Icon(painterResource(icon), contentDescription = name)
         }
     }
 }

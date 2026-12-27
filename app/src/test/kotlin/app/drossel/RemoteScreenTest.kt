@@ -1,6 +1,7 @@
 package app.drossel
 
 import android.provider.Settings
+import androidx.activity.compose.setContent
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.test.assertIsEnabled
@@ -9,6 +10,7 @@ import androidx.compose.ui.test.hasText
 import androidx.compose.ui.test.onNodeWithContentDescription
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
+import app.drossel.ui.RemoteScreen
 import drossel.camera.FakeRemote.Model
 import java.util.concurrent.atomic.AtomicInteger
 import kotlin.test.assertEquals
@@ -50,8 +52,13 @@ class RemoteScreenTest : RemoteScreenTestSetup() {
     @Test
     fun `names the menu to open if the camera is in another mode`() {
         start(Model.A5100)
-        fake.description = null
-        screen.onNodeWithContentDescription("Remote control").performClick()
+        val camera = SavedCamera("DIRECT-xxE0:ILCE-5100", "12345678")
+        val remote = Remote(camera, problem = Problem.WRONG_MODE)
+        screen.runOnUiThread {
+            screen.activity.setContent {
+                RemoteScreen(remote, model.livePicture, noProblemActions, remoteActions())
+            }
+        }
         waitFor("The camera is in another mode")
         waitFor("1. Press MENU, then open Application")
         waitFor("2. Open Application List")

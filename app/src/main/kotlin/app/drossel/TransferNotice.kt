@@ -16,9 +16,13 @@ data class TransferNotice(
     val canCancel: Boolean = false,
 )
 
-/** Only one of [fetch] and [browse] can be saving. */
-fun Context.progressNotice(fetch: Fetch?, browse: Browse?): TransferNotice {
-    val camera = (fetch?.camera ?: browse?.camera)?.name.orEmpty()
+/** Only one of them can be running. */
+fun Context.progressNotice(
+    connection: Connection?,
+    fetch: Fetch?,
+    browse: Browse?,
+): TransferNotice {
+    val camera = (connection?.camera ?: fetch?.camera ?: browse?.camera)?.name.orEmpty()
     return when {
         fetch != null && fetch.step == Step.SAVE -> saving(fetch.progress, camera)
         fetch == null && browse?.transfer != null && !browse.isReconnecting ->
@@ -41,7 +45,12 @@ private fun Context.saving(progress: SavingProgress, text: String) =
     )
 
 /** Null if there's nothing to say. */
-fun Context.resultNotice(fetch: Fetch?, browse: Browse?): TransferNotice? {
+fun Context.resultNotice(
+    connection: Connection?,
+    fetch: Fetch?,
+    browse: Browse?,
+): TransferNotice? {
+    if (connection != null) return connectionNotice(connection)
     val camera = fetch?.camera ?: browse?.camera ?: return null
     val problem = if (fetch != null) fetch.problem else browse?.problem
     val saved = fetch?.count(PhotoStatus.SAVED) ?: browse?.count(PhotoStatus.SAVED) ?: 0
@@ -60,6 +69,11 @@ fun Context.resultNotice(fetch: Fetch?, browse: Browse?): TransferNotice? {
         fetch != null -> TransferNotice(getString(R.string.already_title), camera.name)
         else -> null
     }
+}
+
+private fun Context.connectionNotice(connection: Connection): TransferNotice? {
+    val problem = connection.problem ?: return null
+    return TransferNotice(getString(problem.title), connection.camera.name)
 }
 
 fun Context.timeLeft(left: Duration): String {

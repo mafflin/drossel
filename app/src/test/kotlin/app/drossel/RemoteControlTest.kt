@@ -30,7 +30,7 @@ private const val LONGER_THAN_LEAVING_MS = 4_000L
 class RemoteControlTest : RemoteControlTestSetup() {
     private fun failToOpen(): Remote = runBlocking {
         control.setWatched(true)
-        withTimeout(TIMEOUT) { control.open(camera) }
+        withTimeout(TIMEOUT) { openRemote() }
         assertEquals(0, wifi.open)
         now
     }
@@ -40,7 +40,7 @@ class RemoteControlTest : RemoteControlTestSetup() {
         var used = 0
         runBlocking {
             control.setWatched(true)
-            val job = launch { control.open(camera) { used++ } }
+            val job = launch { openRemote() { used++ } }
             until { state -> state.isLive }
             assertNotNull(now.status)
             assertContentEquals(FakeRemote.picture, control.picture.value)
@@ -48,13 +48,6 @@ class RemoteControlTest : RemoteControlTestSetup() {
         }
         assertEquals(1, used)
         assertTrue("stopLiveview" in fake.calls)
-    }
-
-    @Test
-    fun `says when the Wi-Fi can't be joined`() {
-        wifi.works = false
-        val remote = failToOpen()
-        assertEquals(Problem.WIFI to Step.JOIN, remote.problem to remote.step)
     }
 
     @Test
@@ -172,7 +165,7 @@ class RemoteControlTest : RemoteControlTestSetup() {
     @Test
     fun `gives up on a camera that stays away, and logs why`() = runBlocking {
         control.setWatched(true)
-        val job = launch { control.open(camera) }
+        val job = launch { openRemote() }
         until { state -> state.isLive }
         fake.stopAnswering()
         withTimeout(GIVING_UP_TIMEOUT) { job.join() }
@@ -190,7 +183,7 @@ class RemoteControlTest : RemoteControlTestSetup() {
         fake.answers["cancelHalfPressShutter"] = hang
         runBlocking {
             control.setWatched(true)
-            val job = launch { control.open(camera) }
+            val job = launch { openRemote() }
             until { state -> state.isLive }
             control.holdFocus()
             untilCalled("actHalfPressShutter")
@@ -214,15 +207,12 @@ class RemoteControlTest : RemoteControlTestSetup() {
         fake.stopAnswering()
         failToOpen()
         assertEquals(0, fast)
-        wifi.works = false
-        failToOpen()
-        assertEquals(0, fast)
     }
 
     @Test
     fun `says when the Wi-Fi is lost`() = runBlocking {
         control.setWatched(true)
-        val job = launch { control.open(camera) }
+        val job = launch { openRemote() }
         until { state -> state.isLive }
         assertEquals(1, fast)
         wifi.lose()
@@ -237,7 +227,7 @@ class RemoteControlTest : RemoteControlTestSetup() {
     @Test
     fun `says when the camera stops answering while taking a photo`() = runBlocking {
         control.setWatched(true)
-        val job = launch { control.open(camera) }
+        val job = launch { openRemote() }
         until { state -> state.isLive }
         fake.stopAnswering()
         control.takePhoto()

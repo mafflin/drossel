@@ -149,7 +149,7 @@ private fun Swatch(
     ) {
         Box(
             Modifier.size(SWATCH_SIZE)
-                .background(cameraColors(color).button, CircleShape)
+                .background(cameraColors(color).swatch, CircleShape)
                 .border(
                     if (isChosen) 2.dp else 1.dp,
                     if (isChosen) scheme.onSurface else scheme.outlineVariant,

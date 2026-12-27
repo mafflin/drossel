@@ -13,6 +13,7 @@ import androidx.lifecycle.compose.LifecycleStartEffect
 import app.drossel.R
 import app.drossel.Remote
 import app.drossel.SettingChange
+import drossel.camera.CameraMode
 import kotlinx.coroutines.flow.StateFlow
 
 data class RemoteActions(

@@ -30,6 +30,10 @@ class CameraWork(
     val isBusy: Boolean
         get() = job?.isActive == true || leaveJob?.isActive == true
 
+    /** Whether the app is open, even if it's not visible. */
+    val hasUser: Boolean
+        get() = users > 0
+
     /** For work that needs the user. Does nothing if busy. */
     fun start(block: suspend () -> Unit) {
         if (!isBusy) job = scope.launch { block() }
@@ -44,11 +48,16 @@ class CameraWork(
             try {
                 block()
             } finally {
-                _isTransferring.value = false
-                afterTransfer?.invoke()
-                afterTransfer = null
+                endTransfer()
             }
         }
+    }
+
+    /** For work that turns out to need the user. It goes on, but no longer as a transfer. */
+    fun endTransfer() {
+        _isTransferring.value = false
+        afterTransfer?.invoke()
+        afterTransfer = null
     }
 
     /** Runs [block] once the current work has cleaned up. */

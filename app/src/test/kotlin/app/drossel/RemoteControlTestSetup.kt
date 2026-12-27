@@ -90,7 +90,6 @@ abstract class RemoteControlTestSetup {
     protected var hasBluetooth = true
     protected val control =
         RemoteControl(
-            wifi,
             SHORT_TIMES,
             speedUp = {
                 fast++
@@ -103,6 +102,10 @@ abstract class RemoteControlTestSetup {
         get() = control.state.value!!
 
     @AfterTest fun stop() = fake.close()
+
+    /** Joins the camera's Wi-Fi and stays connected. */
+    protected suspend fun openRemote(onLive: () -> Unit = {}) =
+        control.open(camera, wifi.join(camera)!!, onLive)
 
     protected suspend fun until(condition: (Remote) -> Boolean): Remote =
         withTimeout(TIMEOUT) {
@@ -117,7 +120,7 @@ abstract class RemoteControlTestSetup {
     /** Runs [block] in the live view, and leaves afterwards. */
     protected fun live(block: suspend () -> Unit) = runBlocking {
         control.setWatched(true)
-        val job = launch { control.open(camera) }
+        val job = launch { openRemote() }
         until { state -> state.isLive }
         block()
         job.cancelAndJoin()

@@ -21,7 +21,7 @@ class StayConnectedTest : BrowseScreenTestSetup() {
         tap("Rename")
         screen.onNode(hasSetTextAction()).performTextReplacement("Holiday")
         tap("Save")
-        tapIcon("Browse all")
+        tap("Show photos")
         waitFor("Save all 3")
         screen.onNodeWithText("Holiday").assertIsDisplayed()
         assertEquals(1, app.wifi.links.size, "Connected again")
@@ -32,7 +32,8 @@ class StayConnectedTest : BrowseScreenTestSetup() {
         browseAll()
         screen.back()
         waitFor("Connected")
-        browseAll()
+        tap("Show photos")
+        waitFor("Save all 3")
         assertEquals(1, app.wifi.joins)
         screen.back()
         waitFor("Connected")
@@ -78,9 +79,7 @@ class StayConnectedTest : BrowseScreenTestSetup() {
         waitFor("Disconnecting…")
         screen.onNodeWithText("Connected").assertDoesNotExist()
         screen.onNodeWithContentDescription("Disconnect").assertDoesNotExist()
-        screen.onNodeWithText("Get picked photos").assertIsNotEnabled()
-        screen.onNodeWithContentDescription("Browse all").assertIsNotEnabled()
-        screen.onNodeWithContentDescription("Remote control").assertIsNotEnabled()
+        screen.onNodeWithText("Connect").assertIsNotEnabled()
 
         tapIcon("Add camera")
         mayEnd.countDown()
@@ -90,7 +89,7 @@ class StayConnectedTest : BrowseScreenTestSetup() {
 
         screen.runOnUiThread { model.open(Screen.Home) }
         screen.onNodeWithText("Disconnecting…").assertDoesNotExist()
-        screen.onNodeWithText("Get picked photos").assertIsEnabled()
+        screen.onNodeWithText("Connect").assertIsEnabled()
     }
 
     @Test
@@ -113,7 +112,7 @@ class StayConnectedTest : BrowseScreenTestSetup() {
     fun `swiping back goes home and stays connected`() {
         browseAll()
         screen.swipeBack()
-        screen.onNodeWithText("Get picked photos").assertExists()
+        screen.onNodeWithText("Show photos").assertExists()
         assertEquals(Screen.Browse, model.screen.value)
         screen.back()
         waitFor("Connected")

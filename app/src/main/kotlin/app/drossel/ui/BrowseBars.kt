@@ -31,6 +31,7 @@ import app.drossel.R
 import app.drossel.Transfer
 import app.drossel.ids
 import app.drossel.timeLeft
+import drossel.camera.CameraMode
 
 /** How much of the usual text color is left on a disabled button. */
 private const val DISABLED_TEXT_STRENGTH = 0.75f

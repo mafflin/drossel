@@ -10,12 +10,7 @@ import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.unit.dp
 import app.drossel.CameraModel
 import app.drossel.R
-
-enum class CameraMode {
-    PICK,
-    BROWSE,
-    REMOTE,
-}
+import drossel.camera.CameraMode
 
 /**
  * Groups of cameras with the same menus, named after where the remote control is. The menus are

@@ -11,6 +11,9 @@ import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
 
+/** Problems that go away once the camera is back. */
+private val LOST_CAMERA = setOf(Problem.DISCONNECTED, Problem.WIFI, Problem.NO_ANSWER)
+
 data class Fetch(
     val camera: SavedCamera,
     val step: Step = Step.JOIN,
@@ -28,6 +31,13 @@ data class Fetch(
     /** Without photos that were already on the phone. */
     val wanted: Int
         get() = items.size - count(PhotoStatus.ALREADY_SAVED)
+
+    /** Whether trying again goes on here, instead of checking what's open on the camera. */
+    val canContinue: Boolean
+        get() {
+            val hasLostCamera = problem in LOST_CAMERA
+            return problem?.keepsConnection == true || (hasLostCamera && items.isNotEmpty())
+        }
 
     val isRunning: Boolean
         get() = problem == null && step != Step.DONE
@@ -54,8 +64,12 @@ class PickedPhotos(
 
     private val session = CameraSession(wifi, library, patience, retryDelay)
 
-    /** Call it again to retry. Photos saved before are skipped, but still count as saved. */
-    suspend fun fetch(camera: SavedCamera) {
+    /**
+     * Joins the camera's Wi-Fi if there's no [link] yet. Call it again to retry. Photos saved
+     * before are skipped, but still count as saved.
+     */
+    suspend fun fetch(camera: SavedCamera, link: CameraLink? = null) {
+        if (link != null) session.adopt(link)
         val savedEarlier =
             _state.value
                 ?.takeIf { fetch -> fetch.camera.ssid == camera.ssid }
@@ -65,7 +79,8 @@ class PickedPhotos(
                 .mapTo(HashSet()) { item -> item.photo.key }
         // Keep the old items until there's a new list, for a second retry.
         _state.update { oldFetch ->
-            Fetch(camera, items = oldFetch?.items?.takeIf { savedEarlier.isNotEmpty() }.orEmpty())
+            val oldItems = oldFetch?.items?.takeIf { savedEarlier.isNotEmpty() }
+            Fetch(camera, firstStep(link), items = oldItems.orEmpty())
         }
         try {
             run(camera, savedEarlier)

@@ -9,11 +9,19 @@ import java.io.ByteArrayOutputStream
 import java.io.IOException
 import java.io.OutputStream
 import java.util.concurrent.CopyOnWriteArrayList
+import okhttp3.HttpUrl.Companion.toHttpUrl
+
+/** Nothing listens there. */
+private val NO_ADDRESS = "http://127.0.0.1:1/".toHttpUrl()
+
+private fun missingCamera() = SonyCamera(address = NO_ADDRESS)
+
+private fun missingRemote() = SonyRemote(descriptions = listOf(NO_ADDRESS))
 
 /** A connection that only ends when the app closes it or a test calls [lose]. */
 open class FakeLink(
-    camera: () -> SonyCamera = { error("Not used here") },
-    remote: () -> SonyRemote = { error("Not used here") },
+    camera: () -> SonyCamera = ::missingCamera,
+    remote: () -> SonyRemote = ::missingRemote,
 ) : CameraLink {
     override val camera by lazy(camera)
     override val remote by lazy(remote)
@@ -41,8 +49,8 @@ open class FakeLink(
 
 /** Connects to the given fake camera right away. */
 class FakeWifi(
-    private val camera: () -> SonyCamera = { error("Not used here") },
-    private val remote: () -> SonyRemote = { error("Not used here") },
+    private val camera: () -> SonyCamera = ::missingCamera,
+    private val remote: () -> SonyRemote = ::missingRemote,
 ) : CameraWifi {
     var works = true
 

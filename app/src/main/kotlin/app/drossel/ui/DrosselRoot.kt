@@ -18,6 +18,7 @@ import androidx.compose.ui.platform.LocalResources
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import app.drossel.AppViewModel
 import app.drossel.Browse
+import app.drossel.Connection
 import app.drossel.Fetch
 import app.drossel.Remote
 import app.drossel.SaveFolder
@@ -28,8 +29,8 @@ import app.drossel.Step
 @Composable
 fun DrosselRoot(model: AppViewModel) = DrosselTheme {
     val screen by model.screen.collectAsStateWithLifecycle()
+    val connection by model.connection.collectAsStateWithLifecycle()
     val fetch by model.fetch.collectAsStateWithLifecycle()
-
     val browse by model.browse.collectAsStateWithLifecycle()
     val remote by model.remote.collectAsStateWithLifecycle()
     val folder by model.folder.collectAsStateWithLifecycle()
@@ -39,7 +40,8 @@ fun DrosselRoot(model: AppViewModel) = DrosselTheme {
 
     AskToNotify(isSaving(fetch, browse), model::shouldAskToNotify)
 
-    val place = placeOf(screen, fetch, browse, remote)
+    val place = placeOf(screen, connection, fetch, browse, remote)
+    val shownConnection = keepLast(connection)
     val shownFetch = keepLast(fetch)
     val shownBrowse = keepLast(browse)
     val shownRemote = keepLast(remote)
@@ -51,6 +53,7 @@ fun DrosselRoot(model: AppViewModel) = DrosselTheme {
     AnimatedScreens(place, previous = Place.HOME, swipe, Place::depth) { shown ->
         val mustAsk = isAskedToStop && !LocalIsLeaving.current
         when (shown) {
+            Place.CONNECT -> shownConnection?.let { running -> ConnectPlace(model, running) }
             Place.FETCH ->
                 shownFetch?.let { running -> FetchPlace(model, running, folderName, mustAsk) }
             Place.BROWSE ->
@@ -75,8 +78,15 @@ private fun isSaving(fetch: Fetch?, browse: Browse?): Boolean {
     return browse?.isSaving == true
 }
 
-private fun placeOf(screen: Screen, fetch: Fetch?, browse: Browse?, remote: Remote?) =
+private fun placeOf(
+    screen: Screen,
+    connection: Connection?,
+    fetch: Fetch?,
+    browse: Browse?,
+    remote: Remote?,
+) =
     when {
+        connection != null -> Place.CONNECT
         fetch != null -> Place.FETCH
         screen is Screen.Browse && browse != null -> Place.BROWSE
         screen is Screen.Remote && remote != null -> Place.REMOTE
@@ -84,6 +94,19 @@ private fun placeOf(screen: Screen, fetch: Fetch?, browse: Browse?, remote: Remo
         screen is Screen.Settings -> Place.SETTINGS
         else -> Place.HOME
     }
+
+@Composable
+private fun ConnectPlace(model: AppViewModel, connection: Connection) =
+    ConnectScreen(
+        connection = connection,
+        actions =
+            ProblemActions(
+                retry = { model.connect(connection.camera) },
+                checkPassword = { model.leaveCamera(Screen.Details(connection.camera)) },
+                openSettings = {},
+            ),
+        onLeave = { model.leaveCamera() },
+    )
 
 @Composable
 private fun FetchPlace(
@@ -97,7 +120,7 @@ private fun FetchPlace(
         folderName = folderName,
         actions =
             ProblemActions(
-                retry = { model.getPicked(fetch.camera) },
+                retry = model::retryPicked,
                 checkPassword = { model.leaveCamera(Screen.Details(fetch.camera)) },
                 openSettings = { model.leaveCamera(Screen.Settings) },
                 browseAll = { model.browseAll(fetch.camera) },
@@ -148,8 +171,8 @@ private fun RemotePlace(model: AppViewModel, remote: Remote) =
         pictures = model.livePicture,
         problemActions =
             ProblemActions(
-                retry = { model.openRemote(remote.camera) },
-                checkPassword = { model.leaveCamera(Screen.Details(remote.camera)) },
+                retry = { model.connect(remote.camera) },
+                checkPassword = {},
                 openSettings = {},
             ),
         actions =
@@ -208,12 +231,7 @@ private fun HomePlace(model: AppViewModel, browse: Browse?, onAdd: () -> Unit) {
         actions =
             HomeActions(
                 camera =
-                    CameraActions(
-                        getPicked = model::getPicked,
-                        browseAll = model::browseAll,
-                        openRemote = model::openRemote,
-                        disconnect = model::finishOnCamera,
-                    ),
+                    CameraActions(connect = model::connect, disconnect = model::finishOnCamera),
                 list =
                     CameraListActions(
                         add = onAdd,
@@ -233,6 +251,7 @@ private enum class Place(val depth: Int) {
     HOME(0),
     SETTINGS(1),
     DETAILS(1),
+    CONNECT(1),
     FETCH(1),
     BROWSE(1),
     REMOTE(1),

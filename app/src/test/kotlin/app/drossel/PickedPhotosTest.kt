@@ -231,6 +231,21 @@ class PickedPhotosTest {
     }
 
     @Test
+    fun `an interrupted transfer can still continue if the camera needs longer to wake up`() {
+        pick("DSC1.JPG", "DSC2.JPG")
+        fake.photos["ORG_DSC2.JPG"] = {
+            fake.stopAnswering()
+            Reply(200, bytes, sendOnly = 10)
+        }
+        fetch()
+
+        val stillAsleep = fetch()
+
+        assertEquals(Problem.NO_ANSWER, stillAsleep.problem)
+        assertTrue(stillAsleep.canContinue)
+    }
+
+    @Test
     fun `full phone stops at once and can be retried`() {
         pick("DSC1.JPG", "DSC2.JPG")
         library.full = true

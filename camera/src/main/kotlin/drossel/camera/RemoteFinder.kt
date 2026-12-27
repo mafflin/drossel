@@ -5,6 +5,9 @@ import java.net.SocketTimeoutException
 import okhttp3.HttpUrl
 import okhttp3.HttpUrl.Companion.toHttpUrlOrNull
 
+/** Only in the description of the remote control. */
+internal const val REMOTE_ADDRESS_FIELD = "X_ScalarWebAPI_ActionList_URL"
+
 /** Finds a camera's remote control at one of the [descriptions]. */
 internal class RemoteFinder(
     private val calls: RemoteCalls,
@@ -56,7 +59,7 @@ internal class RemoteFinder(
             } catch (_: CameraException.BadReply) {
                 return null
             }
-        val url = root.text("X_ScalarWebAPI_ActionList_URL")?.let(::cameraUrl) ?: return null
+        val url = root.text(REMOTE_ADDRESS_FIELD)?.let(::cameraUrl) ?: return null
         return FoundRemote(url.newBuilder().addPathSegment("camera").build(), findModel(root))
     }
 }

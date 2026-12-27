@@ -59,7 +59,7 @@ class TransferNotificationTest : BackgroundTestSetup() {
     @Test
     fun `picked photos go on too`() {
         val model = newModel()
-        screen.runOnUiThread { model.getPicked(camera) }
+        screen.runOnUiThread { model.connect(camera) }
         startService()
         screen.waitFor { model.fetch.value?.step == Step.SAVE }
         leaveApp()
@@ -67,6 +67,28 @@ class TransferNotificationTest : BackgroundTestSetup() {
         screen.waitFor { shown(TransferService.RESULT) != null }
         assertEquals("3 photos saved", shown(TransferService.RESULT)?.title)
         assertEquals(Step.DONE, app.pickedPhotos.state.value?.step)
+    }
+
+    @Test
+    fun `the notification goes away if nothing is picked`() {
+        app.fake.folder("PushRoot", emptyList())
+        val model = newModel()
+
+        screen.runOnUiThread { model.connect(camera) }
+        startService()
+        screen.waitFor { shadowOf(service.get()).isStoppedBySelf }
+
+        assertTrue(shadowOf(service.get()).isForegroundStopped)
+        assertNull(shown(TransferService.RESULT))
+    }
+
+    @Test
+    fun `the result says why connecting failed`() {
+        val failed = Connection(camera, problem = Problem.NO_ANSWER)
+
+        val notice = app.resultNotice(failed, fetch = null, browse = null)
+
+        assertEquals(app.getString(R.string.problem_no_answer_title), notice?.title)
     }
 
     @Test

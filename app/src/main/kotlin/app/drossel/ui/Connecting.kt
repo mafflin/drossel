@@ -25,15 +25,16 @@ import app.drossel.Problem
 import app.drossel.R
 import app.drossel.Step
 
+/** [listLabel] names the last step. It's null while that isn't known yet. */
 @Composable
 fun Connecting(
     step: Step,
-    @StringRes listLabel: Int,
+    @StringRes listLabel: Int?,
     problem: Problem?,
     @StringRes keepOpen: Int = R.string.keep_open,
     problemCard: @Composable () -> Unit,
 ) {
-    // A missing folder is noticed before the first step, so no step has failed.
+    // A missing folder is the phone's problem, so no step has failed.
     val hasSteps = problem != Problem.FOLDER
     val hasFailedStep = problem != null && hasSteps
     val scrollModifier =
@@ -62,7 +63,7 @@ fun Connecting(
 @Composable
 private fun FailedStepBesideProblem(
     step: Step,
-    @StringRes listLabel: Int,
+    @StringRes listLabel: Int?,
     problemCard: @Composable () -> Unit,
     modifier: Modifier,
 ) =
@@ -76,10 +77,10 @@ private fun FailedStepBesideProblem(
     }
 
 @Composable
-private fun StepList(current: Step, @StringRes listLabel: Int, hasFailed: Boolean) {
+private fun StepList(current: Step, @StringRes listLabel: Int?, hasFailed: Boolean) {
     StepRow(Step.JOIN, R.string.step_join, current, hasFailed)
     StepRow(Step.FIND, R.string.step_find, current, hasFailed)
-    StepRow(Step.LIST, listLabel, current, hasFailed)
+    if (listLabel != null) StepRow(Step.LIST, listLabel, current, hasFailed)
 }
 
 @Composable

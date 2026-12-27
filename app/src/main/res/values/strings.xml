@@ -10,6 +10,8 @@
     <string name="edit_camera">Wi-Fi details</string>
     <string name="add_first_title">Add your first camera</string>
     <string name="add_first_text">You\'ll need the Wi-Fi name and password from its screen.</string>
+    <string name="connect">Connect</string>
+    <string name="show_photos">Show photos</string>
     <string name="get_picked">Get picked photos</string>
     <string name="browse_all">Browse all</string>
     <string name="remote_control">Remote control</string>
@@ -37,7 +39,7 @@
     <string name="forget">Forget</string>
 
     <string name="help_label">Help</string>
-    <string name="help_intro">On the camera, press MENU and open what\'s shown. Then tap the button here.</string>
+    <string name="help_intro">On the camera, press MENU and open one of these. Then tap Connect here.</string>
     <string name="help_pick_text">Pick photos on the camera and save them here.</string>
     <string name="help_browse_text">See the whole card and choose here.</string>
     <string name="help_remote_text">See through the camera and take photos. On some cameras, you can record videos or hold the shutter to focus. Close Send to Smartphone first.</string>
@@ -298,6 +300,7 @@
     <string name="step_find">Find the camera</string>
     <string name="step_list">Find your picked photos</string>
     <string name="keep_open">Keep Send to Smartphone open on the camera.</string>
+    <string name="keep_any_open">Keep Send to Smartphone or the remote control open on the camera.</string>
     <string name="connecting">Connecting…</string>
     <string name="transfers">Transfers</string>
     <string name="saving">Saving %1$d of %2$d</string>
@@ -337,7 +340,8 @@
     <string name="problem_no_answer_title">The camera isn\'t answering</string>
     <string name="problem_no_answer">It may have gone to sleep. Wake it and open Send to Smartphone again.</string>
     <string name="problem_no_answer_remote">It may have gone to sleep. Wake it and open its remote control again.</string>
-    <string name="problem_wifi_remote">Check that the remote control is open on the camera and the password matches the one on its screen.</string>
+    <string name="problem_wifi_any">Check that Send to Smartphone or the remote control is open on the camera, and that the password matches the one on its screen.</string>
+    <string name="problem_no_answer_any">It may have gone to sleep. Wake it and open Send to Smartphone or the remote control again.</string>
     <string name="problem_mode_title">The camera is in another mode</string>
     <string name="problem_mode">Close Send to Smartphone on the camera and open its remote control:</string>
     <string name="problem_live_title">Couldn\'t start live view</string>

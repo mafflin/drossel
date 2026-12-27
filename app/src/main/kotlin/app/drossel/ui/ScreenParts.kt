@@ -87,7 +87,7 @@ fun barColor(isScrolled: Boolean) =
 
 val CardShape = RoundedCornerShape(20.dp)
 
-val MAIN_BUTTON_HEIGHT = 56.dp
+private val MAIN_BUTTON_HEIGHT = 56.dp
 
 fun Modifier.mainButtonHeight() = heightIn(min = MAIN_BUTTON_HEIGHT)
 

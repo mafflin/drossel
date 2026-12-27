@@ -4,8 +4,8 @@ import androidx.activity.compose.setContent
 import androidx.compose.ui.test.hasText
 import androidx.compose.ui.test.junit4.v2.createAndroidComposeRule
 import androidx.compose.ui.test.onNodeWithText
-import app.drossel.ui.CameraMode
 import app.drossel.ui.CameraSteps
+import drossel.camera.CameraMode
 import org.junit.Rule
 import org.junit.Test
 import org.junit.runner.RunWith

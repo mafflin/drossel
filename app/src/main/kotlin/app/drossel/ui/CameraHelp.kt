@@ -50,6 +50,7 @@ import androidx.compose.ui.unit.dp
 import app.drossel.CameraModel
 import app.drossel.R
 import app.drossel.SavedCamera
+import drossel.camera.CameraMode
 
 /** Menus differ by model, so the user can choose one. Starts with the camera used last. */
 @OptIn(ExperimentalMaterial3Api::class)
@@ -184,7 +185,6 @@ private fun ModelChip(
             ),
     )
 
-/** The icon on a camera's card, or a check mark for picked photos, whose button has no icon. */
 @Composable
 private fun HelpIcon(mode: CameraMode) {
     @DrawableRes
@@ -195,20 +195,15 @@ private fun HelpIcon(mode: CameraMode) {
             CameraMode.REMOTE -> R.drawable.ic_remote
         }
     val scheme = MaterialTheme.colorScheme
-    val isMain = mode == CameraMode.PICK
     Box(
-        Modifier.size(HELP_CIRCLE_SIZE)
-            .background(
-                if (isMain) scheme.primary else scheme.surfaceContainerHighest,
-                CircleShape,
-            ),
+        Modifier.size(HELP_CIRCLE_SIZE).background(scheme.surfaceContainerHighest, CircleShape),
         contentAlignment = Alignment.Center,
     ) {
         Icon(
             painterResource(icon),
             contentDescription = null,
             Modifier.size(HELP_ICON_SIZE),
-            tint = if (isMain) scheme.onPrimary else scheme.onSurface,
+            tint = scheme.onSurface,
         )
     }
 }

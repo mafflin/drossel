@@ -11,6 +11,7 @@ import app.drossel.Problem
 import app.drossel.R
 import app.drossel.SavedCamera
 import app.drossel.title
+import drossel.camera.CameraMode
 
 class ProblemActions(
     val retry: () -> Unit,
@@ -20,12 +21,15 @@ class ProblemActions(
     val browseAll: (() -> Unit)? = null,
 )
 
-/** [saved] says how far it got. [moreButtons] come after the ones for [problem]. */
+/**
+ * [mode] is null if it isn't known. [saved] says how far it got. [moreButtons] come after the ones
+ * for [problem].
+ */
 @Composable
 fun ProblemCard(
     problem: Problem,
     camera: SavedCamera,
-    mode: CameraMode,
+    mode: CameraMode?,
     folderName: String,
     actions: ProblemActions,
     saved: String? = null,
@@ -44,20 +48,21 @@ fun ProblemCard(
         if (saved != null) Text(saved)
         // Only one of the texts has a place for the folder.
         Text(stringResource(problemText(problem, mode), folderName))
-        if (needsSteps(problem, mode)) CameraSteps(camera.model, mode)
+        if (mode != null && needsSteps(problem)) CameraSteps(camera.model, mode)
     }
 }
 
 @StringRes
-private fun problemTitle(problem: Problem, mode: CameraMode): Int {
+private fun problemTitle(problem: Problem, mode: CameraMode?): Int {
     val isLiveView = mode == CameraMode.REMOTE && problem == Problem.BAD_REPLY
     return if (isLiveView) R.string.problem_live_title else problem.title
 }
 
 @StringRes
-private fun problemText(problem: Problem, mode: CameraMode): Int {
+private fun problemText(problem: Problem, mode: CameraMode?): Int {
     val specialText =
         when (mode) {
+            null -> connectProblemText(problem)
             CameraMode.PICK -> null
             CameraMode.BROWSE -> browseProblemText(problem)
             CameraMode.REMOTE -> remoteProblemText(problem)
@@ -66,13 +71,20 @@ private fun problemText(problem: Problem, mode: CameraMode): Int {
 }
 
 @StringRes
+private fun connectProblemText(problem: Problem): Int? =
+    when (problem) {
+        Problem.WIFI -> R.string.problem_wifi_any
+        Problem.NO_ANSWER -> R.string.problem_no_answer_any
+        else -> null
+    }
+
+@StringRes
 private fun browseProblemText(problem: Problem): Int? =
     if (problem == Problem.DISCONNECTED) R.string.problem_lost_browse else null
 
 @StringRes
 private fun remoteProblemText(problem: Problem): Int? =
     when (problem) {
-        Problem.WIFI -> R.string.problem_wifi_remote
         Problem.NO_ANSWER -> R.string.problem_no_answer_remote
         Problem.BAD_REPLY -> R.string.problem_live
         Problem.DISCONNECTED -> R.string.problem_lost_browse
@@ -95,13 +107,12 @@ private fun usualProblemText(problem: Problem): Int =
         Problem.SOME_FAILED -> R.string.problem_some
     }
 
-private fun needsSteps(problem: Problem, mode: CameraMode) =
+private fun needsSteps(problem: Problem) =
     when (problem) {
         Problem.NOTHING_PICKED,
         Problem.ONLY_RAW,
         Problem.NO_ANSWER,
         Problem.WRONG_MODE -> true
-        Problem.WIFI -> mode == CameraMode.REMOTE
         else -> false
     }
 

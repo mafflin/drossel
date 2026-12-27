@@ -17,7 +17,6 @@ import kotlinx.coroutines.withContext
  * functions do nothing without a connection. Call them from the main thread.
  */
 class RemoteControl(
-    private val wifi: CameraWifi,
     private val times: RemoteTimes = RemoteTimes(),
     /** Makes the phone's Wi-Fi answer faster until the result is closed. */
     private val speedUp: () -> AutoCloseable = { AutoCloseable {} },
@@ -46,11 +45,12 @@ class RemoteControl(
     }
 
     /** Stays connected until there's a problem or this is cancelled. */
-    suspend fun open(camera: SavedCamera, onLive: () -> Unit = {}) {
+    suspend fun open(camera: SavedCamera, newLink: CameraLink, onLive: () -> Unit = {}) {
         close()
+        link = newLink
         display.open(camera)
         try {
-            joinAndConnect(camera, onLive)
+            speedUp().use { connect(newLink, onLive) }
         } catch (e: CameraException) {
             log("Disconnected: ${e.reason}")
             stop(problemFor(e))
@@ -63,40 +63,6 @@ class RemoteControl(
     fun close() {
         disconnect()
         display.close()
-    }
-
-    private fun disconnect() {
-        link?.close()
-        link = null
-    }
-
-    private suspend fun joinAndConnect(camera: SavedCamera, onLive: () -> Unit) {
-        val newLink = wifi.join(camera) ?: return stop(Problem.WIFI)
-        link = newLink
-        speedUp().use { connect(newLink, onLive) }
-    }
-
-    private suspend fun connect(link: CameraLink, onLive: () -> Unit) {
-        val linkLost = CompletableDeferred<Unit>()
-        link.onLost { linkLost.complete(Unit) }
-
-        display.change { remote -> remote.copy(step = Step.FIND) }
-        link.untilItAnswers(times.connection.patience, times.connection.retryDelay) {
-            link.remote.connect()
-        }
-
-        display.change { remote -> remote.copy(step = Step.LIST) }
-        try {
-            coroutineScope {
-                launch { failOnceLost(linkLost) }
-                val connection = RemoteConnection(this, link.remote, display, log, clock)
-                val newSession = RemoteSession(connection, watchers, times, isBluetoothOn)
-                session = newSession
-                newSession.run(onLive)
-            }
-        } finally {
-            withContext(NonCancellable) { session?.letGo(link) }
-        }
     }
 
     /** Lasts until [takePhoto] or [releaseFocus]. The result is in [Remote.status]. */
@@ -145,6 +111,28 @@ class RemoteControl(
         session?.settings?.loadWhiteBalances()
     }
 
+    private suspend fun connect(link: CameraLink, onLive: () -> Unit) {
+        val linkLost = CompletableDeferred<Unit>()
+        link.onLost { linkLost.complete(Unit) }
+
+        link.untilItAnswers(times.connection.patience, times.connection.retryDelay) {
+            link.remote.connect()
+        }
+
+        display.change { remote -> remote.copy(step = Step.LIST) }
+        try {
+            coroutineScope {
+                launch { failOnceLost(linkLost) }
+                val connection = RemoteConnection(this, link.remote, display, log, clock)
+                val newSession = RemoteSession(connection, watchers, times, isBluetoothOn)
+                session = newSession
+                newSession.run(onLive)
+            }
+        } finally {
+            withContext(NonCancellable) { session?.letGo(link) }
+        }
+    }
+
     private suspend fun failOnceLost(linkLost: CompletableDeferred<Unit>) {
         linkLost.await()
         throw CameraException.Unreachable(IOException("The Wi-Fi is gone"))
@@ -172,5 +160,10 @@ class RemoteControl(
                 result = null,
             )
         }
+    }
+
+    private fun disconnect() {
+        link?.close()
+        link = null
     }
 }

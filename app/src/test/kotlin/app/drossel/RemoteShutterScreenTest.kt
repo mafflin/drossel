@@ -33,7 +33,7 @@ class RemoteShutterScreenTest : RemoteScreenTestSetup() {
         shutter.assertIsEnabled()
 
         screen.back()
-        waitFor("Get picked photos")
+        waitFor("Connect")
         assertNull(model.remote.value)
     }
 

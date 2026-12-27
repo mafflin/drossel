@@ -25,12 +25,16 @@ sealed interface Screen {
 class AppViewModel(application: Application) : AndroidViewModel(application) {
     private val app = application as DrosselApp
     private val work = app.work
+    private val opener = app.opener
     private val preferences = application.getSharedPreferences(PREFERENCES, Context.MODE_PRIVATE)
 
     val cameras: StateFlow<List<SavedCamera>> = app.cameras.cameras
     val knowsMoving: StateFlow<Boolean> = app.cameras.knowsMoving
 
     val folder: StateFlow<SaveFolder> = app.folders.folder
+
+    /** Covers [screen] unless it's null. */
+    val connection: StateFlow<Connection?> = app.connector.state
 
     /** Covers [screen] unless it's null. */
     val fetch: StateFlow<Fetch?> = app.pickedPhotos.state
@@ -42,20 +46,9 @@ class AppViewModel(application: Application) : AndroidViewModel(application) {
 
     val thumbnails = Thumbnails(app.browsePhotos::thumbnail)
 
-    var choice = PhotoChoice()
-        private set
-
-    private val _screen =
-        MutableStateFlow(
-            when {
-                // A transfer may have gone on after the app was closed.
-                browse.value?.transfer != null -> Screen.Browse
-                // Android may open the app again before it closes the old screen.
-                remote.value != null -> Screen.Remote
-                else -> Screen.Home
-            }
-        )
-    val screen: StateFlow<Screen> = _screen.asStateFlow()
+    val screen: StateFlow<Screen> = opener.screen
+    val choice: PhotoChoice
+        get() = opener.choice
 
     private val _isAskedToStop = MutableStateFlow(false)
 
@@ -63,12 +56,11 @@ class AppViewModel(application: Application) : AndroidViewModel(application) {
     val isAskedToStop: StateFlow<Boolean> = _isAskedToStop.asStateFlow()
 
     init {
+        opener.startOver()
         work.open()
     }
 
-    fun open(screen: Screen) {
-        _screen.value = screen
-    }
+    fun open(screen: Screen) = opener.show(screen)
 
     fun askToStop() {
         _isAskedToStop.value = true
@@ -85,57 +77,17 @@ class AppViewModel(application: Application) : AndroidViewModel(application) {
         return true
     }
 
-    fun getPicked(camera: SavedCamera) = work.transfer {
-        app.browsePhotos.close()
-        app.pickedPhotos.fetch(camera)
-        if (fetch.value?.step == Step.DONE) app.cameras.markUsed(camera.ssid)
-    }
+    fun connect(camera: SavedCamera) = opener.connect(camera)
 
-    /** Goes back to the list if it's still open. */
-    fun browseAll(camera: SavedCamera) {
-        if (work.isBusy) return
-        if (app.browsePhotos.isOpen(camera)) return open(Screen.Browse)
-        work.start {
-            app.pickedPhotos.close()
-            app.browsePhotos.close()
-            choice = PhotoChoice()
-            _screen.value = Screen.Browse
-            app.browsePhotos.open(camera)
-            if (browse.value?.step == Step.DONE) app.cameras.markUsed(camera.ssid)
-        }
-    }
+    fun retryPicked() = opener.retryPicked()
+
+    fun browseAll(camera: SavedCamera) = opener.browseAll(camera)
+
+    fun retryBrowse() = opener.retryBrowse()
 
     fun save(ids: Set<String>) {
         app.browsePhotos.add(ids)
-        work.transfer { continueBrowse() }
-    }
-
-    fun retryBrowse() {
-        if (browse.value?.transfer != null) {
-            work.transfer { continueBrowse() }
-        } else {
-            work.start { continueBrowse() }
-        }
-    }
-
-    /** Connects again if needed. */
-    private suspend fun continueBrowse() {
-        val camera = browse.value?.camera ?: return
-        if (app.browsePhotos.isOpen(camera)) {
-            app.browsePhotos.retryFailed()
-        } else {
-            app.browsePhotos.open(camera)
-        }
-        if (browse.value?.problem == null) app.browsePhotos.transfer()
-    }
-
-    /** Also retries after a problem. */
-    fun openRemote(camera: SavedCamera) = work.start {
-        // The camera can't be in both modes.
-        app.pickedPhotos.close()
-        app.browsePhotos.close()
-        _screen.value = Screen.Remote
-        app.remoteControl.open(camera) { app.cameras.markUsed(camera.ssid) }
+        opener.transferChosen()
     }
 
     fun setWatched(watched: Boolean) = app.remoteControl.setWatched(watched)
@@ -173,23 +125,21 @@ class AppViewModel(application: Application) : AndroidViewModel(application) {
                 app.browsePhotos.cancelTransfer()
             } else {
                 app.browsePhotos.close()
-                _screen.value = Screen.Home
+                opener.show(Screen.Home)
             }
         }
     }
 
     /** Goes home first, because the camera may take a while to answer. */
     fun finishOnCamera() {
-        _screen.value = Screen.Home
+        opener.show(Screen.Home)
         work.stop { app.browsePhotos.finish() }
     }
 
     /** Stops whatever is running. Saved photos stay. */
     fun leaveCamera(next: Screen = Screen.Home) = work.stop {
-        app.pickedPhotos.close()
-        app.browsePhotos.close()
-        app.remoteControl.close()
-        _screen.value = next
+        opener.close()
+        opener.show(next)
     }
 
     fun saveCamera(old: SavedCamera?, ssid: String, password: String) {
@@ -200,7 +150,7 @@ class AppViewModel(application: Application) : AndroidViewModel(application) {
         if (old != null && old.ssid != ssid) app.cameras.forget(old.ssid)
         app.cameras.save(SavedCamera(ssid, password, stored?.lastUsed, stored?.customName, color))
         if (place >= 0) app.cameras.move(ssid, place)
-        _screen.value = Screen.Home
+        opener.show(Screen.Home)
     }
 
     /** An empty [name] brings back the default one. */
@@ -228,18 +178,15 @@ class AppViewModel(application: Application) : AndroidViewModel(application) {
 
     fun useDefaultFolder() = app.folders.useDefault()
 
-    override fun onCleared() =
+    override fun onCleared() {
         work.close(
             disconnect = {
                 app.pickedPhotos.disconnect()
                 app.browsePhotos.disconnect()
             },
-            forget = {
-                app.pickedPhotos.close()
-                app.browsePhotos.close()
-                app.remoteControl.close()
-            },
+            forget = opener::close,
         )
+    }
 
     private companion object {
         const val PREFERENCES = "notifications"
