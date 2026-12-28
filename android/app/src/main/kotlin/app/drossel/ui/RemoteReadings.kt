@@ -115,7 +115,7 @@ private fun LoadingSignAndText() {
     )
     Text(
         stringResource(R.string.loading_settings),
-        color = MaterialTheme.colorScheme.outline,
+        color = MaterialTheme.colorScheme.onSurfaceVariant,
         style = MaterialTheme.typography.bodyMedium,
         textAlign = TextAlign.Center,
     )
@@ -128,7 +128,7 @@ fun FixedReading(reading: Reading, modifier: Modifier) {
         reading,
         reading.value,
         reading.icon,
-        MaterialTheme.colorScheme.outline,
+        MaterialTheme.colorScheme.onSurfaceVariant,
         modifier.clearAndSetSemantics {
             contentDescription = label
             stateDescription = reading.fullValue
@@ -248,7 +248,7 @@ fun ModeText(status: RemoteStatus?, isNarrow: Boolean, modifier: Modifier = Modi
             contentDescription = label
             stateDescription = text
         },
-        color = MaterialTheme.colorScheme.outline,
+        color = MaterialTheme.colorScheme.onSurfaceVariant,
         style = if (isSmall) typography.bodyMedium else typography.titleLarge,
         overflow = TextOverflow.Ellipsis,
         softWrap = false,

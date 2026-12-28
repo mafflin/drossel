@@ -83,12 +83,21 @@ class BrowseTransferTest : BrowsePhotosTestSetup() {
     }
 
     @Test
+    fun `unsaved photos wait while the camera is gone`() {
+        card(3)
+        open()
+        loseCameraDuring("DSC2")
+
+        save("DSC1", "DSC2", "DSC3")
+
+        assertEquals(2, state.count(PhotoStatus.WAITING))
+    }
+
+    @Test
     fun `lost camera - the transfer continues after connecting again, although all IDs changed`() {
         card(3)
         open()
-        fake.photos["ORG_DSC2.JPG"] = {
-            Reply(HTTP_OK, bytes, sendOnly = BYTES_BEFORE_LOSS).also { fake.stopAnswering() }
-        }
+        loseCameraDuring("DSC2")
         save("DSC1", "DSC2", "DSC3")
         assertEquals(Problem.DISCONNECTED, state.problem)
         assertEquals(3, state.items.size)
@@ -142,9 +151,7 @@ class BrowseTransferTest : BrowsePhotosTestSetup() {
     fun `photo that turns out to be saved after connecting again counts as saved`() {
         card(2)
         open()
-        fake.photos["ORG_DSC2.JPG"] = {
-            Reply(HTTP_OK, bytes, sendOnly = BYTES_BEFORE_LOSS).also { fake.stopAnswering() }
-        }
+        loseCameraDuring("DSC2")
         save("DSC1", "DSC2")
         library.saved += "DSC2.JPG"
         fake.answerAgain()
@@ -158,9 +165,7 @@ class BrowseTransferTest : BrowsePhotosTestSetup() {
     fun `another card after connecting again leaves no transfer behind`() {
         card(1)
         open()
-        fake.photos["ORG_DSC1.JPG"] = {
-            Reply(HTTP_OK, bytes, sendOnly = BYTES_BEFORE_LOSS).also { fake.stopAnswering() }
-        }
+        loseCameraDuring("DSC1")
         save("DSC1")
         fake.answerAgain()
         fake.folder(FakeCamera.WHOLE_CARD, listOf(fake.photo("x", "DSC9.JPG")))
@@ -177,5 +182,12 @@ class BrowseTransferTest : BrowsePhotosTestSetup() {
         assertTrue(fake.hasEndedTransfer)
         assertNull(browse.state.value)
         assertEquals(0, wifi.open)
+    }
+
+    /** The camera stops answering in the middle of this photo. */
+    private fun loseCameraDuring(name: String) {
+        fake.photos["ORG_$name.JPG"] = {
+            Reply(HTTP_OK, bytes, sendOnly = BYTES_BEFORE_LOSS).also { fake.stopAnswering() }
+        }
     }
 }

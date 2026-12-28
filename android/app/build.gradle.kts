@@ -20,7 +20,7 @@ android {
         minSdk = 29
         // Targeting 37 would require the ACCESS_LOCAL_NETWORK permission to talk to the camera.
         targetSdk = 36
-        versionCode = 13
+        versionCode = 14
         versionName = "$versionCode"
     }
 

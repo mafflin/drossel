@@ -11,7 +11,6 @@ import android.os.Bundle
 import android.os.ParcelFileDescriptor
 import android.provider.DocumentsContract
 import android.provider.DocumentsContract.Document
-import androidx.core.net.toUri
 import drossel.camera.CameraException
 import java.io.File
 import java.io.IOException
@@ -225,7 +224,7 @@ class ChosenFolderLibraryTest {
     @Test
     fun `cloud folders are refused and change nothing`() {
         assertFalse(folders.choose(tree("doc=1", "com.google.android.apps.docs.storage")))
-        assertEquals("Pictures/Sony", folders.folder.value.name(context.resources))
+        assertEquals("Pictures/Sony", folders.folder.value.findName(context.resources))
     }
 
     @Test
@@ -236,21 +235,15 @@ class ChosenFolderLibraryTest {
     }
 
     @Test
-    fun `names and paths`() {
-        val phone = SaveFolder.Default.path.removeSuffix("/Pictures/Drossel")
-        checkFolder(PHONE_FOLDER, "Pictures/Sony", "$phone/Pictures/Sony")
-        checkFolder(CARD_FOLDER, "SD card/Drossel", "/storage/1A2B-3C4D/Drossel")
-        checkFolder("1A2B-3C4D:", "SD card", "/storage/1A2B-3C4D")
-        checkFolder("home:Sony", "Documents/Sony", "$phone/Documents/Sony")
-        assertEquals(tree("home:"), "content://$LOCAL/tree/home%3A".toUri())
-        assertEquals("Documents", SaveFolder.Chosen(tree("home:")).name(context.resources))
+    fun `a folder's name says where it is`() {
+        assertEquals("Pictures/Sony", readName(PHONE_FOLDER))
+        assertEquals("SD card/Drossel", readName(CARD_FOLDER))
+        assertEquals("SD card", readName("1A2B-3C4D:"))
+        assertEquals("Documents/Sony", readName("home:Sony"))
+        assertEquals("Documents", readName("home:"))
     }
 
-    private fun checkFolder(id: String, name: String, path: String) {
-        val chosen = SaveFolder.Chosen(tree(id))
-        assertEquals(name, chosen.name(context.resources))
-        assertEquals(path, chosen.path)
-    }
+    private fun readName(id: String) = SaveFolder.Chosen(tree(id)).findName(context.resources)
 
     private fun tree(id: String, authority: String = LOCAL) =
         DocumentsContract.buildTreeDocumentUri(authority, id)

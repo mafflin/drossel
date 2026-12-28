@@ -26,6 +26,7 @@ public final class PhotoSession {
     /// How a photo looks in the grid. Others look normal.
     public enum Mark: Sendable {
         case saved
+        case waiting
         case saving
         case failed
     }
@@ -67,9 +68,10 @@ public final class PhotoSession {
         for id in list.savedIds { marks[id] = .saved }
         for entry in saving.transfer?.entries ?? [] {
             switch entry.status {
+            case .waiting: marks[entry.photo.id] = .waiting
             case .saving: marks[entry.photo.id] = .saving
             case .failed: marks[entry.photo.id] = .failed
-            case .waiting, .saved, .missing: break
+            case .saved, .missing: break
             }
         }
         return marks

@@ -143,7 +143,7 @@ private fun FetchedPhoto(item: PhotoItem) {
         produceState<ImageBitmap?>(null, item.thumbnail) {
             value = item.thumbnail?.let { thumbnail -> decodePicture(thumbnail.jpeg) }
         }
-    PhotoTile(item, image, isFaded = !item.isSaved)
+    PhotoTile(item, image)
 }
 
 @Composable

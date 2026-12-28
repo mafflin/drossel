@@ -13,19 +13,13 @@ import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
 
 sealed interface SaveFolder {
-    /** Only for showing it. */
-    val path: String
-
     /** For example `Pictures/Drossel`. */
-    fun name(resources: Resources): String
+    fun findName(resources: Resources): String
 
     data object Default : SaveFolder {
         val relativePath = "${Environment.DIRECTORY_PICTURES}/$APP_FOLDER"
 
-        override fun name(resources: Resources) = relativePath
-
-        override val path
-            get() = "$phoneStorage/$relativePath"
+        override fun findName(resources: Resources) = relativePath
     }
 
     /** From Android's folder picker. IDs look like `primary:Pictures/Sony` or `1A2B-3C4D:Sony`. */
@@ -41,23 +35,17 @@ sealed interface SaveFolder {
                 val name = id.substringAfter(VOLUME_SEPARATOR, missingDelimiterValue = "")
                 if (volume != DOCUMENTS) return name
                 // Some Android versions have a separate ID for it.
-                return pathOf(Environment.DIRECTORY_DOCUMENTS, name)
+                return joinPath(Environment.DIRECTORY_DOCUMENTS, name)
             }
 
         private val isOnPhone
             get() = volume == PHONE || volume == DOCUMENTS
 
-        override fun name(resources: Resources) =
+        override fun findName(resources: Resources) =
             if (isOnPhone) {
                 folder
             } else {
-                pathOf(resources.getString(R.string.sd_card), folder)
-            }
-
-        override val path: String
-            get() {
-                val root = if (isOnPhone) phoneStorage else "$SD_CARDS/$volume"
-                return pathOf(root, folder)
+                joinPath(resources.getString(R.string.sd_card), folder)
             }
     }
 
@@ -68,17 +56,11 @@ sealed interface SaveFolder {
         const val PHONE = "primary"
         const val DOCUMENTS = "home"
         const val VOLUME_SEPARATOR = ':'
-
-        const val SD_CARDS = "/storage"
         const val PATH_SEPARATOR = '/'
 
         /** [folder] is empty for the root itself. */
-        fun pathOf(root: String, folder: String) =
+        fun joinPath(root: String, folder: String) =
             "$root$PATH_SEPARATOR$folder".trimEnd(PATH_SEPARATOR)
-
-        @Suppress("DEPRECATION") // Showing the path is fine.
-        val phoneStorage: String
-            get() = Environment.getExternalStorageDirectory().path
     }
 }
 

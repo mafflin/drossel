@@ -3,6 +3,10 @@ package app.drossel
 import androidx.compose.ui.test.assertIsDisplayed
 import androidx.compose.ui.test.assertIsEnabled
 import androidx.compose.ui.test.assertIsNotEnabled
+import androidx.compose.ui.test.assertIsOff
+import androidx.compose.ui.test.assertIsOn
+import androidx.compose.ui.test.hasContentDescription
+import androidx.compose.ui.test.isToggleable
 import androidx.compose.ui.test.onNodeWithContentDescription
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
@@ -24,6 +28,10 @@ private const val HOLD_SECONDS = 4L
 private const val STUCK_MS = 8_000L
 
 class BrowseScreenTest : BrowseScreenTestSetup() {
+    /** Only for cards with one day. */
+    private val dayCheck
+        get() = screen.onNode(isToggleable())
+
     @Test
     fun `card with only RAW photos`() {
         app.fake.folder(
@@ -66,16 +74,84 @@ class BrowseScreenTest : BrowseScreenTestSetup() {
     }
 
     @Test
-    fun selecting() {
+    fun `nothing can be saved before a photo is selected`() {
         browseAll()
+
         tapIcon("Select photos")
+
         screen.onNodeWithText("Select photos to save").assertIsNotEnabled()
-        tap("Select all")
+    }
+
+    @Test
+    fun `select all selects every photo`() {
+        browseAll()
+
+        selectAll()
+
         screen.onNodeWithText("3 selected").assertIsDisplayed()
+    }
+
+    @Test
+    fun `tapping a selected photo clears it`() {
+        browseAll()
+        selectAll()
+
         tapIcon("DSC3.JPG")
+
         screen.onNodeWithText("Save 2").assertIsDisplayed()
+    }
+
+    @Test
+    fun `back stops selecting`() {
+        browseAll()
+        selectAll()
+
         screen.back()
+
         screen.onNodeWithText("Save all 3").assertIsDisplayed()
+    }
+
+    @Test
+    fun `a day's check selects the whole day`() {
+        app.fake.fill(FakeCamera.WHOLE_CARD, isSameDay = true)
+        browseAll()
+
+        dayCheck.performClick()
+
+        dayCheck.assertIsOn()
+        screen.onNodeWithText("3 selected").assertIsDisplayed()
+    }
+
+    @Test
+    fun `a day's check clears a day that is selected`() {
+        app.fake.fill(FakeCamera.WHOLE_CARD, isSameDay = true)
+        browseAll()
+        selectAll()
+
+        dayCheck.performClick()
+
+        dayCheck.assertIsOff()
+        screen.onNodeWithText("0 selected").assertIsDisplayed()
+    }
+
+    @Test
+    fun `only chosen photos are read out as saving or waiting`() {
+        startStuckSaving()
+
+        screen.onNodeWithContentDescription("DSC3.JPG, saving").assertExists()
+        screen.onNodeWithContentDescription("DSC1.JPG, waiting").assertExists()
+        screen.onNodeWithContentDescription("DSC2.JPG").assertExists()
+    }
+
+    @Test
+    fun `cancelled photos are no longer read out as waiting`() {
+        startStuckSaving()
+
+        tap("Cancel transfer")
+        tap("Stop")
+
+        waitFor(hasContentDescription("DSC1.JPG"))
+        screen.onNodeWithContentDescription("DSC1.JPG, waiting").assertDoesNotExist()
     }
 
     @Test
@@ -175,6 +251,22 @@ class BrowseScreenTest : BrowseScreenTestSetup() {
         waitFor("Only RAW photos picked")
         screen.onNodeWithText("Browse all").performScrollTo().performClick()
         waitFor("Save all 3")
+    }
+
+    private fun selectAll() {
+        tapIcon("Select photos")
+        tap("Select all")
+    }
+
+    /** Saves DSC3 and DSC1, and hangs at DSC3. */
+    private fun startStuckSaving() {
+        app.fake.fill(FakeCamera.WHOLE_CARD, isSameDay = true)
+        getStuck()
+        browseAll()
+        tapIcon("DSC3.JPG")
+        tapIcon("DSC1.JPG")
+        tap("Save 2")
+        waitFor(hasContentDescription("DSC3.JPG, saving"))
     }
 
     /** Makes saving DSC3, the first in line, take until the test ends. */

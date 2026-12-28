@@ -4,7 +4,6 @@ import android.text.format.DateFormat
 import androidx.annotation.StringRes
 import androidx.compose.animation.animateColorAsState
 import androidx.compose.foundation.background
-import androidx.compose.foundation.border
 import androidx.compose.foundation.combinedClickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
@@ -14,22 +13,19 @@ import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
-import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.lazy.grid.LazyGridState
 import androidx.compose.foundation.lazy.grid.items
 import androidx.compose.foundation.rememberScrollState
-import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.verticalScroll
+import androidx.compose.material3.IconToggleButton
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
-import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.produceState
 import androidx.compose.runtime.remember
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.asImageBitmap
 import androidx.compose.ui.platform.LocalLocale
 import androidx.compose.ui.res.stringResource
@@ -41,6 +37,7 @@ import androidx.compose.ui.unit.dp
 import app.drossel.Browse
 import app.drossel.PhotoChoice
 import app.drossel.PhotoItem
+import app.drossel.PhotoStatus
 import app.drossel.R
 import app.drossel.Thumbnails
 import app.drossel.ids
@@ -54,8 +51,15 @@ private const val DAY_KEY_PREFIX = "day "
 private const val DAY_THIS_YEAR = "EEEdMMM"
 private const val DAY_WITH_YEAR = "EEEdMMMyyyy"
 
-private const val UNSELECTED_ALPHA = 0.3f
-private val UNSELECTED_BORDER = 2.dp
+/** From the edges of the tile. */
+private val SELECTION_MARK_DISTANCE = 5.dp
+
+private enum class TileSelection {
+    /** The user isn't selecting photos. */
+    OFF,
+    UNSELECTED,
+    SELECTED,
+}
 
 @Composable
 fun PhotosHeader(
@@ -105,13 +109,12 @@ fun Photos(
     grid: LazyGridState,
     padding: PaddingValues,
 ) {
-    val chosen = choice.ids.takeIf { choice.isSelecting }
     val days = remember(photos) { photos.groupBy { item -> item.photo.takenAt?.toLocalDate() } }
     PhotoGrid(Modifier.fillMaxSize(), grid, padding) {
         for ([day, items] in days) {
             stickyHeader(key = "$DAY_KEY_PREFIX$day") {
                 val ids = remember(items) { items.ids() }
-                val isDayChosen = chosen != null && chosen.containsAll(ids)
+                val isDayChosen = choice.isSelecting && choice.ids.containsAll(ids)
                 DayHeader(
                     dayName(day),
                     isDayChosen,
@@ -119,13 +122,21 @@ fun Photos(
                 )
             }
             items(items, key = { item -> item.photo.id }) { item ->
-                val isChosen = chosen?.contains(item.photo.id)
-                val toggle = { choice.set(setOf(item.photo.id), areSelected = isChosen != true) }
-                BrowseTile(item, isChosen, thumbnails, toggle)
+                val selection = findSelection(choice, item)
+                val isUnselected = selection != TileSelection.SELECTED
+                val toggle = { choice.set(setOf(item.photo.id), areSelected = isUnselected) }
+                BrowseTile(item, selection, thumbnails, toggle)
             }
         }
     }
 }
+
+private fun findSelection(choice: PhotoChoice, item: PhotoItem) =
+    when {
+        !choice.isSelecting -> TileSelection.OFF
+        item.photo.id in choice.ids -> TileSelection.SELECTED
+        else -> TileSelection.UNSELECTED
+    }
 
 @Composable
 private fun DayHeader(day: String, isAllSelected: Boolean, onToggle: () -> Unit) =
@@ -136,10 +147,13 @@ private fun DayHeader(day: String, isAllSelected: Boolean, onToggle: () -> Unit)
         verticalAlignment = Alignment.CenterVertically,
     ) {
         Text(day, Modifier.weight(1f), style = MaterialTheme.typography.titleSmall)
-        val label =
-            stringResource(if (isAllSelected) R.string.clear_day else R.string.select_day, day)
-        TextButton(onToggle, Modifier.semantics { contentDescription = label }) {
-            Text(stringResource(if (isAllSelected) R.string.clear else R.string.select))
+        val label = stringResource(R.string.select_day, day)
+        IconToggleButton(
+            checked = isAllSelected,
+            onCheckedChange = { onToggle() },
+            Modifier.semantics { contentDescription = label },
+        ) {
+            DaySelectionMark(isSelected = isAllSelected)
         }
     }
 
@@ -164,14 +178,15 @@ private fun dayName(day: LocalDate?): String {
     }
 }
 
-/** [selected] is null while not selecting. */
 @Composable
 private fun BrowseTile(
     item: PhotoItem,
-    selected: Boolean?,
+    selection: TileSelection,
     thumbnails: Thumbnails,
     onClick: () -> Unit,
 ) {
+    val isSelecting = selection != TileSelection.OFF
+    val isSelected = selection == TileSelection.SELECTED
     val image by
         produceState(thumbnails.findRecent(item.photo), item.photo.id) {
             if (value == null) value = thumbnails.get(item.photo)
@@ -181,39 +196,36 @@ private fun BrowseTile(
         Modifier.combinedClickable(onClick = onClick, onLongClick = onClick).semantics(
             mergeDescendants = true
         ) {
-            if (selected != null) this.selected = selected
+            if (isSelecting) selected = isSelected
         }
     ) {
         PhotoTile(
             item,
             remember(bitmap) { bitmap?.asImageBitmap() },
-            isFaded = item.isSaved,
-            isSelected = selected == true,
+            isSelected = isSelected,
         )
-        if (selected != null) {
-            SelectionMark(selected, Modifier.align(Alignment.TopStart).padding(6.dp))
+        if (item.status == PhotoStatus.WAITING) {
+            WaitingMark(Modifier.align(Alignment.BottomEnd).padding(TILE_MARK_DISTANCE))
+        }
+        if (isSelecting) {
+            TileSelectionMark(
+                isSelected = isSelected,
+                Modifier.align(Alignment.TopStart).padding(SELECTION_MARK_DISTANCE),
+            )
         }
     }
 }
 
+/** Not on photos picked on the camera, because all of those are saved anyway. */
 @Composable
-private fun SelectionMark(isSelected: Boolean, modifier: Modifier) =
-    if (isSelected) {
-        Mark(
-            R.drawable.ic_check,
-            background = MaterialTheme.colorScheme.primary,
-            tint = MaterialTheme.colorScheme.onPrimary,
-            TILE_MARK_SIZE,
-            modifier,
-        )
-    } else {
-        Box(
-            modifier
-                .size(TILE_MARK_SIZE)
-                .background(Color.Black.copy(alpha = UNSELECTED_ALPHA), CircleShape)
-                .border(UNSELECTED_BORDER, Color.White, CircleShape)
-        )
-    }
+private fun WaitingMark(modifier: Modifier) =
+    Mark(
+        R.drawable.ic_waiting,
+        background = MaterialTheme.colorScheme.background,
+        tint = MaterialTheme.colorScheme.onSurfaceVariant,
+        TILE_MARK_SIZE,
+        modifier,
+    )
 
 @Composable
 private fun Message(@StringRes title: Int, @StringRes text: Int, padding: PaddingValues) =

@@ -110,7 +110,7 @@
   },
 
   "photos": {
-    "loadingCount": "Loading photos: {count} so far",
+    "loadingCount": "Loading photos… {count}",
     "count": { "one": "1 photo", "other": "{count} photos" },
     "pickedCount": {
       "one": "1 photo picked on the camera",
@@ -142,6 +142,7 @@
     "selectNamedDay": "Select {day}",
     "clearNamedDay": "Clear {day}",
     "photoIsSaved": "{name}, saved",
+    "photoIsWaiting": "{name}, waiting",
     "photoIsSaving": "{name}, saving",
     "photoHasFailed": "{name}, failed"
   },

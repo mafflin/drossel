@@ -23,10 +23,7 @@ import androidx.compose.ui.platform.LocalView
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.unit.Dp
-import androidx.compose.ui.unit.dp
 import app.drossel.R
-
-val TILE_MARK_SIZE = 24.dp
 
 private const val MARK_ICON_SCALE = 0.75f
 

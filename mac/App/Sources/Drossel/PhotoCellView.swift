@@ -18,7 +18,6 @@ final class PhotoCellView: NSView {
     private static let frameDistance = 5.0
     private static let badgeSize = 22.0
     private static let badgeDistance = 6.0
-    private static let dimmedOpacity: Float = 0.45
 
     private let photoLayer = CALayer()
     private let frameLayer = CALayer()
@@ -53,7 +52,6 @@ final class PhotoCellView: NSView {
     override func updateLayer() {
         withoutAnimation {
             photoLayer.contents = image
-            photoLayer.opacity = isDimmed ? Self.dimmedOpacity : 1
             photoLayer.backgroundColor = NSColor.quaternaryLabelColor.cgColor
             frameLayer.borderColor = NSColor.controlAccentColor.cgColor
             frameLayer.isHidden = !hasFrame
@@ -75,8 +73,6 @@ final class PhotoCellView: NSView {
         super.hitTest(point) == nil ? nil : self
     }
 
-    private var isDimmed: Bool { mark == .saved || mark == .saving }
-
     /// At the bottom right.
     private var badgeFrame: NSRect {
         NSRect(
@@ -87,11 +83,11 @@ final class PhotoCellView: NSView {
     private func updateMark() {
         switch mark {
         case .saved: badge.image = symbol("checkmark.circle.fill", .systemGreen)
+        case .waiting: badge.image = symbol("clock.fill", .systemGray)
         case .failed: badge.image = symbol("exclamationmark.circle.fill", .systemRed)
         case .saving, nil: badge.image = nil
         }
         if mark == .saving { spinner.startAnimation(nil) } else { spinner.stopAnimation(nil) }
-        needsDisplay = true
     }
 
     private func symbol(_ name: String, _ color: NSColor) -> NSImage? {

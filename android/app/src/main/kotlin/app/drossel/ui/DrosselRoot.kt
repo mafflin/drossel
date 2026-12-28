@@ -34,7 +34,7 @@ fun DrosselRoot(model: AppViewModel) = DrosselTheme {
     val browse by model.browse.collectAsStateWithLifecycle()
     val remote by model.remote.collectAsStateWithLifecycle()
     val folder by model.folder.collectAsStateWithLifecycle()
-    val folderName = folder.name(LocalResources.current)
+    val folderName = folder.findName(LocalResources.current)
 
     val isAskedToStop by model.isAskedToStop.collectAsStateWithLifecycle()
 

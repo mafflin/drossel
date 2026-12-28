@@ -1,8 +1,6 @@
 package app.drossel.ui
 
 import android.graphics.BitmapFactory
-import androidx.annotation.DrawableRes
-import androidx.annotation.StringRes
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.RowScope
@@ -65,9 +63,6 @@ fun TopBar(
 fun TopBar(
     title: @Composable () -> Unit,
     onBack: (() -> Unit)? = null,
-    @DrawableRes backIcon: Int = R.drawable.ic_back,
-    @StringRes backLabel: Int = R.string.back,
-    isTinted: Boolean = false,
     isScrolled: Boolean = false,
     actions: @Composable RowScope.() -> Unit = {},
 ) =
@@ -75,23 +70,14 @@ fun TopBar(
         title = title,
         navigationIcon = {
             if (onBack != null) {
-                IconButton(onBack) { Icon(painterResource(backIcon), stringResource(backLabel)) }
+                IconButton(onBack) {
+                    Icon(painterResource(R.drawable.ic_back), stringResource(R.string.back))
+                }
             }
         },
         actions = actions,
         windowInsets = ScreenInsets.only(WindowInsetsSides.Horizontal + WindowInsetsSides.Top),
-        colors =
-            if (isTinted) {
-                val colors = MaterialTheme.colorScheme
-                TopAppBarDefaults.topAppBarColors(
-                    containerColor = colors.primaryContainer,
-                    navigationIconContentColor = colors.onPrimaryContainer,
-                    titleContentColor = colors.onPrimaryContainer,
-                    actionIconContentColor = colors.onPrimaryContainer,
-                )
-            } else {
-                TopAppBarDefaults.topAppBarColors(containerColor = barColor(isScrolled))
-            },
+        colors = TopAppBarDefaults.topAppBarColors(containerColor = barColor(isScrolled)),
     )
 
 /** For the top bar and what belongs to it. */

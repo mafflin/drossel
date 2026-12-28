@@ -35,7 +35,8 @@ Based on the [Kotlin conventions](https://kotlinlang.org/docs/coding-conventions
 
 - Every name says what the value holds, including lambda parameters. No placeholders like `it`, `item`
   or `old` where something more specific fits: `photos.filter { photo -> photo.isRaw }`.
-- Classes are nouns, functions are verbs: `loadPhotos`, not `photos`. Composables are nouns.
+- Classes and composables are nouns. Functions that change something are verbs: `savePhotos`.
+  Functions that only return a value may be nouns: `timeLeft`, `isoText`.
 - A function's name reveals its side effects. `find…` and `is…` change nothing.
 - Booleans read as a statement: `isLoading`, `hasPhotos`, `canShoot`.
 - Different things have different names. Overloads do the same with other input.
@@ -45,7 +46,7 @@ Based on the [Kotlin conventions](https://kotlinlang.org/docs/coding-conventions
 ## Values and types
 
 - No magic numbers or strings. Each gets a constant whose name explains it: `DISABLED_ALPHA`, not `0.4f`.
-  Obvious ones like `0`, `1f` or `size / 2` can stay.
+  Obvious ones like `0`, `1f` or `size / 2` can stay, and so can simple spacings like `padding(8.dp)`.
 - Constants are `UPPER_SNAKE_CASE`, at the top of the file that uses them.
 - Text that users see is in `strings.xml`.
 - `val` and read-only collections by default. Mutable state is private.

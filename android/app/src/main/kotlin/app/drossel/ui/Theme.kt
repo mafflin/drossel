@@ -1,34 +1,51 @@
 package app.drossel.ui
 
+import android.os.Build
 import androidx.compose.foundation.isSystemInDarkTheme
+import androidx.compose.material3.ColorScheme
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.darkColorScheme
+import androidx.compose.material3.dynamicDarkColorScheme
+import androidx.compose.material3.dynamicLightColorScheme
 import androidx.compose.material3.lightColorScheme
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.staticCompositionLocalOf
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.platform.LocalContext
 import app.drossel.CameraColor
 
-/** The grays of both themes. The backgrounds are also in `colors.xml`, for the window. */
+/**
+ * The greys of our own themes, for phones without theme colors. Grey cameras use them on all
+ * phones. The backgrounds are also in `colors.xml`, for the window.
+ */
 private val LIGHT_BACKGROUND = Color(0xFFF9F9FA)
 private val LIGHT_RAISED = Color(0xFFEEEFF1)
 private val LIGHT_HIGHEST = Color(0xFFE2E4E7)
 private val LIGHT_TEXT = Color(0xFF1B1C1E)
 private val LIGHT_FAINT_TEXT = Color(0xFF5B5F65)
+private val LIGHT_SELECTION = Color(0xFFE2E2E0)
+private val LIGHT_SELECTION_TEXT = Color(0xFF1B1C1B)
+private val LIGHT_CHECK = Color(0xFF565E5C)
 
 private val DARK_BACKGROUND = Color(0xFF121315)
 private val DARK_RAISED = Color(0xFF1F2123)
 private val DARK_HIGHEST = Color(0xFF2D3033)
 private val DARK_TEXT = Color(0xFFE6E8EA)
 private val DARK_FAINT_TEXT = Color(0xFFA9ADB2)
+private val DARK_SELECTION = Color(0xFF3A3A39)
+private val DARK_SELECTION_TEXT = Color(0xFFE6E6E4)
+private val DARK_CHECK = Color(0xFFC8CAC8)
+private val DARK_ON_CHECK = Color(0xFF1F2020)
 
 private val Light =
     lightColorScheme(
         primary = Color(0xFF1F6488),
         onPrimary = Color.White,
-        primaryContainer = Color(0xFFC9E5F4),
-        onPrimaryContainer = Color(0xFF001E2D),
+        primaryContainer = LIGHT_SELECTION,
+        onPrimaryContainer = LIGHT_SELECTION_TEXT,
+        secondary = LIGHT_CHECK,
+        onSecondary = Color.White,
         secondaryContainer = LIGHT_HIGHEST,
         onSecondaryContainer = LIGHT_TEXT,
         tertiary = Color(0xFF256B3A),
@@ -55,8 +72,10 @@ private val Dark =
     darkColorScheme(
         primary = Color(0xFF93CEEC),
         onPrimary = Color(0xFF00344A),
-        primaryContainer = Color(0xFF164C66),
-        onPrimaryContainer = Color(0xFFCDE6F3),
+        primaryContainer = DARK_SELECTION,
+        onPrimaryContainer = DARK_SELECTION_TEXT,
+        secondary = DARK_CHECK,
+        onSecondary = DARK_ON_CHECK,
         secondaryContainer = DARK_HIGHEST,
         onSecondaryContainer = DARK_TEXT,
         tertiary = Color(0xFF8FD8A0),
@@ -91,9 +110,10 @@ object RemoteColors {
 /** For a camera's [card], and a stronger [swatch] for choosing its color. */
 class CameraColors(val card: Color, val swatch: Color)
 
-// From Material's tonal palettes: tones 92 and 84, or 20 and 32 in dark mode.
+// Except for grey, from Material's tonal palettes: tones 92 and 84, or 20 and 32 in dark mode.
 private val LightCameras =
     mapOf(
+        CameraColor.GREY to CameraColors(LIGHT_RAISED, LIGHT_HIGHEST),
         CameraColor.BLUE to CameraColors(Color(0xFFD8EBFA), Color(0xFFB1D6F2)),
         CameraColor.ORANGE to CameraColors(Color(0xFFFFE3D4), Color(0xFFFFC5A4)),
         CameraColor.PURPLE to CameraColors(Color(0xFFF2E3FC), Color(0xFFE1C9F4)),
@@ -103,6 +123,7 @@ private val LightCameras =
 
 private val DarkCameras =
     mapOf(
+        CameraColor.GREY to CameraColors(DARK_RAISED, DARK_HIGHEST),
         CameraColor.BLUE to CameraColors(Color(0xFF1E3340), Color(0xFF2A4F66)),
         CameraColor.ORANGE to CameraColors(Color(0xFF452A1A), Color(0xFF6B4126)),
         CameraColor.PURPLE to CameraColors(Color(0xFF372C42), Color(0xFF564468)),
@@ -112,17 +133,40 @@ private val DarkCameras =
 
 private val LocalIsDark = staticCompositionLocalOf { false }
 
-/** Grey isn't listed above, because it's the theme's usual color for cards. */
 @Composable
 fun cameraColors(color: CameraColor): CameraColors {
     val cameras = if (LocalIsDark.current) DarkCameras else LightCameras
-    val scheme = MaterialTheme.colorScheme
-    return cameras[color] ?: CameraColors(scheme.surfaceContainer, scheme.secondaryContainer)
+    return cameras.getValue(color)
 }
 
 @Composable
 fun DrosselTheme(isDark: Boolean = isSystemInDarkTheme(), content: @Composable () -> Unit) {
     CompositionLocalProvider(LocalIsDark provides isDark) {
-        MaterialTheme(colorScheme = if (isDark) Dark else Light, content = content)
+        MaterialTheme(colorScheme = findColorScheme(isDark), content = content)
     }
 }
+
+/** Follows the phone's theme from Android 12 on. */
+@Composable
+private fun findColorScheme(isDark: Boolean): ColorScheme {
+    val ownColors = if (isDark) Dark else Light
+    if (Build.VERSION.SDK_INT < Build.VERSION_CODES.S) return ownColors
+
+    val context = LocalContext.current
+    val phoneColors =
+        if (isDark) dynamicDarkColorScheme(context) else dynamicLightColorScheme(context)
+    return phoneColors.keepFixedMeanings(ownColors)
+}
+
+/** Saved stays green and problems stay red. The selection is less colorful than usual. */
+private fun ColorScheme.keepFixedMeanings(ownColors: ColorScheme) =
+    copy(
+        primaryContainer = surfaceContainerHighest,
+        onPrimaryContainer = onSurface,
+        tertiary = ownColors.tertiary,
+        onTertiary = ownColors.onTertiary,
+        error = ownColors.error,
+        onError = ownColors.onError,
+        errorContainer = ownColors.errorContainer,
+        onErrorContainer = ownColors.onErrorContainer,
+    )

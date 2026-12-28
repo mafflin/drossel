@@ -10,7 +10,7 @@ public enum PhotosText: String, TextKey {
     case browseAll, filter, filterAll, filterNotSaved, photoSize
     case noDate, today, yesterday
     case selectDay, clearDay, selectNamedDay, clearNamedDay
-    case photoIsSaved, photoIsSaving, photoHasFailed
+    case photoIsSaved, photoIsWaiting, photoIsSaving, photoHasFailed
 }
 
 public enum SavingText: String, TextKey {

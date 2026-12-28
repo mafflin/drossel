@@ -127,14 +127,14 @@ private fun FolderSettings(
     SettingRow(
         R.drawable.ic_folder,
         stringResource(R.string.save_to),
-        details = listOf(folder.name(LocalResources.current), folder.path),
+        detail = folder.findName(LocalResources.current),
         onClick = onOpenPicker,
     )
     if (folder != SaveFolder.Default) {
         SettingRow(
             R.drawable.ic_undo,
             stringResource(R.string.use_default),
-            details = listOf(SaveFolder.Default.relativePath),
+            detail = SaveFolder.Default.relativePath,
             onClick = onUseDefault,
         )
     }
@@ -184,7 +184,7 @@ private fun Group(rows: @Composable ColumnScope.() -> Unit) =
 private fun SettingRow(
     @DrawableRes icon: Int,
     title: String,
-    details: List<String> = emptyList(),
+    detail: String? = null,
     opensElsewhere: Boolean = false,
     onClick: () -> Unit,
 ) {
@@ -202,7 +202,7 @@ private fun SettingRow(
         Icon(painterResource(icon), contentDescription = null, tint = colors.onSurfaceVariant)
         Column(Modifier.weight(1f)) {
             Text(title, style = MaterialTheme.typography.bodyLarge)
-            for (detail in details) {
+            if (detail != null) {
                 Text(
                     detail,
                     style = MaterialTheme.typography.bodyMedium,

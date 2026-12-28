@@ -240,16 +240,13 @@
     <string name="wb_custom_short">Cust. %s</string>
 
     <string name="step_browse">Load photos</string>
-    <string name="loading">Loading photos: %d so far</string>
+    <string name="loading">Loading photos… %d</string>
     <string name="filter_all">All</string>
     <string name="filter_new">Not saved</string>
     <string name="today">Today</string>
     <string name="yesterday">Yesterday</string>
     <string name="no_date">No date</string>
-    <string name="select">Select</string>
     <string name="select_day">Select %s</string>
-    <string name="clear">Clear</string>
-    <string name="clear_day">Clear %s</string>
     <string name="select_photos">Select photos</string>
     <string name="select_all">Select all</string>
     <string name="stop_selecting">Stop selecting</string>

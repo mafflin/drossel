@@ -6,8 +6,8 @@
 <title>Drossel</title>
 <link rel="icon" href="../icon.svg" type="image/svg+xml">
 <style>
-:root{--bg:#f9f9fa;--card:#eeeff1;--card2:#e2e4e7;--ink:#1b1c1e;--dim:#5b5f65;--line:#d1d4d8;--acc:#1f6488;--acctext:#1f6488;--onacc:#fff;--soft:#c9e5f4;--onsoft:#001e2d;--bad:#b3261e;--badbg:#f9dedc;--ok:#256b3a;--desk:#d7dade;--panelline:#9a9ea3}
-[data-theme=dark]{--bg:#121315;--card:#1f2123;--card2:#2d3033;--ink:#e6e8ea;--dim:#a9adb2;--line:#3d4145;--acc:#93ceec;--acctext:#93ceec;--onacc:#00344a;--soft:#164c66;--onsoft:#cde6f3;--bad:#ffb4ab;--badbg:#55201c;--ok:#8fd8a0;--desk:#090a0b;--panelline:#3d4145}
+:root{--bg:#f9f9fa;--card:#eeeff1;--card2:#e2e4e7;--ink:#1b1c1e;--dim:#5b5f65;--line:#d1d4d8;--acc:#1f6488;--acctext:#1f6488;--onacc:#fff;--soft:#e2e2e0;--onsoft:#1b1c1b;--pick:#565e5c;--onpick:#fff;--bad:#b3261e;--badbg:#f9dedc;--ok:#256b3a;--desk:#d7dade;--panelline:#9a9ea3}
+[data-theme=dark]{--bg:#121315;--card:#1f2123;--card2:#2d3033;--ink:#e6e8ea;--dim:#a9adb2;--line:#3d4145;--acc:#93ceec;--acctext:#93ceec;--onacc:#00344a;--soft:#3a3a39;--onsoft:#e6e6e4;--pick:#c8cac8;--onpick:#1f2020;--bad:#ffb4ab;--badbg:#55201c;--ok:#8fd8a0;--desk:#090a0b;--panelline:#3d4145}
 /* Camera cards, and stronger colors for choosing one. Material's tones 92 and 84, or 20 and 32 in dark mode. */
 :root{--blue:#d8ebfa;--blue2:#b1d6f2;--orange:#ffe3d4;--orange2:#ffc5a4;--purple:#f2e3fc;--purple2:#e1c9f4;--teal:#d2eee8;--teal2:#a7dcd2;--yellow:#f6e7c1;--yellow2:#e5d192}
 [data-theme=dark]{--blue:#1e3340;--blue2:#2a4f66;--orange:#452a1a;--orange2:#6b4126;--purple:#372c42;--purple2:#564468;--teal:#183531;--teal2:#1f544c;--yellow:#383012;--yellow2:#584a19}
@@ -39,7 +39,6 @@ h1,h2{font-size:22px;line-height:28px;font-weight:400}
 /* The top bar reaches behind the status bar. */
 #status{transition:background .2s}
 #status:has(+#app.under .top:not(.on)){background:var(--card)}
-#status:has(+#app .top.on){background:var(--soft);color:var(--onsoft)}
 /* Keeps the floating button from covering the last card. */
 .pad.fabbed{padding-bottom:88px}
 .fab{position:absolute;z-index:5;right:16px;bottom:16px;height:56px;min-width:56px;padding:0 16px;border-radius:16px;background:var(--card2);color:var(--ink);font-size:14px;font-weight:500;display:flex;align-items:center;box-shadow:0 3px 10px #0004}
@@ -61,7 +60,10 @@ h1,h2{font-size:22px;line-height:28px;font-weight:400}
 .set>*{display:flex;align-items:center;gap:16px;width:100%;min-height:72px;padding:12px 16px;border-radius:4px;background:var(--card);color:var(--ink);text-align:left;text-decoration:none}
 .set>:hover{background:var(--card2)}.set>:focus-visible{outline-offset:-3px;border-radius:20px}
 .set svg.i{color:var(--dim)}.set b{display:block;font-weight:400}.set .sm{display:block;overflow-wrap:anywhere}
-.top.on{background:var(--soft);color:var(--onsoft)}
+/* While selecting, the count floats at the top. */
+.top.on{padding:0 4px 0 12px;justify-content:space-between}
+.pill{display:flex;align-items:center;height:48px;padding-right:20px;border-radius:24px;background:color-mix(in srgb,var(--soft) 50%,var(--bg));box-shadow:0 2px 8px #0003}
+.pill h1{font-size:16px;font-weight:500;white-space:nowrap}
 .ib{width:48px;height:48px;border-radius:50%;display:grid;place-items:center;flex:none}
 .ib:hover{background:#8882}
 .scroll{flex:1;overflow-y:auto;min-height:0}
@@ -106,21 +108,23 @@ h1,h2{font-size:22px;line-height:28px;font-weight:400}
 .chip[aria-pressed=true]{background:var(--soft);color:var(--onsoft);border-color:transparent}
 .load{padding:0 16px 10px;font-size:14px;color:var(--dim)}
 .day{display:flex;justify-content:space-between;align-items:center;padding:4px 6px 4px 16px;min-height:48px;position:sticky;top:0;background:var(--bg);z-index:2;font-size:14px;font-weight:500}
+.day i{width:22px;height:22px;border:2px solid var(--dim);border-radius:50%;display:grid;place-items:center}.day svg{display:none;width:16px;height:16px}
+.day [aria-pressed=true] i{background:var(--pick);border:0;color:var(--onpick)}.day [aria-pressed=true] svg{display:block}
 .grid{display:grid;grid-template-columns:repeat(3,1fr);gap:3px}
 .tile{position:relative;aspect-ratio:1;padding:0;overflow:hidden;background:var(--card2);touch-action:pan-y;user-select:none;-webkit-user-select:none;-webkit-touch-callout:none}
 .tile:focus-visible{outline-offset:-3px}
 .tile img{width:100%;height:100%;object-fit:cover;display:block;pointer-events:none;transition:.15s}
-.tile.saved img{opacity:.42}
-.tile.sel img{transform:scale(.8);border-radius:14px}
+/* Selected photos have a frame. */
+.tile.sel img{transform:scale(.82);border-radius:20px}
 .tile.sel{background:var(--soft)}
 .mk{position:absolute;width:24px;height:24px;border-radius:50%;display:none;place-items:center}
 .mk svg{width:18px;height:18px}
 .mk.s{right:6px;bottom:6px;background:var(--ok);color:var(--bg)}
-.mk.c{left:6px;top:6px;border:2px solid #fff;background:#0005}
+.mk.c{left:5px;top:5px;width:22px;height:22px;border:2px solid #ffffffb3;background:#0000004d}.mk.c svg{width:16px;height:16px}
+.mk.t{right:6px;bottom:6px;background:var(--bg);color:var(--dim)}#grid .tile.q:not(.now) .mk.t{display:grid}
 .tile.saved .mk.s{display:grid}
 .selecting .mk.c{display:grid}
-.mk.c svg{display:none}.tile.sel .mk.c{background:var(--acc);border-color:var(--acc);color:var(--onacc)}.tile.sel .mk.c svg{display:block}
-.fetch .tile img{opacity:.45}.fetch .tile.saved img{opacity:1}
+.mk.c svg{display:none}.tile.sel .mk.c{background:var(--pick);border:0;color:var(--onpick);box-shadow:0 0 0 2px var(--soft)}.tile.sel .mk.c svg{display:block}
 .mk.b{right:6px;bottom:6px;background:var(--bad);color:var(--bg)}.tile.bad .mk.b{display:grid}
 .mk.w{right:6px;bottom:6px;border:3px solid var(--card2);border-top-color:var(--acc);animation:spin 1s linear infinite}.tile.now .mk.w{display:grid}
 .err{color:var(--bad);margin-bottom:16px}
@@ -235,7 +239,6 @@ h1,h2{font-size:22px;line-height:28px;font-weight:400}
 .land .cc [data-a=finish]{order:1}.land .cc .go{order:2;margin:0}.land .cc [data-a=menu]{order:3}
 .land .cc .main{flex:none;padding:0 24px}.land .cc .menu{right:8px;top:64px}
 .land .narrow>*{max-width:600px;margin-left:auto;margin-right:auto}.land .narrow>a{margin-left:max(0px,(100% - 600px)/2)}
-.top.on .chip{border-color:currentColor}.top.on .chip[aria-pressed=true]{background:var(--acc);color:var(--onacc);border-color:transparent}
 .land .xf{display:grid;grid-template-columns:1fr auto;column-gap:16px}.land .xf>*{grid-column:1}.land .xf h2{margin-bottom:2px}
 .land .xf .acts{grid-column:2;grid-row:1/span 4;align-self:center;margin:0}
 .land .xf.cl{grid-template-columns:1fr auto auto}.land .xf.cl h2{padding:0}.land .xf.cl>.ib{position:static;grid-column:3;grid-row:1/span 4;align-self:center}
@@ -352,13 +355,12 @@ body:not(.on-mac) .only-mac,body.on-mac .only-phone,body.on-mac #phone{display:n
 #mgrid{flex:1;min-height:0;overflow-y:auto;position:relative;padding:0 20px 20px;user-select:none;-webkit-user-select:none}
 .mday{position:sticky;top:0;z-index:2;display:flex;align-items:center;justify-content:space-between;padding:12px 0 3px;background:var(--bg);font-weight:600}
 /* The padding leaves room for the selection's frame. */
-.mphotos{padding-top:5px;display:grid;grid-template-columns:repeat(auto-fill,minmax(var(--shot,150px),1fr));gap:14px}
+.mphotos{padding:5px 0;display:grid;grid-template-columns:repeat(auto-fill,minmax(var(--shot,150px),1fr));gap:14px}
 .shot{position:relative;aspect-ratio:3/2;padding:0;border-radius:6px;background:var(--card2)}
 .shot img{width:100%;height:100%;object-fit:cover;border-radius:6px;display:block;pointer-events:none}
 .shot[aria-pressed=true]{outline:3px solid var(--acc);outline-offset:2px}
-.shot.saved img{opacity:.42}
 .shot .badge{position:absolute;right:6px;bottom:6px;width:20px;height:20px;border-radius:50%;display:none;place-items:center}#mac .badge svg{width:15px;height:15px}
-.shot.saved .badge,.shot.failed .badge,.shot.now .badge{display:grid}
+.shot:is(.saved,.failed,.now,.wait) .badge{display:grid}.shot.wait .badge{background:var(--bg);color:var(--dim)}
 .shot.saved .badge{background:var(--ok);color:var(--bg)}.shot.failed .badge{background:var(--bad);color:var(--bg)}
 .shot.now .badge{border:3px solid var(--card2);border-top-color:var(--acc);animation:spin 1s linear infinite}
 #marquee{position:absolute;z-index:3;border:1px solid var(--acc);background:color-mix(in srgb,var(--acc) 18%,transparent);pointer-events:none}
@@ -457,6 +459,7 @@ const plural=(n,w)=>`${n} ${w}${n===1?"":"s"}`;
 const mb=n=>n.toFixed(1)+" MB";
 /* From Google's Material Symbols (Rounded, Apache License 2.0). The comments are their names there. */
 const SYMBOLS={
+  /* Not from there: a clock's hands. The round mark is its face. */ hands:"M440-760h80v263l144 144-56 56-168-168v-295Z",
   /* arrow_back */ back:"m313-440 196 196q12 12 11.5 28T508-188q-12 11-28 11.5T452-188L188-452q-6-6-8.5-13t-2.5-15q0-8 2.5-15t8.5-13l264-264q11-11 27.5-11t28.5 11q12 12 12 28.5T508-715L313-520h447q17 0 28.5 11.5T800-480q0 17-11.5 28.5T760-440H313Z",
   /* close */ x:"M480-424 284-228q-11 11-28 11t-28-11q-11-11-11-28t11-28l196-196-196-196q-11-11-11-28t11-28q11-11 28-11t28 11l196 196 196-196q11-11 28-11t28 11q11 11 11 28t-11 28L536-480l196 196q11 11 11 28t-11 28q-11 11-28 11t-28-11L480-424Z",
   /* check */ check:"m382-354 339-339q12-12 28-12t28 12q12 12 12 28.5T777-636L410-268q-12 12-28 12t-28-12L182-440q-12-12-11.5-28.5T183-497q12-12 28.5-12t28.5 12l142 143Z",
@@ -593,9 +596,9 @@ const COLORS=["grey","blue","orange","purple","teal","yellow"];
 /* The first color that the fewest cameras have. */
 const nextColor=()=>{const uses=COLORS.map(k=>S.cams.filter(c=>c.color===k).length);return COLORS[uses.indexOf(Math.min(...uses))]};
 const nameOf=c=>c.name||model(c);
-/* Label and full path. The first is the default and needs no extra access. */
-const DIRS=[["Pictures/Drossel","/storage/emulated/0/Pictures/Drossel"],["DCIM/Drossel","/storage/emulated/0/DCIM/Drossel"],["Pictures/Sony","/storage/emulated/0/Pictures/Sony"],["SD card/Drossel","/storage/1A2B-3C4D/Drossel"]];
-const dir=()=>DIRS[S.dir][0];
+/* The first is the default and needs no extra access. */
+const DIRS=["Pictures/Drossel","DCIM/Drossel","Pictures/Sony","SD card/Drossel"];
+const dir=()=>DIRS[S.dir];
 const wait=ms=>new Promise(r=>setTimeout(r,ms));
 const byId=id=>S.photos.find(p=>p.id===id);
 const job=id=>T&&T.q.find(j=>j.id===id&&(j.st==="wait"||j.st==="now"));
@@ -684,10 +687,9 @@ function help(){
    <div class="scroll" style="padding:0 24px">${helpSteps(cam,"Tap Connect here")}</div>${chips}</div></div>`;
 }
 function settings(){
-  const [n,full]=DIRS[S.dir];
   return `<div class="top"><button class="ib" data-a="back" aria-label="Back">${ic("back")}</button><h1>Settings</h1></div>
-  <div class="scroll pad narrow"><div class="set"><button data-a="choosedir">${ic("folder")}<span class="grow"><b>Save photos to</b><span class="dim sm">${n}</span><span class="dim sm">${full}</span></span></button>
-   ${S.dir?`<button data-a="resetdir">${ic("undo")}<span class="grow"><b>Use default folder</b><span class="dim sm">${DIRS[0][0]}</span></span></button>`:""}</div>
+  <div class="scroll pad narrow"><div class="set"><button data-a="choosedir">${ic("folder")}<span class="grow"><b>Save photos to</b><span class="dim sm">${dir()}</span></span></button>
+   ${S.dir?`<button data-a="resetdir">${ic("undo")}<span class="grow"><b>Use default folder</b><span class="dim sm">${DIRS[0]}</span></span></button>`:""}</div>
    ${S.folderErr?`<p class="err" role="status" style="padding:0 16px;margin-bottom:12px">${S.folderErr}</p>`:""}
    <p class="dim sm" style="padding:0 16px;margin-bottom:24px">Applies to photos you save from now on. Photos you've already saved stay where they are.</p>
    <div class="set"><a href="https://mafflin.github.io/drossel/privacy.html" target="_blank" rel="noopener" data-privacy>${ic("shield")}<b class="grow">Privacy policy</b>${ic("out")}</a></div>
@@ -695,7 +697,7 @@ function settings(){
 }
 function fetching(){
   return `<div class="top"><button class="ib" data-a="back" aria-label="Back">${ic("back")}</button><h1 class="grow">${esc(nameOf(S.cam))}</h1></div>
-   <div class="scroll fetch"><div id="fetchbox"></div><div class="grid">${T.ids.map(id=>tile(byId(id),true)).join("")}</div></div>`;
+   <div class="scroll"><div id="fetchbox"></div><div class="grid">${T.ids.map(id=>tile(byId(id),true)).join("")}</div></div>`;
 }
 function fetchBox(){
   const s=stats();
@@ -744,32 +746,32 @@ function photos(){
   /* Sideways, the filter is in the top bar. */
   const inTop=S.photos.length?`<div class="chips in">${chips}</div>`:"";
   const top=S.selecting
-   ?`<div class="top on"><button class="ib" data-a="unselect" aria-label="Stop selecting">${ic("x")}</button><h1 class="grow" id="cnt">${n} selected</h1>${inTop}<button class="btn x" data-a="all" style="color:inherit">Select all</button></div>`
+   ?`<div class="top on"><div class="pill"><button class="ib" data-a="unselect" aria-label="Stop selecting">${ic("x")}</button><h1 id="cnt">${n} selected</h1></div><span class="grow"></span>${inTop}<button class="btn x" data-a="all" style="color:inherit">Select all</button></div>`
    :`<div class="top"><button class="ib" data-a="back" aria-label="Back to cameras">${ic("back")}</button><h1 class="grow">${esc(nameOf(S.cam))}</h1>${inTop}<button class="ib" data-a="select" aria-label="Select photos" ${all.length?"":"disabled"}>${ic("sel")}</button><button class="ib" data-a="finish" aria-label="Disconnect" ${S.linked&&S.loaded===S.photos.length?"":"disabled"}>${ic("logout")}</button></div>`;
   return top+(S.photos.length?`<div class="chips">${chips}</div>`:"")+
-   (S.loaded<S.photos.length?`<div class="load">Loading photos: ${S.loaded} so far</div>`:"")+
+   (S.loaded<S.photos.length?`<div class="load">Loading photos… ${S.loaded}</div>`:"")+
    `<div class="scroll ${S.selecting?"selecting":""}" id="grid">${grid(all)}</div><div id="bars"></div>`;
 }
 function grid(all){
   if(!S.photos.length&&S.hidden)return `<div class="empty"><h2>No JPEG photos on this card</h2><p>The camera can't send RAW photos. To save new photos with Drossel, set the camera to JPEG or RAW &amp; JPEG.</p></div>`;
   if(!S.photos.length)return `<div class="empty"><h2>No photos on this card</h2><p>If you expected some, check that the right card is in the camera.</p></div>`;
   if(!all.length)return `<div class="empty"><h2>Everything is saved</h2><p>All JPEG photos from this card are on your phone.</p></div>`;
-  return [...new Set(all.map(p=>p.day))].map(d=>`<section><div class="day"><span>${d}</span><button class="btn x" data-a="day" data-v="${d}">Select</button></div><div class="grid">${
+  return [...new Set(all.map(p=>p.day))].map(d=>`<section><div class="day"><span>${d}</span><button class="ib" data-a="day" data-v="${d}"><i>${ic("check")}</i></button></div><div class="grid">${
     all.filter(p=>p.day===d).map(p=>tile(p)).join("")}</div></section>`).join("");
 }
 /* Picked photos (still) can't be opened, so they aren't buttons. */
-const tile=(p,still)=>`<${still?'div role="img"':"button"} class="tile" data-id="${p.id}"><img loading="lazy" alt="" src="${p.img}"><span class="mk c">${ic("check")}</span><span class="mk s">${ic("check")}</span><span class="mk b">${ic("bang")}</span><span class="mk w"></span></${still?"div":"button"}>`;
+const tile=(p,still)=>`<${still?'div role="img"':"button"} class="tile" data-id="${p.id}"><img loading="lazy" alt="" src="${p.img}"><span class="mk c">${ic("check")}</span><span class="mk s">${ic("check")}</span><span class="mk b">${ic("bang")}</span><span class="mk t">${ic("hands")}</span><span class="mk w"></span></${still?"div":"button"}>`;
 function tiles(){
   $$(".tile").forEach(e=>{
     const p=byId(e.dataset.id),j=job(p.id),sel=S.sel.has(p.id);
     e.classList.toggle("saved",p.saved);e.classList.toggle("sel",sel);e.classList.toggle("q",!!j);
     const bad=!!T&&T.q.some(x=>x.id===p.id&&x.st==="bad");
     e.classList.toggle("now",!!j&&j.st==="now");e.classList.toggle("bad",bad);
-    e.setAttribute("aria-label",[p.name,p.time,p.saved&&"saved",j&&"in transfer",bad&&"failed"].filter(Boolean).join(", "));
+    e.setAttribute("aria-label",[p.name,p.time,p.saved&&"saved",j&&(j.st==="now"?"saving":"waiting"),bad&&"failed"].filter(Boolean).join(", "));
     S.selecting?e.setAttribute("aria-pressed",sel):e.removeAttribute("aria-pressed");
   });
   $$(".day").forEach(e=>{const b=$("button",e),ps=shown().filter(p=>p.day===b.dataset.v);
-    b.textContent=ps.length&&ps.every(p=>S.sel.has(p.id))?"Clear":"Select";b.setAttribute("aria-label",b.textContent+" "+b.dataset.v)});
+    b.setAttribute("aria-pressed",ps.length>0&&ps.every(p=>S.sel.has(p.id)));b.setAttribute("aria-label","Select "+b.dataset.v)});
   if($("#cnt"))$("#cnt").textContent=S.sel.size+" selected";
 }
 
@@ -834,7 +836,7 @@ function coloring(){
 function picker(){
   if(S.picker===null)return "";
   return `<div class="layer scrim mid" style="z-index:19"><div class="dlg" role="dialog" aria-modal="true" aria-label="Choose a folder"><span class="sys">Android folder picker, simplified</span><h2>Choose a folder</h2>
-   <div style="margin:14px 0">${DIRS.map(([n],i)=>`<label class="row" style="min-height:48px"><input type="radio" name="dir" value="${i}" ${i===S.picker?"checked":""}><span>${n}${i?"":` <span class="dim sm">(default)</span>`}</span></label>`).join("")}</div>
+   <div style="margin:14px 0">${DIRS.map((n,i)=>`<label class="row" style="min-height:48px"><input type="radio" name="dir" value="${i}" ${i===S.picker?"checked":""}><span>${n}${i?"":` <span class="dim sm">(default)</span>`}</span></label>`).join("")}</div>
    <div class="acts"><button class="btn x" data-a="nodir">Cancel</button><button class="btn" data-a="usedir">Use this folder</button></div></div></div>`;
 }
 const ask=d=>new Promise(r=>{S.dialog={...d,r};render();$("[data-a=dyes]").focus()});
@@ -1086,7 +1088,7 @@ const A={
   nodir(){S.picker=null;render()},
   resetdir(){S.folderErr=null;S.dir=0;render()},
   async usedir(){const i=+$("[name=dir]:checked").value;S.picker=null;
-    if(i&&i!==S.dir&&!await ask({sys:1,title:`Allow Drossel to access ${DIRS[i][0]}?`,text:"Drossel can add photos to this folder.",yes:"Allow"}))return;
+    if(i&&i!==S.dir&&!await ask({sys:1,title:`Allow Drossel to access ${DIRS[i]}?`,text:"Drossel can add photos to this folder.",yes:"Allow"}))return;
     if(strike("sfolder"))S.folderErr="Photos can't be saved there. Choose a folder on your phone or its SD card.";else S.dir=i;
     render()},
   /* Goes on with picked photos, or with a connection that's still open. */
@@ -1608,7 +1610,7 @@ function macGrid(){
   return macEmpty("No photos on this card","If you expected some, check that the right card is in the camera.");
 }
 function macCount(){
-  if(M.loaded<M.photos.length)return `Loading photos: ${M.loaded} so far`;
+  if(M.loaded<M.photos.length)return `Loading photos… ${M.loaded}`;
   return plural(M.photos.length,"photo")+(M.isPicked?" picked on the camera"+(M.rawPicks?` (skipped: ${M.rawPicks} RAW)`:""):"");
 }
 function macPhotos(){
@@ -1638,11 +1640,11 @@ function macRender(){
 function paintShots(){
   for(const shot of $$(".shot")){
     const photo=M.photos.find(photo=>photo.id===shot.dataset.shot),state=M.transfer?.jobs.find(job=>job.photo===photo)?.state;
-    shot.classList.toggle("saved",photo.saved);shot.classList.toggle("failed",state==="failed");shot.classList.toggle("now",state==="now");
+    shot.classList.toggle("saved",photo.saved);shot.classList.toggle("failed",state==="failed");shot.classList.toggle("now",state==="now");shot.classList.toggle("wait",state==="waiting");
     shot.setAttribute("aria-pressed",M.selected.has(photo.id));
-    shot.setAttribute("aria-label",[photo.name,photo.time,photo.saved&&"saved",state==="failed"&&"failed"].filter(Boolean).join(", "));
+    shot.setAttribute("aria-label",[photo.name,photo.time,photo.saved&&"saved",state==="waiting"&&"waiting",state==="now"&&"saving",state==="failed"&&"failed"].filter(Boolean).join(", "));
     shot.title=`${photo.name}, ${photo.time}, ${mb(photo.size)}`;
-    $(".badge",shot).innerHTML=state==="now"?"":ic(state==="failed"?"bang":"check");
+    $(".badge",shot).innerHTML=state==="now"?"":ic({failed:"bang",waiting:"hands"}[state]||"check");
   }
   for(const button of $$("[data-m=day]")){
     const isSelected=photosOf(button.dataset.v).every(photo=>M.selected.has(photo.id));

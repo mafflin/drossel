@@ -1,0 +1,12 @@
+<!-- A clock's hands. The round mark behind them is its face. -->
+<vector xmlns:android="http://schemas.android.com/apk/res/android"
+    android:width="24dp"
+    android:height="24dp"
+    android:viewportWidth="960"
+    android:viewportHeight="960">
+    <group android:translateY="960">
+        <path
+            android:fillColor="#FFFFFFFF"
+            android:pathData="M440-760h80v263l144 144-56 56-168-168v-295Z" />
+    </group>
+</vector>

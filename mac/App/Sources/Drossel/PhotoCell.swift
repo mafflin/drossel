@@ -79,6 +79,7 @@ final class PhotoCell: NSCollectionViewItem {
         let name = photo?.name ?? ""
         switch mark {
         case .saved: return PhotosText.photoIsSaved.text([.name: name])
+        case .waiting: return PhotosText.photoIsWaiting.text([.name: name])
         case .saving: return PhotosText.photoIsSaving.text([.name: name])
         case .failed: return PhotosText.photoHasFailed.text([.name: name])
         case nil: return name

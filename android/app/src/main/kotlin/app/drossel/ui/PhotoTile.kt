@@ -30,9 +30,13 @@ import app.drossel.PhotoStatus
 import app.drossel.R
 import kotlin.math.abs
 
-private const val SELECTED_SHRINK = 0.2f
-private val SELECTED_CORNER = 14.dp
-private const val FADED_ALPHA = 0.45f
+val TILE_MARK_SIZE = 24.dp
+
+/** From the edges of the tile. */
+val TILE_MARK_DISTANCE = 6.dp
+
+private const val SELECTED_SHRINK = 0.18f
+private val SELECTED_CORNER = 20.dp
 
 private const val BARRED_SHAPE = 4f / 3
 private const val SHAPE_TOLERANCE = 0.02f
@@ -41,7 +45,24 @@ private const val SHAPE_TOLERANCE = 0.02f
 private const val CROP_BARS_SCALE = 1.14f
 
 @Composable
-private fun photoLabel(item: PhotoItem): String {
+fun PhotoTile(item: PhotoItem, image: ImageBitmap?, isSelected: Boolean = false) {
+    val colors = MaterialTheme.colorScheme
+    val label = describePhoto(item)
+    val shrink = animateFloatAsState(if (isSelected) 1f else 0f)
+    val background by
+        animateColorAsState(if (isSelected) colors.primaryContainer else colors.surfaceVariant)
+    Box(
+        Modifier.aspectRatio(1f).background(background).clearAndSetSemantics {
+            contentDescription = label
+        }
+    ) {
+        if (image != null) TileImage(image, shrink)
+        TileMark(item, Modifier.align(Alignment.BottomEnd).padding(TILE_MARK_DISTANCE))
+    }
+}
+
+@Composable
+private fun describePhoto(item: PhotoItem): String {
     val name = item.photo.name
     return when (item.status) {
         PhotoStatus.NEW -> name
@@ -53,26 +74,9 @@ private fun photoLabel(item: PhotoItem): String {
     }
 }
 
-@Composable
-fun PhotoTile(item: PhotoItem, image: ImageBitmap?, isFaded: Boolean, isSelected: Boolean = false) {
-    val colors = MaterialTheme.colorScheme
-    val label = photoLabel(item)
-    val shrink = animateFloatAsState(if (isSelected) 1f else 0f)
-    val background by
-        animateColorAsState(if (isSelected) colors.primaryContainer else colors.surfaceVariant)
-    Box(
-        Modifier.aspectRatio(1f).background(background).clearAndSetSemantics {
-            contentDescription = label
-        }
-    ) {
-        if (image != null) TileImage(image, isFaded, shrink)
-        TileMark(item, Modifier.align(Alignment.BottomEnd).padding(6.dp))
-    }
-}
-
 /** Only reads [shrink] while drawing, which is cheaper to animate. */
 @Composable
-private fun TileImage(image: ImageBitmap, isFaded: Boolean, shrink: State<Float>) =
+private fun TileImage(image: ImageBitmap, shrink: State<Float>) =
     Image(
         image,
         contentDescription = null,
@@ -83,7 +87,6 @@ private fun TileImage(image: ImageBitmap, isFaded: Boolean, shrink: State<Float>
             clip = shrink.value > 0f
         },
         contentScale = if (image.hasBars()) CropBars else ContentScale.Crop,
-        alpha = if (isFaded) FADED_ALPHA else 1f,
     )
 
 @Composable

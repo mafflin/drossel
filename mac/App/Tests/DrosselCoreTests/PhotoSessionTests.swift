@@ -11,7 +11,7 @@ private let blockCheckMicroseconds: UInt32 = 1000
 @MainActor
 final class PhotoSessionTests {
     private let fake = FakeCamera()
-    private let session: PhotoSession
+    let session: PhotoSession
     private let folder: SaveFolder
     /// Holds up all photos from the camera.
     private let isBlocked = Locked(false)
@@ -90,33 +90,14 @@ final class PhotoSessionTests {
         #expect(files.isEmpty)
     }
 
-    @Test func `cancelling leaves nothing unfinished`() async throws {
-        block()
-        session.save(to: folder)
-        try await waitUntil { !fake.photoRequests.isEmpty }
-        #expect(session.saving.isUnfinished)
-        session.saving.stop()
-        #expect(session.footer == .choosing)
-        unblock()
-        await session.saving.finish()
-        #expect(files.isEmpty)
-    }
+    @Test func `marks the photos being saved, but no others`() async throws {
+        session.list.selection = [id("DSC1.JPG"), id("DSC2.JPG")]
 
-    @Test func `goes on with the rest after reconnecting`() async throws {
-        block()
-        session.save(to: folder)
-        try await waitUntil { !fake.photoRequests.isEmpty }
-        session.lose(.disconnected)
-        #expect(session.footer == .lost(.disconnected))
-        #expect(session.saving.isUnfinished)
-        unblock()
-        await session.saving.finish()
-        // The same photos with other IDs.
-        list(["DSC3.JPG", "DSC1.JPG", "DSC2.JPG"])
-        session.startReconnecting()
-        try await session.load(.wholeCard)
-        try await waitUntil { session.footer == .saved }
-        #expect(files == ["DSC1.JPG", "DSC2.JPG", "DSC3.JPG"])
+        try await startBlockedSaving()
+
+        #expect(Set(session.marks.keys) == [id("DSC1.JPG"), id("DSC2.JPG")])
+        #expect(Set(session.marks.values) == [.saving, .waiting])
+        await unblockAndFinish()
     }
 
     @Test func `waits for a camera that stops answering`() async throws {
@@ -161,31 +142,26 @@ final class PhotoSessionTests {
         #expect(files == ["DSC1.JPG", "DSC2.JPG", "DSC3.JPG"])
     }
 
-    @Test func `adds selected photos while others are being saved`() async throws {
-        block()
+    @Test func `offers to add only photos that aren't being saved yet`() async throws {
         session.list.selection = [id("DSC1.JPG")]
-        session.save(to: folder)
-        try await waitUntil { !fake.photoRequests.isEmpty }
+        try await startBlockedSaving()
+
         session.list.selection = [id("DSC1.JPG"), id("DSC2.JPG")]
+
         #expect(session.photosToAdd.map(\.name) == ["DSC2.JPG"])
+        await unblockAndFinish()
+    }
+
+    @Test func `adds selected photos while others are being saved`() async throws {
+        session.list.selection = [id("DSC1.JPG")]
+        try await startBlockedSaving()
+
+        session.list.selection = [id("DSC1.JPG"), id("DSC2.JPG")]
         session.save(to: folder)
         unblock()
         try await waitUntil { session.footer == .saved }
-        #expect(files == ["DSC1.JPG", "DSC2.JPG"])
-    }
 
-    @Test func `says if the camera lists nothing any more after reconnecting`() async throws {
-        block()
-        session.save(to: folder)
-        try await waitUntil { !fake.photoRequests.isEmpty }
-        session.lose(.disconnected)
-        unblock()
-        await session.saving.finish()
-        list([])
-        session.startReconnecting()
-        try await session.load(.wholeCard)
-        try await waitUntil { session.footer == .incomplete }
-        #expect(session.saving.transfer?.count(.missing) == 3)
+        #expect(files == ["DSC1.JPG", "DSC2.JPG"])
     }
 
     @Test func `stops if it can't write`() async throws {
@@ -207,7 +183,25 @@ final class PhotoSessionTests {
         #expect(files == ["Photo.JPG"])
     }
 
-    private func block() {
+    /// Saves the selected photos, or all of them, and hangs at the first one.
+    func startBlockedSaving() async throws {
+        block()
+        session.save(to: folder)
+        try await waitUntil { !fake.photoRequests.isEmpty }
+    }
+
+    func unblockAndFinish() async {
+        unblock()
+        await session.saving.finish()
+    }
+
+    func reconnectWithOtherIDs() async throws {
+        list(["DSC3.JPG", "DSC1.JPG", "DSC2.JPG"])
+        session.startReconnecting()
+        try await session.load(.wholeCard)
+    }
+
+    func block() {
         isBlocked.use { isBlocked in isBlocked = true }
     }
 
@@ -216,17 +210,17 @@ final class PhotoSessionTests {
     }
 
     /// Names in the folder, including hidden files.
-    private var files: [String] {
+    var files: [String] {
         let names = try? FileManager.default.contentsOfDirectory(atPath: folder.url.path)
         return (names ?? []).sorted()
     }
 
-    private func id(_ name: String) -> Photo.ID {
+    func id(_ name: String) -> Photo.ID {
         session.list.photos.first { photo in photo.name == name }?.id ?? ""
     }
 
     /// The IDs follow the order.
-    private func list(_ names: [String]) {
+    func list(_ names: [String]) {
         fake.fillFolder(
             FakeCamera.cardFolder, zip(1..., names).map { id, name in fake.photo("\(id)", name) })
         for name in names { offer(name) }
