@@ -2,7 +2,7 @@ import Foundation
 
 /// The replies recorded for the Android app's tests, so that there's only one copy.
 private let recordings = URL(filePath: #filePath)
-    .appending(path: "../../../../../camera/src/testFixtures/resources")
+    .appending(path: "../../../../../android/camera/src/testFixtures/resources")
     .standardizedFileURL
 
 let recordedHost = "192.168.122.1"

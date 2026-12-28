@@ -94,4 +94,4 @@ Based on the [Kotlin conventions](https://kotlinlang.org/docs/coding-conventions
 
 - Code you touch follows these rules afterwards. Refactoring doesn't change behavior.
 - Never raise a limit, suppress a warning or add a baseline to get a check to pass.
-- Run `./gradlew spotlessCheck detekt` and the tests before saying it's done.
+- In `android/`, run `./gradlew spotlessCheck detekt` and the tests before saying it's done.

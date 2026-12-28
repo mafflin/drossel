@@ -3,7 +3,7 @@
 .kotlin/
 build/
 .build/
-app/release/
+android/app/release/
 
 # Local setup
 local.properties

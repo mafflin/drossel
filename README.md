@@ -80,10 +80,11 @@ If the remote control lags on the phone, turn off its Bluetooth. It can slow dow
 
 ## Development
 
-**Android:** open the project in Android Studio, or build it with `./gradlew assembleDebug`. All
+**Android:** open `android/` in Android Studio, or build it there with `./gradlew assembleDebug`. All
 checks:
 
 ```
+cd android
 ./gradlew testDebugUnitTest :camera:test lintDebug spotlessCheck detekt
 ```
 
@@ -94,8 +95,8 @@ swift test --package-path mac/Camera
 swift test --package-path mac/App
 ```
 
-- `app/`: the Android app
-- `camera/`: its Kotlin library for the camera: photo downloads, remote control and live view
+- `android/app/`: the Android app
+- `android/camera/`: its Kotlin library for the camera: photo downloads, remote control and live view
 - `mac/App/`: the Mac app
 - `mac/Camera/`: the same camera library in Swift
 - `docs/mockup/index.html`: clickable mockup of all screens
