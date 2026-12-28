@@ -1537,7 +1537,7 @@ function macReset(first){
   M={screen:"home",linked:false,status:"",error:null,photos:[],loaded:0,isPicked:false,filter:"all",selected:new Set(),anchor:null,
     transfer:null,folder:MAC_FOLDERS[0],shotSize:150,menu:null,sheet:null,question:null,
     /* Null until macOS has asked. */
-    canUseLocation:first?null:true,canUseNetwork:first?null:true,setting:"Exposure"};
+    canUseLocation:first?null:true,canUseNetwork:first?null:true,setting:null};
   macRender();
 }
 const macShown=()=>M.photos.slice(0,M.loaded).filter(photo=>M.filter==="all"||!photo.saved);
@@ -1765,7 +1765,7 @@ function paintInspector(){
   const isLoading=R.loading&&!R.lost,isLocked=!!(R.busy||R.lost),box=$("#read");
   $("#live").classList.toggle("loading",!!isLoading);
   const names=INSPECTOR.filter(name=>valOf(name)!=null&&!(name==="Timer"&&R.video));
-  const rows=names.map(name=>`<div class="setting ${name===M.setting&&optionsFor(name)?"on":""}"><span ${name in USUAL&&optionsFor(name)?`data-usual="${name}" title="Double-click for ${USUAL[name]}"`:""}>${name==="Exposure"?"Exposure":longName(name)}</span>${inspectorValue(name,isLocked)}</div>`).join("");
+  const rows=names.map(name=>`<div class="setting ${name===M.setting&&optionsFor(name)?"on":""}"><span ${name in USUAL&&optionsFor(name)?`data-usual="${name}" title="Double-click for ${USUAL[name]}"`:""}>${longName(name)}</span>${inspectorValue(name,isLocked)}</div>`).join("");
   const html=isLoading?`<span class="load" role="status"><i class="spin"></i>Loading settings…</span>`:shootingRow(isLocked)+rows;
   /* Redrawing would close an open menu. */
   if(box.dataset.html===html)return;
@@ -1858,7 +1858,7 @@ async function macConnect(camera,isByHand=false){
 }
 function openRemote(me,fail){
   if(strike("rlive"))return fail("Couldn't start live view","The camera sent something unexpected. Close and reopen its remote control, then try again.");
-  used(S.cam);S.screen=M.screen="remote";M.setting="Exposure";
+  used(S.cam);S.screen=M.screen="remote";M.setting=null;
   macRender();live(me);
 }
 async function openPhotos(isCurrent,isPicked){

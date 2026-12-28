@@ -91,6 +91,7 @@ private struct SettingRow: View {
             name
                 .fontWeight(isSelected ? .semibold : .regular)
                 .foregroundStyle(isSelected ? Palette.accent : .primary)
+                .fixedSize()  // The menu would take the space of a long name.
         }
     }
 
