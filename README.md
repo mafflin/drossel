@@ -6,16 +6,16 @@ Copy photos from a Sony camera and control it over Wi-Fi. For Android 10+ and ma
 
 <p align="center">
   <img src="docs/screenshots/home.png" width="23%" alt="Home screen with two cameras">
-  <img src="docs/screenshots/browse.png" width="23%" alt="Photo grid with five photos selected">
+  <img src="docs/screenshots/browse.png" width="23%" alt="Photo grid with four photos selected">
+  <img src="docs/screenshots/saving.png" width="23%" alt="Saving four photos, with clocks on those still waiting">
   <img src="docs/screenshots/remote.png" width="23%" alt="Remote control with live view, camera settings and shutter button">
-  <img src="docs/screenshots/home-dark.png" width="23%" alt="Home screen in dark mode">
 </p>
 
 **Mac:**
 
 <p align="center">
   <img src="docs/screenshots/mac-home-dark.png" width="49%" alt="Mac app with two cameras, in dark mode">
-  <img src="docs/screenshots/mac-photos.png" width="49%" alt="Mac app saving photos, with the camera's photos sorted by day">
+  <img src="docs/screenshots/mac-photos.png" width="49%" alt="Mac app with the camera's photos sorted by day, and checks on the saved ones">
   <img src="docs/screenshots/mac-remote.png" width="49%" alt="Mac app with live view, camera settings and shutter button">
   <img src="docs/screenshots/mac-remote-dark.png" width="49%" alt="Mac app with the remote control in dark mode">
 </p>
