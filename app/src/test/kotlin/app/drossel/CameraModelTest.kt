@@ -14,12 +14,6 @@ private const val TOO_LONG_PASSWORD = 64
 private const val TOO_LONG_SSID = 33
 
 class CameraModelTest {
-    private fun check(code: String, name: String?, shape: CameraShape?) {
-        val model = CameraModel.fromSsid(ssidOf(code))
-        assertEquals(name, model.displayName, code)
-        assertEquals(shape, model.shape, code)
-    }
-
     @Test
     fun `small models with a lens mount have a name and a drawing`() {
         check("ILCE-5000", "Sony a5000", CameraShape.A5100)
@@ -105,5 +99,11 @@ class CameraModelTest {
         assertTrue(SavedCamera.isValidSsid(A5100_SSID))
         assertFalse(SavedCamera.isValidSsid(""))
         assertFalse(SavedCamera.isValidSsid("x".repeat(TOO_LONG_SSID)))
+    }
+
+    private fun check(code: String, name: String?, shape: CameraShape?) {
+        val model = CameraModel.fromSsid(ssidOf(code))
+        assertEquals(name, model.displayName, code)
+        assertEquals(shape, model.shape, code)
     }
 }

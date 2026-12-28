@@ -30,6 +30,16 @@ import app.drossel.PhotoStatus
 import app.drossel.R
 import kotlin.math.abs
 
+private const val SELECTED_SHRINK = 0.2f
+private val SELECTED_CORNER = 14.dp
+private const val FADED_ALPHA = 0.45f
+
+private const val BARRED_SHAPE = 4f / 3
+private const val SHAPE_TOLERANCE = 0.02f
+
+/** The bars take 1/9 of the height. A bit more hides their blurry edges. */
+private const val CROP_BARS_SCALE = 1.14f
+
 @Composable
 private fun photoLabel(item: PhotoItem): String {
     val name = item.photo.name
@@ -44,25 +54,25 @@ private fun photoLabel(item: PhotoItem): String {
 }
 
 @Composable
-fun PhotoTile(item: PhotoItem, image: ImageBitmap?, faded: Boolean, selected: Boolean = false) {
+fun PhotoTile(item: PhotoItem, image: ImageBitmap?, isFaded: Boolean, isSelected: Boolean = false) {
     val colors = MaterialTheme.colorScheme
     val label = photoLabel(item)
-    val shrink = animateFloatAsState(if (selected) 1f else 0f)
+    val shrink = animateFloatAsState(if (isSelected) 1f else 0f)
     val background by
-        animateColorAsState(if (selected) colors.primaryContainer else colors.surfaceVariant)
+        animateColorAsState(if (isSelected) colors.primaryContainer else colors.surfaceVariant)
     Box(
         Modifier.aspectRatio(1f).background(background).clearAndSetSemantics {
             contentDescription = label
         }
     ) {
-        if (image != null) TileImage(image, faded, shrink)
+        if (image != null) TileImage(image, isFaded, shrink)
         TileMark(item, Modifier.align(Alignment.BottomEnd).padding(6.dp))
     }
 }
 
 /** Only reads [shrink] while drawing, which is cheaper to animate. */
 @Composable
-private fun TileImage(image: ImageBitmap, faded: Boolean, shrink: State<Float>) =
+private fun TileImage(image: ImageBitmap, isFaded: Boolean, shrink: State<Float>) =
     Image(
         image,
         contentDescription = null,
@@ -73,7 +83,7 @@ private fun TileImage(image: ImageBitmap, faded: Boolean, shrink: State<Float>) 
             clip = shrink.value > 0f
         },
         contentScale = if (image.hasBars()) CropBars else ContentScale.Crop,
-        alpha = if (faded) FADED_ALPHA else 1f,
+        alpha = if (isFaded) FADED_ALPHA else 1f,
     )
 
 @Composable
@@ -82,29 +92,31 @@ private fun TileMark(item: PhotoItem, modifier: Modifier) {
     val size = TILE_MARK_SIZE
     when {
         item.isSaved ->
-            Mark(R.drawable.ic_check, colors.tertiary, colors.onTertiary, size, modifier)
+            Mark(
+                R.drawable.ic_check,
+                background = colors.tertiary,
+                tint = colors.onTertiary,
+                size,
+                modifier,
+            )
         item.status == PhotoStatus.FAILED ->
-            Mark(R.drawable.ic_error, colors.error, colors.onError, size, modifier)
+            Mark(
+                R.drawable.ic_error,
+                background = colors.error,
+                tint = colors.onError,
+                size,
+                modifier,
+            )
         item.status == PhotoStatus.SAVING ->
             CircularProgressIndicator(modifier.size(size), strokeWidth = SPINNER_STROKE)
     }
 }
-
-private const val SELECTED_SHRINK = 0.2f
-private val SELECTED_CORNER = 14.dp
-private const val FADED_ALPHA = 0.45f
 
 /** The camera's thumbnails are 4:3, with black bars around the usual 3:2 photo. */
 private fun ImageBitmap.hasBars(): Boolean {
     val shape = maxOf(width, height) / minOf(width, height).toFloat()
     return abs(shape - BARRED_SHAPE) < SHAPE_TOLERANCE
 }
-
-private const val BARRED_SHAPE = 4f / 3
-private const val SHAPE_TOLERANCE = 0.02f
-
-/** The bars take 1/9 of the height. A bit more hides their blurry edges. */
-private const val CROP_BARS_SCALE = 1.14f
 
 private val CropBars =
     object : ContentScale {

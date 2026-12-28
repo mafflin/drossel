@@ -2,6 +2,8 @@ package app.drossel
 
 import drossel.camera.Photo
 
+const val MAX_PERCENT = 100
+
 enum class Step {
     JOIN,
     FIND,
@@ -63,8 +65,6 @@ data class PhotoItem(
 fun List<PhotoItem>.withoutSaving(): List<PhotoItem> = map { item ->
     if (item.status == PhotoStatus.SAVING) item.copy(status = PhotoStatus.WAITING) else item
 }
-
-const val MAX_PERCENT = 100
 
 class SavingProgress(
     /** Includes failed photos. */

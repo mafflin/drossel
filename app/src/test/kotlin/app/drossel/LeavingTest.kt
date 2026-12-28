@@ -109,8 +109,6 @@ class LeavingTest {
         transfer.fake.close()
     }
 
-    private fun waitUntilHome() = screen.waitFor { model.fetch.value == null }
-
     @Test
     fun `back asks first, and keeps going if it was an accident`() {
         screen.back()
@@ -159,4 +157,6 @@ class LeavingTest {
         assertEquals(0, transfer.closedTooEarly.get())
         assertNull(model.fetch.value)
     }
+
+    private fun waitUntilHome() = screen.waitFor { model.fetch.value == null }
 }

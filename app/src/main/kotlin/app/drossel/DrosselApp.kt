@@ -35,23 +35,30 @@ open class DrosselApp : Application() {
         )
     }
 
-    /** Needs no permission, unlike asking for connected devices. */
-    protected fun isBluetoothOn(): Boolean =
-        Settings.Global.getInt(contentResolver, Settings.Global.BLUETOOTH_ON, 0) != 0
-
     val work by lazy {
-        CameraWork(CoroutineScope(SupervisorJob() + Dispatchers.Main.immediate)) {
-            TransferService.start(this)
-        }
+        val scope = CoroutineScope(SupervisorJob() + Dispatchers.Main.immediate)
+        CameraWork(scope, onTransfer = { TransferService.start(this) })
     }
     val opener by lazy {
         CameraOpener(work, connector, pickedPhotos, browsePhotos, remoteControl, cameras)
     }
 
     /** Can exceed 1, because a new screen may start before the old one stops. */
-    var visibleScreens = 0
+    private var visibleScreens = 0
     val isVisible
         get() = visibleScreens > 0
+
+    /** Needs no permission, unlike asking for connected devices. */
+    protected fun isBluetoothOn(): Boolean =
+        Settings.Global.getInt(contentResolver, Settings.Global.BLUETOOTH_ON, 0) != 0
+
+    fun onScreenStart() {
+        visibleScreens++
+    }
+
+    fun onScreenStop() {
+        visibleScreens--
+    }
 
     private companion object {
         const val LOG_TAG = "Drossel"

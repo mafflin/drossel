@@ -72,7 +72,7 @@ private fun LeavingDialogs(dialogs: HomeDialogState, actions: HomeActions) {
     // Nothing is being saved here, because going home stops a transfer.
     if (dialogs.isAskingToDisconnect) {
         DisconnectDialog(
-            saving = false,
+            isSaving = false,
             onDisconnect = actions.camera.disconnect,
             onDismiss = { dialogs.isAskingToDisconnect = false },
         )

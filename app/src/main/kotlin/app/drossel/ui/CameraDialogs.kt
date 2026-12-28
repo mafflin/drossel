@@ -49,6 +49,13 @@ import app.drossel.CameraColor
 import app.drossel.R
 import app.drossel.SavedCamera
 
+/** With the usual text size, for the color's name. */
+private val SWATCH_MIN_WIDTH = 64.dp
+private val SWATCH_SIZE = 48.dp
+private val SWATCH_CORNER = 16.dp
+private val SWATCH_BORDER = 1.dp
+private val CHOSEN_SWATCH_BORDER = 2.dp
+
 @Composable
 fun RenameDialog(camera: SavedCamera, onRename: (String) -> Unit, onDismiss: () -> Unit) {
     // Selected, so that typing replaces it.
@@ -127,13 +134,6 @@ private fun SwatchRow(
     }
 }
 
-/** With the usual text size, for the color's name. */
-private val SWATCH_MIN_WIDTH = 64.dp
-private val SWATCH_SIZE = 48.dp
-private val SWATCH_CORNER = 16.dp
-private val SWATCH_BORDER = 1.dp
-private val CHOSEN_SWATCH_BORDER = 2.dp
-
 @Composable
 private fun Swatch(
     color: CameraColor,
@@ -183,14 +183,14 @@ fun ForgetDialog(camera: SavedCamera, onForget: () -> Unit, onDismiss: () -> Uni
     )
 
 @Composable
-fun DisconnectDialog(saving: Boolean, onDisconnect: () -> Unit, onDismiss: () -> Unit) =
+fun DisconnectDialog(isSaving: Boolean, onDisconnect: () -> Unit, onDismiss: () -> Unit) =
     AlertDialog(
         onDismissRequest = onDismiss,
         title = { Text(stringResource(R.string.disconnect)) },
         text = {
             Text(
                 stringResource(
-                    if (saving) R.string.disconnect_text_saving else R.string.disconnect_text
+                    if (isSaving) R.string.disconnect_text_saving else R.string.disconnect_text
                 )
             )
         },

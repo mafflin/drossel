@@ -16,30 +16,30 @@ class MainActivity : ComponentActivity() {
         super.onCreate(savedInstanceState)
         enableEdgeToEdge()
         // After rotating the phone, it's still the old intent.
-        if (savedInstanceState == null) handle(intent)
+        if (savedInstanceState == null) stopIfAsked(intent)
         setContent { DrosselRoot(model) }
     }
 
     override fun onNewIntent(intent: Intent) {
         super.onNewIntent(intent)
-        handle(intent)
-    }
-
-    private fun handle(intent: Intent) {
-        // Opening the app from the recent apps repeats the last intent.
-        val isRepeated = intent.flags and Intent.FLAG_ACTIVITY_LAUNCHED_FROM_HISTORY != 0
-        if (TransferService.asksToStop(intent) && !isRepeated) model.askToStop()
+        stopIfAsked(intent)
     }
 
     override fun onStart() {
         super.onStart()
-        (application as DrosselApp).visibleScreens++
+        (application as DrosselApp).onScreenStart()
         // The screen shows the result now.
         getSystemService(NotificationManager::class.java).cancel(TransferService.RESULT)
     }
 
     override fun onStop() {
-        (application as DrosselApp).visibleScreens--
+        (application as DrosselApp).onScreenStop()
         super.onStop()
+    }
+
+    private fun stopIfAsked(intent: Intent) {
+        // Opening the app from the recent apps repeats the last intent.
+        val isRepeated = intent.flags and Intent.FLAG_ACTIVITY_LAUNCHED_FROM_HISTORY != 0
+        if (TransferService.asksToStop(intent) && !isRepeated) model.askToStop()
     }
 }

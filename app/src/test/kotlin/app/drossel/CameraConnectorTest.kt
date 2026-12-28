@@ -18,8 +18,6 @@ class CameraConnectorTest {
 
     @AfterTest fun stop() = fake.close()
 
-    private fun connect(): FoundCamera? = runBlocking { connector.connect(camera) }
-
     @Test
     fun `leaves a camera that doesn't answer`() {
         fake.stopAnswering()
@@ -42,4 +40,6 @@ class CameraConnectorTest {
         assertEquals(Problem.BAD_REPLY, connector.state.value?.problem)
         assertEquals(0, wifi.open)
     }
+
+    private fun connect(): FoundCamera? = runBlocking { connector.connect(camera) }
 }

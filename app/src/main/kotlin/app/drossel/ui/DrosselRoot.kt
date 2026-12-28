@@ -67,7 +67,7 @@ fun DrosselRoot(model: AppViewModel) = DrosselTheme {
             Place.HOME ->
                 HomePlace(model, browse) {
                     timesAdding++
-                    model.open(Screen.Details(null))
+                    model.open(Screen.Details(camera = null))
                 }
         }
     }

@@ -64,10 +64,10 @@ private fun directoryOf(tree: Uri) =
 /** False if the folder is missing or the app lost access to it. */
 internal fun ContentResolver.canSaveTo(tree: Uri): Boolean =
     try {
-        val allowed = persistedUriPermissions.any { permission ->
+        val isAllowed = persistedUriPermissions.any { permission ->
             permission.uri == tree && permission.isWritePermission
         }
-        allowed &&
+        isAllowed &&
             query(directoryOf(tree), arrayOf(Document.COLUMN_FLAGS), null, null, null)?.use { row ->
                 row.moveToFirst() && row.getInt(0) and Document.FLAG_DIR_SUPPORTS_CREATE != 0
             } ?: false

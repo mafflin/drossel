@@ -34,6 +34,13 @@ import kotlinx.coroutines.flow.filterNotNull
 
 const val PICTURE_SHAPE = 640f / 424
 
+private const val LOST_ALPHA = 0.35f
+private val COUNTDOWN_SIZE = 110.sp
+
+/** The picture turns black during an exposure. */
+private const val DARKEN_MS = 70
+private const val LIGHTEN_MS = 150
+
 @Composable
 fun LivePicture(remote: Remote, pictures: StateFlow<ByteArray?>, onTap: () -> Unit) =
     Box(
@@ -66,9 +73,7 @@ fun LivePicture(remote: Remote, pictures: StateFlow<ByteArray?>, onTap: () -> Un
 private fun latestImage(pictures: StateFlow<ByteArray?>): ImageBitmap? {
     val image by
         produceState<ImageBitmap?>(null, pictures) {
-            pictures.filterNotNull().collect { picture ->
-                decodePicture(picture)?.let { decoded -> value = decoded }
-            }
+            pictures.filterNotNull().collect { picture -> value = decodePicture(picture) ?: value }
         }
     return image
 }
@@ -83,10 +88,3 @@ private fun Blink(isExposing: Boolean) {
     }
     Box(Modifier.fillMaxSize().drawBehind { drawRect(Color.Black, alpha = blink.value) })
 }
-
-private const val LOST_ALPHA = 0.35f
-private val COUNTDOWN_SIZE = 110.sp
-
-/** The picture turns black during an exposure. */
-private const val DARKEN_MS = 70
-private const val LIGHTEN_MS = 150

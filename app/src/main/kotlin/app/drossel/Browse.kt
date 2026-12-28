@@ -38,13 +38,14 @@ data class Browse(
     val isReconnecting: Boolean
         get() = isLoading && transfer != null
 
+    /** Whether every photo was tried, even if some failed. */
+    val hasFinished: Boolean
+        get() = step == Step.DONE && problem == null && count(PhotoStatus.WAITING) == 0
+
     private val inTransfer: List<PhotoItem> by lazy {
         val ids = transfer?.ids.orEmpty().toSet()
         if (ids.isEmpty()) emptyList() else items.filter { item -> item.photo.id in ids }
     }
-
-    /** Only counts the current transfer. */
-    fun count(status: PhotoStatus): Int = inTransfer.count { item -> item.status == status }
 
     val progress: SavingProgress
         get() {
@@ -56,6 +57,9 @@ data class Browse(
                 size = current?.photo?.original?.size,
             )
         }
+
+    /** Only counts the current transfer. */
+    fun count(status: PhotoStatus): Int = inTransfer.count { item -> item.status == status }
 
     /** Null once there's nothing left to save. */
     fun nextWaiting(): Photo? {

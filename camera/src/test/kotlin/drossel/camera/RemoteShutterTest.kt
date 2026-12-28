@@ -130,18 +130,6 @@ class RemoteShutterTest : RemoteTestSetup() {
         for (code in listOf(1, FakeRemote.SHOOTING_FAILED)) checkLostPhotoReply(code)
     }
 
-    private suspend fun checkLostPhotoReply(nextCode: Int) {
-        val fake = fake(Model.A6400)
-        fake.answers[SonyFunction.TAKE_PHOTO] = {
-            FakeRemote.error(FakeRemote.STILL_SHOOTING, "Still Capturing")
-        }
-        fake.answers[SonyFunction.AWAIT_PHOTO] = { FakeRemote.error(nextCode, "No photo") }
-        fake.loses = { method, attempt -> method == SonyFunction.AWAIT_PHOTO && attempt == 1 }
-        val remote = remote(fake, repeatTime = 1.seconds).apply { connect() }
-        assertFailsWith<CameraException.Unreachable> { remote.takePhoto() }
-        assertEquals(2, fake.calls.count { call -> call == SonyFunction.AWAIT_PHOTO })
-    }
-
     @Test
     fun `failed focus and other refusals`() = run {
         val fake = fake(Model.A6400)
@@ -153,9 +141,9 @@ class RemoteShutterTest : RemoteTestSetup() {
         fake.answers[SonyFunction.TAKE_PHOTO] = { FakeRemote.DECLINED }
         assertEquals(1, assertFailsWith<CameraException.Declined> { remote.takePhoto() }.code)
         fake.answers[SonyFunction.GET_STATUS] = { "<html>" }
-        assertFailsWith<CameraException.BadReply> { remote.status() }
+        assertFailsWith<CameraException.BadReply> { remote.fetchStatus() }
         fake.answers[SonyFunction.GET_STATUS] = { "[]" }
-        assertFailsWith<CameraException.BadReply> { remote.status() }
+        assertFailsWith<CameraException.BadReply> { remote.fetchStatus() }
     }
 
     @Test
@@ -163,7 +151,7 @@ class RemoteShutterTest : RemoteTestSetup() {
         val fake = fake(Model.A6400)
         val remote = remote(fake, repeatTime = 10.seconds).apply { connect() }
         fake.loses = { method, attempt -> method == SonyFunction.GET_STATUS && attempt <= 5 }
-        assertEquals("Manual", remote.status().exposureMode)
+        assertEquals("Manual", remote.fetchStatus().exposureMode)
         assertEquals(6, fake.calls.count { call -> call == SonyFunction.GET_STATUS })
         assertEquals(
             5,
@@ -199,5 +187,17 @@ class RemoteShutterTest : RemoteTestSetup() {
         assertFailsWith<CameraException.Unreachable> { remote.startBurst() }
         assertEquals(1, fake.calls.count { call -> call == SonyFunction.TAKE_PHOTO })
         assertEquals(1, fake.calls.count { call -> call == SonyFunction.START_CONTINUOUS })
+    }
+
+    private suspend fun checkLostPhotoReply(nextCode: Int) {
+        val fake = fake(Model.A6400)
+        fake.answers[SonyFunction.TAKE_PHOTO] = {
+            FakeRemote.error(FakeRemote.STILL_SHOOTING, "Still Capturing")
+        }
+        fake.answers[SonyFunction.AWAIT_PHOTO] = { FakeRemote.error(nextCode, "No photo") }
+        fake.loses = { method, attempt -> method == SonyFunction.AWAIT_PHOTO && attempt == 1 }
+        val remote = remote(fake, repeatTime = 1.seconds).apply { connect() }
+        assertFailsWith<CameraException.Unreachable> { remote.takePhoto() }
+        assertEquals(2, fake.calls.count { call -> call == SonyFunction.AWAIT_PHOTO })
     }
 }

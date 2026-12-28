@@ -24,11 +24,18 @@ import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.LocalHapticFeedback
 import androidx.compose.ui.unit.Dp
 import kotlin.time.Duration.Companion.milliseconds
+import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.collectLatest
 import kotlinx.coroutines.flow.drop
 import kotlinx.coroutines.flow.filter
+import kotlinx.coroutines.flow.filterIsInstance
 import kotlinx.coroutines.launch
+
+private val SETTLE_TIME = 50.milliseconds
+
+/** How long the dial must stand still. */
+private val PAUSE = 500.milliseconds
 
 @Stable
 class DialState {
@@ -92,8 +99,8 @@ fun rememberDialStrip(state: DialState, values: DialValues, stop: Dp): DialStrip
 fun NoticeTouches(strip: DialStrip) {
     val list = strip.list
     LaunchedEffect(strip) {
-        list.interactionSource.interactions.collect { interaction ->
-            if (interaction is DragInteraction.Start) strip.dial.isMoving = true
+        list.interactionSource.interactions.filterIsInstance<DragInteraction.Start>().collect {
+            strip.dial.isMoving = true
         }
     }
     // A mouse wheel or a trackpad scrolls without dragging.
@@ -109,14 +116,15 @@ fun ChooseWhenStopped(strip: DialStrip) {
     LaunchedEffect(strip, dial.isMoving) {
         if (!dial.isMoving) return@LaunchedEffect
         snapshotFlow { strip.list.isScrollInProgress }
-            .collectLatest { isScrolling ->
-                if (isScrolling) return@collectLatest
-                delay(PAUSE) // There may be another swipe.
-                strip.choose(strip.middle)
-                delay(SETTLE_TIME) // Until the new value has arrived here.
-                dial.isMoving = false
-            }
+            .collectLatest { isScrolling -> if (!isScrolling) chooseAfterPause(strip) }
     }
+}
+
+private suspend fun chooseAfterPause(strip: DialStrip) {
+    delay(PAUSE) // There may be another swipe.
+    strip.choose(strip.middle)
+    delay(SETTLE_TIME) // Until the new value has arrived here.
+    strip.dial.isMoving = false
 }
 
 /** For example if it declined the new value. */
@@ -150,22 +158,18 @@ fun ReportMiddle(strip: DialStrip) {
     }
 }
 
+private fun stop(strip: DialStrip, scope: CoroutineScope) {
+    strip.choose(strip.middle)
+    strip.dial.isMoving = false
+    scope.launch { strip.follow { strip.list.stopScroll(MutatePriority.PreventUserInput) } }
+}
+
 @Composable
 fun StopOnRequest(strip: DialStrip, isCurrent: () -> Boolean) {
     val dial = strip.dial
     val scope = rememberCoroutineScope()
     val stillCurrent by rememberUpdatedState(isCurrent)
-    SideEffect {
-        dial.onStop = {
-            if (dial.isMoving) {
-                strip.choose(strip.middle)
-                dial.isMoving = false
-                scope.launch {
-                    strip.follow { strip.list.stopScroll(MutatePriority.PreventUserInput) }
-                }
-            }
-        }
-    }
+    SideEffect { dial.onStop = { if (dial.isMoving) stop(strip, scope) } }
     DisposableEffect(strip) {
         onDispose {
             // For example when the phone is rotated right after turning the dial.
@@ -176,8 +180,3 @@ fun StopOnRequest(strip: DialStrip, isCurrent: () -> Boolean) {
         }
     }
 }
-
-private val SETTLE_TIME = 50.milliseconds
-
-/** How long the dial must stand still. */
-private val PAUSE = 500.milliseconds

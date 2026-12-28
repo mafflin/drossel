@@ -55,34 +55,6 @@ class FakeCamera : AutoCloseable {
     val soapBodies = CopyOnWriteArrayList<String>()
     val photoRequests = CopyOnWriteArrayList<String>()
 
-    private fun server(handler: (HttpExchange) -> Unit): HttpServer =
-        HttpServer.create(InetSocketAddress(InetAddress.getByName(LOCALHOST), 0), 0).apply {
-            executor = threads
-            createContext("/") { exchange -> exchange.use(handler) }
-            start()
-        }
-
-    private fun <T> HttpExchange.use(block: (HttpExchange) -> T) =
-        try {
-            block(this)
-        } finally {
-            close()
-        }
-
-    private fun HttpExchange.send(reply: Reply) {
-        sendResponseHeaders(
-            reply.status,
-            if (reply.body.isEmpty()) -1 else reply.body.size.toLong(),
-        )
-        if (reply.body.isNotEmpty()) {
-            responseBody.write(reply.body, 0, reply.sendOnly)
-            responseBody.flush()
-        }
-    }
-
-    private fun HttpExchange.send(text: String?) =
-        send(if (text == null) Reply(HTTP_NOT_FOUND) else Reply(HTTP_OK, text.toByteArray()))
-
     @Volatile private var asleep = false
 
     val hasEndedTransfer
@@ -95,43 +67,6 @@ class FakeCamera : AutoCloseable {
 
     fun answerAgain() {
         asleep = false
-    }
-
-    private fun answerControl(exchange: HttpExchange) {
-        if (asleep) return
-        if (exchange.requestMethod == "GET") return exchange.send(files[exchange.requestURI.path])
-
-        val body = exchange.requestBody.readBytes().decodeToString()
-        val action = exchange.requestHeaders.getFirst("SOAPACTION").orEmpty()
-        soapActions += action
-        soapBodies += body
-        when {
-            action.endsWith("#Browse\"") -> {
-                fun argument(name: String) =
-                    body.substringAfter("<$name>").substringBefore("</$name>")
-                val listing =
-                    folders[argument("ObjectID")]
-                        ?: return exchange.send(
-                            Reply(HTTP_INTERNAL_ERROR, resource("fault-701.xml").toByteArray())
-                        )
-                exchange.send(
-                    listing(argument("StartingIndex").toInt(), argument("RequestedCount").toInt())
-                )
-            }
-            acceptsPush -> {
-                if (END_TRANSFER in action) beforeEnd()
-                exchange.send(resource("$A5100/TransferStart.xml"))
-            }
-            else -> exchange.send(Reply(HTTP_NOT_FOUND))
-        }
-    }
-
-    private fun answerMedia(exchange: HttpExchange) {
-        if (asleep) return
-        val name = exchange.requestURI.path.removePrefix("/")
-        photoRequests += name
-        val attempt = photoRequests.count { request -> request == name }
-        exchange.send(photos[name]?.invoke(attempt) ?: Reply(HTTP_NOT_FOUND))
     }
 
     /** Recorded from a real a5100 in Send to Smartphone mode. */
@@ -172,18 +107,6 @@ class FakeCamera : AutoCloseable {
         for (file in listOf(PUSH_DESCRIPTION, DEVICE_DESCRIPTION)) files["/$file"] =
             resource("$A6400_CARD/$file")
         playCard(A6400_CARD, session = "0000000003", days = 15..17)
-    }
-
-    private fun playCard(name: String, session: String, days: IntRange) {
-        val listings =
-            mapOf(WHOLE_CARD to "root", "02_00_${session}_000000_000000_000000" to "dates") +
-                days.associate { day ->
-                    "03_01_${session}_0000${"%02d".format(day)}_000000_000000" to "day$day"
-                }
-        for ([folder, file] in listings) {
-            val reply = resource("$name/$file.xml").replace(RECORDED_MEDIA, mediaAddress)
-            folders[folder] = { _, _ -> reply }
-        }
     }
 
     /** Fills a folder with made-up entries, sending at most [cap] per reply. */
@@ -227,6 +150,83 @@ class FakeCamera : AutoCloseable {
         control.stop(0)
         media.stop(0)
         threads.shutdownNow()
+    }
+
+    private fun server(handler: (HttpExchange) -> Unit): HttpServer =
+        HttpServer.create(InetSocketAddress(InetAddress.getByName(LOCALHOST), 0), 0).apply {
+            executor = threads
+            createContext("/") { exchange -> exchange.use(handler) }
+            start()
+        }
+
+    private fun <T> HttpExchange.use(block: (HttpExchange) -> T) =
+        try {
+            block(this)
+        } finally {
+            close()
+        }
+
+    private fun HttpExchange.send(reply: Reply) {
+        sendResponseHeaders(
+            reply.status,
+            if (reply.body.isEmpty()) -1 else reply.body.size.toLong(),
+        )
+        if (reply.body.isNotEmpty()) {
+            responseBody.write(reply.body, 0, reply.sendOnly)
+            responseBody.flush()
+        }
+    }
+
+    private fun HttpExchange.send(text: String?) =
+        send(if (text == null) Reply(HTTP_NOT_FOUND) else Reply(HTTP_OK, text.toByteArray()))
+
+    private fun answerControl(exchange: HttpExchange) {
+        if (asleep) return
+        if (exchange.requestMethod == "GET") return exchange.send(files[exchange.requestURI.path])
+
+        val body = exchange.requestBody.readBytes().decodeToString()
+        val action = exchange.requestHeaders.getFirst("SOAPACTION").orEmpty()
+        soapActions += action
+        soapBodies += body
+        when {
+            action.endsWith("#Browse\"") -> {
+                fun argument(name: String) =
+                    body.substringAfter("<$name>").substringBefore("</$name>")
+                val listing =
+                    folders[argument("ObjectID")]
+                        ?: return exchange.send(
+                            Reply(HTTP_INTERNAL_ERROR, resource("fault-701.xml").toByteArray())
+                        )
+                exchange.send(
+                    listing(argument("StartingIndex").toInt(), argument("RequestedCount").toInt())
+                )
+            }
+            acceptsPush -> {
+                if (END_TRANSFER in action) beforeEnd()
+                exchange.send(resource("$A5100/TransferStart.xml"))
+            }
+            else -> exchange.send(Reply(HTTP_NOT_FOUND))
+        }
+    }
+
+    private fun answerMedia(exchange: HttpExchange) {
+        if (asleep) return
+        val name = exchange.requestURI.path.removePrefix("/")
+        photoRequests += name
+        val attempt = photoRequests.count { request -> request == name }
+        exchange.send(photos[name]?.invoke(attempt) ?: Reply(HTTP_NOT_FOUND))
+    }
+
+    private fun playCard(name: String, session: String, days: IntRange) {
+        val listings =
+            mapOf(WHOLE_CARD to "root", "02_00_${session}_000000_000000_000000" to "dates") +
+                days.associate { day ->
+                    "03_01_${session}_0000${"%02d".format(day)}_000000_000000" to "day$day"
+                }
+        for ([folder, file] in listings) {
+            val reply = resource("$name/$file.xml").replace(RECORDED_MEDIA, mediaAddress)
+            folders[folder] = { _, _ -> reply }
+        }
     }
 
     companion object {

@@ -24,10 +24,10 @@ class ListingTest {
     @Test
     fun `a5100 picked photo offers the original`() = runBlocking {
         fake.playA5100()
-        val photo = camera.pickedPhotos().single()
+        val photo = camera.fetchPickedPhotos().single()
         assertEquals("DSC00029.JPG", photo.name)
         assertEquals(LocalDateTime.of(2025, 1, 10, 10, 2), photo.takenAt)
-        assertTrue(photo.picked)
+        assertTrue(photo.isPicked)
         assertFalse(photo.isOriginalWithheld)
         assertEquals(
             listOf(PhotoFile.Kind.THUMBNAIL, PhotoFile.Kind.SMALL, PhotoFile.Kind.LARGE),
@@ -47,17 +47,17 @@ class ListingTest {
     @Test
     fun `a5100 photo in both lists appears once and counts as picked`() = runBlocking {
         fake.playA5100()
-        assertTrue(camera.allPhotos().toList().flatten().single().picked)
+        assertTrue(camera.allPhotos().toList().flatten().single().isPicked)
     }
 
     @Test
     fun `a5100 card is listed from the newest day, without its videos`() = runBlocking {
         fake.playA5100Card()
         assertEquals("ILCE-5100", camera.connect().model)
-        assertEquals(emptyList(), camera.pickedPhotos())
+        assertEquals(emptyList(), camera.fetchPickedPhotos())
         val photos = camera.allPhotos().toList().flatten()
         assertEquals(29, photos.size)
-        assertTrue(photos.none { photo -> photo.picked || photo.isOriginalWithheld })
+        assertTrue(photos.none { photo -> photo.isPicked || photo.isOriginalWithheld })
         val days = photos.map { photo -> photo.takenAt!!.dayOfMonth }.distinct()
         assertEquals(listOf(10, 9, 8, 7, 6, 5), days)
     }
@@ -66,7 +66,7 @@ class ListingTest {
     fun `a6400 card is listed from the newest day, with originals`() = runBlocking {
         fake.playA6400Card()
         assertEquals("ILCE-6400", camera.connect().model)
-        assertEquals(emptyList(), camera.pickedPhotos())
+        assertEquals(emptyList(), camera.fetchPickedPhotos())
         val pages = camera.allPhotos().take(3).toList()
         assertEquals(
             listOf(21, 20, 19),
@@ -106,16 +106,16 @@ class ListingTest {
     fun `camera that is off is unreachable`() {
         fake.close()
         assertFailsWith<CameraException.Unreachable> { runBlocking { camera.connect() } }
-        assertFailsWith<CameraException.Unreachable> { runBlocking { camera.pickedPhotos() } }
+        assertFailsWith<CameraException.Unreachable> { runBlocking { camera.fetchPickedPhotos() } }
     }
 
     @Test
     fun `nothing picked never falls back to the whole card`() = runBlocking {
         fake.folder(FakeCamera.WHOLE_CARD, listOf(fake.photo("1", "DSC1.JPG")))
-        assertEquals(emptyList(), camera.pickedPhotos())
+        assertEquals(emptyList(), camera.fetchPickedPhotos())
         assertEquals(1, fake.soapBodies.size)
         val photos = camera.allPhotos().toList().flatten()
-        assertEquals(listOf(false), photos.map { photo -> photo.picked })
+        assertEquals(listOf(false), photos.map { photo -> photo.isPicked })
     }
 
     @Test
@@ -164,13 +164,13 @@ class ListingTest {
         fake.folders[FakeCamera.PICKED] = { start, count ->
             listing(start, count).replace("<TotalMatches>1<", "<TotalMatches>99<")
         }
-        assertEquals(1, camera.pickedPhotos().size)
+        assertEquals(1, camera.fetchPickedPhotos().size)
     }
 
     @Test
     fun `RAW photo has previews but no original`() = runBlocking {
         fake.folder(FakeCamera.PICKED, listOf(fake.photo("1", "DSC1.ARW", original = null)))
-        val photo = camera.pickedPhotos().single()
+        val photo = camera.fetchPickedPhotos().single()
         assertTrue(photo.isRaw)
         assertFalse(photo.isOriginalWithheld)
         assertNull(photo.original)
@@ -189,7 +189,7 @@ class ListingTest {
                 )
             ),
         )
-        assertNull(camera.pickedPhotos().single().original)
+        assertNull(camera.fetchPickedPhotos().single().original)
     }
 
     @Test
@@ -204,7 +204,7 @@ class ListingTest {
                 )
             ),
         )
-        assertEquals("DSC1.ARW", camera.pickedPhotos().single().original!!.saveName)
+        assertEquals("DSC1.ARW", camera.fetchPickedPhotos().single().original!!.saveName)
     }
 
     @Test
@@ -215,13 +215,13 @@ class ListingTest {
                 fake.photo("1", "DSC1.JPG", original = """protocolInfo="http-get:*:image/jpeg:*"""")
             ),
         )
-        assertEquals("DSC1.JPG", camera.pickedPhotos().single().original!!.saveName)
+        assertEquals("DSC1.JPG", camera.fetchPickedPhotos().single().original!!.saveName)
     }
 
     @Test
     fun `JPEG without an original is reported as withheld`() = runBlocking {
         fake.folder(FakeCamera.PICKED, listOf(fake.photo("1", "DSC1.JPG", original = null)))
-        assertTrue(camera.pickedPhotos().single().isOriginalWithheld)
+        assertTrue(camera.fetchPickedPhotos().single().isOriginalWithheld)
     }
 
     @Test
@@ -234,13 +234,13 @@ class ListingTest {
                 fake.photo("3", "DSC3.JPG"),
             ),
         )
-        assertEquals(listOf("DSC3.JPG"), camera.pickedPhotos().map { photo -> photo.name })
+        assertEquals(listOf("DSC3.JPG"), camera.fetchPickedPhotos().map { photo -> photo.name })
     }
 
     @Test
     fun `photo name can't point to another folder`() = runBlocking {
         fake.folder(FakeCamera.PICKED, listOf(fake.photo("1", "../../DSC1.JPG")))
-        assertEquals(".._.._DSC1.JPG", camera.pickedPhotos().single().original!!.saveName)
+        assertEquals(".._.._DSC1.JPG", camera.fetchPickedPhotos().single().original!!.saveName)
     }
 
     @Test
@@ -248,7 +248,7 @@ class ListingTest {
         for (reply in listOf("not xml", "", """<!DOCTYPE a [<!ENTITY b "c">]><a>&b;</a>""")) {
             fake.folders[FakeCamera.PICKED] = { _, _ -> reply }
             assertFailsWith<CameraException.BadReply>(reply) {
-                runBlocking { camera.pickedPhotos() }
+                runBlocking { camera.fetchPickedPhotos() }
             }
         }
     }

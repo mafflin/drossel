@@ -16,18 +16,19 @@ import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
-import androidx.compose.runtime.getValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.LocalView
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.res.stringResource
-import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import app.drossel.R
-import app.drossel.title
+
+val TILE_MARK_SIZE = 24.dp
+
+private const val MARK_ICON_SCALE = 0.75f
 
 /**
  * Calls [ask] and then [onShown] each time something else, like the notification, wants to stop.
@@ -51,8 +52,6 @@ fun StopDialog(onStop: () -> Unit, onKeepGoing: () -> Unit) =
         dismissButton = { TextButton(onKeepGoing) { Text(stringResource(R.string.keep_going)) } },
     )
 
-val TILE_MARK_SIZE = 24.dp
-
 @Composable
 fun Mark(
     @DrawableRes icon: Int,
@@ -72,8 +71,6 @@ fun Mark(
             tint,
         )
     }
-
-private const val MARK_ICON_SCALE = 0.75f
 
 /**
  * With the screen off, Android could put the app and the Wi-Fi to sleep. Not needed while saving,

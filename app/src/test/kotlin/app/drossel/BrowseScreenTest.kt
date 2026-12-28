@@ -20,16 +20,10 @@ import org.robolectric.annotation.Config
 /** Ends the wait if a test fails. Shorter than the app waits for an answer. */
 private const val HOLD_SECONDS = 4L
 
-class BrowseScreenTest : BrowseScreenTestSetup() {
-    /** Makes saving DSC3, the first in line, take until the test ends. */
-    private fun getStuck() {
-        val untilTestEnds = 8_000L
-        app.fake.photos["ORG_DSC3.JPG"] = {
-            Thread.sleep(untilTestEnds)
-            Reply(HTTP_INTERNAL_ERROR)
-        }
-    }
+/** Longer than a test takes. */
+private const val STUCK_MS = 8_000L
 
+class BrowseScreenTest : BrowseScreenTestSetup() {
     @Test
     fun `card with only RAW photos`() {
         app.fake.folder(
@@ -82,17 +76,6 @@ class BrowseScreenTest : BrowseScreenTestSetup() {
         screen.onNodeWithText("Save 2").assertIsDisplayed()
         screen.back()
         screen.onNodeWithText("Save all 3").assertIsDisplayed()
-    }
-
-    /** The camera only lists DSC1 until the result is counted down. */
-    private fun holdOtherPhotos(): CountDownLatch {
-        val mayGoOn = CountDownLatch(1)
-        val listing = app.fake.folders.getValue(FakeCamera.WHOLE_CARD)
-        app.fake.folders[FakeCamera.WHOLE_CARD] = { start, count ->
-            if (start > 0) mayGoOn.await(HOLD_SECONDS, TimeUnit.SECONDS)
-            listing(start, minOf(count, 1))
-        }
-        return mayGoOn
     }
 
     @Test
@@ -192,5 +175,24 @@ class BrowseScreenTest : BrowseScreenTestSetup() {
         waitFor("Only RAW photos picked")
         screen.onNodeWithText("Browse all").performScrollTo().performClick()
         waitFor("Save all 3")
+    }
+
+    /** Makes saving DSC3, the first in line, take until the test ends. */
+    private fun getStuck() {
+        app.fake.photos["ORG_DSC3.JPG"] = {
+            Thread.sleep(STUCK_MS)
+            Reply(HTTP_INTERNAL_ERROR)
+        }
+    }
+
+    /** The camera only lists DSC1 until the result is counted down. */
+    private fun holdOtherPhotos(): CountDownLatch {
+        val mayGoOn = CountDownLatch(1)
+        val listing = app.fake.folders.getValue(FakeCamera.WHOLE_CARD)
+        app.fake.folders[FakeCamera.WHOLE_CARD] = { start, count ->
+            if (start > 0) mayGoOn.await(HOLD_SECONDS, TimeUnit.SECONDS)
+            listing(start, minOf(count, 1))
+        }
+        return mayGoOn
     }
 }

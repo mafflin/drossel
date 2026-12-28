@@ -25,14 +25,8 @@ abstract class PickedPhotosTestSetup {
     protected val camera = SavedCamera(A5100_SSID, PASSWORD)
     protected val bytes = ByteArray(PHOTO_BYTES) { 7 }
 
-    /** Fails the first [failFirst] requests, like a camera that isn't ready yet. */
-    private fun client() =
-        OkHttpClient.Builder()
-            .addInterceptor { chain ->
-                if (failFirst-- > 0) throw IOException("not ready")
-                chain.proceed(chain.request())
-            }
-            .build()
+    protected val closedOnCamera
+        get() = fake.hasEndedTransfer
 
     /** Puts photos in the camera's picked list and makes them downloadable. */
     protected fun pick(vararg names: String) {
@@ -58,13 +52,19 @@ abstract class PickedPhotosTestSetup {
         picked.state.value!!
     }
 
-    protected val closedOnCamera
-        get() = fake.hasEndedTransfer
-
     @AfterTest
     fun stop() {
         picked.close()
         assertEquals(0, wifi.open, "The camera's Wi-Fi must be released")
         fake.close()
     }
+
+    /** Fails the first [failFirst] requests, like a camera that isn't ready yet. */
+    private fun client() =
+        OkHttpClient.Builder()
+            .addInterceptor { chain ->
+                if (failFirst-- > 0) throw IOException("not ready")
+                chain.proceed(chain.request())
+            }
+            .build()
 }

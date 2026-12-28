@@ -22,6 +22,9 @@ abstract class BrowsePhotosTestSetup {
     protected val camera = SavedCamera(A5100_SSID, PASSWORD)
     protected val bytes = ByteArray(PHOTO_BYTES) { 7 }
 
+    protected val state
+        get() = browse.state.value!!
+
     /**
      * DSC1 is the oldest. The IDs start with [session], because the camera changes them every time.
      */
@@ -43,9 +46,6 @@ abstract class BrowsePhotosTestSetup {
             }
         }
     }
-
-    protected val state
-        get() = browse.state.value!!
 
     protected fun statuses() =
         state.items.associate { item -> item.photo.name.removeSuffix(".JPG") to item.status }

@@ -72,7 +72,7 @@ class TransferService : Service() {
 
     private fun showResult() {
         val notice =
-            resultNotice(
+            buildResultNotice(
                 app.connector.state.value,
                 app.pickedPhotos.state.value,
                 app.browsePhotos.state.value,
@@ -81,7 +81,7 @@ class TransferService : Service() {
     }
 
     private fun progress() =
-        progressNotice(
+        buildProgressNotice(
             app.connector.state.value,
             app.pickedPhotos.state.value,
             app.browsePhotos.state.value,
@@ -92,7 +92,7 @@ class TransferService : Service() {
                 app.connector.state,
                 app.pickedPhotos.state,
                 app.browsePhotos.state,
-                ::progressNotice,
+                ::buildProgressNotice,
             )
             .distinctUntilChanged()
             .conflate()

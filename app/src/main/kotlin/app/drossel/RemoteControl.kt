@@ -40,8 +40,8 @@ class RemoteControl(
     private var session: RemoteSession? = null
 
     /** The live view only runs while watched. Each true needs a false later. */
-    fun setWatched(watched: Boolean) {
-        watchers.update { count -> if (watched) count + 1 else count - 1 }
+    fun setWatched(isWatched: Boolean) {
+        watchers.update { count -> if (isWatched) count + 1 else count - 1 }
     }
 
     /** Stays connected until there's a problem or this is cancelled. */

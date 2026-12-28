@@ -14,7 +14,6 @@ import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
-import androidx.compose.runtime.getValue
 import androidx.compose.runtime.staticCompositionLocalOf
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -22,7 +21,9 @@ import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.unit.dp
 import app.drossel.R
-import app.drossel.title
+
+/** Keeps the title from running under the button. */
+private val CLOSE_BUTTON_SPACE = 36.dp
 
 /** Whether a [StatusCard] has most of the screen's width. */
 val LocalHasWideCards = staticCompositionLocalOf { true }
@@ -71,9 +72,6 @@ private fun WideStatus(
         Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) { buttons() }
         if (onClose != null) CloseButton(onClose)
     }
-
-/** Keeps the title from running under the button. */
-private val CLOSE_BUTTON_SPACE = 36.dp
 
 @Composable
 private fun NarrowStatus(

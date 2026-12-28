@@ -59,40 +59,6 @@ class SettingsScreenTest {
 
     private val opened = mutableListOf<String>()
 
-    private fun show(
-        answer: Uri? = null,
-        accepted: Boolean = true,
-        exists: Boolean = true,
-        browser: UriHandler =
-            object : UriHandler {
-                override fun openUri(uri: String) {
-                    opened += uri
-                }
-            },
-    ) {
-        val picker = FakePicker(answer, exists)
-        screen.runOnUiThread {
-            screen.activity.setContent {
-                CompositionLocalProvider(
-                    LocalActivityResultRegistryOwner provides picker,
-                    LocalUriHandler provides browser,
-                ) {
-                    SettingsScreen(
-                        folder,
-                        onChoose = { uri ->
-                            if (accepted) folder = SaveFolder.Chosen(uri)
-                            accepted
-                        },
-                        onUseDefault = { folder = SaveFolder.Default },
-                        onBack = {},
-                    )
-                }
-            }
-        }
-    }
-
-    private fun change() = screen.onNodeWithText("Save photos to").performClick()
-
     @Test
     fun `choose a folder, then go back to the default`() {
         show(sony)
@@ -148,4 +114,38 @@ class SettingsScreenTest {
             .performScrollTo()
             .assertIsDisplayed()
     }
+
+    private fun show(
+        answer: Uri? = null,
+        accepted: Boolean = true,
+        exists: Boolean = true,
+        browser: UriHandler =
+            object : UriHandler {
+                override fun openUri(uri: String) {
+                    opened += uri
+                }
+            },
+    ) {
+        val picker = FakePicker(answer, exists)
+        screen.runOnUiThread {
+            screen.activity.setContent {
+                CompositionLocalProvider(
+                    LocalActivityResultRegistryOwner provides picker,
+                    LocalUriHandler provides browser,
+                ) {
+                    SettingsScreen(
+                        folder,
+                        onChoose = { uri ->
+                            if (accepted) folder = SaveFolder.Chosen(uri)
+                            accepted
+                        },
+                        onUseDefault = { folder = SaveFolder.Default },
+                        onBack = {},
+                    )
+                }
+            }
+        }
+    }
+
+    private fun change() = screen.onNodeWithText("Save photos to").performClick()
 }

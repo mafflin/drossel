@@ -82,7 +82,7 @@ class BrowsePhotosTest : BrowsePhotosTestSetup() {
         card(1)
         fake.photos["TN_DSC1.JPG"] = { Reply(HTTP_OK, bytes, sendOnly = BYTES_BEFORE_LOSS) }
         browse.open(camera)
-        assertNull(browse.thumbnail(state.items.single().photo))
+        assertNull(browse.loadThumbnail(state.items.single().photo))
         assertEquals(1, fake.photoRequests.count { request -> request == "TN_DSC1.JPG" })
     }
 
@@ -106,7 +106,7 @@ class BrowsePhotosTest : BrowsePhotosTestSetup() {
         card(2)
         fake.photos.remove("TN_DSC1.JPG")
         browse.open(camera)
-        assertContentEquals(bytes, browse.thumbnail(state.items[0].photo))
-        assertNull(browse.thumbnail(state.items[1].photo))
+        assertContentEquals(bytes, browse.loadThumbnail(state.items[0].photo))
+        assertNull(browse.loadThumbnail(state.items[1].photo))
     }
 }

@@ -24,25 +24,6 @@ private const val FOLDER_NAME = "Pictures/Sony"
 class FetchResultTest {
     @get:Rule val screen = createAndroidComposeRule<MainActivity>()
 
-    private fun show(vararg statuses: PhotoStatus, skippedRaw: Int = 0, skippedSmall: Int = 0) {
-        val items = statuses.mapIndexed { index, status ->
-            PhotoItem(Photo("$index", "DSC$index.JPG", null, true, null, emptyList()), status)
-        }
-        val fetch =
-            Fetch(
-                SavedCamera(A5100_SSID, PASSWORD),
-                Step.DONE,
-                items = items,
-                skippedRaw = skippedRaw,
-                skippedSmall = skippedSmall,
-            )
-        screen.runOnUiThread {
-            screen.activity.setContent {
-                FetchScreen(fetch, FOLDER_NAME, ProblemActions({}, {}, {}), onLeave = {})
-            }
-        }
-    }
-
     @Test
     fun `says if a photo was skipped because there's only a small copy`() {
         show(PhotoStatus.SAVED, skippedSmall = 1)
@@ -94,5 +75,24 @@ class FetchResultTest {
         screen.waitForIdle()
         fetch = Fetch(camera, Step.SAVE, items = items)
         screen.onNodeWithText("Cancel").assertIsDisplayed()
+    }
+
+    private fun show(vararg statuses: PhotoStatus, skippedRaw: Int = 0, skippedSmall: Int = 0) {
+        val items = statuses.mapIndexed { index, status ->
+            PhotoItem(Photo("$index", "DSC$index.JPG", null, true, null, emptyList()), status)
+        }
+        val fetch =
+            Fetch(
+                SavedCamera(A5100_SSID, PASSWORD),
+                Step.DONE,
+                items = items,
+                skippedRaw = skippedRaw,
+                skippedSmall = skippedSmall,
+            )
+        screen.runOnUiThread {
+            screen.activity.setContent {
+                FetchScreen(fetch, FOLDER_NAME, ProblemActions({}, {}, {}), onLeave = {})
+            }
+        }
     }
 }

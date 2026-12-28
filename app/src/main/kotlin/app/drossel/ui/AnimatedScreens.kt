@@ -28,6 +28,7 @@ import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.runtime.setValue
 import androidx.compose.runtime.snapshotFlow
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.input.pointer.AwaitPointerEventScope
 import androidx.compose.ui.input.pointer.PointerEventPass
 import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.platform.LocalDensity
@@ -36,6 +37,20 @@ import androidx.compose.ui.unit.LayoutDirection
 import androidx.compose.ui.unit.dp
 import kotlin.math.sign
 import kotlinx.coroutines.flow.filterNotNull
+
+private val SLIDE_DISTANCE = 32.dp
+private const val MOVE_MS = 300
+private const val FADE_IN_MS = 240
+private const val FADE_IN_DELAY_MS = 60
+private const val FADE_OUT_MS = 120
+
+private const val SWIPED_SCALE = 0.9f
+private const val SWIPE_FADE_MS = 75
+private const val SWIPE_FADE_OUT_DELAY_MS = 150
+private const val SWIPE_FADE_IN_DELAY_MS = SWIPE_FADE_OUT_DELAY_MS + SWIPE_FADE_MS
+
+/** The Z index of the screen that a back swipe uncovers. */
+private const val BEHIND = -1f
 
 /**
  * Whether this screen is fading out or only a preview behind another. It must not react to Back or
@@ -72,14 +87,14 @@ fun SwipeBackHandler(swipe: BackSwipe, enabled: Boolean = true, onBack: () -> Un
 }
 
 private fun Modifier.ignoreTouches() =
-    pointerInput(Unit) {
-        awaitPointerEventScope {
-            while (true) {
-                val event = awaitPointerEvent(PointerEventPass.Initial)
-                for (change in event.changes) change.consume()
-            }
-        }
+    pointerInput(Unit) { awaitPointerEventScope { consumeAll() } }
+
+private suspend fun AwaitPointerEventScope.consumeAll() {
+    while (true) {
+        val event = awaitPointerEvent(PointerEventPass.Initial)
+        for (change in event.changes) change.consume()
     }
+}
 
 /**
  * New screens slide in from the end if they have a higher [depth], and otherwise from the start.
@@ -154,17 +169,3 @@ private fun slide(way: Int) =
         fadeOut(tween(FADE_OUT_MS)) + slideOutHorizontally(tween(MOVE_MS)) { -way },
         sizeTransform = null,
     )
-
-private val SLIDE_DISTANCE = 32.dp
-private const val MOVE_MS = 300
-private const val FADE_IN_MS = 240
-private const val FADE_IN_DELAY_MS = 60
-private const val FADE_OUT_MS = 120
-
-private const val SWIPED_SCALE = 0.9f
-private const val SWIPE_FADE_MS = 75
-private const val SWIPE_FADE_OUT_DELAY_MS = 150
-private const val SWIPE_FADE_IN_DELAY_MS = SWIPE_FADE_OUT_DELAY_MS + SWIPE_FADE_MS
-
-/** The Z index of the screen that a back swipe uncovers. */
-private const val BEHIND = -1f

@@ -17,14 +17,17 @@ import androidx.compose.foundation.layout.wrapContentSize
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
-import androidx.compose.runtime.getValue
-import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.draw.alpha
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
+
+private val SHORT_LINE = 7.dp
+private val LONG_LINE = 12.dp
+private val LINE_THICKNESS = 1.dp
+private const val SHORT_LINE_ALPHA = 0.35f
+private const val LONG_LINE_ALPHA = 0.5f
 
 /** One value of the strip. */
 @Composable
@@ -100,9 +103,3 @@ private fun StopText(text: String, isChosen: Boolean) {
         maxLines = 1,
     )
 }
-
-private val SHORT_LINE = 7.dp
-private val LONG_LINE = 12.dp
-private val LINE_THICKNESS = 1.dp
-private const val SHORT_LINE_ALPHA = 0.35f
-private const val LONG_LINE_ALPHA = 0.5f

@@ -130,19 +130,6 @@ class ChosenFolderLibraryTest {
 
     @Before fun chooseFolder() = assertTrue(folders.choose(tree(PHONE_FOLDER)))
 
-    private fun tree(id: String, authority: String = LOCAL) =
-        DocumentsContract.buildTreeDocumentUri(authority, id)
-
-    private fun save() = runBlocking {
-        library.save(camera, photo, file) { open ->
-            open().use { output -> output.write(SAMPLE_BYTES) }
-        }
-    }
-
-    private fun isSaved() = runBlocking { library.isSaved(camera, photo) }
-
-    private fun isAvailable() = runBlocking { library.isAvailable() }
-
     @Test
     fun `saves to the chosen folder and remembers the photo`() {
         assertTrue(isAvailable())
@@ -264,6 +251,19 @@ class ChosenFolderLibraryTest {
         assertEquals(name, chosen.name(context.resources))
         assertEquals(path, chosen.path)
     }
+
+    private fun tree(id: String, authority: String = LOCAL) =
+        DocumentsContract.buildTreeDocumentUri(authority, id)
+
+    private fun save() = runBlocking {
+        library.save(camera, photo, file) { open ->
+            open().use { output -> output.write(SAMPLE_BYTES) }
+        }
+    }
+
+    private fun isSaved() = runBlocking { library.isSaved(camera, photo) }
+
+    private fun isAvailable() = runBlocking { library.isAvailable() }
 
     private companion object {
         const val LOCAL = "com.android.externalstorage.documents"

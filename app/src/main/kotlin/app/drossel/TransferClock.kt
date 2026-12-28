@@ -14,7 +14,7 @@ class TransferClock {
     }
 
     /** Null while it's too early to say. [received] are the bytes of the current photo. */
-    fun timeLeft(browse: Browse, received: Long): Duration? {
+    fun estimateTimeLeft(browse: Browse, received: Long): Duration? {
         val done = finishedBytes + received
         val elapsed = start.elapsedNow()
         if (done < ENOUGH_BYTES || elapsed < ENOUGH_TIME) return null

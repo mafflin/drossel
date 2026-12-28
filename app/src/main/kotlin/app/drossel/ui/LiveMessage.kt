@@ -43,6 +43,19 @@ import kotlin.time.TimeMark
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.StateFlow
 
+private const val MINUTES_END = ':'
+private const val SECONDS_LENGTH = 2
+
+private val LATE = 1.seconds
+
+/** Short enough that no second is skipped. */
+private val TICK = 200.milliseconds
+
+private val DOT_SIZE = 10.dp
+private const val MESSAGE_ALPHA = 0.7f
+private const val DIMMED_ALPHA = 0.2f
+private const val BLINK_MS = 700
+
 /** Says what's going on, just above the picture. Empty most of the time. */
 @Composable
 fun BoxScope.LiveMessage(remote: Remote, pictures: StateFlow<ByteArray?>) {
@@ -177,9 +190,6 @@ private fun clockText(time: Duration): String = time.toComponents { minutes, sec
     "$minutes$MINUTES_END$paddedSeconds"
 }
 
-private const val MINUTES_END = ':'
-private const val SECONDS_LENGTH = 2
-
 @Composable
 private fun MessagePill(modifier: Modifier, dot: @Composable () -> Unit, text: String) =
     Row(
@@ -218,13 +228,3 @@ private fun Modifier.abovePicture() = layout { content, space ->
     val top = if (room >= message.height) room - message.height else room
     layout(message.width, message.height) { message.place(0, top) }
 }
-
-private val LATE = 1.seconds
-
-/** Short enough that no second is skipped. */
-private val TICK = 200.milliseconds
-
-private val DOT_SIZE = 10.dp
-private const val MESSAGE_ALPHA = 0.7f
-private const val DIMMED_ALPHA = 0.2f
-private const val BLINK_MS = 700

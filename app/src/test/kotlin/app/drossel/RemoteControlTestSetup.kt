@@ -121,6 +121,15 @@ abstract class RemoteControlTestSetup {
     protected val now
         get() = control.state.value!!
 
+    protected val step
+        get() = now.status?.exposureCompensation?.step
+
+    protected val sentIsos
+        get() =
+            fake.requests
+                .filter { request -> SonyFunction.SET_ISO in request }
+                .map { request -> request.substringAfter("[\"").substringBefore("\"") }
+
     @AfterTest fun stop() = fake.close()
 
     /** Joins the camera's Wi-Fi and stays connected. */
@@ -137,6 +146,13 @@ abstract class RemoteControlTestSetup {
             while (fake.calls.count { call -> call == method } < times) delay(POLL_DELAY)
         }
 
+    protected fun answerSlowly(method: String) {
+        fake.answers[method] = {
+            Thread.sleep(SLOW_ANSWER_MS)
+            FakeRemote.OK
+        }
+    }
+
     /** Runs [block] in the live view, and leaves afterwards. */
     protected fun live(block: suspend () -> Unit) = runBlocking {
         control.setWatched(true)
@@ -148,9 +164,6 @@ abstract class RemoteControlTestSetup {
         assertEquals(0, wifi.open)
     }
 
-    protected val step
-        get() = now.status?.exposureCompensation?.step
-
     /** Waits until the camera has taken it over, and the app has noticed. */
     protected suspend fun untilTakenOver(step: Int) {
         withTimeout(TIMEOUT) {
@@ -160,12 +173,6 @@ abstract class RemoteControlTestSetup {
         assertEquals(step, this.step)
         assertNull(now.result)
     }
-
-    protected val sentIsos
-        get() =
-            fake.requests
-                .filter { request -> SonyFunction.SET_ISO in request }
-                .map { request -> request.substringAfter("[\"").substringBefore("\"") }
 
     protected fun sent(method: String) =
         fake.requests

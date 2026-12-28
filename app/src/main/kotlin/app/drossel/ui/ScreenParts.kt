@@ -38,6 +38,20 @@ import app.drossel.R
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
 
+private val CARD_CORNER = 20.dp
+val CardShape = RoundedCornerShape(CARD_CORNER)
+
+private val MAIN_BUTTON_HEIGHT = 56.dp
+
+/** For spinners of any size. */
+val SPINNER_STROKE = 3.dp
+
+/** Next to a text. */
+val SMALL_SPINNER_SIZE = 20.dp
+
+private val TILE_MIN_SIZE = 110.dp
+private val TILE_GAP = 3.dp
+
 @Composable
 fun TopBar(
     title: String,
@@ -53,7 +67,7 @@ fun TopBar(
     onBack: (() -> Unit)? = null,
     @DrawableRes backIcon: Int = R.drawable.ic_back,
     @StringRes backLabel: Int = R.string.back,
-    tinted: Boolean = false,
+    isTinted: Boolean = false,
     isScrolled: Boolean = false,
     actions: @Composable RowScope.() -> Unit = {},
 ) =
@@ -67,7 +81,7 @@ fun TopBar(
         actions = actions,
         windowInsets = ScreenInsets.only(WindowInsetsSides.Horizontal + WindowInsetsSides.Top),
         colors =
-            if (tinted) {
+            if (isTinted) {
                 val colors = MaterialTheme.colorScheme
                 TopAppBarDefaults.topAppBarColors(
                     containerColor = colors.primaryContainer,
@@ -85,18 +99,7 @@ fun TopBar(
 fun barColor(isScrolled: Boolean) =
     with(MaterialTheme.colorScheme) { if (isScrolled) surfaceContainer else surface }
 
-private val CARD_CORNER = 20.dp
-val CardShape = RoundedCornerShape(CARD_CORNER)
-
-private val MAIN_BUTTON_HEIGHT = 56.dp
-
 fun Modifier.mainButtonHeight() = heightIn(min = MAIN_BUTTON_HEIGHT)
-
-/** For spinners of any size. */
-val SPINNER_STROKE = 3.dp
-
-/** Next to a text. */
-val SMALL_SPINNER_SIZE = 20.dp
 
 /** Goes before the text of a button that has to wait. */
 @Composable
@@ -105,9 +108,6 @@ fun ButtonSpinner() =
         Modifier.padding(end = 12.dp).size(SMALL_SPINNER_SIZE),
         strokeWidth = SPINNER_STROKE,
     )
-
-private val TILE_MIN_SIZE = 110.dp
-private val TILE_GAP = 3.dp
 
 /** Screen readers read this out when it changes. */
 fun Modifier.announced() = semantics { liveRegion = LiveRegionMode.Polite }

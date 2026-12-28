@@ -1,7 +1,5 @@
 package app.drossel
 
-import androidx.compose.runtime.getValue
-import androidx.compose.runtime.setValue
 import androidx.compose.ui.geometry.Rect
 import androidx.compose.ui.semantics.SemanticsActions
 import androidx.compose.ui.test.SemanticsNodeInteraction
@@ -16,7 +14,6 @@ import androidx.compose.ui.test.performScrollTo
 import androidx.compose.ui.test.performSemanticsAction
 import androidx.compose.ui.test.performTouchInput
 import androidx.compose.ui.text.TextLayoutResult
-import app.drossel.ui.text
 import drossel.camera.FakeRemote.Model
 import drossel.camera.SonyFunction
 import drossel.camera.StatusEntry
@@ -55,13 +52,6 @@ class RemoteLayoutTest : RemoteScreenTestSetup() {
     }
 
     private data class MessagePlaces(val message: Rect, val picture: Rect)
-
-    private fun takePhotoAndCompare(): MessagePlaces {
-        startLive(Model.A6400)
-        shutter.performClick()
-        waitFor("Photo taken")
-        return MessagePlaces(place(hasText("Photo taken")), place("Live view"))
-    }
 
     @Test
     @Config(qualifiers = LARGE_PHONE)
@@ -109,35 +99,6 @@ class RemoteLayoutTest : RemoteScreenTestSetup() {
         screen.onNodeWithText("Connect again").assertIsDisplayed()
     }
 
-    /** Checks what shows while the camera has only sent some settings, and then all. */
-    private fun checkLoading() {
-        start(Model.A6400)
-        val whole = fake.status
-        fake.leaveOut(StatusEntry.WHITE_BALANCE, StatusEntry.ISO)
-        val partial = fake.status
-        val isReady = CountDownLatch(1)
-        fake.answers[SonyFunction.GET_STATUS] = { attempt ->
-            if (attempt > 1) isReady.await(HOLD_SECONDS, TimeUnit.SECONDS)
-            if (attempt > 1) whole else partial
-        }
-        screen.onNodeWithText("Connect").performClick()
-        waitFor(hasContentDescription("Live view"))
-        screen.onNodeWithText("Loading settings…").assertIsFullyVisible()
-        val others = listOf("Mode", "Self-timer", "Shooting")
-        for (name in inTheRow + others) {
-            screen.onNodeWithContentDescription(name).assertDoesNotExist()
-        }
-        shutter.assertIsEnabled()
-        val places = listOf("Live view", "Take a photo").map(::place)
-        isReady.countDown()
-        waitFor(hasContentDescription("ISO"))
-        screen.onNodeWithText("Loading settings…").assertDoesNotExist()
-        for (name in inTheRow + others) {
-            screen.onNodeWithContentDescription(name).assertIsFullyVisible()
-        }
-        assertEquals(places, listOf("Live view", "Take a photo").map(::place))
-    }
-
     @Test
     @Config(qualifiers = SMALL_PHONE)
     fun `all settings appear together, and nothing moves`() = checkLoading()
@@ -159,30 +120,6 @@ class RemoteLayoutTest : RemoteScreenTestSetup() {
         assertTrue(shutterPlace.right <= place("Self-timer").left)
         assertTrue(place("Shooting").right <= shutterPlace.left)
         assertEquals(SCREEN_MIDDLE_DP, shutterPlace.center.x / screen.density.density, 1f)
-    }
-
-    /** Holds the shutter, then slides off it, and checks that nothing of the hints is cut off. */
-    private fun checkHints() {
-        startLive(Model.A6400)
-        val before = shutterPlace
-        shutter.performTouchInput { down(center) }
-        screen.mainClock.advanceTimeBy(HOLD_MS)
-        assertIsComplete("Release to shoot")
-        assertEquals(before, shutterPlace)
-        shutter.performTouchInput { moveTo(besideShutter) }
-        assertIsComplete("Release to cancel")
-        shutter.performTouchInput { up() }
-        waitForCall(SonyFunction.RELEASE_FOCUS)
-    }
-
-    private fun assertIsComplete(text: String) {
-        waitFor(text)
-        val layouts = mutableListOf<TextLayoutResult>()
-        screen.onNodeWithText(text).performSemanticsAction(SemanticsActions.GetTextLayoutResult) {
-            getLayouts ->
-            check(getLayouts(layouts))
-        }
-        assertFalse(layouts.single().hasVisualOverflow, text)
     }
 
     @Test
@@ -207,6 +144,66 @@ class RemoteLayoutTest : RemoteScreenTestSetup() {
         screen.runOnUiThread { app.wifi.lose() }
         waitFor("Connect again")
         screen.onNodeWithText("Connect again").performScrollTo().assertIsFullyVisible()
+    }
+
+    private fun takePhotoAndCompare(): MessagePlaces {
+        startLive(Model.A6400)
+        shutter.performClick()
+        waitFor("Photo taken")
+        return MessagePlaces(place(hasText("Photo taken")), place("Live view"))
+    }
+
+    /** Checks what shows while the camera has only sent some settings, and then all. */
+    private fun checkLoading() {
+        start(Model.A6400)
+        val whole = fake.state.status
+        fake.state.leaveOut(StatusEntry.WHITE_BALANCE, StatusEntry.ISO)
+        val partial = fake.state.status
+        val isReady = CountDownLatch(1)
+        fake.answers[SonyFunction.GET_STATUS] = { attempt ->
+            if (attempt > 1) isReady.await(HOLD_SECONDS, TimeUnit.SECONDS)
+            if (attempt > 1) whole else partial
+        }
+        screen.onNodeWithText("Connect").performClick()
+        waitFor(hasContentDescription("Live view"))
+        screen.onNodeWithText("Loading settings…").assertIsFullyVisible()
+        val others = listOf("Mode", "Self-timer", "Shooting")
+        for (name in inTheRow + others) {
+            screen.onNodeWithContentDescription(name).assertDoesNotExist()
+        }
+        shutter.assertIsEnabled()
+        val places = listOf("Live view", "Take a photo").map(::place)
+        isReady.countDown()
+        waitFor(hasContentDescription("ISO"))
+        screen.onNodeWithText("Loading settings…").assertDoesNotExist()
+        for (name in inTheRow + others) {
+            screen.onNodeWithContentDescription(name).assertIsFullyVisible()
+        }
+        assertEquals(places, listOf("Live view", "Take a photo").map(::place))
+    }
+
+    /** Holds the shutter, then slides off it, and checks that nothing of the hints is cut off. */
+    private fun checkHints() {
+        startLive(Model.A6400)
+        val before = shutterPlace
+        shutter.performTouchInput { down(center) }
+        screen.mainClock.advanceTimeBy(HOLD_MS)
+        assertIsComplete("Release to shoot")
+        assertEquals(before, shutterPlace)
+        shutter.performTouchInput { moveTo(besideShutter) }
+        assertIsComplete("Release to cancel")
+        shutter.performTouchInput { up() }
+        waitForCall(SonyFunction.RELEASE_FOCUS)
+    }
+
+    private fun assertIsComplete(text: String) {
+        waitFor(text)
+        val layouts = mutableListOf<TextLayoutResult>()
+        screen.onNodeWithText(text).performSemanticsAction(SemanticsActions.GetTextLayoutResult) {
+            getLayouts ->
+            check(getLayouts(layouts))
+        }
+        assertFalse(layouts.single().hasVisualOverflow, text)
     }
 
     /** Unlike assertIsDisplayed, which is happy with a part. */

@@ -12,9 +12,7 @@ import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.only
 import androidx.compose.foundation.layout.padding
-import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.windowInsetsPadding
-import androidx.compose.foundation.lazy.grid.items
 import androidx.compose.foundation.lazy.grid.rememberLazyGridState
 import androidx.compose.material3.Scaffold
 import androidx.compose.runtime.Composable
@@ -22,18 +20,15 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.movableContentOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberUpdatedState
-import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalLayoutDirection
-import androidx.compose.ui.semantics.selected
 import app.drossel.Browse
 import app.drossel.PhotoChoice
 import app.drossel.PhotoItem
 import app.drossel.R
 import app.drossel.Step
 import app.drossel.Thumbnails
-import app.drossel.ids
 import drossel.camera.CameraMode
 
 class BrowseActions(
@@ -68,13 +63,13 @@ fun BrowseScreen(
         }
 
     AnswerStopRequest(isAskedToStop, onStopQuestionShown) {
-        if (browse.isTransferring) questions.stop = Question.CANCEL
+        if (browse.isTransferring) questions.stopQuestion = Question.CANCEL
     }
     val onlyGoesHome = onlyGoesHome(browse, choice)
     val onBack = {
         when {
             choice.isSelecting -> choice.stop()
-            browse.isTransferring -> questions.stop = Question.LEAVE
+            browse.isTransferring -> questions.stopQuestion = Question.LEAVE
             onlyGoesHome -> actions.goHome()
             else -> actions.leave()
         }
@@ -107,21 +102,10 @@ private fun ConnectingToBrowse(
     actions: BrowseActions,
     onBack: () -> Unit,
 ) =
-    Scaffold(
-        topBar = { TopBar(browse.camera.name, onBack) },
-        contentWindowInsets = ScreenInsets,
-    ) { insets ->
-        Box(Modifier.fillMaxSize().padding(insets)) {
-            Connecting(browse.step, R.string.step_browse, browse.problem) {
-                browse.problem?.let { problem ->
-                    ProblemCard(
-                        problem,
-                        browse.camera,
-                        CameraMode.BROWSE,
-                        folderName,
-                        actions.problem,
-                    )
-                }
+    ConnectingScaffold(browse.camera.name, onBack) {
+        Connecting(browse.step, R.string.step_browse, browse.problem) {
+            browse.problem?.let { problem ->
+                ProblemCard(problem, browse.camera, CameraMode.BROWSE, actions.problem, folderName)
             }
         }
     }
@@ -137,7 +121,7 @@ private fun ListedPhotos(
     questions: BrowseQuestions,
     onBack: () -> Unit,
 ) {
-    val shown = rememberFiltered(browse.items, choice.onlyNew)
+    val shown = rememberFiltered(browse.items, choice.showsOnlyNew)
     val grid = rememberLazyGridState()
     val isScrolled = shown.isNotEmpty() && grid.canScrollBackward
     Scaffold(
@@ -174,9 +158,9 @@ private fun ListedPhotos(
 }
 
 @Composable
-private fun rememberFiltered(photos: List<PhotoItem>, onlyNew: Boolean) =
-    remember(photos, onlyNew) {
-        if (onlyNew) photos.filterNot { item -> item.isSaved } else photos
+private fun rememberFiltered(photos: List<PhotoItem>, showsOnlyNew: Boolean) =
+    remember(photos, showsOnlyNew) {
+        if (showsOnlyNew) photos.filterNot { item -> item.isSaved } else photos
     }
 
 @Composable
@@ -214,7 +198,7 @@ private fun BrowseTransferBar(
         actions,
         onCancel = {
             if (browse.isTransferring) {
-                questions.stop = Question.CANCEL
+                questions.stopQuestion = Question.CANCEL
             } else {
                 actions.cancelTransfer()
             }

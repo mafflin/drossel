@@ -248,14 +248,15 @@ h1,h2{font-size:22px;line-height:28px;font-weight:400}
 
 /* Help. */
 .sheet.help{max-height:92%}.sheet:focus{outline:0}
-.hhead{margin-bottom:12px}
 /* The padding leaves room for the focus ring. */
-.hchips{display:flex;gap:8px;margin:12px -24px 0;padding:5px 24px;overflow-x:auto;scrollbar-width:none}.hchips .chip{flex:none}
-.hparts section{display:flex;gap:12px;margin-top:24px}.hparts h3{margin:0;font-size:16px;line-height:24px;font-weight:500}
-.hico{width:36px;height:36px;border-radius:50%;background:var(--card2);display:grid;place-items:center;flex:none}.hico svg{width:20px;height:20px}
-.hpath{margin-top:6px;font-size:14px;line-height:22px;font-weight:500}.hpath span{white-space:nowrap}
-.land .sheet.help{max-width:760px}.land .hparts{display:grid;grid-template-columns:repeat(3,1fr);gap:20px}.land .hparts section{flex-direction:column;gap:4px;margin-top:8px}
-.land .hhead{display:flex;align-items:center;justify-content:space-between;gap:24px;margin-bottom:4px}.land .hchips{margin:0 -24px 0 0;min-width:0}
+.hchips{display:flex;gap:8px;flex:none;margin:19px 0 -5px;padding:5px 24px;overflow-x:auto;scrollbar-width:none}.hchips .chip{flex:none}
+.hpath{margin-top:2px;font-size:14px;line-height:20px;font-weight:500}.hpath span{white-space:nowrap}
+.hsteps{list-style:none;margin:0;padding:0}.hstep{display:flex;gap:12px}.hstep+.hstep{margin-top:24px}.hstep h3{margin:0;font-size:16px;line-height:24px;font-weight:500}
+.hnum{width:24px;height:24px;border-radius:50%;background:var(--card2);display:grid;place-items:center;flex:none;font-size:14px;font-weight:500}
+.hgoals{display:grid;gap:16px;margin-top:8px}
+.land .sheet.help{max-width:760px}.land .hgoals{grid-template-columns:repeat(3,1fr);gap:20px}
+/* Sideways there is no height to spare, so the chips are next to the first step. */
+.land .sheet:has(.hchips) .hstep:first-child{padding-top:9px}.land .sheet:has(.hchips) .hstep:first-child h3{min-height:33px;width:50%}.land .sheet.help{position:relative}.land .hchips{position:absolute;top:42px;right:0;max-width:50%;margin:0;padding:5px 24px}
 
 #phone.land{width:min(840px,calc(100vw - 368px));height:392px}.land #status{display:none}
 .live #status{background:#000;color:#fff}
@@ -291,6 +292,91 @@ h1,h2{font-size:22px;line-height:28px;font-weight:400}
 @font-face{font-family:Roboto;font-weight:700;src:url(data:font/woff2;base64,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) format("woff2")}
 @font-face{font-family:Chewy;src:url(data:font/woff2;base64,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) format("woff2")}
 </style>
+<style>
+/* ---------- Mac ---------- */
+body:not(.on-mac) .only-mac,body.on-mac .only-phone,body.on-mac #phone{display:none!important}
+#mac{width:min(1080px,calc(100vw - 468px));height:min(760px,calc(100vh - 32px));flex:none;display:flex;flex-direction:column;gap:14px;font:13px/1.4 -apple-system,BlinkMacSystemFont,"SF Pro Text",Roboto,sans-serif}
+#macbar{height:26px;flex:none;display:flex;align-items:center;gap:18px;padding:0 14px;border-radius:8px;background:color-mix(in srgb,var(--bg) 70%,transparent)}
+#macwindow{flex:1;min-height:0;position:relative;display:flex;flex-direction:column;overflow:hidden;border-radius:12px;border:1px solid var(--line);background:var(--bg);color:var(--ink);box-shadow:0 20px 60px #0005}
+#macapp{flex:1;min-height:0;display:flex;flex-direction:column}
+#mac h1,#mac h2{font-size:15px;line-height:20px;font-weight:600}
+#mac .sm{font-size:12px;line-height:16px}
+#mac svg.i{width:18px;height:18px}
+
+.mtool{height:52px;flex:none;display:flex;align-items:center;gap:12px;padding:0 14px;border-bottom:1px solid var(--line);background:var(--card)}
+.lights{display:flex;gap:8px;margin-right:8px}.lights i{width:12px;height:12px;border-radius:50%;background:#ff5f57}.lights i+i{background:#febc2e}.lights i+i+i{background:#28c840}
+.mbtn{min-height:28px;padding:0 12px;border-radius:7px;border:1px solid var(--line);background:var(--bg);display:inline-flex;align-items:center;justify-content:center;gap:6px;white-space:nowrap}
+.mbtn:hover:enabled{background:var(--card2)}
+.mbtn.main{background:var(--acc);border-color:transparent;color:var(--onacc);font-weight:500}.mbtn.main:hover:enabled{background:color-mix(in srgb,var(--acc) 88%,var(--ink))}
+.mbtn.icon{width:30px;padding:0;border-color:transparent;background:none}.mbtn.link{border:0;background:none;color:var(--acctext);padding:0 4px}
+#mac select{height:28px;border:1px solid var(--line);border-radius:7px;background:var(--bg);color:var(--ink);font:inherit;padding:0 8px}
+.seg{display:flex;padding:2px;border-radius:8px;background:var(--card2)}
+.seg button{min-height:24px;padding:0 12px;border-radius:6px}.seg [aria-pressed=true]{background:var(--bg);box-shadow:0 1px 2px #0003}
+#macapp input[type=range]{width:90px;accent-color:var(--acc)}
+
+/* Camera cards. */
+.mcards{flex:1;overflow-y:auto;padding:24px;display:grid;grid-template-columns:repeat(auto-fill,minmax(210px,1fr));gap:16px;align-content:start}
+.mcard{position:relative;padding:20px 16px 16px;border-radius:14px;background:var(--tint,var(--card));display:flex;flex-direction:column;align-items:center;text-align:center;gap:4px}
+.mcard .ico.cam{width:104px;height:92px}.mcard .main{width:100%;margin-top:12px}
+.mcard>.icon{position:absolute;right:8px;top:8px}
+.mcard{user-select:none;touch-action:none;transition:transform .2s ease-out,box-shadow .2s}
+.mcard.lifted{z-index:2;box-shadow:0 6px 24px #0004;transition:box-shadow .2s}
+.mmenu{position:absolute;right:8px;top:40px;z-index:3;min-width:190px;padding:5px;border-radius:9px;border:1px solid var(--line);background:var(--bg);box-shadow:0 8px 24px #0004;text-align:left}
+.mmenu>button{display:block;width:100%;padding:5px 9px;border-radius:5px;text-align:left}.mmenu>button:hover,.mmenu>button:focus-visible{background:var(--acc);color:var(--onacc);outline:0}
+.swatches{display:flex;gap:7px;padding:7px 9px}
+.swatches button{width:20px;height:20px;padding:0;border-radius:50%;border:1px solid var(--dim);background:var(--tint2,var(--card2))}.swatches [data-color=grey]{background:var(--card2)}.swatches [aria-pressed=true]{box-shadow:0 0 0 2px var(--bg),0 0 0 4px var(--acc)}
+.mhero{flex:1;min-height:0;overflow-y:auto;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:10px;padding:24px;text-align:center}
+.mhero .ico.cam{width:150px;height:130px}.mhero p{max-width:420px}.mhero .prog{width:240px}.mhero .how{text-align:left}
+.mrow{display:flex;align-items:center;gap:8px}
+
+/* Photos. */
+#mgrid{flex:1;min-height:0;overflow-y:auto;position:relative;padding:0 20px 20px;user-select:none;-webkit-user-select:none}
+.mday{position:sticky;top:0;z-index:2;display:flex;align-items:center;justify-content:space-between;padding:12px 0 3px;background:var(--bg);font-weight:600}
+/* The padding leaves room for the selection's frame. */
+.mphotos{padding-top:5px;display:grid;grid-template-columns:repeat(auto-fill,minmax(var(--shot,150px),1fr));gap:14px}
+.shot{position:relative;aspect-ratio:3/2;padding:0;border-radius:6px;background:var(--card2)}
+.shot img{width:100%;height:100%;object-fit:cover;border-radius:6px;display:block;pointer-events:none}
+.shot[aria-pressed=true]{outline:3px solid var(--acc);outline-offset:2px}
+.shot.saved img{opacity:.42}
+.shot .badge{position:absolute;right:6px;bottom:6px;width:20px;height:20px;border-radius:50%;display:none;place-items:center}#mac .badge svg{width:15px;height:15px}
+.shot.saved .badge,.shot.failed .badge,.shot.now .badge{display:grid}
+.shot.saved .badge{background:var(--ok);color:var(--bg)}.shot.failed .badge{background:var(--bad);color:var(--bg)}
+.shot.now .badge{border:3px solid var(--card2);border-top-color:var(--acc);animation:spin 1s linear infinite}
+#marquee{position:absolute;z-index:3;border:1px solid var(--acc);background:color-mix(in srgb,var(--acc) 18%,transparent);pointer-events:none}
+#mfoot{flex:none;min-height:52px;display:flex;align-items:center;gap:12px;padding:8px 14px;border-top:1px solid var(--line);background:var(--card)}
+#mfoot.bad{background:var(--badbg)}#mfoot .prog{margin:4px 0 0}
+
+/* Sheets and questions. */
+#macsheet{position:absolute;inset:0;z-index:10;display:grid;place-items:center;padding:24px;background:#0005}
+.msheet{width:100%;max-width:400px;max-height:100%;overflow-y:auto;padding:20px;border-radius:12px;background:var(--bg);box-shadow:0 12px 40px #0006}
+.msheet p{margin:6px 0 14px}.msheet .mhead{margin:18px 12px -6px;font-size:13px}.mform>:has(.hpath){display:block}#mac .mform p{margin:0;font-size:13px;line-height:18px}
+.msheet .buttons{display:flex;justify-content:flex-end;gap:8px;margin-top:16px}
+/* Like Apple's grouped forms and standard buttons. */
+.mform{margin:12px 0 0;border-radius:10px;background:var(--card);overflow:hidden}.mform>*{display:flex;align-items:center;gap:10px;width:100%;min-height:40px;padding:6px 12px;text-align:left}.mform>*+*{border-top:1px solid var(--line)}
+#mac .mform input{flex:1;min-width:0;border:0;outline:0;background:none;color:var(--ink);font:inherit;text-align:right}.mform .ico.cam{width:40px;height:36px}.mform button:hover{background:var(--card2)}
+.msheet .mhint{margin:6px 12px 0;font-size:11px;line-height:15px;color:var(--dim)}
+.msheet .buttons .aside{margin-right:auto}.msheet .buttons .main{background:#0a7aff;color:#fff}.msheet .buttons .main:hover:enabled{background:#0a6fe6}.msheet .buttons .main:disabled{opacity:.45}
+#mactoast{position:absolute;left:50%;bottom:68px;z-index:20;transform:translateX(-50%);padding:8px 14px;border-radius:8px;background:var(--ink);color:var(--bg);opacity:0;pointer-events:none;transition:opacity .2s}#mactoast.on{opacity:1}
+
+/* The remote control has the phone's parts, with all settings in a column at the side. */
+#mac #live{grid-template:"view top" auto "view read" minmax(0,1fr) "view ctl" auto/minmax(0,1fr) 300px}
+#mac #live .top{height:auto;margin:14px 14px 0;padding:8px 12px;justify-content:space-between;border-radius:10px 10px 0 0;border-bottom:1px solid #ffffff1a;background:#292a2d}
+#mac #mode{margin:0;padding:0;font-size:13px}
+#mac #live{background:#1c1d1f}#mac #read{flex-direction:column;overflow-y:auto;gap:0;padding:0 14px;font-size:13px;background:#1c1d1f}
+#mac #read>.load{flex:none;justify-content:center;padding:20px 0}
+#mac #read>.setting{flex:none;flex-direction:row;justify-content:space-between;gap:8px;min-height:38px;padding:0 12px;border-radius:0;background:#292a2d;color:#fff}#mac #read>.setting+.setting{border-top:1px solid #ffffff1a}#mac #read>.setting:last-child{border-radius:0 0 10px 10px}
+#mac #read>.setting>:first-child{color:#fff}#mac #read>.setting.on>:first-child{color:#93ceec;font-weight:600}
+#mac #read select{width:auto;max-width:140px;field-sizing:content;background:#2d3033;border-color:#4a4e53;color:#fff}#mac #read select:disabled{opacity:.6}
+#mac #dial{display:none}
+#mac #ctl{min-height:0;padding:14px 16px 18px;background:#1c1d1f}
+#mac #shooting{background:#3a3d41}#mac #shooting button{min-width:60px;color:#fff}
+#mac #shooting [aria-pressed=true]{background:#6a6e73}
+#mac #shoot{grid-template-columns:1fr}#mac #shutter{justify-self:center}
+#mac #hint{font-size:12px;margin-top:8px}#mac #lost,#mac #warn{font-size:13px;border-radius:10px}
+#mac #shutter{width:72px;height:72px}#mac #shutter b{width:54px;height:54px}#mac #shutter.busy b{display:none}
+@media(max-width:1100px){#mac{width:calc(100vw - 468px)}body.on-mac{gap:20px}}
+@media(max-width:780px),(max-height:500px){#mac{width:100%;height:100dvh;gap:0}#macbar{border-radius:0}#macwindow{border-radius:0;border:0}}
+</style>
 </head>
 <body>
 <main id="phone">
@@ -299,10 +385,22 @@ h1,h2{font-size:22px;line-height:28px;font-weight:400}
   <div id="toast" role="status"></div>
   <div id="shade" hidden></div>
 </main>
+<main id="mac" class="only-mac">
+  <div id="macbar" aria-hidden="true"><b>Drossel</b><span>File</span><span>Edit</span><span>View</span><span>Window</span><span class="grow">Help</span><span id="macnet"></span><span>14:30</span></div>
+  <div id="macwindow">
+    <div id="macapp"></div>
+    <div id="macsheet" hidden></div>
+    <div id="mactoast" role="status"></div>
+  </div>
+</main>
 <button id="gear" aria-label="Mockup controls">⚙</button>
 <aside id="panel">
   <h1>Mockup controls</h1>
   <p class="dim sm">Not part of the app. Photos and transfers are simulated.</p>
+  <fieldset><legend>App</legend>
+    <label><input type="radio" name="platform" value="phone" checked>Android</label>
+    <label><input type="radio" name="platform" value="mac">Mac</label>
+  </fieldset>
   <fieldset><legend>Open on the camera</legend>
     <label><input type="radio" name="opened" value="browse" checked>Select on Smartphone</label>
     <label><input type="radio" name="opened" value="pick">Select on This Device</label>
@@ -310,14 +408,14 @@ h1,h2{font-size:22px;line-height:28px;font-weight:400}
     <p class="dim sm">Choose before connecting. The app shows what fits.</p>
   </fieldset>
   <div class="acts">
-    <button class="btn t" id="sysback">Android back</button>
-    <button class="btn t" id="leave">Leave the app</button>
+    <button class="btn t only-phone" id="sysback">Android back</button>
+    <button class="btn t only-phone" id="leave">Leave the app</button>
     <button class="btn t" id="reset">Start over</button>
     <button class="btn t" id="first">First launch</button>
     <button class="btn t" id="supported">All supported cameras</button>
   </div>
   <div class="checks">
-    <label class="desk"><input type="checkbox" id="land">Phone sideways</label>
+    <label class="desk only-phone"><input type="checkbox" id="land">Phone sideways</label>
     <label><input type="checkbox" id="dark">Dark mode</label>
   </div>
   <fieldset><legend>Transfer speed</legend>
@@ -326,13 +424,15 @@ h1,h2{font-size:22px;line-height:28px;font-weight:400}
     <label><input type="radio" name="speed" value="20">20× faster</label>
   </fieldset>
   <fieldset id="scen"><legend>What goes wrong</legend></fieldset>
-  <p class="dim sm" style="margin-top:14px">Press and hold a camera to move it. Remote control: hold the shutter on the a6400 to focus, release to shoot, slide off to cancel.</p>
+  <p class="dim sm only-phone" style="margin-top:14px">Press and hold a camera to move it. Remote control: hold the shutter on the a6400 to focus, release to shoot, slide off to cancel.</p>
+  <p class="dim sm only-mac" style="margin-top:14px">Photos: click, ⌘-click, ⇧-click, ⌘A, or drag a frame from an empty spot. Remote control: Space is the shutter, held down on the a6400 to focus. The arrow keys choose and change a setting.</p>
 </aside>
 
 <script>
 "use strict";
 /* Both skip the screen that's fading out. */
 const $$=(q,r=document)=>[...r.querySelectorAll(q)].filter(e=>!e.closest("#ghost")), $=(q,r)=>$$(q,r)[0]||null;
+const onMac=()=>document.body.classList.contains("on-mac");
 const esc=s=>String(s).replace(/[&<>"']/g,c=>`&#${c.charCodeAt(0)};`);
 const plural=(n,w)=>`${n} ${w}${n===1?"":"s"}`;
 const mb=n=>n.toFixed(1)+" MB";
@@ -343,8 +443,6 @@ const SYMBOLS={
   /* check */ check:"m382-354 339-339q12-12 28-12t28 12q12 12 12 28.5T777-636L410-268q-12 12-28 12t-28-12L182-440q-12-12-11.5-28.5T183-497q12-12 28.5-12t28.5 12l142 143Z",
   /* add */ plus:"M440-440H240q-17 0-28.5-11.5T200-480q0-17 11.5-28.5T240-520h200v-200q0-17 11.5-28.5T480-760q17 0 28.5 11.5T520-720v200h200q17 0 28.5 11.5T760-480q0 17-11.5 28.5T720-440H520v200q0 17-11.5 28.5T480-200q-17 0-28.5-11.5T440-240v-200Z",
   /* more_vert */ more:"M480-160q-33 0-56.5-23.5T400-240q0-33 23.5-56.5T480-320q33 0 56.5 23.5T560-240q0 33-23.5 56.5T480-160Zm0-240q-33 0-56.5-23.5T400-480q0-33 23.5-56.5T480-560q33 0 56.5 23.5T560-480q0 33-23.5 56.5T480-400Zm0-240q-33 0-56.5-23.5T400-720q0-33 23.5-56.5T480-800q33 0 56.5 23.5T560-720q0 33-23.5 56.5T480-640Z",
-  /* grid_view */ grid:"M200-520q-33 0-56.5-23.5T120-600v-160q0-33 23.5-56.5T200-840h160q33 0 56.5 23.5T440-760v160q0 33-23.5 56.5T360-520H200Zm0 400q-33 0-56.5-23.5T120-200v-160q0-33 23.5-56.5T200-440h160q33 0 56.5 23.5T440-360v160q0 33-23.5 56.5T360-120H200Zm400-400q-33 0-56.5-23.5T520-600v-160q0-33 23.5-56.5T600-840h160q33 0 56.5 23.5T840-760v160q0 33-23.5 56.5T760-520H600Zm0 400q-33 0-56.5-23.5T520-200v-160q0-33 23.5-56.5T600-440h160q33 0 56.5 23.5T840-360v160q0 33-23.5 56.5T760-120H600ZM200-600h160v-160H200v160Zm400 0h160v-160H600v160Zm0 400h160v-160H600v160Zm-400 0h160v-160H200v160Zm400-400Zm0 240Zm-240 0Zm0-240Z",
-  /* center_focus_strong */ remote:"M200-120q-33 0-56.5-23.5T120-200v-120q0-17 11.5-28.5T160-360q17 0 28.5 11.5T200-320v120h120q17 0 28.5 11.5T360-160q0 17-11.5 28.5T320-120H200Zm560 0H640q-17 0-28.5-11.5T600-160q0-17 11.5-28.5T640-200h120v-120q0-17 11.5-28.5T800-360q17 0 28.5 11.5T840-320v120q0 33-23.5 56.5T760-120ZM120-640v-120q0-33 23.5-56.5T200-840h120q17 0 28.5 11.5T360-800q0 17-11.5 28.5T320-760H200v120q0 17-11.5 28.5T160-600q-17 0-28.5-11.5T120-640Zm640 0v-120H640q-17 0-28.5-11.5T600-800q0-17 11.5-28.5T640-840h120q33 0 56.5 23.5T840-760v120q0 17-11.5 28.5T800-600q-17 0-28.5-11.5T760-640ZM338.5-338.5Q280-397 280-480t58.5-141.5Q397-680 480-680t141.5 58.5Q680-563 680-480t-58.5 141.5Q563-280 480-280t-141.5-58.5ZM565-395q35-35 35-85t-35-85q-35-35-85-35t-85 35q-35 35-35 85t35 85q35 35 85 35t85-35Zm-85-85Z",
   /* image */ single:"M200-120q-33 0-56.5-23.5T120-200v-560q0-33 23.5-56.5T200-840h560q33 0 56.5 23.5T840-760v560q0 33-23.5 56.5T760-120H200Zm0-80h560v-560H200v560Zm0 0v-560 560Zm80-80h400q12 0 18-11t-2-21L586-459q-6-8-16-8t-16 8L450-320l-74-99q-6-8-16-8t-16 8l-80 107q-8 10-2 21t18 11Z",
   /* photo_library */ burst:"m530-460-46-60q-6-8-16-8t-16 8l-67 88q-8 10-2.5 21t18.5 11h318q13 0 18.5-11t-2.5-21l-97-127q-6-8-16-8t-16 8l-76 99ZM320-240q-33 0-56.5-23.5T240-320v-480q0-33 23.5-56.5T320-880h480q33 0 56.5 23.5T880-800v480q0 33-23.5 56.5T800-240H320Zm0-80h480v-480H320v480ZM160-80q-33 0-56.5-23.5T80-160v-520q0-17 11.5-28.5T120-720q17 0 28.5 11.5T160-680v520h520q17 0 28.5 11.5T720-120q0 17-11.5 28.5T680-80H160Zm160-720v480-480Z",
   /* videocam */ video:"M160-160q-33 0-56.5-23.5T80-240v-480q0-33 23.5-56.5T160-800h480q33 0 56.5 23.5T720-720v180l126-126q10-10 22-5t12 19v344q0 14-12 19t-22-5L720-420v180q0 33-23.5 56.5T640-160H160Zm0-80h480v-480H160v480Zm0 0v-480 480Z",
@@ -376,13 +474,17 @@ const SCENARIOS={
   "Connecting":{
     nofind:["No camera found","after Choose camera"],
     password:["Wi-Fi join fails","wrong password"],
-    asleep:["Camera asleep","found Wi-Fi, no answer"]},
+    noaddress:["No address","joined, but unusable"],
+    asleep:["Camera asleep","found Wi-Fi, no answer"],
+    nolocation:["No Location access","so the Mac can't join the Wi-Fi"],
+    nonetwork:["No local network access","macOS blocks the camera"]},
   "Photos":{
     garbled:["Unreadable reply","instead of the photo list"],
     lost:["Wi-Fi lost","during a transfer"],
     fail:["One photo fails","during a transfer"],
     folder:["Folder gone","before connecting"],
-    full:["Phone full","during a transfer"],
+    full:["Storage full","during a transfer"],
+    nofolder:["Folder missing","its drive was removed"],
     empty:["Empty card","nothing to show"],
     big:["500-photo card","loads in steps"],
     nopick:["Nothing picked","on the camera"],
@@ -491,7 +593,7 @@ const steps=()=>["Join the camera's Wi-Fi","Find the camera",{pick:"Find your pi
 const SEND="Send to Smartphone",CTRL="Ctrl w/ Smartphone",OWN="the camera's own remote control";
 const MENUS=[
   [/^(ILCE-(5[01]00|6[035]00|7M2|7RM2|7S|7SM2)|DSC-(RX100M[345]|RX10M[23]|RX1RM2|HX[69]0V?|HX80|HX400V?|WX500))$/,["Wireless",SEND],["Application","Application List","Smart Remote Embedded"]],
-  [/^(ILCA-77M2|DSC-(RX10|WX220|WX350))$/,["Wireless",SEND],["Wireless",CTRL]],
+  [/^ILCA-77M2$/,["Wireless",SEND],["Wireless",CTRL]],
   [/^ILCA-99M2$/,["Wireless",SEND],["Wireless",CTRL,"On","Connection Info."]],
   [/^(ILCE-(6[14]00A?|6600|7M3|7RM[34]A?|7C|9M2)|DSC-(RX100M5A|RX100M6|RX100M7A?|RX10M4|HX9[59]|WX[78]00)|ZV-1A?)$/,["Network","Send to Smartphone Func.",SEND],["Network",CTRL,"On","Connection"]],
   [/^ILCE-9$/,["Network",SEND],["Network",CTRL,"On","Connection Info."]],
@@ -501,7 +603,7 @@ const MENUS=[
 const SUPPORTED=[
   "ILCE-5100","ILCE-5000","ILCE-6000","ILCE-6300","ILCE-6500","ILCE-7M2","ILCE-7RM2","ILCE-7S","ILCE-7SM2",
   "DSC-RX100M3","DSC-RX100M4","DSC-RX100M5","DSC-RX10M2","DSC-RX10M3","DSC-RX1RM2","DSC-HX60","DSC-HX80","DSC-HX90","DSC-HX400","DSC-WX500",
-  "ILCA-77M2","DSC-RX10","DSC-WX220","DSC-WX350",
+  "ILCA-77M2",
   "ILCA-99M2",
   "ILCE-6400","ILCE-6100","ILCE-6600","ILCE-7M3","ILCE-7RM3","ILCE-7RM4","ILCE-7C","ILCE-9M2",
   "DSC-RX100M5A","DSC-RX100M6","DSC-RX100M7","DSC-RX10M4","DSC-HX95","DSC-HX99","DSC-WX700","DSC-WX800","ZV-1",
@@ -536,6 +638,20 @@ function home(){
    ${S.cams.length>1&&!S.tipped?`<div class="row" style="padding-left:16px;margin-bottom:12px"><p class="dim sm grow">Press and hold a camera to move it.</p><button class="btn x" data-a="tipped">Got it</button></div>`:""}</div>${cards?`<button class="fab ${fabSmall?"small":""}" data-a="add" aria-label="Add camera">${ic("plus")}<span>Add camera</span></button>`:""}`;
 }
 function used(cam){cam.last="Last used today";cam.used=Date.now()}
+/* The same steps on Android and Mac. */
+/* What the user wants to do, and what to open for it. */
+function helpGoals(cam){
+  const {send,remote}=menusOf(cam);
+  const goals=[["To save photos you pick on the camera",[...send,"Select on This Device"]],
+    ["To see all photos and choose here",[...send,"Select on Smartphone"]],
+    ["To use the remote control (close Send to Smartphone first)",remote]];
+  return goals.map(([goal,path])=>`<div><p class="dim sm">${goal}</p><p class="hpath">${path.map(name=>`<span>${name}</span>`).join(" › ")}</p></div>`).join("");
+}
+function helpSteps(cam,connectStep){
+  const step=(number,title,content)=>`<li class="hstep"><span class="hnum" aria-hidden="true">${number}</span><div class="grow"><h3>${title}</h3>${content}</div></li>`;
+  return `<ol class="hsteps">${step(1,"On the camera, press MENU and open",`<div class="hgoals">${helpGoals(cam)}</div>`)}
+    ${step(2,connectStep,`<p class="dim sm">Drossel does what fits.</p>`)}</ol>`;
+}
 function help(){
   if(!S.help)return "";
   /* One of each model. Starts with the camera used last. */
@@ -543,15 +659,9 @@ function help(){
   const last=S.cams.reduce((a,c)=>(c.used||0)>(a.used||0)?c:a,S.cams[0]);
   const now=[S.helpCam,last&&code(last.ssid)].find(k=>ids.includes(k)),cam=cams[ids.indexOf(now)];
   const chips=cams.length>1?`<div class="hchips">${cams.map((c,i)=>`<button class="chip" data-a="helpcam" data-v="${esc(ids[i])}" aria-pressed="${ids[i]===now}">${esc(model(c))}</button>`).join("")}</div>`:"";
-  const {send,remote}=menusOf(cam);
-  const parts=[["check","Get picked photos","Pick photos on the camera and save them here.",[...send,"Select on This Device"]],
-    ["grid","Browse all","See the whole card and choose here.",[...send,"Select on Smartphone"]],
-    ["remote","Remote control","See through the camera and take photos. On some cameras, you can record videos or hold the shutter to focus. Close Send to Smartphone first.",remote]];
   return `<div class="layer scrim" data-a="closehelp"><div class="sheet help" role="dialog" aria-modal="true" aria-label="Help" tabindex="-1" data-stop style="padding:0 0 24px">
    <div style="width:32px;height:4px;border-radius:2px;background:var(--dim);margin:22px auto 16px;flex:none"></div>
-   <div class="scroll" style="padding:0 24px"><div class="hhead"><h2>Help</h2>${chips}</div>
-    <p class="dim">On the camera, press MENU and open one of these. Then tap Connect here.</p>
-    <div class="hparts">${parts.map(([icon,title,text,path])=>`<section><span class="hico">${ic(icon)}</span><div><h3>${title}</h3><p class="dim sm">${text}</p><p class="hpath">${path.map(p=>`<span>${p}</span>`).join(" › ")}</p></div></section>`).join("")}</div></div></div></div>`;
+   <div class="scroll" style="padding:0 24px">${helpSteps(cam,"Tap Connect here")}</div>${chips}</div></div>`;
 }
 function settings(){
   const [n,full]=DIRS[S.dir];
@@ -1028,7 +1138,7 @@ addEventListener("pointerup",e=>{if(!press)return;clearTimeout(press.timer);pres
   if(ignoreClick)setTimeout(()=>ignoreClick=false,50)});
 addEventListener("pointercancel",()=>{if(press)clearTimeout(press.timer);press=null});
 app.addEventListener("contextmenu",e=>{if(e.target.closest(".tile"))e.preventDefault()});
-addEventListener("keydown",e=>{if(e.key==="Escape")goBack()});
+addEventListener("keydown",e=>{if(e.key==="Escape"&&!onMac())goBack()});
 
 /* ---------- reordering cameras ---------- */
 function moveCam(from,to){if(from!==to)S.tipped=true;S.cams.splice(to,0,...S.cams.splice(from,1))}
@@ -1102,7 +1212,7 @@ function remote(){
 }
 function wireLive(me){
   $("#pic canvas").onclick=()=>{R.drawer=null;rpaint()};
-  if(caps().burst)$("#burst").onclick=()=>{setBurst(!R.burst);rpaint()};
+  if($("#burst"))$("#burst").onclick=()=>{setBurst(!R.burst);rpaint()};
   if($("#video"))$("#video").onclick=()=>switchVideo(me);
   shutter(me);rpaint();
 }
@@ -1148,6 +1258,7 @@ const sign=k=>k=="ISO"?`<b class="iso">ISO</b>`:ic(k=="WB"?WB_ICONS[R.read.WB]||
 const ROW=["WB","Shutter","Aperture","Exposure","ISO"];
 /* White can be changed, grey can't, and the open one is blue. */
 function paintRead(){
+  if(onMac())return paintInspector();
   const locked=R.busy||R.lost,m=$("#timer"),time=valText("Timer",R.timer);
   m.disabled=locked||!optionsFor("Timer");m.classList.toggle("on",R.drawer=="Timer");
   m.setAttribute("aria-label",`${longName("Timer")}: ${time}`);m.setAttribute("aria-expanded",R.drawer=="Timer");
@@ -1208,7 +1319,7 @@ function rpaint(){
   d.dataset.for=R.drawer||"";
   paintPill();
   const w=$("#warn");w.hidden=!R.cont||R.lost;const l=$("#lost");l.hidden=!R.lost;
-  if(R.lost){l.innerHTML=`<b>Camera disconnected</b><br>${R.recording?"It may still be recording. ":""}Open the remote control on the camera again.<div class="acts" style="margin-top:6px"><button class="btn" style="min-height:40px">Connect again</button></div>`;$("button",l).onclick=()=>{setScenario("none");connect(S.cam)}}
+  if(R.lost){l.innerHTML=`<b>Camera disconnected</b><br>${R.recording?"It may still be recording. ":""}Open the remote control on the camera again.<div class="acts" style="margin-top:6px"><button class="btn" style="min-height:40px">Connect again</button></div>`;$("button",l).onclick=()=>{setScenario("none");onMac()?macConnect(S.cam):connect(S.cam)}}
   else if(R.cont)w.textContent="The camera is set to continuous shooting. Choose single shooting on the camera to take photos from here.";
   for(const e of["#shoot","#hint"])$(e).style.display=R.lost?"none":"";
   const u=$("#burst");if(u){u.disabled=locked||!!R.video;u.classList.toggle("fixed",!!R.video);u.classList.toggle("on",!!R.burst);u.setAttribute("aria-label",`Shooting: ${R.video?"Video":R.burst?"Burst":"Single"}`);
@@ -1363,14 +1474,15 @@ function liveScene(cv,t){
 }
 
 /* ---------- mockup controls ---------- */
+const restart=first=>onMac()?macReset(first):reset(first);
 $("#supported").onclick=()=>{
-  reset(false);
+  restart(false);
   const added=S.cams.map(camera=>code(camera.ssid));
   for(const modelCode of SUPPORTED.filter(modelCode=>!added.includes(modelCode))){
     const id=S.cams.length+1;
     S.cams.push({id,ssid:`DIRECT-${String(id).padStart(2,"0")}E0:${modelCode}`,pw:"mockup12",known:true,last:"Not used yet",color:nextColor()});
   }
-  render()};
+  onMac()?macRender():render()};
 const theme=d=>{document.documentElement.dataset.theme=d?"dark":"light";$("#dark").checked=d};
 $("#dark").onchange=e=>theme(e.target.checked);
 $("#sysback").onclick=goBack;
@@ -1383,11 +1495,584 @@ const small=matchMedia("(max-width:780px),(max-height:500px)");
 const turn=()=>{const p=$("#phone"),was=p.classList.contains("land"),is=p.classList.toggle("land",small.matches?innerWidth>innerHeight:$("#land").checked);
   if(is!=was&&S?.screen==="remote"){$("#dial").dataset.for="";rpaint()}};
 $("#land").onchange=turn;addEventListener("resize",turn);turn();
-$("#reset").onclick=()=>reset(false);
-$("#first").onclick=()=>reset(true);
+$("#reset").onclick=()=>restart(false);
+$("#first").onclick=()=>restart(true);
 $("#gear").onclick=()=>$("#panel").classList.toggle("open");
 theme(matchMedia("(prefers-color-scheme:dark)").matches);
 reset(false);
+</script>
+<script>
+"use strict";
+/* ---------- Mac: state ---------- */
+/* Uses the phone's cameras, placeholder photos and remote control. The rest of its state is here. */
+const MAC_FOLDERS=["Pictures/Drossel"];
+const OTHER_FOLDER="Other…";
+const MAC_SCENARIOS=["none","nofind","password","noaddress","asleep","nolocation","nonetwork","garbled","lost","fail","full","nofolder","empty","big","nopick","onlyraw","small",
+  "rlive","rfocus","rno","runsure","rdial","rnovideo","rnostop","rload","rset","rpause","rcont","rlost"];
+const MAC_ONLY_SCENARIOS=["noaddress","nolocation","nonetwork","nofolder"];
+const PHOTOS_PER_STEP=60;
+let M;
+function macReset(first){
+  reset(first);
+  M={screen:"home",linked:false,status:"",error:null,photos:[],loaded:0,isPicked:false,filter:"all",selected:new Set(),anchor:null,
+    transfer:null,folder:MAC_FOLDERS[0],shotSize:150,menu:null,sheet:null,question:null,
+    /* Null until macOS has asked. */
+    canUseLocation:first?null:true,canUseNetwork:first?null:true,setting:"Exposure"};
+  macRender();
+}
+const macShown=()=>M.photos.slice(0,M.loaded).filter(photo=>M.filter==="all"||!photo.saved);
+const macUnsaved=()=>macShown().filter(photo=>!photo.saved);
+const isSaving=()=>["running","joining","lost","full","nofolder"].includes(M.transfer?.state);
+let macToastTimer;
+function macToast(text){
+  const box=$("#mactoast");box.textContent=text;box.classList.add("on");
+  clearTimeout(macToastTimer);macToastTimer=setTimeout(()=>box.classList.remove("on"),2800);
+}
+
+/* ---------- Mac: screens ---------- */
+const LOCATION_REASON="macOS only shows Wi-Fi names to apps with Location access. Drossel doesn't use your location.";
+const LIGHTS=`<span class="lights" aria-hidden="true"><i></i><i></i><i></i></span>`;
+const macToolbar=(title,note,actions)=>`<div class="mtool">${LIGHTS}<div class="grow"><h1>${title}</h1>${note?`<p class="dim sm" id="mnote">${note}</p>`:""}</div>${actions}</div>`;
+const macButton=(action,label,style="",value="")=>`<button type="button" class="mbtn ${style}" data-m="${action}" data-v="${esc(value)}">${label}</button>`;
+const iconButton=(action,icon,label,value="")=>`<button class="mbtn icon" data-m="${action}" data-v="${value}" aria-label="${esc(label)}" title="${esc(label)}">${ic(icon)}</button>`;
+
+function macMenu(camera){
+  const swatches=COLORS.map(color=>`<button data-m="color" data-v="${color}" data-color="${color}" aria-label="${color}" title="${color}" aria-pressed="${camera.color===color}"></button>`).join("");
+  const at=S.cams.indexOf(camera),moveButton=(label,by)=>`<button data-m="movecam" data-v="${by}" ${S.cams[at+by]?"":"disabled"}>${label}</button>`;
+  const moves=S.cams.length>1?moveButton("Move left",-1)+moveButton("Move right",1):"";
+  return `<div class="mmenu"><button data-m="rename">Rename…</button><button data-m="password">Wi-Fi details…</button>${moves}<div class="swatches" role="group" aria-label="Color">${swatches}</div><button data-m="forget">Forget…</button></div>`;
+}
+function macCard(camera){
+  const name=esc(nameOf(camera));
+  return `<div class="mcard" data-color="${camera.color}">${camIcon(camera.ssid)}<h2>${name}</h2><p class="dim sm">${esc(camera.last)}</p>
+    <button class="mbtn main" data-m="connect" data-v="${camera.id}" aria-label="Connect to ${name}">Connect</button>
+    ${iconButton("menu","more",`More options for ${nameOf(camera)}`,camera.id)}${M.menu===camera.id?macMenu(camera):""}</div>`;
+}
+function macHome(){
+  const toolbar=macToolbar("Drossel","",iconButton("help","help","Help")+iconButton("add","plus","Add camera"));
+  if(S.cams.length)return `${toolbar}<div class="mcards">${S.cams.map(macCard).join("")}</div>`;
+  return `${toolbar}<div class="mhero">${camIcon("DIRECT-:ILCE-6400")}<h2>Add your first camera</h2><p class="dim">Save its photos to your Mac, or control it from here.</p>${macButton("add","Add camera…","main")}</div>`;
+}
+/* Shown while macOS asks. */
+const PERMISSIONS={
+  asklocation:{title:"Allow Location access",text:LOCATION_REASON,button:macButton("joinbyhand","Join by hand")},
+  asknetwork:{title:"Allow the local network",text:"Drossel needs it to talk to the camera. If macOS doesn't ask, turn on Drossel under Privacy &amp; Security › Local Network.",button:macButton("allownetwork","Open System Settings")}};
+function macConnecting(){
+  const camera=S.cam,problem=M.error;
+  const toolbar=macToolbar(esc(nameOf(camera)),"",macButton("leave","Cancel"));
+  if(M.screen==="joinbyhand")return `${toolbar}<div class="mhero">${camIcon(camera.ssid)}<h2>Join the camera's Wi-Fi</h2>
+    <p class="dim">Choose this network in your Mac's Wi-Fi menu. Drossel then connects by itself.</p>
+    <p><b>${esc(camera.ssid)}</b></p><p class="mrow">Password: <b>${esc(camera.pw)}</b>${macButton("copy","Copy")}</p>
+    ${M.canUseLocation?"":`<p class="dim sm">With Location access, Drossel can join by itself. ${macButton("allowlocation","Open System Settings","link")}</p>`}</div>`;
+  const permission=PERMISSIONS[M.screen];
+  if(permission)return `${toolbar}<div class="mhero" role="status">${camIcon(camera.ssid)}<h2>${permission.title}</h2><p class="dim">${permission.text}</p>${permission.button}</div>`;
+  if(problem)return `${toolbar}<div class="mhero" role="alert">${camIcon(camera.ssid)}<h2>${problem.title}</h2><p class="dim">${problem.text}</p>
+    ${problem.steps||""}<div class="mrow">${problem.isPassword?macButton("password","Check password…"):""}${problem.canJoinByHand?macButton("joinbyhand","Join by hand"):""}${problem.isBlocked?macButton("allownetwork","Open System Settings"):""}${macButton("connect","Try again","main",camera.id)}</div>${problem.reason?`<p class="dim sm">macOS says: ${problem.reason}</p>`:""}</div>`;
+  return `${toolbar}<div class="mhero" role="status">${camIcon(camera.ssid)}<h2>${M.status}</h2><div class="prog endless"><i></i></div>
+    <p class="dim sm">Your Mac uses the camera's Wi-Fi until you disconnect, so it may be offline.</p></div>`;
+}
+const macShot=photo=>`<button class="shot" data-shot="${photo.id}"><img alt="" src="${photo.img}"><span class="badge"></span></button>`;
+function macDays(photos){
+  const days=[...new Set(photos.map(photo=>photo.day))];
+  return days.map(day=>`<section><div class="mday"><span>${day}</span>${macButton("day","Select","link",day)}</div>
+    <div class="mphotos">${photos.filter(photo=>photo.day===day).map(macShot).join("")}</div></section>`).join("");
+}
+const macEmpty=(title,text)=>`<div class="empty"><h2>${title}</h2><p>${text}</p>${M.isPicked&&!M.photos.length?macButton("browseall","Browse all"):""}</div>`;
+function macGrid(){
+  const photos=macShown();
+  if(photos.length)return macDays(photos);
+  if(M.photos.length)return macEmpty("Everything is saved","All these photos are on your Mac.");
+  if(M.hasOnlyRaw&&M.isPicked)return macEmpty("Only RAW photos picked","The camera can't send RAW photos. Pick JPEG photos there, then connect again.");
+  if(M.hasOnlyRaw)return macEmpty("Only RAW photos","The camera can't send RAW photos. Set it to JPEG or RAW &amp; JPEG for new ones.");
+  if(M.isPicked)return macEmpty("No photos picked on the camera","Pick some there, then connect again. Or choose Select on Smartphone to see all photos here.");
+  return macEmpty("No photos on this card","If you expected some, check that the right card is in the camera.");
+}
+function macCount(){
+  if(M.loaded<M.photos.length)return `Loading photos: ${M.loaded} so far`;
+  return plural(M.photos.length,"photo")+(M.isPicked?" picked on the camera"+(M.rawPicks?` (skipped: ${M.rawPicks} RAW)`:""):"");
+}
+function macPhotos(){
+  const filters=[["all","All"],["new","Not saved"]].map(([filter,label])=>`<button data-m="filter" data-v="${filter}" aria-pressed="${M.filter===filter}">${label}</button>`).join("");
+  const tools=M.photos.length?`<div class="seg" role="group" aria-label="Show">${filters}</div><input type="range" id="shotsize" min="100" max="280" value="${M.shotSize}" aria-label="Photo size">`:"";
+  return macToolbar(esc(nameOf(S.cam)),macCount(),tools+macButton("leave","Disconnect"))+
+    `<div id="mgrid" style="--shot:${M.shotSize}px">${macGrid()}</div><div id="mfoot"></div>`;
+}
+function macRemote(){
+  const mode=caps().read[0][1];
+  return macToolbar(esc(nameOf(S.cam)),"Remote control",macButton("leave","Disconnect"))+
+    `<div id="live"><div class="top"><span>Mode</span><div id="mode">${mode}</div></div>
+    <div id="view"><div id="pic"><canvas width="640" height="424" role="img" aria-label="Live view from ${esc(nameOf(S.cam))}"></canvas><div id="flash"></div><div id="count" hidden></div></div><div id="pill" role="status" hidden></div><div id="warn" role="alert" hidden></div></div>
+    <div id="read"></div><div id="dial"></div>
+    <div id="ctl"><div id="lost" role="alert" hidden></div><div id="shoot"><button id="shutter" title="Space"><b></b></button></div><p id="hint"></p></div></div>`;
+}
+function macRender(){
+  const screens={home:macHome,connecting:macConnecting,joinbyhand:macConnecting,asklocation:macConnecting,asknetwork:macConnecting,photos:macPhotos,remote:macRemote};
+  const top=$("#mgrid")?.scrollTop||0;
+  $("#macapp").innerHTML=screens[M.screen]();
+  /* The remote control is always dark. */
+  if(M.screen==="remote")$("#macwindow").dataset.theme="dark";else delete $("#macwindow").dataset.theme;
+  $("#macnet").textContent=M.linked?"Camera Wi-Fi":"Home Wi-Fi";
+  if(M.screen==="photos"){$("#mgrid").scrollTop=top;paintShots();paintFooter()}
+  paintSheet();
+}
+
+/* ---------- Mac: photos ---------- */
+function paintShots(){
+  for(const shot of $$(".shot")){
+    const photo=M.photos.find(photo=>photo.id===shot.dataset.shot),state=M.transfer?.jobs.find(job=>job.photo===photo)?.state;
+    shot.classList.toggle("saved",photo.saved);shot.classList.toggle("failed",state==="failed");shot.classList.toggle("now",state==="now");
+    shot.setAttribute("aria-pressed",M.selected.has(photo.id));
+    shot.setAttribute("aria-label",[photo.name,photo.time,photo.saved&&"saved",state==="failed"&&"failed"].filter(Boolean).join(", "));
+    shot.title=`${photo.name}, ${photo.time}, ${mb(photo.size)}`;
+    $(".badge",shot).innerHTML=state==="now"?"":ic(state==="failed"?"bang":"check");
+  }
+  for(const button of $$("[data-m=day]")){
+    const isSelected=photosOf(button.dataset.v).every(photo=>M.selected.has(photo.id));
+    button.textContent=isSelected?"Clear":"Select";button.setAttribute("aria-label",`${button.textContent} ${button.dataset.v}`);
+  }
+}
+const photosOf=day=>macShown().filter(photo=>photo.day===day);
+const newJob=photo=>({photo,state:"waiting",progress:0});
+function retryFailed(){for(const job of M.transfer.jobs)if(job.state==="failed")job.state="waiting"}
+/* The selected photos that a running transfer doesn't have yet. */
+const photosToAdd=()=>macUnsaved().filter(photo=>M.selected.has(photo.id)&&!M.transfer.jobs.some(job=>job.photo===photo&&job.state!=="failed"));
+function addToTransfer(photos){
+  for(const photo of photos){
+    const failedJob=M.transfer.jobs.find(job=>job.photo===photo);
+    if(failedJob)failedJob.state="waiting";else M.transfer.jobs.push(newJob(photo));
+  }
+}
+function transferStats(){
+  const jobs=M.transfer.jobs,count=state=>jobs.filter(job=>job.state===state).length;
+  const open=jobs.filter(job=>job.state==="now"||job.state==="waiting");
+  const left=open.reduce((sum,job)=>sum+job.photo.size*(1-job.progress),0);
+  const progress=jobs.reduce((sum,job)=>sum+(job.state==="failed"?1:job.progress),0);
+  return {saved:count("saved"),failed:count("failed"),total:jobs.length,left,percent:100*progress/jobs.length};
+}
+function folderMenu(){
+  const folders=[...new Set([...MAC_FOLDERS,M.folder]),OTHER_FOLDER].map(folder=>`<option ${folder===M.folder?"selected":""}>${folder}</option>`).join("");
+  return `<select id="macfolder" aria-label="Folder">${folders}</select>`;
+}
+function saveFooter(){
+  const chosen=[...M.selected].map(id=>M.photos.find(photo=>photo.id===id)),todo=chosen.length?chosen.filter(photo=>!photo.saved):macUnsaved();
+  const skipped=chosen.length?chosen.length-todo.length:0,isLoading=M.loaded<M.photos.length;
+  const note=chosen.length?`${chosen.length} selected${skipped?`, ${skipped} already saved`:""}`:"";
+  const label=isLoading&&!chosen.length?"Loading photos…":!todo.length?"Nothing to save":chosen.length?`Save ${todo.length}`:`Save all ${todo.length}`;
+  return `<label class="mrow">Save to ${folderMenu()}</label><span class="grow dim" style="text-align:right">${note}</span>
+    <button class="mbtn main" data-m="save" ${!todo.length||isLoading?"disabled":""}>${label}</button>`;
+}
+function transferFooter(){
+  const {saved,failed,total,left,percent}=transferStats(),state=M.transfer.state;
+  const message=(title,text,buttons)=>`<div class="grow" role="status"><b>${title}</b><p class="sm">${text}</p></div>${buttons}`;
+  const savedText=`Saved: ${saved} of ${total}.`;
+  if(state==="running")return `<div class="grow"><span>Saving ${Math.min(saved+failed+1,total)} of ${total}</span> <span class="dim">· ${eta(left)}</span><div class="prog"><i style="width:${percent}%"></i></div></div>${photosToAdd().length?macButton("save",`Save ${photosToAdd().length} more`):""}${macButton("stop","Cancel")}`;
+  if(state==="joining")return message("Reconnecting…",savedText,macButton("stop","Cancel"));
+  if(state==="lost")return message("Camera disconnected",`${savedText} Reopen Send to Smartphone on the camera${M.isPicked?" and pick the photos again":""}.`,macButton("stop","Cancel")+macButton("rejoin","Reconnect","main"));
+  if(state==="full")return message("Couldn't save to your Mac",`${savedText} Check the free space and permissions of ${esc(M.folder)}, or choose another folder.`,folderMenu()+macButton("stop","Cancel")+macButton("resume","Try again","main"));
+  if(state==="nofolder")return message("The folder is missing",`${savedText} Connect the drive with ${esc(M.folder)}, or choose another folder.`,folderMenu()+macButton("stop","Cancel")+macButton("resume","Try again","main"));
+  if(failed)return message("Some photos didn't arrive",`${savedText} The camera is still ready to send.`,macButton("dismiss","Close")+macButton("resume","Try again","main"));
+  return message(`${plural(saved,"photo")} saved`,`In ${esc(M.folder)}.`,macButton("finder","Show in Finder")+macButton("dismiss","Done","main"));
+}
+function paintFooter(){
+  const footer=$("#mfoot"),transfer=M.transfer;
+  footer.hidden=!M.photos.length;
+  footer.innerHTML=transfer?transferFooter():saveFooter();
+  const hasFailed=transfer?.state==="ended"&&transferStats().failed>0;
+  footer.classList.toggle("bad",["lost","full","nofolder"].includes(transfer?.state)||hasFailed);
+}
+function selectShots(ids){M.selected=new Set(ids);paintShots();if(!M.transfer||M.transfer.state==="running")paintFooter()}
+function clickShot(id,event){
+  if(event.shiftKey&&M.anchor){
+    const ids=macShown().map(photo=>photo.id),[from,to]=[ids.indexOf(M.anchor),ids.indexOf(id)].sort((a,b)=>a-b);
+    return selectShots(ids.slice(Math.max(from,0),to+1));
+  }
+  M.anchor=id;
+  if(!event.metaKey&&!event.ctrlKey)return selectShots([id]);
+  const ids=new Set(M.selected);
+  if(!ids.delete(id))ids.add(id);
+  selectShots(ids);
+}
+/* Drags a frame from an empty spot. A click there clears the selection. */
+function startMarquee(event){
+  const grid=$("#mgrid"),before=event.metaKey||event.shiftKey?[...M.selected]:[];
+  const point=event=>{const box=grid.getBoundingClientRect();return {x:event.clientX-box.left,y:event.clientY-box.top+grid.scrollTop}};
+  const start=point(event),frame=document.createElement("div");
+  frame.id="marquee";grid.append(frame);selectShots(before);
+  const move=event=>{
+    const end=point(event),left=Math.min(start.x,end.x),top=Math.min(start.y,end.y);
+    Object.assign(frame.style,{left:left+"px",top:top+"px",width:Math.abs(end.x-start.x)+"px",height:Math.abs(end.y-start.y)+"px"});
+    const area=frame.getBoundingClientRect();
+    const touched=$$(".shot",grid).filter(shot=>{const box=shot.getBoundingClientRect();
+      return box.left<area.right&&box.right>area.left&&box.top<area.bottom&&box.bottom>area.top});
+    selectShots([...before,...touched.map(shot=>shot.dataset.shot)]);
+  };
+  const end=()=>{frame.remove();removeEventListener("pointermove",move);removeEventListener("pointerup",end);removeEventListener("pointercancel",end)};
+  addEventListener("pointermove",move);addEventListener("pointerup",end);addEventListener("pointercancel",end);
+}
+function interruptTransfer(state){
+  for(const job of M.transfer.jobs)if(job.state==="now")Object.assign(job,{state:"waiting",progress:0});
+  M.transfer.state=state;if(state==="lost")M.linked=false;
+  macRender();
+}
+let lastMacTick=performance.now();
+function tickTransfer(){
+  const now=performance.now(),passed=Math.min(.5,(now-lastMacTick)/1000);lastMacTick=now;
+  if(!onMac()||M.transfer?.state!=="running")return;
+  const job=M.transfer.jobs.find(job=>job.state==="now")||M.transfer.jobs.find(job=>job.state==="waiting");
+  if(!job){M.transfer.state="ended";if(M.question?.isStop)answerMac(false);return paintFooter()}
+  if(job.state==="waiting"){job.state="now";paintShots()}
+  job.progress=Math.min(1,job.progress+passed*3.3*$("[name=speed]:checked").value/job.photo.size);
+  if(job.progress>.4){
+    if(strike("lost"))return interruptTransfer("lost");
+    if(strike("full"))return interruptTransfer("full");
+    if(strike("nofolder"))return interruptTransfer("nofolder");
+    if(strike("fail"))Object.assign(job,{state:"failed",progress:0});
+  }
+  if(job.progress>=1){job.state="saved";job.photo.saved=true}
+  if(job.state!=="now")paintShots();
+  paintFooter();
+}
+setInterval(tickTransfer,120);
+
+/* ---------- Mac: remote control ---------- */
+const INSPECTOR=["WB","Shutter","Aperture","Exposure","ISO","Timer"];
+const changeable=()=>INSPECTOR.filter(name=>optionsFor(name));
+function inspectorValue(name,isLocked){
+  const options=optionsFor(name),value=valOf(name),label=longName(name),off=isLocked?"disabled":"";
+  if(!options)return `<span>${esc(valText(name,value))}</span>`;
+  const choices=options.map((option,index)=>`<option value="${index}" ${option===value?"selected":""}>${esc(valText(name,option))}</option>`).join("");
+  return `<select data-setting="${name}" aria-label="${label}" ${off}>${choices}</select>`;
+}
+function paintInspector(){
+  const isLoading=R.loading&&!R.lost,isLocked=!!(R.busy||R.lost),box=$("#read");
+  $("#live").classList.toggle("loading",!!isLoading);
+  const names=INSPECTOR.filter(name=>valOf(name)!=null&&!(name==="Timer"&&R.video));
+  const rows=names.map(name=>`<div class="setting ${name===M.setting&&optionsFor(name)?"on":""}"><span ${name in USUAL&&optionsFor(name)?`data-usual="${name}" title="Double-click for ${USUAL[name]}"`:""}>${name==="Exposure"?"Exposure":longName(name)}</span>${inspectorValue(name,isLocked)}</div>`).join("");
+  const html=isLoading?`<span class="load" role="status"><i class="spin"></i>Loading settings…</span>`:shootingRow(isLocked)+rows;
+  /* Redrawing would close an open menu. */
+  if(box.dataset.html===html)return;
+  box.dataset.html=html;box.innerHTML=html;wireShooting();
+}
+const shootingChoices=()=>caps().burst?["Single","Burst"]:["Photo","Video"];
+const shootingChoice=()=>{const [usual,other]=shootingChoices();return (caps().burst?R.burst:R.video)?other:usual};
+function shootingRow(isLocked){
+  /* The a6400's dial decides about videos. */
+  const isSetByDial=caps().burst&&R.video,off=isLocked||R.recording?"disabled":"";
+  const buttons=shootingChoices().map(choice=>`<button data-shooting="${choice}" aria-pressed="${choice===shootingChoice()}" ${off}>${choice}</button>`).join("");
+  const control=isSetByDial?"<span>Video</span>":`<div id="shooting" class="seg" role="group" aria-label="Shooting">${buttons}</div>`;
+  return `<div class="setting"><span>Shooting</span>${control}</div>`;
+}
+function wireShooting(){
+  for(const button of $$("#shooting button")){
+    /* As on a Mac, a click doesn't take the focus, so Space still takes a photo. */
+    button.onmousedown=event=>event.preventDefault();
+    button.onclick=()=>chooseShooting(button.dataset.shooting);
+  }
+}
+function chooseShooting(choice){
+  if(choice===shootingChoice())return;
+  if(!caps().burst)return switchVideo(run);
+  setBurst(choice==="Burst");rpaint();
+}
+async function changeSetting(name,index){
+  const options=optionsFor(name),before=valOf(name),me=run;
+  if(!options||R.busy||R.lost||R.loading)return;
+  setVal(name,options[Math.max(0,Math.min(options.length-1,index))]);M.setting=name;rpaint();
+  if(!strike("rset"))return;
+  await wait(900);if(me!==run)return;
+  setVal(name,before);say(me,"The camera didn't accept the change","bad",3500);
+}
+const stepSetting=(name,by)=>{const options=optionsFor(name);if(options)changeSetting(name,options.indexOf(valOf(name))+by)};
+function moveSetting(by){
+  const names=changeable(),at=names.indexOf(M.setting);
+  M.setting=names[Math.max(0,Math.min(names.length-1,at+by))];rpaint();
+}
+function remoteKey(event){
+  if(event.target.closest("select,button:not(#shutter)"))return;
+  const moves={ArrowUp:()=>moveSetting(-1),ArrowDown:()=>moveSetting(1),ArrowLeft:()=>stepSetting(M.setting,-1),ArrowRight:()=>stepSetting(M.setting,1)};
+  if(moves[event.key]){event.preventDefault();return moves[event.key]()}
+  /* The focused shutter button already gets the key itself. */
+  if(event.key===" "&&event.target.id!=="shutter")$("#shutter").onkeydown(event);
+}
+
+/* ---------- Mac: connecting ---------- */
+const REOPEN="Wake it and open Send to Smartphone or the remote control again.";
+const askForLocation=()=>askMac({isSystem:true,title:"Allow “Drossel” to use your location?",text:LOCATION_REASON,yes:"Allow",no:"Don't Allow"});
+/* Returns false if the user cancelled meanwhile. */
+async function askForNetwork(isCurrent){
+  M.screen="asknetwork";macRender();
+  const isAllowed=await askMac({isSystem:true,title:"Allow “Drossel” to find devices on local networks?",text:"Drossel talks to the camera over its Wi-Fi.",yes:"Allow",no:"Don't Allow"});
+  if(!isCurrent())return false;
+  M.canUseNetwork=isAllowed;M.screen="connecting";macRender();
+  return true;
+}
+async function macConnect(camera,isByHand=false){
+  const me=++run,isCurrent=()=>me===run;
+  S.cam=camera;S.screen="home";
+  Object.assign(M,{screen:"connecting",status:"Joining the camera's Wi-Fi…",error:null,menu:null,linked:false,transfer:null,filter:"all",selected:new Set(),anchor:null});
+  const fail=(title,text,more)=>{M.linked=false;M.screen="connecting";M.error={title,text,...more};macRender()};
+  if(strike("nolocation"))M.canUseLocation=false;
+  if(M.canUseLocation===null&&!isByHand){
+    M.screen="asklocation";macRender();
+    const isAllowed=await askForLocation();
+    if(!isCurrent())return;
+    M.canUseLocation=isAllowed;M.screen="connecting";
+  }
+  if(!M.canUseLocation||isByHand){M.screen="joinbyhand";macRender();await wait(5000)}
+  else{macRender();await wait(1100)}
+  if(!isCurrent())return;
+  if(strike("password"))return fail("Couldn't join the camera's Wi-Fi","Check that Send to Smartphone or the remote control is open, and that the password matches the one on the camera's screen.",{isPassword:true,canJoinByHand:true,reason:"The operation timed out. (-3905)"});
+  if(strike("noaddress"))return fail("The camera didn't give your Mac an address","Disconnect other devices from the camera, such as your phone. Then close and reopen Send to Smartphone or the remote control on the camera.",{canJoinByHand:true});
+  Object.assign(M,{screen:"connecting",linked:true,status:"Finding the camera…"});macRender();
+  if(strike("nonetwork"))M.canUseNetwork=null;
+  if(M.canUseNetwork===null&&!await askForNetwork(isCurrent))return;
+  if(!M.canUseNetwork){
+    M.canUseNetwork=true;
+    return fail("macOS blocks the camera","Turn on Drossel under Privacy &amp; Security › Local Network, then try again.",{isBlocked:true});
+  }
+  await wait(1300);if(!isCurrent())return;
+  if(strike("asleep"))return fail("The camera isn't answering",`It may have gone to sleep. ${REOPEN}`);
+  const opened=$("[name=opened]:checked").value;
+  if(opened==="remote")return openRemote(me,fail);
+  if(strike("garbled"))return fail("Couldn't read the photo list","The camera sent something unexpected. Close and reopen Send to Smartphone, then try again.");
+  if(strike("small"))return fail("The camera is set to send small copies","Drossel only saves full-size photos. In the camera's Send to Smartphone settings, set the image size to Original, then try again.");
+  openPhotos(isCurrent,opened==="pick");
+}
+function openRemote(me,fail){
+  if(strike("rlive"))return fail("Couldn't start live view","The camera sent something unexpected. Close and reopen its remote control, then try again.");
+  used(S.cam);S.screen=M.screen="remote";M.setting="Exposure";
+  macRender();live(me);
+}
+async function openPhotos(isCurrent,isPicked){
+  const kind=["big","empty"].includes(scenario())?scenario():"normal",key=S.cam.id+kind;
+  const card=S.store[key]||(S.store[key]=makePhotos(kind,S.cam.id*50));
+  const hasOnlyRaw=strike("onlyraw"),hasNone=hasOnlyRaw||isPicked&&strike("nopick");
+  /* The camera can't send RAW photos. */
+  const photos=hasNone?[]:card.filter(photo=>!photo.raw&&(!isPicked||photo.picked));
+  const rawPicks=isPicked&&!hasNone?card.filter(photo=>photo.raw&&photo.picked).length:0;
+  Object.assign(M,{screen:"photos",photos,isPicked,rawPicks,hasOnlyRaw,loaded:Math.min(PHOTOS_PER_STEP,photos.length)});
+  if(isPicked)M.selected=new Set(photos.filter(photo=>!photo.saved).map(photo=>photo.id));
+  used(S.cam);macRender();
+  while(M.loaded<photos.length){
+    await wait(650);if(!isCurrent())return;
+    /* Redrawing would end a frame being dragged. */
+    while($("#marquee")){await wait(80);if(!isCurrent())return}
+    M.loaded=Math.min(M.loaded+PHOTOS_PER_STEP,photos.length);macRender();
+  }
+}
+function macLeave(){
+  run++;S.screen="home";
+  Object.assign(M,{screen:"home",linked:false,transfer:null,error:null});macRender();
+}
+
+/* ---------- Mac: sheets and questions ---------- */
+function askMac(question){return new Promise(resolve=>{M.question={...question,resolve};paintSheet()})}
+function answerMac(isYes){const {resolve}=M.question;M.question=null;paintSheet();resolve(isYes)}
+const askToStop=()=>askMac({title:"Stop the transfer?",text:"Photos already saved stay on your Mac.",yes:"Stop",no:"Keep going",isStop:true});
+const askToDisconnect=()=>askMac({title:"Disconnect?",text:`This ${isSaving()?"stops the current transfer. It also ":""}closes Send to Smartphone on the camera and disconnects your Mac from it.`,yes:"Disconnect"});
+const sheetButtons=(cancel,submit,isReady=true)=>`<div class="buttons">${macButton("closesheet",cancel)}${submit?`<button type="submit" class="mbtn main" ${isReady?"":"disabled"}>${submit}</button>`:""}</div>`;
+function questionSheet({title,text,yes,no,isSystem}){
+  return `<div class="msheet" role="alertdialog" aria-modal="true" aria-label="${esc(title)}">${isSystem?`<span class="sys">macOS question</span>`:""}<h2>${title}</h2><p class="dim">${text}</p>
+    <div class="buttons">${macButton("no",no||"Cancel")}${macButton("yes",yes,"main")}</div></div>`;
+}
+const field=(name,label,value,placeholder="",limit="")=>`<label>${label}<input name="${name}" value="${esc(value)}" placeholder="${esc(placeholder)}" ${limit&&`maxlength="${limit}"`} autocomplete="off" spellcheck="false"></label>`;
+const rows=(content,hint)=>`<div class="mform">${content}</div>${hint?`<p class="mhint">${hint}</p>`:""}`;
+const manualButton=()=>macButton("manual","Enter manually","aside");
+const isValid=sheet=>!!sheet.ssid.trim()&&sheet.pw.trim().length>=8;
+function addSheet(sheet){
+  const title=`<h2>${sheet.camera?"Wi-Fi details":"Add camera"}</h2>`;
+  if(sheet.step==="looking")return `${title}${rows(`<div role="status"><span class="grow">Looking for cameras…</span><span class="spin"></span></div>`,"Open Send to Smartphone or the remote control on the camera.")}
+    <div class="buttons">${manualButton()}${macButton("closesheet","Cancel")}</div>`;
+  if(sheet.step==="none")return `${title}${rows(`<div role="status">No camera found</div>`,"Check that Send to Smartphone or the remote control is open on the camera, and that Wi-Fi is on.")}
+    <div class="buttons">${manualButton()}${macButton("closesheet","Cancel")}${macButton("look","Look again","main")}</div>`;
+  const row=ssid=>`${camIcon(ssid)}<span class="grow">${esc(model({ssid}))}<br><span class="dim sm">${esc(ssid)}</span></span>`;
+  if(sheet.step==="found")return `${title}${rows(sheet.nearby.map(ssid=>`<button type="button" data-m="choose" data-v="${esc(ssid)}">${row(ssid)}<span class="dim">›</span></button>`).join(""),"Choose your camera.")}
+    <div class="buttons">${manualButton()}${macButton("closesheet","Cancel")}</div>`;
+  const wifi=sheet.step==="manual"?field("ssid","Wi-Fi name",sheet.ssid,"DIRECT-xxE0:ILCE-5100"):`<div>${row(sheet.ssid)}</div>`;
+  return `${title}${rows(wifi+field("pw","Password",sheet.pw),"At least 8 characters, shown on the camera's screen.")}
+    ${sheetButtons("Cancel",sheet.camera?"Save":"Add",isValid(sheet))}`;
+}
+function helpSheet(sheet){
+  const cameras=[...new Map(S.cams.map(camera=>[code(camera.ssid),camera])).values()];
+  const camera=cameras.find(camera=>code(camera.ssid)===sheet.model)||cameras[0];
+  const choice=cameras.length>1?`<select id="helpmodel" aria-label="Camera">${cameras.map(option=>`<option value="${code(option.ssid)}" ${option===camera?"selected":""}>${esc(model(option))}</option>`).join("")}</select>`:"";
+  return `<h2>Help</h2>${choice?rows(`<label>Camera<span class="grow"></span>${choice}</label>`):""}
+    <h3 class="mhead">1. On the camera, press MENU and open</h3>${rows(helpGoals(camera))}
+    <h3 class="mhead">2. Click Connect here</h3>${rows("<div>Drossel does what fits.</div>")}${sheetButtons("Close")}`;
+}
+const renameSheet=({camera})=>`<h2>Rename camera</h2>${rows(field("name","Name",nameOf(camera),model(camera),30))}${sheetButtons("Cancel","Rename")}`;
+function paintSheet(){
+  const box=$("#macsheet"),{question,sheet}=M,sheets={add:addSheet,help:helpSheet,rename:renameSheet};
+  box.hidden=!question&&!sheet;$("#macapp").inert=!box.hidden;
+  if(question)box.innerHTML=questionSheet(question);
+  else box.innerHTML=sheet?`<form class="msheet" role="dialog" aria-modal="true" aria-label="${sheet.kind}">${sheets[sheet.kind](sheet)}</form>`:"";
+  /* The name or password if there is one, or the main button. */
+  const first=$("[name=pw],[name=name]",box)||$(".main",box);if(first)first.focus();
+}
+function openSheet(sheet){M.menu=null;M.sheet=sheet;macRender()}
+function submitSheet(sheet){
+  if(sheet.kind==="rename"){const name=$("[name=name]").value.trim();sheet.camera.name=name===model(sheet.camera)?"":name}
+  if(sheet.kind==="add"){
+    if(!isValid(sheet))return;
+    const ssid=sheet.ssid.trim(),pw=sheet.pw.trim(),camera=sheet.camera||S.cams.find(camera=>camera.ssid===ssid);
+    if(camera)Object.assign(camera,{ssid,pw});
+    else S.cams.push({id:Math.max(0,...S.cams.map(camera=>camera.id))+1,ssid,pw,last:"Not used yet",color:nextColor()});
+  }
+  M.sheet=null;macRender();
+}
+async function lookForCameras(){
+  const sheet=M.sheet;
+  if(strike("nolocation"))M.canUseLocation=false;
+  if(M.canUseLocation===null)M.canUseLocation=await askForLocation();
+  if(M.sheet!==sheet)return;
+  if(!M.canUseLocation){sheet.step="manual";return paintSheet()}
+  sheet.step="looking";paintSheet();
+  await wait(1200);if(M.sheet!==sheet||sheet.step!=="looking")return;
+  sheet.nearby=[S.cams.some(camera=>/6400/.test(camera.ssid))?"DIRECT-abE0:ILCE-5100":"DIRECT-cdE1:ILCE-6400"];
+  sheet.step=strike("nofind")?"none":"found";paintSheet();
+}
+
+/* ---------- Mac: actions ---------- */
+const menuCamera=()=>S.cams.find(camera=>camera.id===M.menu);
+const MAC_ACTIONS={
+  add(){openSheet({kind:"add",step:"looking",ssid:"",pw:""});lookForCameras()},
+  look(){lookForCameras()},
+  manual(){M.sheet.step="manual";paintSheet();$("[name=ssid]").focus()},
+  /* Unlike in the app, the password is filled in. */
+  choose(ssid){Object.assign(M.sheet,{step:"password",ssid,pw:"mockup12"});paintSheet()},
+  password(){const camera=menuCamera()||S.cam;openSheet({kind:"add",step:"manual",camera,ssid:camera.ssid,pw:camera.pw})},
+  rename(){openSheet({kind:"rename",camera:menuCamera()});$("[name=name]").select()},
+  help(){openSheet({kind:"help"})},
+  closesheet(){M.sheet=null;macRender()},
+  menu(id){M.menu=M.menu===+id?null:+id;macRender();$(".mmenu button")?.focus()},
+  movecam(by){const at=S.cams.indexOf(menuCamera());M.menu=null;moveCam(at,at+ +by);macRender()},
+  color(color){menuCamera().color=color;M.menu=null;macRender()},
+  async forget(){
+    const camera=menuCamera();M.menu=null;macRender();
+    if(!await askMac({title:`Forget ${esc(nameOf(camera))}?`,text:"You'll need its Wi-Fi password to connect again. Saved photos stay on your Mac.",yes:"Forget"}))return;
+    S.cams=S.cams.filter(other=>other!==camera);macRender()},
+  connect(id){macConnect(S.cams.find(camera=>camera.id===+id))},
+  joinbyhand(){if(M.question)answerMac(false);macConnect(S.cam,true)},
+  copy(){macToast("Password copied")},
+  allowlocation(){macToast("Opens System Settings")},
+  allownetwork(){macToast("Opens System Settings")},
+  browseall(){const me=run;openPhotos(()=>me===run,false)},
+  async leave(){
+    const closesCamera=M.screen==="photos"&&M.linked&&!M.isPicked&&M.loaded===M.photos.length;
+    if(closesCamera?!await askToDisconnect():isSaving()&&!await askToStop())return;
+    const me=run,isRecording=M.screen==="remote"&&(R.recording||R.starting)&&!R.stopRefused&&!R.lost;
+    if(isRecording){
+      if(!await askMac({title:"Stop recording?",text:"The video so far is saved on the camera's card.",yes:"Stop",no:"Keep recording"})||me!==run)return;
+      while(R.starting&&me===run)await wait(100);
+      await stopRecording(me);if(me!==run||R.recording)return;
+    }
+    macLeave()},
+  filter(filter){M.filter=filter;M.selected.clear();macRender()},
+  day(day){
+    const ids=photosOf(day).map(photo=>photo.id),isSelected=ids.every(id=>M.selected.has(id));
+    selectShots(isSelected?[...M.selected].filter(id=>!ids.includes(id)):[...M.selected,...ids])},
+  save(){
+    if(M.transfer)addToTransfer(photosToAdd());
+    else M.transfer={state:"running",jobs:(M.selected.size?macUnsaved().filter(photo=>M.selected.has(photo.id)):macUnsaved()).map(newJob)};
+    selectShots([]);paintFooter()},
+  async stop(){
+    const transfer=M.transfer;if(!await askToStop()||M.transfer!==transfer)return;
+    if(!M.linked)return macLeave();
+    M.transfer=null;macRender()},
+  async rejoin(){
+    const transfer=M.transfer;transfer.state="joining";macRender();
+    await wait(1600);if(M.transfer!==transfer||transfer.state!=="joining")return;
+    retryFailed();transfer.state="running";M.linked=true;macRender()},
+  resume(){retryFailed();M.transfer.state="running";macRender()},
+  dismiss(){M.transfer=null;macRender()},
+  finder(){macToast("Opens the folder in Finder")},
+  yes(){answerMac(true)},no(){answerMac(false)}
+};
+const mac=$("#mac");
+mac.addEventListener("click",event=>{
+  const shot=event.target.closest(".shot"),button=event.target.closest("[data-m]");
+  if(shot)return clickShot(shot.dataset.shot,event);
+  if(button)return MAC_ACTIONS[button.dataset.m](button.dataset.v);
+  if(M.menu&&!event.target.closest(".mmenu")){M.menu=null;macRender()}
+});
+mac.addEventListener("dblclick",event=>{
+  const name=event.target.dataset.usual;if(name)changeSetting(name,optionsFor(name).indexOf(USUAL[name]))});
+/* Shorter moves can be part of a click. */
+const SHORTEST_DRAG=4,SETTLE_TIME=200;
+function dragCard(event,card){
+  const cards=$$(".mcard",mac),from=cards.indexOf(card),start={x:event.clientX,y:event.clientY};
+  const slots=cards.map(({offsetLeft,offsetTop})=>({x:offsetLeft,y:offsetTop}));
+  const shift=(at,to)=>cards[at].style.transform=`translate(${slots[to].x-slots[at].x}px,${slots[to].y-slots[at].y}px)`;
+  const listening=new AbortController(),{signal}=listening;
+  let to=from,isLifted=false;
+  const nearestSlot=(x,y)=>{
+    const distances=slots.map(slot=>Math.hypot(slot.x-slots[from].x-x,slot.y-slots[from].y-y));
+    return distances.indexOf(Math.min(...distances))};
+  const makeRoom=()=>cards.forEach((_,at)=>{
+    if(at===from)return;
+    const isPassed=at>from?at<=to:at>=to;
+    shift(at,isPassed?at+Math.sign(from-at):at)});
+  const follow=({clientX,clientY})=>{
+    const x=clientX-start.x,y=clientY-start.y;
+    if(!isLifted&&Math.hypot(x,y)<SHORTEST_DRAG)return;
+    isLifted=true;card.classList.add("lifted");
+    card.style.transform=`translate(${x}px,${y}px) scale(1.03)`;
+    to=nearestSlot(x,y);makeRoom()};
+  const drop=async()=>{
+    listening.abort();if(!isLifted)return;
+    card.classList.remove("lifted");shift(from,to);
+    await wait(SETTLE_TIME);
+    if(card.isConnected){moveCam(from,to);macRender()}};
+  addEventListener("pointermove",follow,{signal});
+  addEventListener("pointerup",drop,{signal});
+  addEventListener("pointercancel",()=>{listening.abort();macRender()},{signal})}
+mac.addEventListener("pointerdown",event=>{
+  const card=event.target.closest(".mcard"),isOnButton=event.target.closest("button,.mmenu");
+  if(card&&!isOnButton&&!event.button)dragCard(event,card)});
+mac.addEventListener("submit",event=>{event.preventDefault();if(M.sheet)submitSheet(M.sheet)});
+mac.addEventListener("pointerdown",event=>{
+  const isEmptySpot=event.target.closest("#mgrid")&&!event.target.closest("button");
+  if(isEmptySpot&&!event.button)startMarquee(event)});
+mac.addEventListener("input",event=>{
+  const {id,name,value}=event.target;
+  if(id==="shotsize"){M.shotSize=+value;$("#mgrid").style.setProperty("--shot",value+"px")}
+  if(M.sheet?.kind==="add"&&["ssid","pw"].includes(name)){M.sheet[name]=value;$("[type=submit]",mac).disabled=!isValid(M.sheet)}});
+mac.addEventListener("change",event=>{
+  const {id,value,dataset}=event.target;
+  if(id==="macfolder"){if(value===OTHER_FOLDER)macToast("Opens the folder dialog");else M.folder=value;paintFooter()}
+  if(id==="helpmodel"){M.sheet.model=value;paintSheet()}
+  if(dataset.setting)changeSetting(dataset.setting,+value)});
+addEventListener("keydown",event=>{
+  if(!onMac()||event.target.closest("#panel"))return;
+  if(event.key==="Escape"){
+    if(M.question)return answerMac(false);
+    if(M.sheet)return MAC_ACTIONS.closesheet();
+    if(M.menu){M.menu=null;return macRender()}
+    if(M.screen==="photos")selectShots([]);
+    return;
+  }
+  if(M.question||M.sheet)return;
+  const isSelectAll=(event.metaKey||event.ctrlKey)&&event.key==="a";
+  if(M.screen==="photos"&&isSelectAll){event.preventDefault();return selectShots(macShown().map(photo=>photo.id))}
+  if(M.screen==="remote")remoteKey(event);
+});
+addEventListener("keyup",event=>{
+  if(onMac()&&M.screen==="remote"&&event.key===" "&&!event.target.closest("select,button,#panel"))$("#shutter").onkeyup(event)});
+
+/* ---------- Mac: mockup controls ---------- */
+function showScenarios(){
+  for(const input of $$("[name=sc]"))
+    input.closest("label").hidden=onMac()?!MAC_SCENARIOS.includes(input.value):MAC_ONLY_SCENARIOS.includes(input.value);
+  for(const section of $$("#scen details"))section.hidden=$$("label",section).every(label=>label.hidden);
+}
+function choosePlatform(platform){
+  $(`[name=platform][value=${platform}]`).checked=true;
+  document.body.classList.toggle("on-mac",platform==="mac");
+  showScenarios();restart(false);
+}
+for(const input of $$("[name=platform]"))input.onchange=()=>choosePlatform(input.value);
+/* index.html#mac opens the Mac app. */
+choosePlatform(location.hash==="#mac"?"mac":"phone");
 </script>
 <!--
 The fonts in this file are licensed under the Apache License, Version 2.0, which is copied below.

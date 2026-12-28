@@ -15,18 +15,6 @@ import org.robolectric.RobolectricTestRunner
 class CameraStepsTest {
     @get:Rule val screen = createAndroidComposeRule<MainActivity>()
 
-    private fun assertSteps(code: String, mode: CameraMode, vararg steps: String) {
-        screen.runOnUiThread {
-            screen.activity.setContent { CameraSteps(CameraModel(code), mode) }
-        }
-        screen.waitForIdle()
-        steps.forEachIndexed { index, step ->
-            screen.onNodeWithText("${index + 1}. $step").assertExists()
-        }
-        val numberAfterLast = "${steps.size + 1}. "
-        screen.onNode(hasText(numberAfterLast, substring = true)).assertDoesNotExist()
-    }
-
     @Test
     fun `picking photos under Wireless`() =
         assertSteps(
@@ -136,4 +124,16 @@ class CameraStepsTest {
             "Press MENU, then open Network, Wireless or Application",
             "Open the camera's own remote control",
         )
+
+    private fun assertSteps(code: String, mode: CameraMode, vararg steps: String) {
+        screen.runOnUiThread {
+            screen.activity.setContent { CameraSteps(CameraModel(code), mode) }
+        }
+        screen.waitForIdle()
+        steps.forEachIndexed { index, step ->
+            screen.onNodeWithText("${index + 1}. $step").assertExists()
+        }
+        val numberAfterLast = "${steps.size + 1}. "
+        screen.onNode(hasText(numberAfterLast, substring = true)).assertDoesNotExist()
+    }
 }

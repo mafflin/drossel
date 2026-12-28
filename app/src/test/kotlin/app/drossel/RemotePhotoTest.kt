@@ -24,7 +24,7 @@ private const val COUNTDOWN_START_MS = 300L
 class RemotePhotoTest : RemoteControlTestSetup() {
     @Test
     fun `takes a photo while the settings load`() {
-        fake.leaveOut(StatusEntry.WHITE_BALANCE)
+        fake.state.leaveOut(StatusEntry.WHITE_BALANCE)
         live {
             control.takePhoto()
             until { state -> state.result == Outcome.TAKEN }
@@ -45,10 +45,7 @@ class RemotePhotoTest : RemoteControlTestSetup() {
 
     @Test
     fun `a second press doesn't take a second photo`() = live {
-        fake.answers[SonyFunction.TAKE_PHOTO] = {
-            Thread.sleep(SLOW_ANSWER_MS)
-            FakeRemote.OK
-        }
+        answerSlowly(SonyFunction.TAKE_PHOTO)
         control.takePhoto()
         control.takePhoto()
         control.holdFocus()
@@ -164,10 +161,7 @@ class RemotePhotoTest : RemoteControlTestSetup() {
     @Test
     fun `counts down with the self-timer that the camera really has`() = live {
         fake.ignored += SonyFunction.SET_SELF_TIMER
-        fake.answers[SonyFunction.TAKE_PHOTO] = {
-            Thread.sleep(SLOW_ANSWER_MS)
-            FakeRemote.OK
-        }
+        answerSlowly(SonyFunction.TAKE_PHOTO)
         control.set(SettingChange.Timer(10))
         control.takePhoto()
         untilCalled(SonyFunction.TAKE_PHOTO)

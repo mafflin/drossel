@@ -16,7 +16,6 @@ import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
-import androidx.compose.runtime.getValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.res.stringResource
@@ -24,6 +23,9 @@ import androidx.compose.ui.unit.dp
 import app.drossel.Problem
 import app.drossel.R
 import app.drossel.Step
+
+private val STEP_MARK_SIZE = 32.dp
+private val STEP_MARK_BORDER = 2.dp
 
 /** [listLabel] names the last step. It's null while that isn't known yet. */
 @Composable
@@ -90,7 +92,7 @@ private fun StepRow(step: Step, @StringRes label: Int, current: Step, hasFailed:
         horizontalArrangement = Arrangement.spacedBy(14.dp),
     ) {
         val colors = MaterialTheme.colorScheme
-        StepMark(done = step < current, active = step == current, failed = hasFailed)
+        StepMark(isDone = step < current, isActive = step == current, hasFailed = hasFailed)
         Text(
             stringResource(label),
             color = if (step <= current) colors.onSurface else colors.onSurfaceVariant,
@@ -98,12 +100,24 @@ private fun StepRow(step: Step, @StringRes label: Int, current: Step, hasFailed:
     }
 
 @Composable
-private fun StepMark(done: Boolean, active: Boolean, failed: Boolean) {
+private fun StepMark(isDone: Boolean, isActive: Boolean, hasFailed: Boolean) {
     val colors = MaterialTheme.colorScheme
     when {
-        done -> Mark(R.drawable.ic_check, colors.tertiary, colors.onTertiary, STEP_MARK_SIZE)
-        active && failed -> Mark(R.drawable.ic_error, colors.error, colors.onError, STEP_MARK_SIZE)
-        active ->
+        isDone ->
+            Mark(
+                R.drawable.ic_check,
+                background = colors.tertiary,
+                tint = colors.onTertiary,
+                STEP_MARK_SIZE,
+            )
+        isActive && hasFailed ->
+            Mark(
+                R.drawable.ic_error,
+                background = colors.error,
+                tint = colors.onError,
+                STEP_MARK_SIZE,
+            )
+        isActive ->
             CircularProgressIndicator(
                 Modifier.size(STEP_MARK_SIZE),
                 strokeWidth = SPINNER_STROKE,
@@ -115,6 +129,3 @@ private fun StepMark(done: Boolean, active: Boolean, failed: Boolean) {
             )
     }
 }
-
-private val STEP_MARK_SIZE = 32.dp
-private val STEP_MARK_BORDER = 2.dp

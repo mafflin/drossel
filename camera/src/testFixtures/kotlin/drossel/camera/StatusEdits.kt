@@ -29,33 +29,33 @@ internal fun String.withFunction(old: String, new: String): String = replace("\"
 
 /** From now on, the camera has this [text] in a [StatusField]. */
 fun FakeRemote.show(field: String, text: String) {
-    status = status.with(field, text)
+    state.status = state.status.with(field, text)
 }
 
 fun FakeRemote.show(field: String, number: Int) {
-    status = status.with(field, number)
+    state.status = state.status.with(field, number)
 }
 
-fun FakeRemote.shows(field: String, text: String): Boolean = "\"$field\":\"$text\"" in status
+fun FakeRemote.shows(field: String, text: String): Boolean = "\"$field\":\"$text\"" in state.status
 
 fun FakeRemote.shows(field: String, number: Int): Boolean =
-    Regex(""""$field":\s*$number\b""") in status
+    Regex(""""$field":\s*$number\b""") in state.status
 
 /** Offers only these [choices] for a [StatusEntry]. */
 fun FakeRemote.offer(entry: String, choices: List<String>) {
     val texts = choices.joinToString(",") { choice -> "\"$choice\"" }
-    status =
-        status.replace(Regex("""("${entry}Candidates":\s*)\[[^]]*]""")) { match ->
+    state.status =
+        state.status.replace(Regex("""("${entry}Candidates":\s*)\[[^]]*]""")) { match ->
             "${match.groupValues[1]}[$texts]"
         }
 }
 
 /** Offers the [function] no longer. */
 fun FakeRemote.withdraw(function: String) {
-    status = status.replace("\"$function\",", "")
+    state.status = state.status.replace("\"$function\",", "")
 }
 
 /** Like a camera whose dial or menu is set to continuous shooting. */
 fun FakeRemote.offerOnlyBursts() {
-    status = status.withFunction(SonyFunction.TAKE_PHOTO, SonyFunction.START_CONTINUOUS)
+    state.status = state.status.withFunction(SonyFunction.TAKE_PHOTO, SonyFunction.START_CONTINUOUS)
 }

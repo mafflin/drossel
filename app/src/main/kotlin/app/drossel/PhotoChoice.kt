@@ -6,7 +6,7 @@ import androidx.compose.runtime.setValue
 
 /** The selection in Browse all. Survives rotating the phone, but not Android closing the app. */
 class PhotoChoice {
-    var onlyNew by mutableStateOf(false)
+    var showsOnlyNew by mutableStateOf(false)
         private set
 
     var isSelecting by mutableStateOf(false)
@@ -16,17 +16,17 @@ class PhotoChoice {
         private set
 
     /** Clears the selection, because some of it may be hidden now. */
-    fun filter(onlyNew: Boolean) {
-        if (onlyNew != this.onlyNew) ids = emptySet()
-        this.onlyNew = onlyNew
+    fun filter(showsOnlyNew: Boolean) {
+        if (showsOnlyNew != this.showsOnlyNew) ids = emptySet()
+        this.showsOnlyNew = showsOnlyNew
     }
 
     fun start() {
         isSelecting = true
     }
 
-    fun set(ids: Set<String>, on: Boolean) {
-        this.ids = if (on) this.ids + ids else this.ids - ids
+    fun set(ids: Set<String>, areSelected: Boolean) {
+        this.ids = if (areSelected) this.ids + ids else this.ids - ids
         isSelecting = true
     }
 

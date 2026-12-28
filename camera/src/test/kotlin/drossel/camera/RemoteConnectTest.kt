@@ -67,21 +67,6 @@ class RemoteConnectTest : RemoteTestSetup() {
         }
     }
 
-    private fun hangOnce(fake: FakeRemote, silent: String) {
-        var isFirst = true
-        val hang = {
-            if (isFirst) {
-                isFirst = false
-                Thread.sleep(HANG_MS)
-            }
-        }
-        if (silent == "description") fake.beforeDescription = hang
-        fake.loses = { method, _ ->
-            if (method == silent) hang()
-            false
-        }
-    }
-
     @Test
     fun `a camera that's slow to describe itself isn't in the wrong mode`() = run {
         val other = fake(Model.A6400).apply { description = null }
@@ -109,21 +94,6 @@ class RemoteConnectTest : RemoteTestSetup() {
         }
     }
 
-    private fun startAfter(fake: FakeRemote, neededStarts: Int) {
-        fake.answers[SonyFunction.START_SHOOTING_MODE] = { attempt ->
-            if (attempt == 1) Thread.sleep(HANG_MS)
-            FakeRemote.OK
-        }
-        fake.answers[SonyFunction.GET_AVAILABLE] = {
-            val name = if (fake.starts() >= neededStarts) "functions" else "functions-before"
-            resource("${Model.A5100.folder}/$name.json")
-        }
-    }
-
-    private fun FakeRemote.starts() = calls.count { call ->
-        call == SonyFunction.START_SHOOTING_MODE
-    }
-
     @Test
     fun `goes on connecting if the camera declines to start twice`() = run {
         val fake = fake(Model.A5100)
@@ -144,5 +114,35 @@ class RemoteConnectTest : RemoteTestSetup() {
         val other = fake(Model.A5100)
         other.answers[SonyFunction.START_SHOOTING_MODE] = { FakeRemote.DECLINED }
         assertFailsWith<CameraException.Declined> { remote(other).connect() }
+    }
+
+    private fun hangOnce(fake: FakeRemote, silent: String) {
+        var isFirst = true
+        val hang = {
+            if (isFirst) {
+                isFirst = false
+                Thread.sleep(HANG_MS)
+            }
+        }
+        if (silent == "description") fake.beforeDescription = hang
+        fake.loses = { method, _ ->
+            if (method == silent) hang()
+            false
+        }
+    }
+
+    private fun startAfter(fake: FakeRemote, neededStarts: Int) {
+        fake.answers[SonyFunction.START_SHOOTING_MODE] = { attempt ->
+            if (attempt == 1) Thread.sleep(HANG_MS)
+            FakeRemote.OK
+        }
+        fake.answers[SonyFunction.GET_AVAILABLE] = {
+            val name = if (fake.starts() >= neededStarts) "functions" else "functions-before"
+            resource("${Model.A5100.folder}/$name.json")
+        }
+    }
+
+    private fun FakeRemote.starts() = calls.count { call ->
+        call == SonyFunction.START_SHOOTING_MODE
     }
 }

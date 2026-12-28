@@ -10,9 +10,7 @@ import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
 import app.drossel.ui.DrosselRoot
 import drossel.camera.FakeCamera
-import drossel.camera.FakeCamera.Reply
 import drossel.camera.SonyCamera
-import java.net.HttpURLConnection.HTTP_OK
 import kotlin.time.Duration.Companion.seconds
 import org.junit.After
 import org.junit.Before
@@ -42,15 +40,7 @@ abstract class BrowseScreenTestSetup {
     fun start() {
         app.cameras.forgetAll()
         app.fake.describeA5100()
-        app.fake.folder(
-            FakeCamera.WHOLE_CARD,
-            (1..3).map { number ->
-                app.fake.photo("$number", "DSC$number.JPG", date = "2020-01-0${number}T12:00:00")
-            },
-        )
-        for (number in 1..3) app.fake.photos["ORG_DSC$number.JPG"] = {
-            Reply(HTTP_OK, ByteArray(PHOTO_BYTES))
-        }
+        app.fake.fill(FakeCamera.WHOLE_CARD)
         screen.runOnUiThread {
             app.cameras.save(SavedCamera(A5100_SSID, PASSWORD))
             screen.activity.setContent { DrosselRoot(model) }

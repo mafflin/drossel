@@ -33,6 +33,8 @@ import kotlinx.coroutines.delay
 /** Printers and TVs may match too. */
 val CAMERA_WIFI_NAME: Pattern = Pattern.compile("DIRECT-.+")
 
+private val TIMEOUT = 30.seconds
+
 /** Android's list of nearby devices. Needs no location permission, but location must be on. */
 class CameraPicker(
     private val manager: CompanionDeviceManager,
@@ -42,20 +44,6 @@ class CameraPicker(
     /** True until Android shows its list. */
     var isLooking by mutableStateOf(false)
         private set
-
-    fun open() {
-        val filter = WifiDeviceFilter.Builder().setNamePattern(CAMERA_WIFI_NAME).build()
-        isLooking = true
-        try {
-            manager.associate(
-                AssociationRequest.Builder().addDeviceFilter(filter).build(),
-                callback,
-                null,
-            )
-        } catch (_: RuntimeException) {
-            giveUp()
-        }
-    }
 
     // Newer Android versions still call onDeviceFound.
     @Suppress("OVERRIDE_DEPRECATION")
@@ -70,6 +58,20 @@ class CameraPicker(
             /** Also called when the user closes the list, which [giveUp] ignores. */
             override fun onFailure(error: CharSequence?) = giveUp()
         }
+
+    fun open() {
+        val filter = WifiDeviceFilter.Builder().setNamePattern(CAMERA_WIFI_NAME).build()
+        isLooking = true
+        try {
+            manager.associate(
+                AssociationRequest.Builder().addDeviceFilter(filter).build(),
+                callback,
+                null,
+            )
+        } catch (_: RuntimeException) {
+            giveUp()
+        }
+    }
 
     fun giveUp() {
         if (!isLooking) return
@@ -129,8 +131,8 @@ private fun Context.companionDeviceManager(): CompanionDeviceManager? =
     }
 
 @Suppress("DEPRECATION") // The replacements need Android 13 and 14.
-private fun pickedSsid(data: Intent?): String? =
-    data
+private fun pickedSsid(result: Intent?): String? =
+    result
         ?.let { intent ->
             IntentCompat.getParcelableExtra(
                 intent,
@@ -157,5 +159,3 @@ private fun CompanionDeviceManager.disassociateAll() {
         for (address in associations) disassociate(address)
     }
 }
-
-private val TIMEOUT = 30.seconds

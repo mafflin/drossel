@@ -50,6 +50,16 @@ import app.drossel.R
 import app.drossel.SavedCamera
 import drossel.camera.CameraMode
 
+private val MAX_WIDTH = 640.dp
+private val SIDEWAYS_MAX_WIDTH = 760.dp
+private val STEP_CIRCLE_SIZE = 24.dp
+
+/** To the left and right of everything. */
+private val SIDE_SPACE = 24.dp
+
+/** Texts below a step's heading start where the heading does, after the circle. */
+private val STEP_INDENT = 36.dp
+
 /** Menus differ by model, so the user can choose one. Starts with the camera used last. */
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
@@ -240,13 +250,3 @@ private fun MenuPath(names: List<String>) =
             )
         }
     }
-
-private val MAX_WIDTH = 640.dp
-private val SIDEWAYS_MAX_WIDTH = 760.dp
-private val STEP_CIRCLE_SIZE = 24.dp
-
-/** To the left and right of everything. */
-private val SIDE_SPACE = 24.dp
-
-/** Texts below a step's heading start where the heading does, after the circle. */
-private val STEP_INDENT = 36.dp

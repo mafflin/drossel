@@ -8,6 +8,9 @@ import kotlin.time.Duration
 import kotlin.time.Duration.Companion.seconds
 import kotlin.time.DurationUnit
 
+/** Anything longer is shown in minutes. */
+private val LONGEST_IN_SECONDS = 90.seconds
+
 /** The content of a notification. */
 data class TransferNotice(
     val title: String,
@@ -17,7 +20,7 @@ data class TransferNotice(
 )
 
 /** Only one of them can be running. */
-fun Context.progressNotice(
+fun Context.buildProgressNotice(
     connection: Connection?,
     fetch: Fetch?,
     browse: Browse?,
@@ -28,7 +31,7 @@ fun Context.progressNotice(
         fetch == null && browse?.transfer != null && !browse.isReconnecting ->
             saving(
                 browse.progress,
-                browse.transfer.timeLeft?.let { duration -> timeLeft(duration) } ?: camera,
+                browse.transfer.timeLeft?.let { duration -> describeTimeLeft(duration) } ?: camera,
             )
         fetch == null && browse?.isReconnecting == true ->
             TransferNotice(getString(R.string.reconnecting), camera)
@@ -45,7 +48,7 @@ private fun Context.saving(progress: SavingProgress, text: String) =
     )
 
 /** Null if there's nothing to say. */
-fun Context.resultNotice(
+fun Context.buildResultNotice(
     connection: Connection?,
     fetch: Fetch?,
     browse: Browse?,
@@ -76,7 +79,7 @@ private fun Context.connectionNotice(connection: Connection): TransferNotice? {
     return TransferNotice(getString(problem.title), connection.camera.name)
 }
 
-fun Context.timeLeft(left: Duration): String {
+fun Context.describeTimeLeft(left: Duration): String {
     return if (left > LONGEST_IN_SECONDS) {
         getString(R.string.minutes_left, left.toDouble(DurationUnit.MINUTES).roundToInt())
     } else {
@@ -86,9 +89,6 @@ fun Context.timeLeft(left: Duration): String {
         )
     }
 }
-
-/** Anything longer is shown in minutes. */
-private val LONGEST_IN_SECONDS = 90.seconds
 
 @get:StringRes
 val Problem.title: Int

@@ -41,16 +41,6 @@ class NavigationTest {
 
     private val model by lazy { screen.newViewModel() }
 
-    @Before
-    fun start() = screen.runOnUiThread {
-        store.forgetAll()
-        screen.activity.setContent { DrosselRoot(model) }
-    }
-
-    private fun addCameras() = screen.runOnUiThread {
-        for (code in CAMERA_CODES) store.save(SavedCamera(ssidOf(code), PASSWORD))
-    }
-
     private val addButton
         get() = screen.onNodeWithContentDescription("Add camera")
 
@@ -60,6 +50,12 @@ class NavigationTest {
 
     private val settings
         get() = screen.onNodeWithText("Save photos to")
+
+    @Before
+    fun start() = screen.runOnUiThread {
+        store.forgetAll()
+        screen.activity.setContent { DrosselRoot(model) }
+    }
 
     @Test
     fun `the first camera has a button of its own`() {
@@ -145,5 +141,9 @@ class NavigationTest {
         screen.mainClock.autoAdvance = true
         name.assertExists()
         screen.onNodeWithText(TYPED_SSID).assertDoesNotExist()
+    }
+
+    private fun addCameras() = screen.runOnUiThread {
+        for (code in CAMERA_CODES) store.save(SavedCamera(ssidOf(code), PASSWORD))
     }
 }

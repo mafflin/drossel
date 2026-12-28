@@ -39,19 +39,6 @@ class RenameCameraTest {
         screen.activity.setContent { DrosselRoot(model) }
     }
 
-    private fun tap(text: String) = screen.onNodeWithText(text).performClick()
-
-    private fun openMenu() =
-        screen.onNodeWithContentDescription("More options for ${camera.name}").performClick()
-
-    private fun rename(name: String, button: String = "Save") {
-        openMenu()
-        tap("Rename")
-        screen.onNode(hasSetTextAction()).performTextReplacement(name)
-        tap(button)
-        screen.waitForIdle()
-    }
-
     @Test
     fun `shows the new name and keeps it`() {
         rename("  $CUSTOM_NAME ")
@@ -116,5 +103,18 @@ class RenameCameraTest {
         tap("Forget")
         screen.waitForIdle()
         assertEquals(emptyList(), store.cameras.value)
+    }
+
+    private fun tap(text: String) = screen.onNodeWithText(text).performClick()
+
+    private fun openMenu() =
+        screen.onNodeWithContentDescription("More options for ${camera.name}").performClick()
+
+    private fun rename(name: String, button: String = "Save") {
+        openMenu()
+        tap("Rename")
+        screen.onNode(hasSetTextAction()).performTextReplacement(name)
+        tap(button)
+        screen.waitForIdle()
     }
 }

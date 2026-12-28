@@ -5,6 +5,7 @@ import drossel.camera.Focus
 import drossel.camera.RemoteStatus
 import kotlin.time.TimeSource
 import kotlinx.coroutines.CompletableDeferred
+import kotlinx.coroutines.Job
 import kotlinx.coroutines.coroutineScope
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.MutableStateFlow
@@ -64,6 +65,20 @@ class BurstTrigger(
         display.change { remote -> remote.copy(isBursting = false) }
     }
 
+    /**
+     * Tries until the camera accepts it or is idle. It's also idle right after the start, so that
+     * only counts after a few tries.
+     */
+    suspend fun tellToStop() {
+        var declined = 0
+        while (!acceptsStop()) {
+            declined++
+            if (declined >= ENOUGH_DECLINED && monitor.fetchStatus()?.isIdle == true) break
+            delay(times.checkDelay)
+        }
+        needsStop.value = false
+    }
+
     private suspend fun shoot(released: CompletableDeferred<Unit>): Outcome =
         try {
             val hasPhotos = takePhotosUntil(released)
@@ -84,28 +99,43 @@ class BurstTrigger(
 
     /** Returns false if there was none, although the camera had enough time. */
     private suspend fun awaitFirstPhoto(released: CompletableDeferred<Unit>): Boolean {
-        var start = TimeSource.Monotonic.markNow()
-        var hasShot = false
+        val firstPhoto = FirstPhoto()
         coroutineScope {
             // The camera focuses first. Stopping it then would give no photo.
-            val shootJob = launch {
-                val isConfirmed = requestStart()
-                if (isConfirmed) start = TimeSource.Monotonic.markNow()
-                awaitShot()
-                hasShot = true
-            }
+            val shootJob = launch { shootFirst(firstPhoto) }
             // The stop must not wait for a reply that never comes.
-            val limitJob = launch {
-                released.await()
-                while (start.elapsedNow() < times.shortestBurst) {
-                    delay(times.shortestBurst - start.elapsedNow())
-                }
-                shootJob.cancel()
-            }
+            val limitJob = launch { limitTime(shootJob, released, firstPhoto) }
             shootJob.join()
             limitJob.cancel()
         }
-        return hasShot
+        return firstPhoto.isTaken
+    }
+
+    /** How far the camera is with the first photo of a burst. */
+    private class FirstPhoto {
+        /** When the burst was requested, or confirmed if the reply arrived. */
+        var start = TimeSource.Monotonic.markNow()
+        var isTaken = false
+    }
+
+    private suspend fun shootFirst(firstPhoto: FirstPhoto) {
+        val isConfirmed = requestStart()
+        if (isConfirmed) firstPhoto.start = TimeSource.Monotonic.markNow()
+        awaitShot()
+        firstPhoto.isTaken = true
+    }
+
+    /** Ends [shootJob] after the release, but not before the shortest burst. */
+    private suspend fun limitTime(
+        shootJob: Job,
+        released: CompletableDeferred<Unit>,
+        firstPhoto: FirstPhoto,
+    ) {
+        released.await()
+        while (firstPhoto.start.elapsedNow() < times.shortestBurst) {
+            delay(times.shortestBurst - firstPhoto.start.elapsedNow())
+        }
+        shootJob.cancel()
     }
 
     /** Returns false if the reply got lost. The burst may have started anyway. */
@@ -151,20 +181,6 @@ class BurstTrigger(
             }
         }
         return hasPhotos
-    }
-
-    /**
-     * Tries until the camera accepts it or is idle. It's also idle right after the start, so that
-     * only counts after a few tries.
-     */
-    suspend fun tellToStop() {
-        var declined = 0
-        while (!acceptsStop()) {
-            declined++
-            if (declined >= ENOUGH_DECLINED && monitor.fetchStatus()?.isIdle == true) break
-            delay(times.checkDelay)
-        }
-        needsStop.value = false
     }
 
     private suspend fun acceptsStop(): Boolean =

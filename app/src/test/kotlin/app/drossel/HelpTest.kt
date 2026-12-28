@@ -28,45 +28,6 @@ class HelpTest {
     private val a5100 = SavedCamera(A5100_SSID, PASSWORD)
     private val a6400 = SavedCamera("DIRECT-xxE1:ILCE-6400", PASSWORD)
 
-    private fun camera(code: String) = SavedCamera("DIRECT-xxE3:$code", PASSWORD)
-
-    private fun openHelp(vararg cameras: SavedCamera) {
-        screen.runOnUiThread {
-            store.forgetAll()
-            for (camera in cameras) store.save(camera)
-            screen.activity.setContent { DrosselRoot(model) }
-        }
-        screen.onNodeWithContentDescription("Help").performClick()
-        screen.waitForIdle()
-    }
-
-    /** The camera's card has the same name, but can't be selected. */
-    private fun chip(name: String) = screen.onNode(hasText(name) and isSelectable())
-
-    private fun assertPaths(send: String, remote: String) {
-        screen.onNodeWithText("$send, Select on This Device").assertExists()
-        screen.onNodeWithText("$send, Select on Smartphone").assertExists()
-        screen.onNodeWithText(remote).assertExists()
-    }
-
-    private fun assertA5100() =
-        assertPaths(
-            "Wireless, Send to Smartphone",
-            "Application, Application List, Smart Remote Embedded",
-        )
-
-    private fun assertA6400() =
-        assertPaths(
-            "Network, Send to Smartphone Func., Send to Smartphone",
-            "Network, Ctrl w/ Smartphone, On, Connection",
-        )
-
-    private fun assertOther() =
-        assertPaths(
-            "Network or Wireless, Send to Smartphone",
-            "Network, Wireless or Application, the camera's own remote control",
-        )
-
     @Test
     fun `screen readers announce the sheet as Help`() {
         openHelp(a5100)
@@ -160,4 +121,43 @@ class HelpTest {
             "Network, Ctrl w/ Smartphone, On, Connection Type: Single, Connection Info.",
         )
     }
+
+    private fun camera(code: String) = SavedCamera("DIRECT-xxE3:$code", PASSWORD)
+
+    private fun openHelp(vararg cameras: SavedCamera) {
+        screen.runOnUiThread {
+            store.forgetAll()
+            for (camera in cameras) store.save(camera)
+            screen.activity.setContent { DrosselRoot(model) }
+        }
+        screen.onNodeWithContentDescription("Help").performClick()
+        screen.waitForIdle()
+    }
+
+    /** The camera's card has the same name, but can't be selected. */
+    private fun chip(name: String) = screen.onNode(hasText(name) and isSelectable())
+
+    private fun assertPaths(send: String, remote: String) {
+        screen.onNodeWithText("$send, Select on This Device").assertExists()
+        screen.onNodeWithText("$send, Select on Smartphone").assertExists()
+        screen.onNodeWithText(remote).assertExists()
+    }
+
+    private fun assertA5100() =
+        assertPaths(
+            "Wireless, Send to Smartphone",
+            "Application, Application List, Smart Remote Embedded",
+        )
+
+    private fun assertA6400() =
+        assertPaths(
+            "Network, Send to Smartphone Func., Send to Smartphone",
+            "Network, Ctrl w/ Smartphone, On, Connection",
+        )
+
+    private fun assertOther() =
+        assertPaths(
+            "Network or Wireless, Send to Smartphone",
+            "Network, Wireless or Application, the camera's own remote control",
+        )
 }

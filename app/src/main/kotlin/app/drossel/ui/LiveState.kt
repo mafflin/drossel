@@ -17,6 +17,9 @@ import drossel.camera.RemoteStatus
 import kotlin.time.Duration.Companion.seconds
 import kotlinx.coroutines.delay
 
+/** How long the camera may leave out a setting before it counts as not changeable. */
+private val GAP = 2.seconds
+
 /** What stays the same when the camera sends news. */
 class LiveInput(opened: MutableState<RemoteSetting?>) {
     var opened by opened
@@ -125,9 +128,6 @@ private fun rememberChangeable(remote: Remote): Set<RemoteSetting> {
 
 /** A recording lasts longer than being busy, and offers other settings. */
 private fun isSettled(status: RemoteStatus) = status.isIdle || status.isRecording
-
-/** How long the camera may leave out a setting before it counts as not changeable. */
-private val GAP = 2.seconds
 
 /** Like the settings, only updated while the camera isn't busy. */
 @Composable

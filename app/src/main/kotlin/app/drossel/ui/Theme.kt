@@ -121,8 +121,8 @@ fun cameraColors(color: CameraColor): CameraColors {
 }
 
 @Composable
-fun DrosselTheme(dark: Boolean = isSystemInDarkTheme(), content: @Composable () -> Unit) {
-    CompositionLocalProvider(LocalIsDark provides dark) {
-        MaterialTheme(colorScheme = if (dark) Dark else Light, content = content)
+fun DrosselTheme(isDark: Boolean = isSystemInDarkTheme(), content: @Composable () -> Unit) {
+    CompositionLocalProvider(LocalIsDark provides isDark) {
+        MaterialTheme(colorScheme = if (isDark) Dark else Light, content = content)
     }
 }

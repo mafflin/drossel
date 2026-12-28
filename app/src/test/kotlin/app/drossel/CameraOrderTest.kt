@@ -45,38 +45,6 @@ class CameraOrderTest {
         screen.activity.setContent { DrosselRoot(model) }
     }
 
-    private fun assertOrder(vararg names: String) {
-        screen.waitForIdle()
-        assertEquals(
-            names.toList(),
-            store.cameras.value.map { camera -> camera.name.removePrefix("Sony ") },
-        )
-        val tops = names.map { name ->
-            screen.onNodeWithText("Sony $name").fetchSemanticsNode().boundsInRoot.top
-        }
-        assertEquals(tops.sorted(), tops, "Shown in another order")
-    }
-
-    private fun card(name: String) = screen.onNodeWithText("Sony $name")
-
-    /** Drags by [cards] places. The cards are 12 dp apart, and all have the same height. */
-    private fun SemanticsNodeInteraction.drag(
-        cards: Float,
-        hold: Long = CARD_HOLD_MS,
-        cancel: Boolean = false,
-    ) {
-        val slot =
-            card("a6400").fetchSemanticsNode().boundsInRoot.top -
-                card("a5100").fetchSemanticsNode().boundsInRoot.top
-        performTouchInput { down(center) }
-        screen.mainClock.advanceTimeBy(hold)
-        repeat(10) {
-            performTouchInput { moveBy(Offset(0f, slot * cards / 10)) }
-            screen.mainClock.advanceTimeByFrame()
-        }
-        performTouchInput { if (cancel) cancel() else up() }
-    }
-
     @Test
     fun `drag the first card to the end, and keep that order`() {
         card("a5100").drag(2f)
@@ -181,5 +149,37 @@ class CameraOrderTest {
             model.saveCamera(store.cameras.value[0], OTHER_A5100_SSID, PASSWORD)
         }
         assertOrder("a5100", "a6400", "RX100 VII")
+    }
+
+    private fun assertOrder(vararg names: String) {
+        screen.waitForIdle()
+        assertEquals(
+            names.toList(),
+            store.cameras.value.map { camera -> camera.name.removePrefix("Sony ") },
+        )
+        val tops = names.map { name ->
+            screen.onNodeWithText("Sony $name").fetchSemanticsNode().boundsInRoot.top
+        }
+        assertEquals(tops.sorted(), tops, "Shown in another order")
+    }
+
+    private fun card(name: String) = screen.onNodeWithText("Sony $name")
+
+    /** Drags by [cards] places. The cards are 12 dp apart, and all have the same height. */
+    private fun SemanticsNodeInteraction.drag(
+        cards: Float,
+        hold: Long = CARD_HOLD_MS,
+        cancel: Boolean = false,
+    ) {
+        val slot =
+            card("a6400").fetchSemanticsNode().boundsInRoot.top -
+                card("a5100").fetchSemanticsNode().boundsInRoot.top
+        performTouchInput { down(center) }
+        screen.mainClock.advanceTimeBy(hold)
+        repeat(10) {
+            performTouchInput { moveBy(Offset(0f, slot * cards / 10)) }
+            screen.mainClock.advanceTimeByFrame()
+        }
+        performTouchInput { if (cancel) cancel() else up() }
     }
 }

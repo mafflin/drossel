@@ -40,6 +40,21 @@ import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.unit.dp
 import app.drossel.R
 
+private val PRESS_KEYS = setOf(Key.Enter, Key.Spacebar, Key.DirectionCenter)
+
+private val SHUTTER_SIZE = 84.dp
+private val RING_WIDTH = 5.dp
+private val DISC_SIZE = 64.dp
+private val PRESSED_DISC_SIZE = 54.dp
+private val STOP_SQUARE_SIZE = 32.dp
+private val STOP_SQUARE_CORNER = 8.dp
+private const val DISABLED_ALPHA = 0.38f
+
+private const val HOLD_MS = 300L
+
+/** From the button's middle, compared to its width. A bit outside still counts as on it. */
+private const val AWAY_DISTANCE = 0.85f
+
 /** After [AWAY], letting go does nothing. */
 enum class Press {
     NONE,
@@ -194,12 +209,9 @@ private class ShutterFinger(
         isAway = false
         actions.press(Press.ON)
         try {
-            var isReleased = awaitShortPress()
-            if (isReleased == null) {
-                isHeld = true
-                actions.hold()
-                isReleased = awaitRelease(::onMove)
-            }
+            val shortPress = awaitShortPress()
+            isHeld = shortPress == null
+            val isReleased = shortPress ?: holdUntilRelease()
             shoots = isReleased && !isAway
         } finally {
             // Also if the screen closes under the finger.
@@ -213,6 +225,11 @@ private class ShutterFinger(
     private suspend fun AwaitPointerEventScope.awaitShortPress(): Boolean? {
         if (!state.canHold) return awaitRelease(::onMove)
         return withTimeoutOrNull(HOLD_MS) { awaitRelease(::onMove) }
+    }
+
+    private suspend fun AwaitPointerEventScope.holdUntilRelease(): Boolean {
+        actions.hold()
+        return awaitRelease(::onMove)
     }
 
     private fun onMove(isNowAway: Boolean) {
@@ -236,18 +253,3 @@ private suspend fun AwaitPointerEventScope.awaitRelease(
         for (change in changes) change.consume()
     }
 }
-
-private val PRESS_KEYS = setOf(Key.Enter, Key.Spacebar, Key.DirectionCenter)
-
-private val SHUTTER_SIZE = 84.dp
-private val RING_WIDTH = 5.dp
-private val DISC_SIZE = 64.dp
-private val PRESSED_DISC_SIZE = 54.dp
-private val STOP_SQUARE_SIZE = 32.dp
-private val STOP_SQUARE_CORNER = 8.dp
-private const val DISABLED_ALPHA = 0.38f
-
-private const val HOLD_MS = 300L
-
-/** From the button's middle, compared to its width. A bit outside still counts as on it. */
-private const val AWAY_DISTANCE = 0.85f

@@ -6,7 +6,6 @@ import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
-import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.layout.widthIn
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
@@ -23,6 +22,13 @@ import androidx.compose.ui.unit.dp
 import app.drossel.R
 import app.drossel.Remote
 import app.drossel.RemoteSetting
+
+val HINT_WIDTH = 108.dp
+
+/** The buttons next to the shutter. */
+private val SIDE_BUTTON_SIZE = 54.dp
+private val SIDE_ICON_HEIGHT = 38.dp
+private val SIDE_TEXT_HEIGHT = 20.dp
 
 @Composable
 fun ShutterRow(live: LiveState, dial: OpenDial?) {
@@ -110,13 +116,6 @@ fun ShutterColumn(live: LiveState, dial: OpenDial?) {
     }
     Box(Modifier.height(hintHeight)) { Hint(live.remote, live.press) }
 }
-
-val HINT_WIDTH = 108.dp
-
-/** The buttons next to the shutter. */
-private val SIDE_BUTTON_SIZE = 54.dp
-private val SIDE_ICON_HEIGHT = 38.dp
-private val SIDE_TEXT_HEIGHT = 20.dp
 
 /** Always reserved, so that the shutter doesn't move under the finger. */
 @Composable

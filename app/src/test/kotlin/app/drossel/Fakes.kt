@@ -1,6 +1,8 @@
 package app.drossel
 
 import drossel.camera.CameraException
+import drossel.camera.FakeCamera
+import drossel.camera.FakeCamera.Reply
 import drossel.camera.LOCALHOST
 import drossel.camera.Photo
 import drossel.camera.PhotoFile
@@ -9,11 +11,9 @@ import drossel.camera.SonyRemote
 import java.io.ByteArrayOutputStream
 import java.io.IOException
 import java.io.OutputStream
+import java.net.HttpURLConnection.HTTP_OK
 import java.util.concurrent.CopyOnWriteArrayList
 import okhttp3.HttpUrl.Companion.toHttpUrl
-
-/** The Wi-Fi name of a camera with this model code. */
-fun ssidOf(code: String) = "DIRECT-xxE0:$code"
 
 const val A5100_SSID = "DIRECT-xxE0:ILCE-5100"
 const val A6400_SSID = "DIRECT-xxE0:ILCE-6400"
@@ -39,6 +39,11 @@ const val BYTES_BEFORE_LOSS = 10
 
 /** Nothing listens there. */
 private val NO_ADDRESS = "http://$LOCALHOST:1/".toHttpUrl()
+
+private const val CARD_PHOTOS = 3
+
+/** The Wi-Fi name of a camera with this model code. */
+fun ssidOf(code: String) = "DIRECT-xxE0:$code"
 
 private fun missingCamera() = SonyCamera(address = NO_ADDRESS)
 
@@ -153,5 +158,18 @@ class FileLibrary : PhotoLibrary {
         }
         files[file.saveName] = output.toByteArray()
         keys += photo.key
+    }
+}
+
+/** Puts `DSC1.JPG` to `DSC3.JPG` in the folders, taken on three days or all on the same one. */
+fun FakeCamera.fill(vararg folders: String, isSameDay: Boolean = false) {
+    val numbers = 1..CARD_PHOTOS
+    val listed = numbers.map { number ->
+        val day = if (isSameDay) 1 else number
+        photo("$number", "DSC$number.JPG", date = "2020-01-0${day}T12:00:00")
+    }
+    for (folder in folders) folder(folder, listed)
+    for (number in numbers) photos["ORG_DSC$number.JPG"] = {
+        Reply(HTTP_OK, ByteArray(PHOTO_BYTES))
     }
 }

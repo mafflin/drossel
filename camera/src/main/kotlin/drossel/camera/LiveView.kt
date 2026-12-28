@@ -20,6 +20,19 @@ private const val STREAM = "live view"
 private const val STREAM_ADDRESS = "live view address"
 private const val STREAM_PACKET = "live view packet"
 
+private const val PACKET_START = 0xFF.toByte()
+private const val PICTURE_PACKET = 1
+
+/** Number and time. */
+private const val PACKET_DETAILS_BYTES = 6L
+private const val SIZES_START = 0x24356879
+
+private const val SIZES_REST_BYTES = 120L
+
+/** The content's size is above these bits, the padding's size in them. */
+private const val PADDING_BITS = 8
+private const val PADDING_MASK = 0xFF
+
 /** Streams what the camera sees. */
 internal class LiveView(
     private val calls: RemoteCalls,
@@ -42,11 +55,7 @@ internal class LiveView(
         val failures = Failures()
         while (true) {
             awaitTurn()
-            val problem = stream { picture ->
-                failures.reset()
-                calls.countPicture()
-                trySend(picture)
-            }
+            val problem = streamOnce(failures)
             log("The live view broke off: ${problem.reason}")
             failures.add()
             val isHopeless = failures.count >= ATTEMPTS && failures.haveLasted(timing.repeatTime)
@@ -54,6 +63,13 @@ internal class LiveView(
             delay(timing.retryDelay)
         }
     }
+
+    private suspend fun ProducerScope<ByteArray>.streamOnce(failures: Failures): CameraException =
+        stream { picture ->
+            failures.reset()
+            calls.countPicture()
+            trySend(picture)
+        }
 
     /** Returns why the pictures stopped. */
     private suspend fun stream(onPicture: (ByteArray) -> Unit): CameraException =
@@ -86,19 +102,6 @@ internal class LiveView(
         val STOP_TIMEOUT = 500.milliseconds
     }
 }
-
-private const val PACKET_START = 0xFF.toByte()
-private const val PICTURE_PACKET = 1
-
-/** Number and time. */
-private const val PACKET_DETAILS_BYTES = 6L
-private const val SIZES_START = 0x24356879
-
-private const val SIZES_REST_BYTES = 120L
-
-/** The content's size is above these bits, the padding's size in them. */
-private const val PADDING_BITS = 8
-private const val PADDING_MASK = 0xFF
 
 /**
  * Reads until the stream ends, which always throws. Each packet has 8 bytes with its kind, 128 with

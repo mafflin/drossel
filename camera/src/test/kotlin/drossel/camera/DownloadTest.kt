@@ -71,9 +71,6 @@ class DownloadTest {
         attempt
     }
 
-    private fun file(size: Long?) =
-        PhotoFile("${fake.mediaAddress}/$PHOTO".toHttpUrl(), PHOTO, PhotoFile.Kind.ORIGINAL, size)
-
     @AfterTest
     fun stop() {
         fake.close()
@@ -206,7 +203,7 @@ class DownloadTest {
             ""
         }
         var ending: Throwable? = null
-        val listing = launch(Dispatchers.Default) { patient.pickedPhotos() }
+        val listing = launch(Dispatchers.Default) { patient.fetchPickedPhotos() }
         listing.invokeOnCompletion { cause -> ending = cause }
         assertTrue(asked.await(LONGEST_ASKING_SECONDS, TimeUnit.SECONDS))
         withTimeout(LONGEST_CANCELLING) { listing.cancelAndJoin() }
@@ -231,4 +228,7 @@ class DownloadTest {
             .forEach { download -> download.await() }
         assertEquals(1, most.get())
     }
+
+    private fun file(size: Long?) =
+        PhotoFile("${fake.mediaAddress}/$PHOTO".toHttpUrl(), PHOTO, PhotoFile.Kind.ORIGINAL, size)
 }

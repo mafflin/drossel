@@ -29,8 +29,8 @@ import app.drossel.PhotoStatus
 import app.drossel.Problem
 import app.drossel.R
 import app.drossel.Transfer
+import app.drossel.describeTimeLeft
 import app.drossel.ids
-import app.drossel.timeLeft
 import drossel.camera.CameraMode
 
 /** How much of the usual text color is left on a disabled button. */
@@ -79,8 +79,8 @@ private fun TransferProblem(
         problem,
         browse.camera,
         CameraMode.BROWSE,
-        folderName,
         actions.problem,
+        folderName,
         saved = transfer?.let { interrupted -> savedSoFar(browse, interrupted) },
         onClose = actions.cancelTransfer.takeIf { canClose },
         moreButtons = { if (transfer != null && !canClose) CancelButton(onCancel) },
@@ -128,7 +128,9 @@ private fun Saving(browse: Browse, transfer: Transfer, onCancel: () -> Unit) {
     ) {
         // Always keeps its line, so that nothing jumps.
         Text(
-            transfer.timeLeft?.let { left -> LocalContext.current.timeLeft(left) }.orEmpty(),
+            transfer.timeLeft
+                ?.let { left -> LocalContext.current.describeTimeLeft(left) }
+                .orEmpty(),
             // Changes too often to read it out.
             Modifier.clearAndSetSemantics {},
             color = MaterialTheme.colorScheme.onSurfaceVariant,

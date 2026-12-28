@@ -21,6 +21,8 @@ import androidx.compose.runtime.withFrameNanos
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.hapticfeedback.HapticFeedback
 import androidx.compose.ui.hapticfeedback.HapticFeedbackType
+import androidx.compose.ui.input.pointer.AwaitPointerEventScope
+import androidx.compose.ui.input.pointer.PointerInputChange
 import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.input.pointer.positionChange
 import androidx.compose.ui.platform.LocalDensity
@@ -31,6 +33,11 @@ import kotlin.math.sign
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.flow.collectLatest
 import kotlinx.coroutines.launch
+
+/** Per second. */
+private val MAX_SPEED = 600.dp
+
+private const val NANOS_PER_SECOND = 1e9f
 
 /**
  * [keys] are the movable cards. [onMove] gets a dropped card's key and its new place among them.
@@ -50,9 +57,8 @@ fun rememberCardDrag(
     val drag =
         remember(list, haptics, density, slop) {
             val limits = DragLimits(slop, maxSpeed = with(density) { MAX_SPEED.toPx() })
-            CardDrag(list, scope, haptics, limits, { currentKeys }) { key, index ->
-                currentOnMove(key, index)
-            }
+            val move = { key: String, index: Int -> currentOnMove(key, index) }
+            CardDrag(list, scope, haptics, limits, { currentKeys }, move)
         }
     LaunchedEffect(drag) {
         snapshotFlow { sign(drag.overhang) }
@@ -92,9 +98,6 @@ class CardDrag(
     /** [top] at the start of the drag. */
     private var start = 0f
 
-    private fun item(key: String?) =
-        list.layoutInfo.visibleItemsInfo.firstOrNull { item -> item.key == key }
-
     /** The dragged card's distance from its place in the list. */
     val offset: Float
         get() = item(dragged)?.let { card -> top - card.offset } ?: 0f
@@ -118,25 +121,40 @@ class CardDrag(
         }
 
     /** For the list. Buttons on the cards keep working. */
-    val gestures =
-        Modifier.pointerInput(this) {
-            awaitEachGesture {
-                val down = awaitFirstDown()
-                val held = awaitLongPressOrCancellation(down.id) ?: return@awaitEachGesture
-                if (!lift(held.position.y)) return@awaitEachGesture
-                var isDropped = false
-                try {
-                    isDropped =
-                        drag(held.id) { change ->
-                            top += change.positionChange().y
-                            change.consume()
-                            reorder()
-                        }
-                } finally {
-                    drop(keep = isDropped)
-                }
-            }
+    val gestures = Modifier.pointerInput(this) { awaitEachGesture { dragAfterLongPress() } }
+
+    /** Scrolls while the card is over the edge, faster the further out it is. */
+    suspend fun scroll() {
+        var last = withFrameNanos { time -> time }
+        while (true) {
+            val now = withFrameNanos { time -> time }
+            val speed = (overhang * SPEED_UP).coerceIn(-limits.maxSpeed, limits.maxSpeed)
+            if (list.scrollBy(speed * (now - last) / NANOS_PER_SECOND) == 0f) return
+            last = now
+            reorder()
         }
+    }
+
+    private fun item(key: String?) =
+        list.layoutInfo.visibleItemsInfo.firstOrNull { item -> item.key == key }
+
+    private suspend fun AwaitPointerEventScope.dragAfterLongPress() {
+        val down = awaitFirstDown()
+        val held = awaitLongPressOrCancellation(down.id) ?: return
+        if (!lift(held.position.y)) return
+        var isDropped = false
+        try {
+            isDropped = drag(held.id, ::follow)
+        } finally {
+            drop(isDropped)
+        }
+    }
+
+    private fun follow(change: PointerInputChange) {
+        top += change.positionChange().y
+        change.consume()
+        reorder()
+    }
 
     private fun lift(y: Float): Boolean {
         val currentKeys = keys()
@@ -179,24 +197,12 @@ class CardDrag(
     private fun middleOf(key: String, ifHidden: Float) =
         item(key)?.let { card -> card.offset + card.size / 2f } ?: ifHidden
 
-    /** Scrolls while the card is over the edge, faster the further out it is. */
-    suspend fun scroll() {
-        var last = withFrameNanos { time -> time }
-        while (true) {
-            val now = withFrameNanos { time -> time }
-            val speed = (overhang * SPEED_UP).coerceIn(-limits.maxSpeed, limits.maxSpeed)
-            if (list.scrollBy(speed * (now - last) / NANOS_PER_SECOND) == 0f) return
-            last = now
-            reorder()
-        }
-    }
-
-    private fun drop(keep: Boolean) {
+    private fun drop(isDropped: Boolean) {
         val key = dragged ?: return
         isHeld = false
         val index = order.orEmpty().indexOf(key)
-        if (keep && index != keys().indexOf(key)) onMove(key, index)
-        if (!keep) order = null
+        if (isDropped && index != keys().indexOf(key)) onMove(key, index)
+        if (!isDropped) order = null
         scope.launch {
             animate(offset, 0f) { rest, _ -> top = (item(key)?.offset ?: 0) + rest }
             dragged = null
@@ -209,8 +215,3 @@ class CardDrag(
         const val SPEED_UP = 15f
     }
 }
-
-/** Per second. */
-private val MAX_SPEED = 600.dp
-
-private const val NANOS_PER_SECOND = 1e9f

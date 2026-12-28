@@ -87,7 +87,7 @@ class TransferNotificationTest : BackgroundTestSetup() {
     fun `the result says why connecting failed`() {
         val failed = Connection(camera, problem = Problem.NO_ANSWER)
 
-        val notice = app.resultNotice(failed, fetch = null, browse = null)
+        val notice = app.buildResultNotice(failed, fetch = null, browse = null)
 
         assertEquals(app.getString(R.string.problem_no_answer_title), notice?.title)
     }

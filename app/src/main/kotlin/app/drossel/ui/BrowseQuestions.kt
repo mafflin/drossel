@@ -14,11 +14,11 @@ enum class Question {
 }
 
 class BrowseQuestions(
-    stop: MutableState<Question?>,
+    stopQuestion: MutableState<Question?>,
     isAskingToDisconnect: MutableState<Boolean>,
 ) {
     /** Null while not asking whether to stop the transfer. */
-    var stop by stop
+    var stopQuestion by stopQuestion
     var isAskingToDisconnect by isAskingToDisconnect
 }
 
@@ -26,16 +26,16 @@ class BrowseQuestions(
 @Composable
 fun rememberBrowseQuestions(isTransferring: Boolean) =
     BrowseQuestions(
-        stop = remember(isTransferring) { mutableStateOf<Question?>(null) },
+        stopQuestion = remember(isTransferring) { mutableStateOf<Question?>(null) },
         isAskingToDisconnect = remember { mutableStateOf(false) },
     )
 
 @Composable
 fun BrowseDialogs(browse: Browse, questions: BrowseQuestions, actions: BrowseActions) {
-    if (browse.isTransferring && questions.stop != null) {
+    if (browse.isTransferring && questions.stopQuestion != null) {
         StopDialog(
-            onStop = { stop(questions, actions) },
-            onKeepGoing = { questions.stop = null },
+            onStop = { stopTransfer(questions, actions) },
+            onKeepGoing = { questions.stopQuestion = null },
         )
     }
     if (questions.isAskingToDisconnect) {
@@ -47,8 +47,8 @@ fun BrowseDialogs(browse: Browse, questions: BrowseQuestions, actions: BrowseAct
     }
 }
 
-private fun stop(questions: BrowseQuestions, actions: BrowseActions) {
-    val mustLeave = questions.stop == Question.LEAVE
-    questions.stop = null
+private fun stopTransfer(questions: BrowseQuestions, actions: BrowseActions) {
+    val mustLeave = questions.stopQuestion == Question.LEAVE
+    questions.stopQuestion = null
     if (mustLeave) actions.leave() else actions.cancelTransfer()
 }

@@ -9,8 +9,11 @@ import kotlin.time.Duration.Companion.seconds
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.Flow
+import kotlinx.coroutines.flow.FlowCollector
+import kotlinx.coroutines.flow.filter
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.flow.flow
+import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.flow.toList
 import kotlinx.coroutines.sync.Mutex
 import kotlinx.coroutines.sync.withLock
@@ -59,19 +62,19 @@ public class SonyCamera(
     }
 
     /** The photos picked on the camera with Select on This Device. */
-    public suspend fun pickedPhotos(): List<Photo> =
+    public suspend fun fetchPickedPhotos(): List<Photo> =
         try {
-            browse(PICKED, picked = true).toList().flatten().distinctBy(Photo::id)
+            browse(PICKED, isPicked = true).toList().flatten().distinctBy(Photo::id)
         } catch (_: CameraException.Refused) {
             emptyList() // How cameras answer in Select on Smartphone mode.
         }
 
-    /** Also true if only videos are picked, which [pickedPhotos] leaves out. */
+    /** Also true if only videos are picked, which [fetchPickedPhotos] leaves out. */
     internal suspend fun hasPickedFiles(): Boolean =
         try {
-            pages(PICKED, picked = true, isOptional = false).first().total > 0
+            pages(PICKED, isPicked = true, isOptional = false).first().total > 0
         } catch (_: CameraException.Refused) {
-            false // The same as in [pickedPhotos].
+            false // The same as in [fetchPickedPhotos].
         }
 
     /**
@@ -79,13 +82,13 @@ public class SonyCamera(
      * within a day depends on the camera, so sort by [Photo.takenAt].
      */
     public fun allPhotos(): Flow<List<Photo>> = flow {
-        val picked = pickedPhotos()
+        val picked = fetchPickedPhotos()
         if (picked.isNotEmpty()) emit(picked)
         val seenIds = picked.mapTo(HashSet(), Photo::id)
-        browse(WHOLE_CARD, picked = false, isOptional = picked.isNotEmpty()).collect { page ->
-            val newPhotos = page.filter { photo -> seenIds.add(photo.id) }
-            if (newPhotos.isNotEmpty()) emit(newPhotos)
-        }
+        browse(WHOLE_CARD, isPicked = false, isOptional = picked.isNotEmpty())
+            .map { page -> page.filter { photo -> seenIds.add(photo.id) } }
+            .filter { newPhotos -> newPhotos.isNotEmpty() }
+            .collect(::emit)
     }
 
     /** Optional: shows "Transferring" on the camera. Returns false if it refuses. */
@@ -110,19 +113,26 @@ public class SonyCamera(
         onProgress: (received: Long, total: Long?) -> Unit = { _, _ -> },
     ): Long = oneAtATime.withLock {
         var lastError: IOException? = null
-        repeat(attempts) { attempt ->
-            if (attempt > 0) delay(retryDelay)
+        for (attempt in 1..attempts) {
+            if (attempt > 1) delay(retryDelay)
             try {
-                return@withLock client.fetch(Request.Builder().url(file.url).build()) { response ->
-                    response.requireOk(file.saveName)
-                    receive(response, file, open, onProgress)
-                }
+                return@withLock downloadOnce(file, open, onProgress)
             } catch (e: IOException) {
                 lastError = e
             }
         }
         throw CameraException.IncompleteDownload(file.saveName, lastError)
     }
+
+    private suspend fun downloadOnce(
+        file: PhotoFile,
+        open: () -> OutputStream,
+        onProgress: (Long, Long?) -> Unit,
+    ): Long =
+        client.fetch(Request.Builder().url(file.url).build()) { response ->
+            response.requireOk(file.saveName)
+            receive(response, file, open, onProgress)
+        }
 
     private fun receive(
         response: Response,
@@ -187,39 +197,50 @@ public class SonyCamera(
      */
     private fun browse(
         root: String,
-        picked: Boolean,
+        isPicked: Boolean,
         isOptional: Boolean = false,
     ): Flow<List<Photo>> = flow {
         val seen = hashSetOf(root)
         val folders = ArrayDeque(listOf(root))
         while (folders.isNotEmpty()) {
             val folder = folders.removeFirst()
-            val subfolders = mutableListOf<Folder>()
-            pages(folder, picked, isOptional && folder == root).collect { page ->
-                if (page.photos.isNotEmpty()) emit(page.photos)
-                subfolders += page.folders.filter { subfolder -> seen.add(subfolder.id) }
-            }
-            subfolders.sortByDescending { subfolder -> subfolder.day ?: LocalDate.MIN }
-            folders += subfolders.map(Folder::id)
+            val subfolders = emitPhotos(pages(folder, isPicked, isOptional && folder == root))
+            folders +=
+                subfolders
+                    .filter { subfolder -> seen.add(subfolder.id) }
+                    .sortedByDescending { subfolder -> subfolder.day ?: LocalDate.MIN }
+                    .map(Folder::id)
         }
     }
 
+    /** Returns the subfolders. */
+    private suspend fun FlowCollector<List<Photo>>.emitPhotos(
+        pages: Flow<BrowsePage>
+    ): List<Folder> {
+        val subfolders = mutableListOf<Folder>()
+        pages.collect { page ->
+            if (page.photos.isNotEmpty()) emit(page.photos)
+            subfolders += page.folders
+        }
+        return subfolders
+    }
+
     /** Without subfolders. If [isOptional], the camera may refuse [folder]. */
-    private fun pages(folder: String, picked: Boolean, isOptional: Boolean): Flow<BrowsePage> =
+    private fun pages(folder: String, isPicked: Boolean, isOptional: Boolean): Flow<BrowsePage> =
         flow {
             var start = 0
             do {
                 val mayBeRefused = isOptional && start == 0
                 val reply = fetchPage(folder, start, mayBeRefused) ?: return@flow
-                val page = parse(reply, picked)
+                val page = parse(reply, isPicked)
                 emit(page)
                 // The camera may send fewer than requested.
                 start += page.returned
             } while (page.returned > 0 && start < page.total)
         }
 
-    private suspend fun parse(reply: String, picked: Boolean): BrowsePage =
-        withContext(Dispatchers.Default) { parseBrowsePage(reply, address.host, picked) }
+    private suspend fun parse(reply: String, isPicked: Boolean): BrowsePage =
+        withContext(Dispatchers.Default) { parseBrowsePage(reply, address.host, isPicked) }
 
     /** Null if the camera refuses and [mayBeRefused]. */
     private suspend fun fetchPage(folder: String, start: Int, mayBeRefused: Boolean): String? =

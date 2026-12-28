@@ -33,35 +33,6 @@ class RemoteVideoScreenTest : RemoteScreenTestSetup() {
     private val photoButton = value("Shooting") and hasStateDescription("Photo")
     private val videoButton = value("Shooting") and hasStateDescription("Video")
 
-    private fun startVideoMode() {
-        startLive(Model.A5100)
-        waitFor(photoButton)
-        tapValue("Shooting")
-        waitFor(videoButton)
-        waitUntilReady()
-    }
-
-    /** Like [startVideoMode], but with the dial on the camera. */
-    private fun startWithDialOnVideo() {
-        startLive(Model.A6400)
-        fake.video.turnDial(toVideo = true)
-        waitFor(hasContentDescription("Record a video"))
-    }
-
-    private fun startRecording() {
-        screen.onNodeWithContentDescription("Record a video").performClick()
-        waitFor(hasContentDescription("Stop recording"))
-        waitUntilReady()
-    }
-
-    private fun waitUntilReady() = screen.waitFor { model.remote.value?.canShoot == true }
-
-    private fun askToLeave() {
-        screen.back()
-        waitFor("Stop recording?")
-        assertNotNull(model.remote.value)
-    }
-
     @Test
     fun `says that it's switching`() {
         startLive(Model.A5100)
@@ -285,5 +256,34 @@ class RemoteVideoScreenTest : RemoteScreenTestSetup() {
         startRecording()
         waitFor(hasContentDescription("Recording") and hasStateDescription("0:01"))
         screen.onNodeWithText("Waiting for picture…").assertDoesNotExist()
+    }
+
+    private fun startVideoMode() {
+        startLive(Model.A5100)
+        waitFor(photoButton)
+        tapValue("Shooting")
+        waitFor(videoButton)
+        waitUntilReady()
+    }
+
+    /** Like [startVideoMode], but with the dial on the camera. */
+    private fun startWithDialOnVideo() {
+        startLive(Model.A6400)
+        fake.video.turnDial(toVideo = true)
+        waitFor(hasContentDescription("Record a video"))
+    }
+
+    private fun startRecording() {
+        screen.onNodeWithContentDescription("Record a video").performClick()
+        waitFor(hasContentDescription("Stop recording"))
+        waitUntilReady()
+    }
+
+    private fun waitUntilReady() = screen.waitFor { model.remote.value?.canShoot == true }
+
+    private fun askToLeave() {
+        screen.back()
+        waitFor("Stop recording?")
+        assertNotNull(model.remote.value)
     }
 }

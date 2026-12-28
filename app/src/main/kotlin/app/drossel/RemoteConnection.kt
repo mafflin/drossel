@@ -8,6 +8,8 @@ import kotlinx.coroutines.Job
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
 
+private val GOOD_OUTCOMES = setOf(Outcome.TAKEN, Outcome.BURST_TAKEN, Outcome.VIDEO_SAVED)
+
 /** What the parts of a [RemoteSession] have in common. */
 class RemoteConnection(
     /** Ends with the connection. */
@@ -18,8 +20,6 @@ class RemoteConnection(
     /** For what goes on while the phone sleeps. */
     val clock: TimeSource,
 )
-
-private val GOOD_OUTCOMES = setOf(Outcome.TAKEN, Outcome.BURST_TAKEN, Outcome.VIDEO_SAVED)
 
 /** Shows results for a moment. */
 class OutcomeMessage(private val connection: RemoteConnection, private val times: MessageTimes) {
@@ -68,13 +68,6 @@ class BluetoothTip(
         }
     }
 
-    private fun checkBluetooth() {
-        if (progress != Progress.NOT_NEEDED) return
-        val isOn = isBluetoothOn()
-        connection.log("The connection is slow, Bluetooth is ${if (isOn) "on" else "off"}")
-        if (isOn) progress = Progress.DUE
-    }
-
     fun onAnswer() {
         if (progress != Progress.DUE) return
         progress = Progress.SHOWN
@@ -84,5 +77,12 @@ class BluetoothTip(
             delay(times.tipTime)
             display.change { remote -> remote.copy(showsBluetoothTip = false) }
         }
+    }
+
+    private fun checkBluetooth() {
+        if (progress != Progress.NOT_NEEDED) return
+        val isOn = isBluetoothOn()
+        connection.log("The connection is slow, Bluetooth is ${if (isOn) "on" else "off"}")
+        if (isOn) progress = Progress.DUE
     }
 }

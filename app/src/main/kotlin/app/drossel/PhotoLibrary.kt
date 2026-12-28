@@ -13,6 +13,13 @@ import java.io.OutputStream
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
 
+private const val RAW_TYPE = "image/x-sony-arw"
+private const val HEIF_TYPE = "image/heif"
+private const val JPEG_TYPE = "image/jpeg"
+
+private val HEIF_EXTENSIONS = setOf("HIF", "HEIF")
+private const val EXTENSION_SEPARATOR = '.'
+
 /** Reports storage problems as [CameraException.CannotSave]. */
 interface PhotoLibrary {
     /** False if the folder is missing or the app lost access to it. */
@@ -123,13 +130,6 @@ class MediaStoreLibrary(context: Context, private val saved: SavedPhotos) : Phot
 
 internal fun refusedToCreate(file: PhotoFile) =
     IOException("Android refused to create ${file.saveName}")
-
-private const val RAW_TYPE = "image/x-sony-arw"
-private const val HEIF_TYPE = "image/heif"
-private const val JPEG_TYPE = "image/jpeg"
-
-private val HEIF_EXTENSIONS = setOf("HIF", "HEIF")
-private const val EXTENSION_SEPARATOR = '.'
 
 internal val PhotoFile.mimeType: String
     get() {

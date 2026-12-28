@@ -14,6 +14,7 @@ import kotlinx.coroutines.currentCoroutineContext
 import kotlinx.coroutines.ensureActive
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
+import okhttp3.Call
 import okhttp3.OkHttpClient
 import okhttp3.Request
 import okhttp3.Response
@@ -43,21 +44,7 @@ internal fun Response.requireOk(what: String) {
 internal suspend fun <T> OkHttpClient.fetch(request: Request, read: (Response) -> T): T {
     val call = newCall(request)
     try {
-        return coroutineScope {
-            val canceller =
-                launch(Dispatchers.IO, CoroutineStart.UNDISPATCHED) {
-                    try {
-                        awaitCancellation()
-                    } finally {
-                        call.cancel()
-                    }
-                }
-            try {
-                withContext(Dispatchers.IO) { call.execute().use(read) }
-            } finally {
-                canceller.cancel()
-            }
-        }
+        return executeCancellably(call, read)
     } catch (e: IOException) {
         // A cancelled request fails with an IOException, so report the cancellation instead.
         currentCoroutineContext().ensureActive()
@@ -66,5 +53,23 @@ internal suspend fun <T> OkHttpClient.fetch(request: Request, read: (Response) -
         // The same, if [read] has wrapped it.
         currentCoroutineContext().ensureActive()
         throw e
+    }
+}
+
+private suspend fun <T> executeCancellably(call: Call, read: (Response) -> T): T = coroutineScope {
+    val canceller =
+        launch(Dispatchers.IO, CoroutineStart.UNDISPATCHED) { cancelWithCoroutine(call) }
+    try {
+        withContext(Dispatchers.IO) { call.execute().use(read) }
+    } finally {
+        canceller.cancel()
+    }
+}
+
+private suspend fun cancelWithCoroutine(call: Call) {
+    try {
+        awaitCancellation()
+    } finally {
+        call.cancel()
     }
 }

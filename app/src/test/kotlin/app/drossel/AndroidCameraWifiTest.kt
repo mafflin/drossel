@@ -35,17 +35,6 @@ class AndroidCameraWifiTest {
 
     private val camera = SavedCamera(A5100_SSID, PASSWORD)
 
-    /** Joins, with [answer] standing in for Android's reply. */
-    private fun join(answer: (ConnectivityManager.NetworkCallback) -> Unit): CameraLink? =
-        runBlocking {
-            val link =
-                async(Dispatchers.Unconfined, CoroutineStart.UNDISPATCHED) {
-                    AndroidCameraWifi(connectivity).join(camera)
-                }
-            answer(callbacks.single())
-            link.await()
-        }
-
     @Test
     fun `connects, notices a lost connection and releases it`() {
         val network = ShadowNetwork.newInstance(NETWORK_ID)
@@ -89,6 +78,17 @@ class AndroidCameraWifiTest {
     fun `Android refuses the request`() = runBlocking {
         assertNull(AndroidCameraWifi(connectivity).join(camera))
     }
+
+    /** Joins, with [answer] standing in for Android's reply. */
+    private fun join(answer: (ConnectivityManager.NetworkCallback) -> Unit): CameraLink? =
+        runBlocking {
+            val link =
+                async(Dispatchers.Unconfined, CoroutineStart.UNDISPATCHED) {
+                    AndroidCameraWifi(connectivity).join(camera)
+                }
+            answer(callbacks.single())
+            link.await()
+        }
 
     @Implements(ConnectivityManager::class)
     class Refusing : ShadowConnectivityManager() {

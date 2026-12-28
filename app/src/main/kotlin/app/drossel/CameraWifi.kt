@@ -20,6 +20,15 @@ import kotlinx.coroutines.delay
 import kotlinx.coroutines.suspendCancellableCoroutine
 import okhttp3.OkHttpClient
 
+val PATIENCE = 10.seconds
+val RETRY_DELAY = 1.seconds
+
+/** Worth logging, in dBm. */
+private const val SIGNAL_CHANGE = 10
+
+/** Shown in Android's battery reports. */
+private const val LOCK_NAME = "drossel:remote"
+
 /** Closing it returns the phone to its usual Wi-Fi. */
 interface CameraLink : AutoCloseable {
     /** Its photos only work in Send to Smartphone mode. */
@@ -34,15 +43,6 @@ interface CameraLink : AutoCloseable {
 
     override fun close()
 }
-
-val PATIENCE = 10.seconds
-val RETRY_DELAY = 1.seconds
-
-/** Worth logging, in dBm. */
-private const val SIGNAL_CHANGE = 10
-
-/** Shown in Android's battery reports. */
-private const val LOCK_NAME = "drossel:remote"
 
 /** The camera may need a moment after the Wi-Fi is up. */
 suspend fun <T> CameraLink.untilItAnswers(

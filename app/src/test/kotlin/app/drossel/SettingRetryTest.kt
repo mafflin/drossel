@@ -16,6 +16,8 @@ import kotlin.time.TimeSource
 import kotlinx.coroutines.coroutineScope
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
+import kotlinx.coroutines.withTimeout
+import kotlinx.coroutines.yield
 
 private const val NEVER_ANSWERED_MS = 8_000L
 private val LONGEST_HOLDUP = 4.seconds
@@ -150,7 +152,7 @@ class SettingRetryTest : RemoteControlTestSetup() {
     fun `goes back to the camera's value even if the camera leaves it out by then`() = live {
         fake.ignored += SonyFunction.SET_EXPOSURE_COMPENSATION
         control.set(SettingChange.Exposure(-15))
-        fake.leaveOut(StatusEntry.EXPOSURE_COMPENSATION)
+        fake.state.leaveOut(StatusEntry.EXPOSURE_COMPENSATION)
         until { state -> state.result == Outcome.NOT_CHANGED }
         assertEquals(0, step)
         delay(SEVERAL_STATUSES)
@@ -160,10 +162,7 @@ class SettingRetryTest : RemoteControlTestSetup() {
     @Test
     fun `changing a setting back is sent too, even if the camera hasn't taken over the change`() =
         live {
-            fake.answers[SonyFunction.SET_EXPOSURE_COMPENSATION] = {
-                Thread.sleep(SLOW_ANSWER_MS)
-                FakeRemote.OK
-            }
+            answerSlowly(SonyFunction.SET_EXPOSURE_COMPENSATION)
             control.set(SettingChange.Exposure(3))
             untilCalled(SonyFunction.SET_EXPOSURE_COMPENSATION)
             control.set(SettingChange.Exposure(0))
@@ -179,21 +178,6 @@ class SettingRetryTest : RemoteControlTestSetup() {
         assertEquals(10, now.status?.selfTimer)
         until { state -> state.status?.selfTimer == before }
         assertNull(now.problem)
-    }
-
-    /** The values of the exposure compensation that were shown while running [block]. */
-    private suspend fun exposuresDuring(block: suspend () -> Unit): List<Int?> = coroutineScope {
-        val shown = mutableListOf<Int?>()
-        val watching = launch {
-            control.state.collect { remote ->
-                val step = remote?.status?.exposureCompensation?.step
-                if (shown.isEmpty() || shown.last() != step) shown += step
-            }
-        }
-        delay(SHORTLY)
-        block()
-        watching.cancel()
-        shown
     }
 
     @Test
@@ -218,5 +202,20 @@ class SettingRetryTest : RemoteControlTestSetup() {
             delay(SEVERAL_STATUSES * 2)
         }
         assertEquals(listOf<Int?>(0, 6, 0), shown)
+    }
+
+    /** The values of the exposure compensation that were shown while running [block]. */
+    private suspend fun exposuresDuring(block: suspend () -> Unit): List<Int?> = coroutineScope {
+        val shown = mutableListOf<Int?>()
+        val watching = launch {
+            control.state.collect { remote ->
+                val step = remote?.status?.exposureCompensation?.step
+                if (shown.isEmpty() || shown.last() != step) shown += step
+            }
+        }
+        withTimeout(TIMEOUT) { while (shown.isEmpty()) yield() }
+        block()
+        watching.cancel()
+        shown
     }
 }

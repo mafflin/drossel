@@ -35,13 +35,6 @@ private val FAR_APART = 700.milliseconds
 private val ROTATION_TIME = 10.milliseconds
 
 class RemoteControlTest : RemoteControlTestSetup() {
-    private fun failToOpen(): Remote = runBlocking {
-        control.setWatched(true)
-        withTimeout(TIMEOUT) { openRemote() }
-        assertEquals(0, wifi.open)
-        now
-    }
-
     @Test
     fun `connects and shows what the camera sees`() {
         var used = 0
@@ -81,9 +74,9 @@ class RemoteControlTest : RemoteControlTestSetup() {
 
     @Test
     fun `waits until the camera has sent all settings`() {
-        val whole = fake.status
-        fake.leaveOut(StatusEntry.WHITE_BALANCE, StatusEntry.APERTURE, StatusEntry.ISO)
-        val partial = fake.status
+        val whole = fake.state.status
+        fake.state.leaveOut(StatusEntry.WHITE_BALANCE, StatusEntry.APERTURE, StatusEntry.ISO)
+        val partial = fake.state.status
         fake.answers[SonyFunction.GET_STATUS] = { attempt -> if (attempt < 3) partial else whole }
         live {
             assertTrue(now.isLoadingSettings)
@@ -98,7 +91,7 @@ class RemoteControlTest : RemoteControlTestSetup() {
 
     @Test
     fun `doesn't wait for settings that never come`() {
-        fake.leaveOut(StatusEntry.WHITE_BALANCE)
+        fake.state.leaveOut(StatusEntry.WHITE_BALANCE)
         live {
             assertTrue(now.isLoadingSettings)
             until { state -> !state.isLoadingSettings }
@@ -111,16 +104,6 @@ class RemoteControlTest : RemoteControlTestSetup() {
     fun `settings that are there at once don't need loading`() = live {
         assertFalse(now.isLoadingSettings)
         assertEquals(emptyList(), log.toList())
-    }
-
-    /** Loses the next replies to status requests, and waits until the camera answers again. */
-    private suspend fun loseReplies(count: Int) {
-        val lost = AtomicInteger()
-        val before = fake.calls.count { call -> call == SonyFunction.GET_STATUS }
-        fake.loses = { method, _ ->
-            method == SonyFunction.GET_STATUS && lost.getAndIncrement() < count
-        }
-        untilCalled(SonyFunction.GET_STATUS, times = before + count + 3)
     }
 
     @Test
@@ -266,5 +249,22 @@ class RemoteControlTest : RemoteControlTestSetup() {
         delay(LONGER_THAN_HIDING)
         assertEquals(1, fake.calls.count { call -> call == SonyFunction.START_LIVE_VIEW })
         assertFalse(SonyFunction.STOP_LIVE_VIEW in fake.calls)
+    }
+
+    private fun failToOpen(): Remote = runBlocking {
+        control.setWatched(true)
+        withTimeout(TIMEOUT) { openRemote() }
+        assertEquals(0, wifi.open)
+        now
+    }
+
+    /** Loses the next replies to status requests, and waits until the camera answers again. */
+    private suspend fun loseReplies(count: Int) {
+        val lost = AtomicInteger()
+        val before = fake.calls.count { call -> call == SonyFunction.GET_STATUS }
+        fake.loses = { method, _ ->
+            method == SonyFunction.GET_STATUS && lost.getAndIncrement() < count
+        }
+        untilCalled(SonyFunction.GET_STATUS, times = before + count + 3)
     }
 }

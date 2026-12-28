@@ -27,7 +27,6 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.produceState
 import androidx.compose.runtime.remember
-import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
@@ -47,6 +46,16 @@ import app.drossel.Thumbnails
 import app.drossel.ids
 import java.time.LocalDate
 import java.time.format.DateTimeFormatter
+
+/** Tells the keys of days from those of photos. */
+private const val DAY_KEY_PREFIX = "day "
+
+/** Android puts these parts in the usual order for the language. */
+private const val DAY_THIS_YEAR = "EEEdMMM"
+private const val DAY_WITH_YEAR = "EEEdMMMyyyy"
+
+private const val UNSELECTED_ALPHA = 0.3f
+private val UNSELECTED_BORDER = 2.dp
 
 @Composable
 fun PhotosHeader(
@@ -88,9 +97,6 @@ fun NoPhotos(browse: Browse, padding: PaddingValues) {
     }
 }
 
-/** Tells the keys of days from those of photos. */
-private const val DAY_KEY_PREFIX = "day "
-
 @Composable
 fun Photos(
     photos: List<PhotoItem>,
@@ -106,11 +112,15 @@ fun Photos(
             stickyHeader(key = "$DAY_KEY_PREFIX$day") {
                 val ids = remember(items) { items.ids() }
                 val isDayChosen = chosen != null && chosen.containsAll(ids)
-                DayHeader(dayName(day), isDayChosen, onToggle = { choice.set(ids, !isDayChosen) })
+                DayHeader(
+                    dayName(day),
+                    isDayChosen,
+                    onToggle = { choice.set(ids, areSelected = !isDayChosen) },
+                )
             }
             items(items, key = { item -> item.photo.id }) { item ->
                 val isChosen = chosen?.contains(item.photo.id)
-                val toggle = { choice.set(setOf(item.photo.id), isChosen != true) }
+                val toggle = { choice.set(setOf(item.photo.id), areSelected = isChosen != true) }
                 BrowseTile(item, isChosen, thumbnails, toggle)
             }
         }
@@ -118,7 +128,7 @@ fun Photos(
 }
 
 @Composable
-private fun DayHeader(day: String, allSelected: Boolean, onToggle: () -> Unit) =
+private fun DayHeader(day: String, isAllSelected: Boolean, onToggle: () -> Unit) =
     Row(
         Modifier.fillMaxWidth()
             .background(MaterialTheme.colorScheme.background)
@@ -127,15 +137,11 @@ private fun DayHeader(day: String, allSelected: Boolean, onToggle: () -> Unit) =
     ) {
         Text(day, Modifier.weight(1f), style = MaterialTheme.typography.titleSmall)
         val label =
-            stringResource(if (allSelected) R.string.clear_day else R.string.select_day, day)
+            stringResource(if (isAllSelected) R.string.clear_day else R.string.select_day, day)
         TextButton(onToggle, Modifier.semantics { contentDescription = label }) {
-            Text(stringResource(if (allSelected) R.string.clear else R.string.select))
+            Text(stringResource(if (isAllSelected) R.string.clear else R.string.select))
         }
     }
-
-/** Android puts these parts in the usual order for the language. */
-private const val DAY_THIS_YEAR = "EEEdMMM"
-private const val DAY_WITH_YEAR = "EEEdMMMyyyy"
 
 @Composable
 private fun dayName(day: LocalDate?): String {
@@ -167,11 +173,10 @@ private fun BrowseTile(
     onClick: () -> Unit,
 ) {
     val image by
-        produceState(thumbnails.recent(item.photo), item.photo.id) {
+        produceState(thumbnails.findRecent(item.photo), item.photo.id) {
             if (value == null) value = thumbnails.get(item.photo)
         }
     val bitmap = image
-    val colors = MaterialTheme.colorScheme
     Box(
         Modifier.combinedClickable(onClick = onClick, onLongClick = onClick).semantics(
             mergeDescendants = true
@@ -182,27 +187,33 @@ private fun BrowseTile(
         PhotoTile(
             item,
             remember(bitmap) { bitmap?.asImageBitmap() },
-            faded = item.isSaved,
-            selected = selected == true,
+            isFaded = item.isSaved,
+            isSelected = selected == true,
         )
-        val corner = Modifier.align(Alignment.TopStart).padding(6.dp)
-        when (selected) {
-            true ->
-                Mark(R.drawable.ic_check, colors.primary, colors.onPrimary, TILE_MARK_SIZE, corner)
-            false ->
-                Box(
-                    corner
-                        .size(TILE_MARK_SIZE)
-                        .background(Color.Black.copy(alpha = UNSELECTED_ALPHA), CircleShape)
-                        .border(UNSELECTED_BORDER, Color.White, CircleShape)
-                )
-            null -> Unit
+        if (selected != null) {
+            SelectionMark(selected, Modifier.align(Alignment.TopStart).padding(6.dp))
         }
     }
 }
 
-private const val UNSELECTED_ALPHA = 0.3f
-private val UNSELECTED_BORDER = 2.dp
+@Composable
+private fun SelectionMark(isSelected: Boolean, modifier: Modifier) =
+    if (isSelected) {
+        Mark(
+            R.drawable.ic_check,
+            background = MaterialTheme.colorScheme.primary,
+            tint = MaterialTheme.colorScheme.onPrimary,
+            TILE_MARK_SIZE,
+            modifier,
+        )
+    } else {
+        Box(
+            modifier
+                .size(TILE_MARK_SIZE)
+                .background(Color.Black.copy(alpha = UNSELECTED_ALPHA), CircleShape)
+                .border(UNSELECTED_BORDER, Color.White, CircleShape)
+        )
+    }
 
 @Composable
 private fun Message(@StringRes title: Int, @StringRes text: Int, padding: PaddingValues) =

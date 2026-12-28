@@ -92,14 +92,6 @@ class MediaStoreLibraryTest {
         }
     }
 
-    private fun save() = runBlocking {
-        library.save(camera, photo, file) { open ->
-            open().use { output -> output.write(SAMPLE_BYTES) }
-        }
-    }
-
-    private fun isSaved() = runBlocking { library.isSaved(camera, photo) }
-
     @Test
     fun `saved photo is visible and remembered`() {
         assertFalse(isSaved())
@@ -139,4 +131,12 @@ class MediaStoreLibraryTest {
             }
         }
     }
+
+    private fun save() = runBlocking {
+        library.save(camera, photo, file) { open ->
+            open().use { output -> output.write(SAMPLE_BYTES) }
+        }
+    }
+
+    private fun isSaved() = runBlocking { library.isSaved(camera, photo) }
 }

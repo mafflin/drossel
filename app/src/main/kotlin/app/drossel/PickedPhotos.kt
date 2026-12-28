@@ -26,8 +26,6 @@ data class Fetch(
     val received: Long = 0,
     val total: Long? = null,
 ) {
-    fun count(status: PhotoStatus): Int = items.count { item -> item.status == status }
-
     /** Without photos that were already on the phone. */
     val wanted: Int
         get() = items.size - count(PhotoStatus.ALREADY_SAVED)
@@ -50,6 +48,8 @@ data class Fetch(
                 received = received,
                 size = total.takeIf { count(PhotoStatus.SAVING) > 0 },
             )
+
+    fun count(status: PhotoStatus): Int = items.count { item -> item.status == status }
 }
 
 /** Saves the photos picked on the camera. */
@@ -85,7 +85,7 @@ class PickedPhotos(
         try {
             run(camera, savedEarlier)
         } catch (e: CameraException) {
-            stop(session.problem(e, whileConnected = _state.value?.step == Step.SAVE))
+            stop(session.findProblem(e, whileConnected = _state.value?.step == Step.SAVE))
         }
     }
 
@@ -106,12 +106,14 @@ class PickedPhotos(
         session.find()
 
         change { fetch -> fetch.copy(step = Step.LIST) }
-        val picked = session.camera.pickedPhotos().sortedByDescending(Photo::takenAt)
+        val picked = session.camera.fetchPickedPhotos().sortedByDescending(Photo::takenAt)
         val problem = problemWith(picked)
         if (problem != null) return stop(problem)
 
         val [photos, skipped] = picked.partition { photo -> photo.original != null }
-        val items = photos.map { photo -> PhotoItem(photo, status(camera, photo, savedEarlier)) }
+        val items = photos.map { photo ->
+            PhotoItem(photo, findStatus(camera, photo, savedEarlier))
+        }
         show(items, skipped)
         saveWaiting(camera, items)
         if (_state.value?.count(PhotoStatus.FAILED) != 0) return stop(Problem.SOME_FAILED)
@@ -126,7 +128,7 @@ class PickedPhotos(
             else -> null
         }
 
-    private suspend fun status(camera: SavedCamera, photo: Photo, savedEarlier: Set<String>) =
+    private suspend fun findStatus(camera: SavedCamera, photo: Photo, savedEarlier: Set<String>) =
         when {
             photo.key in savedEarlier -> PhotoStatus.SAVED
             library.isSaved(camera, photo) -> PhotoStatus.ALREADY_SAVED
@@ -167,18 +169,18 @@ class PickedPhotos(
     private suspend fun save(camera: SavedCamera, photo: Photo) {
         change { fetch -> fetch.copy(received = 0, total = photo.original?.size) }
         setStatus(photo, PhotoStatus.SAVING)
-        val saved =
+        val isSaved =
             session.save(camera, photo) { received, total ->
                 change { fetch -> fetch.copy(received = received, total = total) }
             }
-        setStatus(photo, if (saved) PhotoStatus.SAVED else PhotoStatus.FAILED)
+        setStatus(photo, if (isSaved) PhotoStatus.SAVED else PhotoStatus.FAILED)
     }
 
     /** Takes turns with the downloads. */
     private fun CoroutineScope.loadThumbnails(photos: List<Photo>) = launch {
         for (photo in photos) {
             try {
-                val thumbnail = Thumbnail(session.thumbnail(photo) ?: continue)
+                val thumbnail = Thumbnail(session.loadThumbnail(photo) ?: continue)
                 changeItem(photo) { item -> item.copy(thumbnail = thumbnail) }
             } catch (_: CameraException) {
                 return@launch // Real problems show up in the downloads.
@@ -195,11 +197,9 @@ class PickedPhotos(
         changeItem(photo) { item -> item.copy(status = status) }
 
     private fun changeItem(photo: Photo, edit: (PhotoItem) -> PhotoItem) = change { fetch ->
-        val items =
-            fetch.items.map { item ->
-                if (item.photo.id == photo.id) edit(item) else item
-            }
-        fetch.copy(items = items)
+        fetch.copy(
+            items = fetch.items.map { item -> if (item.photo.id == photo.id) edit(item) else item }
+        )
     }
 
     private fun change(edit: (Fetch) -> Fetch) = _state.update { fetch -> fetch?.let(edit) }

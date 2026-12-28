@@ -26,6 +26,7 @@ class StatusMonitor(private val connection: RemoteConnection, private val tip: B
      * settings then.
      */
     var mayHoldFocus = false
+        private set
 
     private val recordingStart = RecordingStart(connection.clock)
 
@@ -53,7 +54,7 @@ class StatusMonitor(private val connection: RemoteConnection, private val tip: B
     /** Asks the camera without showing the answer. Null if it's busy. */
     suspend fun fetchStatus(): RemoteStatus? =
         try {
-            connection.remote.status()
+            connection.remote.fetchStatus()
         } catch (_: CameraException.Declined) {
             null // Probably busy. Otherwise the live view fails too.
         }
@@ -61,6 +62,16 @@ class StatusMonitor(private val connection: RemoteConnection, private val tip: B
     /** A status that was requested before this is outdated. */
     fun onLocalChange() {
         changeCount++
+    }
+
+    /** Before asking the camera to hold the focus, because the reply can get lost. */
+    fun expectHeldFocus() {
+        mayHoldFocus = true
+        forgetFocus()
+    }
+
+    fun onFocusReleased() {
+        mayHoldFocus = false
     }
 
     /** Until the camera has focused again. */

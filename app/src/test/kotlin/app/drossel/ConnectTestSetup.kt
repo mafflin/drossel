@@ -66,13 +66,6 @@ abstract class ConnectTestSetup {
 
     protected fun pickOnCamera(vararg names: String) = fillFolder(FakeCamera.PICKED, *names)
 
-    private fun fillFolder(folder: String, vararg names: String) {
-        app.photos.folder(folder, names.map { name -> app.photos.photo(name, name) })
-        for (name in names) app.photos.photos["ORG_$name"] = {
-            Reply(HTTP_OK, ByteArray(PHOTO_BYTES))
-        }
-    }
-
     protected fun openRemoteOnCamera() = app.photos.stopAnswering()
 
     /** Holds up the list of picked photos until the result is counted down. */
@@ -102,6 +95,13 @@ abstract class ConnectTestSetup {
     }
 
     protected fun tap(text: String) = screen.onNodeWithText(text).performClick()
+
+    private fun fillFolder(folder: String, vararg names: String) {
+        app.photos.folder(folder, names.map { name -> app.photos.photo(name, name) })
+        for (name in names) app.photos.photos["ORG_$name"] = {
+            Reply(HTTP_OK, ByteArray(PHOTO_BYTES))
+        }
+    }
 
     protected companion object {
         /** So that a failed test ends. */

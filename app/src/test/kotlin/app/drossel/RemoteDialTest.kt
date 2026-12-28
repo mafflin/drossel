@@ -2,8 +2,6 @@ package app.drossel
 
 import android.os.SystemClock
 import androidx.activity.compose.setContent
-import androidx.compose.runtime.getValue
-import androidx.compose.runtime.setValue
 import androidx.compose.ui.semantics.SemanticsActions
 import androidx.compose.ui.test.assertIsDisplayed
 import androidx.compose.ui.test.assertIsEnabled
@@ -200,13 +198,13 @@ class RemoteDialTest : RemoteScreenTestSetup() {
         startLive(Model.A6400)
         tapValue("Exposure compensation")
         waitFor(isDial)
-        val whole = fake.status
+        val whole = fake.state.status
         fake.show(StatusField.EXPOSURE_COMPENSATION_STEPS, 0)
         screen.waitFor {
             model.remote.value?.status?.exposureCompensation?.canChange == false
         }
         dial.assertIsEnabled()
-        fake.status = whole
+        fake.state.status = whole
         screen.waitFor { model.remote.value?.status?.exposureCompensation?.canChange == true }
         screen.mainClock.advanceTimeBy(LONGER_THAN_GAP_MS)
         dial.assertIsEnabled()

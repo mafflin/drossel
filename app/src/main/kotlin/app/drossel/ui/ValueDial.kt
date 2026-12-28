@@ -19,9 +19,7 @@ import androidx.compose.foundation.lazy.LazyRow
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.runtime.Composable
-import androidx.compose.runtime.getValue
 import androidx.compose.runtime.remember
-import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.alpha
@@ -43,6 +41,33 @@ import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import kotlin.math.roundToInt
 
+private val LINES_WIDTH = 34.dp
+private val LINES_HEIGHT = 40.dp
+
+/** With the usual text size. */
+private val TEXT_WIDTH = 58.dp
+private val TEXT_HEIGHT = 24.dp
+
+/** The first and last value, which Compose doesn't count as steps. */
+private const val ENDS = 2
+
+private const val SLOWDOWN = 2
+
+/** Between the numbers of a ruler. */
+private val LABEL_SPACING = 60.dp
+private val LABEL_SPACING_VERTICAL = 48.dp
+
+/** Without a ruler. */
+private val VALUE_SPACING = 64.dp
+private val VALUE_SPACING_VERTICAL = 44.dp
+
+private val MARK_LENGTH = 20.dp
+private val MARK_THICKNESS = 3.dp
+
+/** At each end, compared to the dial's length. */
+private const val FADED_PART = 0.25f
+private const val DISABLED_ALPHA = 0.4f
+
 /** The height, or the width if [isVertical]. Leaves room for large text. */
 @Composable
 fun dialThickness(isVertical: Boolean): Dp {
@@ -53,13 +78,6 @@ fun dialThickness(isVertical: Boolean): Dp {
         LINES_HEIGHT + TEXT_HEIGHT * fontScale
     }
 }
-
-private val LINES_WIDTH = 34.dp
-private val LINES_HEIGHT = 40.dp
-
-/** With the usual text size. */
-private val TEXT_WIDTH = 58.dp
-private val TEXT_HEIGHT = 24.dp
 
 /**
  * Chooses the value under the mark when the strip stops. If it's vertical, the first value is at
@@ -115,9 +133,6 @@ private fun stopSpacing(ruler: Ruler?, isVertical: Boolean): Dp {
     val spacing = if (ruler != null) labelSpacing / ruler.gap else valueSpacing
     return spacing * fontScale
 }
-
-/** The first and last value, which Compose doesn't count as steps. */
-private const val ENDS = 2
 
 private fun Modifier.dialSemantics(
     name: String,
@@ -220,20 +235,3 @@ private class Slower(private val usual: FlingBehavior) : FlingBehavior {
     override suspend fun ScrollScope.performFling(initialVelocity: Float): Float =
         with(usual) { performFling(initialVelocity / SLOWDOWN) }
 }
-
-private const val SLOWDOWN = 2
-
-/** Between the numbers of a ruler. */
-private val LABEL_SPACING = 60.dp
-private val LABEL_SPACING_VERTICAL = 48.dp
-
-/** Without a ruler. */
-private val VALUE_SPACING = 64.dp
-private val VALUE_SPACING_VERTICAL = 44.dp
-
-private val MARK_LENGTH = 20.dp
-private val MARK_THICKNESS = 3.dp
-
-/** At each end, compared to the dial's length. */
-private const val FADED_PART = 0.25f
-private const val DISABLED_ALPHA = 0.4f

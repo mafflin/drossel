@@ -5,7 +5,6 @@ import androidx.compose.material3.Button
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
-import androidx.compose.runtime.getValue
 import androidx.compose.ui.res.stringResource
 import app.drossel.Problem
 import app.drossel.R
@@ -22,16 +21,16 @@ class ProblemActions(
 )
 
 /**
- * [mode] is null if it isn't known. [saved] says how far it got. [moreButtons] come after the ones
- * for [problem].
+ * [mode] is null if it isn't known. [folderName] is only needed where photos are saved. [saved]
+ * says how far it got. [moreButtons] come after the ones for [problem].
  */
 @Composable
 fun ProblemCard(
     problem: Problem,
     camera: SavedCamera,
     mode: CameraMode?,
-    folderName: String,
     actions: ProblemActions,
+    folderName: String = "",
     saved: String? = null,
     onClose: (() -> Unit)? = null,
     moreButtons: @Composable () -> Unit = {},
@@ -85,9 +84,9 @@ private fun browseProblemText(problem: Problem): Int? =
 @StringRes
 private fun remoteProblemText(problem: Problem): Int? =
     when (problem) {
-        Problem.NO_ANSWER -> R.string.problem_no_answer_remote
+        Problem.NO_ANSWER,
+        Problem.DISCONNECTED -> R.string.problem_no_answer_remote
         Problem.BAD_REPLY -> R.string.problem_live
-        Problem.DISCONNECTED -> R.string.problem_lost_browse
         else -> null
     }
 

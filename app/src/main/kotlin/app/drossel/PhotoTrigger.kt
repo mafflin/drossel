@@ -18,29 +18,9 @@ class PhotoTrigger(
     /** Lasts until [takePhoto] or [releaseFocus]. The result is in [Remote.status]. */
     fun holdFocus() {
         if (display.current?.canShoot != true || monitor.mayHoldFocus) return
-        monitor.mayHoldFocus = true
         display.change { remote -> remote.copy(isFocusHeld = true, result = null) }
-        monitor.forgetFocus()
+        monitor.expectHeldFocus()
         connection.scope.launch { focusWhileHeld() }
-    }
-
-    private suspend fun focusWhileHeld() {
-        // The camera declines settings while the focus is held.
-        settings.awaitSent()
-        if (display.current?.isFocusHeld != true) return
-        try {
-            connection.remote.holdFocus()
-        } catch (_: CameraException.Declined) {
-            // Not a problem: the shutter focuses too.
-            monitor.mayHoldFocus = false
-            return display.change { remote -> remote.copy(isFocusHeld = false) }
-        } catch (_: CameraException) {
-            // The camera may hold it anyway, so it's still released later.
-        }
-        while (display.current?.isFocusHeld == true) {
-            monitor.refresh()
-            delay(times.focusStatusDelay)
-        }
     }
 
     fun releaseFocus() {
@@ -60,7 +40,7 @@ class PhotoTrigger(
             // Nothing to release, or the camera is gone, which the status finds out.
         }
         monitor.onLocalChange()
-        monitor.mayHoldFocus = false
+        monitor.onFocusReleased()
     }
 
     fun takePhoto() {
@@ -77,6 +57,25 @@ class PhotoTrigger(
                 display.change { remote -> remote.copy(isShooting = false) }
             }
             if (monitor.mayHoldFocus) tellToRelease()
+        }
+    }
+
+    private suspend fun focusWhileHeld() {
+        // The camera declines settings while the focus is held.
+        settings.awaitSent()
+        if (display.current?.isFocusHeld != true) return
+        try {
+            connection.remote.holdFocus()
+        } catch (_: CameraException.Declined) {
+            // Not a problem: the shutter focuses too.
+            monitor.onFocusReleased()
+            return display.change { remote -> remote.copy(isFocusHeld = false) }
+        } catch (_: CameraException) {
+            // The camera may hold it anyway, so it's still released later.
+        }
+        while (display.current?.isFocusHeld == true) {
+            monitor.refresh()
+            delay(times.focusStatusDelay)
         }
     }
 

@@ -1,6 +1,5 @@
 package app.drossel
 
-import drossel.camera.FakeRemote
 import drossel.camera.SonyFunction
 import drossel.camera.WhiteBalance
 import kotlin.test.Test
@@ -67,10 +66,7 @@ class PhotoAfterSettingTest : RemoteControlTestSetup() {
 
     @Test
     fun `a photo waits for only one status after a setting`() = live {
-        fake.answers[SonyFunction.SET_EXPOSURE_COMPENSATION] = {
-            Thread.sleep(SLOW_ANSWER_MS)
-            FakeRemote.OK
-        }
+        answerSlowly(SonyFunction.SET_EXPOSURE_COMPENSATION)
         control.set(SettingChange.Exposure(6))
         control.takePhoto()
         untilCalled(SonyFunction.TAKE_PHOTO)
@@ -87,10 +83,7 @@ class PhotoAfterSettingTest : RemoteControlTestSetup() {
 
     @Test
     fun `quick changes skip the values in between, and a photo waits for the last one`() = live {
-        fake.answers[SonyFunction.SET_SHUTTER_SPEED] = {
-            Thread.sleep(SLOW_ANSWER_MS)
-            FakeRemote.OK
-        }
+        answerSlowly(SonyFunction.SET_SHUTTER_SPEED)
         control.set(SettingChange.ShutterSpeed("1/100"))
         untilCalled(SonyFunction.SET_SHUTTER_SPEED)
         for (value in listOf("1/125", "1/160", "1/200")) control.set(
@@ -107,10 +100,7 @@ class PhotoAfterSettingTest : RemoteControlTestSetup() {
 
     @Test
     fun `holding the focus waits for the settings`() = live {
-        fake.answers[SonyFunction.SET_SHUTTER_SPEED] = {
-            Thread.sleep(SLOW_ANSWER_MS)
-            FakeRemote.OK
-        }
+        answerSlowly(SonyFunction.SET_SHUTTER_SPEED)
         control.set(SettingChange.ShutterSpeed("1/100"))
         untilCalled(SonyFunction.SET_SHUTTER_SPEED)
         control.set(SettingChange.ShutterSpeed("1/200"))
@@ -125,10 +115,7 @@ class PhotoAfterSettingTest : RemoteControlTestSetup() {
 
     @Test
     fun `doesn't focus if it's let go before the settings are sent`() = live {
-        fake.answers[SonyFunction.SET_SHUTTER_SPEED] = {
-            Thread.sleep(SLOW_ANSWER_MS)
-            FakeRemote.OK
-        }
+        answerSlowly(SonyFunction.SET_SHUTTER_SPEED)
         control.set(SettingChange.ShutterSpeed("1/100"))
         untilCalled(SonyFunction.SET_SHUTTER_SPEED)
         control.holdFocus()

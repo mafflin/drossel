@@ -3,6 +3,8 @@ package drossel.camera
 import java.time.LocalDateTime
 import okhttp3.HttpUrl
 
+private const val RAW_EXTENSION = ".ARW"
+
 public data class Photo(
     /** The camera assigns new IDs every session. */
     val id: String,
@@ -11,7 +13,7 @@ public data class Photo(
     /** Camera local time. */
     val takenAt: LocalDateTime?,
     /** Whether it was picked on the camera. */
-    val picked: Boolean,
+    val isPicked: Boolean,
     /** Null if the camera only offers reduced copies. */
     val original: PhotoFile?,
     /** Reduced JPEG copies, smallest first. */
@@ -43,7 +45,5 @@ public data class PhotoFile(
         ORIGINAL,
     }
 }
-
-private const val RAW_EXTENSION = ".ARW"
 
 internal fun isRawName(name: String): Boolean = name.endsWith(RAW_EXTENSION, ignoreCase = true)

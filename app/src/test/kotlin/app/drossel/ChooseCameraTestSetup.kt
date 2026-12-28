@@ -52,6 +52,15 @@ abstract class ChooseCameraTestSetup {
         }
     }
 
+    protected val button
+        get() = screen.onNodeWithText("Choose camera")
+
+    protected val notFound
+        get() = screen.onNodeWithText("No camera found", substring = true)
+
+    protected val name
+        get() = screen.onNodeWithText("Wi-Fi name (SSID)")
+
     protected fun show(
         code: Int = Activity.RESULT_CANCELED,
         data: Intent? = null,
@@ -91,15 +100,6 @@ abstract class ChooseCameraTestSetup {
             )
         manager.lastAssociationCallback.onDeviceFound(list.intentSender)
     }
-
-    protected val button
-        get() = screen.onNodeWithText("Choose camera")
-
-    protected val notFound
-        get() = screen.onNodeWithText("No camera found", substring = true)
-
-    protected val name
-        get() = screen.onNodeWithText("Wi-Fi name (SSID)")
 
     protected fun enterManually() = screen.onNodeWithText("Enter manually").performClick()
 

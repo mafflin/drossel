@@ -38,6 +38,9 @@ import androidx.compose.ui.unit.dp
 import app.drossel.R
 import app.drossel.SavedCamera
 
+/** Keeps a short label from making the button narrow. */
+private val CONNECT_MIN_WIDTH = 176.dp
+
 class CardActions(
     /** Also goes back to the photos of a connected camera. */
     val connect: () -> Unit,
@@ -82,9 +85,6 @@ fun CameraCard(
         }
     }
 }
-
-/** Keeps a short label from making the button narrow. */
-private val CONNECT_MIN_WIDTH = 176.dp
 
 @Composable
 private fun WideCard(

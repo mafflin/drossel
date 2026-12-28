@@ -7,14 +7,6 @@ import androidx.lifecycle.ViewModelProvider
 import java.time.Duration
 import org.robolectric.Shadows.shadowOf
 
-typealias MainScreen = AndroidComposeTestRule<*, MainActivity>
-
-/** Android's default factory keeps the app of the first test that used it. */
-fun MainScreen.newViewModel(): AppViewModel {
-    val factory = ViewModelProvider.AndroidViewModelFactory(activity.application)
-    return ViewModelProvider(activity, factory)["test", AppViewModel::class.java]
-}
-
 /** How long a test waits for the screen before it fails. */
 private const val WAIT_TIMEOUT_MS = 10_000L
 
@@ -23,6 +15,14 @@ private val CLOCK_STEP = Duration.ofMillis(10)
 
 /** Longer than a card must be held before it can be dragged. */
 const val CARD_HOLD_MS = 1_000L
+
+typealias MainScreen = AndroidComposeTestRule<*, MainActivity>
+
+/** Android's default factory keeps the app of the first test that used it. */
+fun MainScreen.newViewModel(): AppViewModel {
+    val factory = ViewModelProvider.AndroidViewModelFactory(activity.application)
+    return ViewModelProvider(activity, factory)["test", AppViewModel::class.java]
+}
 
 /** The simulated main thread and its clock, which delays depend on, only run when told to. */
 fun MainScreen.waitFor(condition: () -> Boolean) =

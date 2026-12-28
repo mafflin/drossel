@@ -13,11 +13,11 @@ import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
 
 sealed interface SaveFolder {
-    /** For example `Pictures/Drossel`. */
-    fun name(resources: Resources): String
-
     /** Only for showing it. */
     val path: String
+
+    /** For example `Pictures/Drossel`. */
+    fun name(resources: Resources): String
 
     data object Default : SaveFolder {
         val relativePath = "${Environment.DIRECTORY_PICTURES}/$APP_FOLDER"

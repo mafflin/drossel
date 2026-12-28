@@ -30,6 +30,13 @@ import app.drossel.CameraColor
 import app.drossel.R
 import app.drossel.SavedCamera
 
+/** For the card that's being dragged. */
+private const val LIFTED_SCALE = 1.03f
+private val LIFTED_SHADOW = 8.dp
+
+/** Keeps [AddButton] from covering the last card. */
+private val ADD_SPACE = 88.dp
+
 class HomeActions(
     val camera: CameraActions,
     val list: CameraListActions,
@@ -116,7 +123,8 @@ private fun CameraList(
     LazyColumn(
         modifier.then(drag.gestures),
         list,
-        contentPadding = PaddingValues(16.dp, 16.dp, 16.dp, bottomSpace),
+        contentPadding =
+            PaddingValues(start = 16.dp, top = 16.dp, end = 16.dp, bottom = bottomSpace),
         verticalArrangement = Arrangement.spacedBy(12.dp),
         userScrollEnabled = drag.dragged == null,
     ) {
@@ -179,10 +187,6 @@ private fun Modifier.lifted(drag: CardDrag) =
         shape = CardShape
     }
 
-/** For the card that's being dragged. */
-private const val LIFTED_SCALE = 1.03f
-private val LIFTED_SHADOW = 8.dp
-
 /** The list itself forgets its last direction once it stops. */
 private class ScrollDirection : NestedScrollConnection {
     var isDown by mutableStateOf(false)
@@ -197,6 +201,3 @@ private class ScrollDirection : NestedScrollConnection {
         return Offset.Zero
     }
 }
-
-/** Keeps [AddButton] from covering the last card. */
-private val ADD_SPACE = 88.dp

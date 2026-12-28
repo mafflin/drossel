@@ -12,6 +12,7 @@ import kotlin.test.Test
 import kotlin.test.assertEquals
 import kotlin.test.assertNotEquals
 import kotlin.test.assertNull
+import kotlin.test.assertTrue
 import kotlin.time.Duration.Companion.milliseconds
 import kotlinx.coroutines.delay
 
@@ -77,11 +78,11 @@ class RemoteSettingsTest : RemoteControlTestSetup() {
     @Test
     fun `keeps the choices while a busy camera sends none`() = live {
         val before = now.status!!
-        val full = fake.status
+        val full = fake.state.status
         for (entry in listOf(StatusEntry.ISO, StatusEntry.SHUTTER_SPEED, StatusEntry.APERTURE)) {
             fake.offer(entry, choices = emptyList())
         }
-        assertNotEquals(full, fake.status)
+        assertNotEquals(full, fake.state.status)
         fake.show(StatusField.ISO, "400") // To see when it has arrived.
         until { state -> state.status?.iso == "400" }
         assertEquals(before.isoChoices, now.status?.isoChoices)
@@ -144,14 +145,23 @@ class RemoteSettingsTest : RemoteControlTestSetup() {
     }
 
     @Test
+    fun `stays connected if the camera can't list its white balances`() = live {
+        fake.answers[SonyFunction.GET_WHITE_BALANCES] = { "broken" }
+        control.loadWhiteBalances()
+        until { state -> state.whiteBalances?.isEmpty() == true }
+        assertNull(now.problem)
+        assertTrue(now.canShoot)
+    }
+
+    @Test
     fun `keeps the exposure compensation while the camera leaves it out`() = live {
         control.set(SettingChange.Exposure(6))
         untilTakenOver(6)
-        val whole = fake.status
-        fake.leaveOut(StatusEntry.EXPOSURE_COMPENSATION)
+        val whole = fake.state.status
+        fake.state.leaveOut(StatusEntry.EXPOSURE_COMPENSATION)
         until { state -> state.status?.exposureCompensation?.canChange == false }
         assertEquals(6, step)
-        fake.status = whole
+        fake.state.status = whole
         until { state -> state.status?.exposureCompensation?.canChange == true }
     }
 }

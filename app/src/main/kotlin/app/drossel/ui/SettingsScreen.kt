@@ -43,6 +43,9 @@ import app.drossel.SaveFolder
 
 private const val PRIVACY_POLICY = "https://mafflin.github.io/drossel/privacy.html"
 
+private val ROW_MIN_HEIGHT = 72.dp
+private val ROW_CORNER = 4.dp
+
 private enum class FolderProblem(@StringRes val message: Int) {
     REFUSED(R.string.folder_refused),
     NO_PICKER(R.string.folder_no_picker),
@@ -90,7 +93,7 @@ fun SettingsScreen(
             verticalArrangement = Arrangement.spacedBy(12.dp),
         ) {
             FolderSettings(folder, openPicker, useDefault)
-            problem?.let { folderProblem -> Problem(stringResource(folderProblem.message)) }
+            problem?.let { folderProblem -> ProblemText(stringResource(folderProblem.message)) }
             FolderNote()
             PrivacyPolicy()
         }
@@ -140,14 +143,14 @@ private fun FolderSettings(
 @Composable
 private fun PrivacyPolicy() {
     val browser = LocalUriHandler.current
-    var noBrowser by rememberSaveable { mutableStateOf(false) }
+    var isBrowserMissing by rememberSaveable { mutableStateOf(false) }
     Group {
         SettingRow(
             R.drawable.ic_shield,
             stringResource(R.string.privacy_policy),
             opensElsewhere = true,
         ) {
-            noBrowser =
+            isBrowserMissing =
                 try {
                     browser.openUri(PRIVACY_POLICY)
                     false
@@ -156,19 +159,16 @@ private fun PrivacyPolicy() {
                 }
         }
     }
-    if (noBrowser) Problem(stringResource(R.string.no_browser, PRIVACY_POLICY))
+    if (isBrowserMissing) ProblemText(stringResource(R.string.no_browser, PRIVACY_POLICY))
 }
 
 @Composable
-private fun Problem(text: String) =
+private fun ProblemText(text: String) =
     Text(
         text,
         Modifier.padding(horizontal = 16.dp).announced(),
         color = MaterialTheme.colorScheme.error,
     )
-
-private val ROW_MIN_HEIGHT = 72.dp
-private val ROW_CORNER = 4.dp
 
 /** Looks like one card that's cut into slices. */
 @Composable

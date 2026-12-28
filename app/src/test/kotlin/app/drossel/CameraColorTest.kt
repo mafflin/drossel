@@ -46,23 +46,6 @@ class CameraColorTest {
         screen.activity.setContent { DrosselRoot(model) }
     }
 
-    private fun add(code: String) = model.saveCamera(null, ssidOf(code), PASSWORD)
-
-    private fun tap(text: String) = screen.onNodeWithText(text).performClick()
-
-    private fun openColors() {
-        screen.onNodeWithContentDescription("More options for Sony a5100").performClick()
-        tap("Color")
-    }
-
-    private fun top(color: CameraColor) =
-        screen
-            .onNodeWithText(screen.activity.getString(color.label))
-            .assertIsDisplayed()
-            .fetchSemanticsNode()
-            .boundsInRoot
-            .top
-
     @Test
     fun `new cameras get the next color`() {
         assertEquals(listOf(GREY, BLUE, ORANGE), colors)
@@ -157,4 +140,21 @@ class CameraColorTest {
             CameraStore(screen.activity).cameras.value.map { camera -> camera.color },
         )
     }
+
+    private fun add(code: String) = model.saveCamera(null, ssidOf(code), PASSWORD)
+
+    private fun tap(text: String) = screen.onNodeWithText(text).performClick()
+
+    private fun openColors() {
+        screen.onNodeWithContentDescription("More options for Sony a5100").performClick()
+        tap("Color")
+    }
+
+    private fun top(color: CameraColor) =
+        screen
+            .onNodeWithText(screen.activity.getString(color.label))
+            .assertIsDisplayed()
+            .fetchSemanticsNode()
+            .boundsInRoot
+            .top
 }

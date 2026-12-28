@@ -13,10 +13,19 @@ import drossel.camera.Photo
 import java.io.IOException
 import java.io.OutputStream
 
+/** Between the parts of a photo's key. */
+internal const val KEY_SEPARATOR = "|"
+
+/** Android's mode for emptying a file before writing. */
+private const val WRITE_EMPTIED = "wt"
+
 /** Remembers which photos this app saved, in any folder. */
 class SavedPhotos(context: Context) {
     private val resolver = context.contentResolver
     private val preferences = context.getSharedPreferences(PREFERENCES, Context.MODE_PRIVATE)
+
+    private val unfinished: Set<String>
+        get() = preferences.getStringSet(UNFINISHED, null).orEmpty()
 
     /** Whether [photo] was saved and is still on the phone. */
     fun contains(camera: SavedCamera, photo: Photo): Boolean {
@@ -28,6 +37,24 @@ class SavedPhotos(context: Context) {
                 false // The app was reinstalled or lost access.
             }
         }
+    }
+
+    fun add(camera: SavedCamera, photo: Photo, uri: Uri) = preferences.edit {
+        putString(key(camera, photo), uri.toString())
+        putStringSet(UNFINISHED, unfinished - uri.toString())
+    }
+
+    /** Remembers a file in a chosen folder until it's complete. */
+    fun addUnfinished(uri: Uri) = preferences.edit {
+        putStringSet(UNFINISHED, unfinished + uri.toString())
+    }
+
+    /** Files on a missing SD card are remembered for next time. */
+    fun deleteUnfinished() {
+        val toDelete = unfinished
+        if (toDelete.isEmpty()) return
+        val notDeleted = toDelete.filterNotTo(HashSet()) { uri -> delete(uri.toUri()) }
+        if (notDeleted != toDelete) preferences.edit { putStringSet(UNFINISHED, notDeleted) }
     }
 
     private fun isInMediaStore(uri: Uri): Boolean {
@@ -49,27 +76,6 @@ class SavedPhotos(context: Context) {
         } catch (_: IllegalArgumentException) {
             false // How Android reports a missing file.
         }
-
-    fun add(camera: SavedCamera, photo: Photo, uri: Uri) = preferences.edit {
-        putString(key(camera, photo), uri.toString())
-        putStringSet(UNFINISHED, unfinished - uri.toString())
-    }
-
-    private val unfinished: Set<String>
-        get() = preferences.getStringSet(UNFINISHED, null).orEmpty()
-
-    /** Remembers a file in a chosen folder until it's complete. */
-    fun addUnfinished(uri: Uri) = preferences.edit {
-        putStringSet(UNFINISHED, unfinished + uri.toString())
-    }
-
-    /** Files on a missing SD card are remembered for next time. */
-    fun deleteUnfinished() {
-        val toDelete = unfinished
-        if (toDelete.isEmpty()) return
-        val notDeleted = toDelete.filterNotTo(HashSet()) { uri -> delete(uri.toUri()) }
-        if (notDeleted != toDelete) preferences.edit { putStringSet(UNFINISHED, notDeleted) }
-    }
 
     /** Returns false if the file may only be out of reach. */
     private fun delete(uri: Uri): Boolean =
@@ -104,9 +110,6 @@ class SavedPhotos(context: Context) {
     }
 }
 
-/** Between the parts of a photo's key. */
-internal const val KEY_SEPARATOR = "|"
-
 /** Stays the same in later sessions. */
 val Photo.key: String
     get() = "$name$KEY_SEPARATOR$takenAt"
@@ -121,6 +124,3 @@ internal inline fun <T> storage(block: () -> T): T =
 
 internal fun ContentResolver.openEmptied(uri: Uri): OutputStream =
     storage { openOutputStream(uri, WRITE_EMPTIED) } ?: throw IOException("Can't open $uri")
-
-/** Android's mode for emptying a file before writing. */
-private const val WRITE_EMPTIED = "wt"

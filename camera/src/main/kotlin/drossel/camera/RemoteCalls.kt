@@ -45,7 +45,7 @@ internal class RemoteCalls(
             .build()
 
     /** Where the camera takes requests. Null until that's known. */
-    @Volatile var address: HttpUrl? = null
+    @Volatile private var address: HttpUrl? = null
 
     /** Live view pictures so far, for the log. */
     private val pictures = AtomicInteger()
@@ -57,6 +57,10 @@ internal class RemoteCalls(
 
     /** It's not known whether cameras can handle parallel requests. */
     private val oneAtATime = Mutex()
+
+    fun useAddress(found: HttpUrl) {
+        address = found
+    }
 
     fun countPicture() {
         pictures.incrementAndGet()

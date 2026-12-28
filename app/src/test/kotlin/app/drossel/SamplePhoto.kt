@@ -21,7 +21,7 @@ val SAMPLE_PHOTO =
         id = "1",
         name = "DSC1.JPG",
         takenAt = LocalDateTime.of(2026, 12, 24, 12, 0),
-        picked = true,
+        isPicked = true,
         original = SAMPLE_FILE,
         previews = emptyList(),
     )

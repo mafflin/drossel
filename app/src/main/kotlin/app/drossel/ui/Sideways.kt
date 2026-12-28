@@ -14,6 +14,12 @@ import androidx.compose.ui.platform.LocalLayoutDirection
 import androidx.compose.ui.platform.LocalWindowInfo
 import androidx.compose.ui.unit.dp
 
+/** With the usual text size. */
+private val SIDEWAYS_MIN_WIDTH = 700.dp
+private val SIDEWAYS_MAX_HEIGHT = 480.dp
+
+private val CENTERED_MAX_WIDTH = 600.dp
+
 /** Whether there's little height, but enough width to put things next to each other. */
 @Composable
 fun isSideways(): Boolean {
@@ -28,15 +34,9 @@ fun isSideways(): Boolean {
     }
 }
 
-/** With the usual text size. */
-private val SIDEWAYS_MIN_WIDTH = 700.dp
-private val SIDEWAYS_MAX_HEIGHT = 480.dp
-
 /** Sideways, the camera cutout is on the left or right. */
 val ScreenInsets: WindowInsets
     @Composable get() = WindowInsets.systemBars.union(WindowInsets.displayCutout)
-
-private val CENTERED_MAX_WIDTH = 600.dp
 
 /** For screens with little on them. */
 val Centered =

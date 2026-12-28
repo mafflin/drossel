@@ -16,7 +16,8 @@ import okhttp3.OkHttpClient
  * The phone must already be on the camera's Wi-Fi. On Android, pass a [client] that uses that
  * network's socket factory, or requests may go over mobile data.
  *
- * Call [connect] first. Functions that [status] doesn't offer throw [CameraException.Declined].
+ * Call [connect] first. Functions that [fetchStatus] doesn't offer throw
+ * [CameraException.Declined].
  */
 public class SonyRemote(
     client: OkHttpClient = OkHttpClient(),
@@ -27,7 +28,7 @@ public class SonyRemote(
     private val calls = RemoteCalls(client, timing, log)
     private val finder = RemoteFinder(calls, descriptions)
     private val shutter = RemoteShutter(calls, timing)
-    private val liveView = LiveView(calls, timing, finder::cameraUrl, log)
+    private val pictureStream = LiveView(calls, timing, finder::cameraUrl, log)
 
     @Volatile private var statusVersion = RemoteCalls.FIRST_VERSION
 
@@ -46,7 +47,7 @@ public class SonyRemote(
     /** Throws [CameraException.NotInRemoteMode] if the camera is in another mode. */
     public suspend fun connect(): CameraInfo {
         val found = finder.find()
-        calls.address = found.address
+        calls.useAddress(found.address)
         // The a5100 only has the first version.
         val versions = calls.repeat(RemoteFunction.GET_VERSIONS).firstOrNull().texts()
         statusVersion =
@@ -56,7 +57,7 @@ public class SonyRemote(
         return CameraInfo(found.model)
     }
 
-    public suspend fun status(): RemoteStatus {
+    public suspend fun fetchStatus(): RemoteStatus {
         val version = statusVersion
         // "false" means now, instead of at the next change.
         val now = JsonPrimitive(false)
@@ -68,7 +69,7 @@ public class SonyRemote(
             if (!isUnknown || version == RemoteCalls.FIRST_VERSION) throw e
             val older = STATUS_VERSIONS.getOrNull(STATUS_VERSIONS.indexOf(version) + 1)
             statusVersion = older ?: RemoteCalls.FIRST_VERSION
-            return status()
+            return fetchStatus()
         }
     }
 
@@ -79,7 +80,7 @@ public class SonyRemote(
      * Calls [awaitTurn] before each start, because starting blocks other requests.
      */
     public fun liveView(awaitTurn: suspend () -> Unit = {}): Flow<ByteArray> =
-        liveView.pictures(awaitTurn)
+        pictureStream.pictures(awaitTurn)
 
     /** The result is in [RemoteStatus.focus]. Always call [releaseFocus] later. */
     public suspend fun holdFocus() {
@@ -149,7 +150,7 @@ public class SonyRemote(
     }
 
     /** The status only has the current one. */
-    public suspend fun whiteBalances(): List<WhiteBalance> =
+    public suspend fun fetchWhiteBalances(): List<WhiteBalance> =
         parseWhiteBalances(calls.repeat(RemoteFunction.GET_WHITE_BALANCES))
 
     public suspend fun setWhiteBalance(value: WhiteBalance) {

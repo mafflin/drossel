@@ -39,6 +39,8 @@ import app.drossel.R
 import app.drossel.Step
 import drossel.camera.CameraMode
 
+private const val BYTES_PER_MB = 1e6
+
 @Composable
 fun FetchScreen(
     fetch: Fetch,
@@ -51,15 +53,15 @@ fun FetchScreen(
     if (fetch.isRunning && fetch.step < Step.SAVE) KeepScreenOn()
 
     // Back and Cancel are easy to hit by accident, so they ask first.
-    val saving = fetch.isRunning && fetch.step == Step.SAVE
-    var asking by rememberSaveable(saving) { mutableStateOf(false) }
-    AnswerStopRequest(isAskedToStop, onStopQuestionShown) { if (saving) asking = true }
-    val onBack = { if (saving) asking = true else onLeave() }
+    val isSaving = fetch.isRunning && fetch.step == Step.SAVE
+    var isAsking by rememberSaveable(isSaving) { mutableStateOf(false) }
+    AnswerStopRequest(isAskedToStop, onStopQuestionShown) { if (isSaving) isAsking = true }
+    val onBack = { if (isSaving) isAsking = true else onLeave() }
     val isLeaving = LocalIsLeaving.current
     BackHandler(!isLeaving, onBack)
-    // A restored `asking` may be from an earlier transfer.
-    val showsQuestion = saving && asking && !isLeaving
-    if (showsQuestion) StopDialog(onStop = onLeave, onKeepGoing = { asking = false })
+    // A restored `isAsking` may be from an earlier transfer.
+    val showsQuestion = isSaving && isAsking && !isLeaving
+    if (showsQuestion) StopDialog(onStop = onLeave, onKeepGoing = { isAsking = false })
 
     // Connecting again scrolls back to the card.
     val grid = key(fetch.step < Step.SAVE) { rememberLazyGridState() }
@@ -115,8 +117,8 @@ private fun FetchProblem(fetch: Fetch, folderName: String, actions: ProblemActio
         problem,
         fetch.camera,
         CameraMode.PICK,
-        folderName,
         actions,
+        folderName,
         saved = if (fetch.step == Step.SAVE) soFar else null,
     )
 }
@@ -141,7 +143,7 @@ private fun FetchedPhoto(item: PhotoItem) {
         produceState<ImageBitmap?>(null, item.thumbnail) {
             value = item.thumbnail?.let { thumbnail -> decodePicture(thumbnail.jpeg) }
         }
-    PhotoTile(item, image, faded = !item.isSaved)
+    PhotoTile(item, image, isFaded = !item.isSaved)
 }
 
 @Composable
@@ -199,5 +201,3 @@ private fun DoneCard(fetch: Fetch, folderName: String, onLeave: () -> Unit) {
 private fun CountText(@PluralsRes text: Int, count: Int) {
     if (count > 0) Text(pluralStringResource(text, count, count))
 }
-
-private const val BYTES_PER_MB = 1e6

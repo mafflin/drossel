@@ -19,37 +19,6 @@ import kotlinx.coroutines.runBlocking
 import kotlinx.coroutines.withTimeout
 
 class RemoteVideoTest : RemoteControlTestSetup() {
-    private fun useA5100() {
-        fake.close()
-        fake = FakeRemote(Model.A5100)
-    }
-
-    private suspend fun switchToVideo() {
-        control.switchVideoMode()
-        assertEquals(VideoStep.SWITCHING_TO_VIDEO, now.videoStep)
-        until { state -> state.showsVideo && state.canShoot }
-    }
-
-    private suspend fun turnDialToVideo() {
-        fake.video.turnDial(toVideo = true)
-        until { state -> state.showsVideo }
-    }
-
-    /** For tests that end the connection themselves. */
-    private suspend fun CoroutineScope.openWithDialOnVideo(): Job {
-        fake.video.turnDial(toVideo = true)
-        control.setWatched(watched = true)
-        val job = launch { openRemote() }
-        until { state -> state.isLive && state.showsVideo }
-        return job
-    }
-
-    private suspend fun startRecording() {
-        control.startOrStopVideo()
-        assertEquals(VideoStep.STARTING, now.videoStep)
-        until { state -> state.recordingSince != null && state.canShoot }
-    }
-
     @Test
     fun `switches the a5100 between photos and videos`() {
         useA5100()
@@ -171,10 +140,10 @@ class RemoteVideoTest : RemoteControlTestSetup() {
         turnDialToVideo()
         startRecording()
         val start = assertNotNull(now.recordingSince)
-        control.setWatched(watched = false)
+        control.setWatched(isWatched = false)
         delay(LONGER_THAN_HIDING)
         val statuses = fake.calls.count { call -> call == SonyFunction.GET_STATUS }
-        control.setWatched(watched = true)
+        control.setWatched(isWatched = true)
         untilCalled(SonyFunction.GET_STATUS, times = statuses + 2)
         assertTrue(fake.video.isRecording && now.isRecording)
         assertEquals(start, now.recordingSince)
@@ -273,5 +242,36 @@ class RemoteVideoTest : RemoteControlTestSetup() {
         until { state -> state.result == Outcome.VIDEO_SAVED }
         assertFalse(now.showsVideo)
         assertFalse(SonyFunction.TAKE_PHOTO in fake.calls)
+    }
+
+    private fun useA5100() {
+        fake.close()
+        fake = FakeRemote(Model.A5100)
+    }
+
+    private suspend fun switchToVideo() {
+        control.switchVideoMode()
+        assertEquals(VideoStep.SWITCHING_TO_VIDEO, now.videoStep)
+        until { state -> state.showsVideo && state.canShoot }
+    }
+
+    private suspend fun turnDialToVideo() {
+        fake.video.turnDial(toVideo = true)
+        until { state -> state.showsVideo }
+    }
+
+    /** For tests that end the connection themselves. */
+    private suspend fun CoroutineScope.openWithDialOnVideo(): Job {
+        fake.video.turnDial(toVideo = true)
+        control.setWatched(isWatched = true)
+        val job = launch { openRemote() }
+        until { state -> state.isLive && state.showsVideo }
+        return job
+    }
+
+    private suspend fun startRecording() {
+        control.startOrStopVideo()
+        assertEquals(VideoStep.STARTING, now.videoStep)
+        until { state -> state.recordingSince != null && state.canShoot }
     }
 }

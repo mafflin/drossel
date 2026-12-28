@@ -44,7 +44,7 @@ class AppViewModel(application: Application) : AndroidViewModel(application) {
 
     val livePicture: StateFlow<ByteArray?> = app.remoteControl.picture
 
-    val thumbnails = Thumbnails(app.browsePhotos::thumbnail)
+    val thumbnails = Thumbnails(app.browsePhotos::loadThumbnail)
 
     val screen: StateFlow<Screen> = opener.screen
     val choice: PhotoChoice
@@ -90,7 +90,7 @@ class AppViewModel(application: Application) : AndroidViewModel(application) {
         opener.transferChosen()
     }
 
-    fun setWatched(watched: Boolean) = app.remoteControl.setWatched(watched)
+    fun setWatched(isWatched: Boolean) = app.remoteControl.setWatched(isWatched)
 
     fun takePhoto() = app.remoteControl.takePhoto()
 
@@ -117,11 +117,7 @@ class AppViewModel(application: Application) : AndroidViewModel(application) {
         val camera = browse.value?.camera ?: return
         work.stop {
             // A finished transfer can be dismissed even if the camera is gone.
-            val finished =
-                browse.value?.run {
-                    step == Step.DONE && problem == null && count(PhotoStatus.WAITING) == 0
-                }
-            if (finished == true || app.browsePhotos.isOpen(camera)) {
+            if (browse.value?.hasFinished == true || app.browsePhotos.isOpen(camera)) {
                 app.browsePhotos.cancelTransfer()
             } else {
                 app.browsePhotos.close()
@@ -148,7 +144,15 @@ class AppViewModel(application: Application) : AndroidViewModel(application) {
         val stored = cameras.value.find { camera -> camera.ssid == (old?.ssid ?: ssid) }
         val color = stored?.color ?: CameraColor.next(cameras.value)
         if (old != null && old.ssid != ssid) app.cameras.forget(old.ssid)
-        app.cameras.save(SavedCamera(ssid, password, stored?.lastUsed, stored?.customName, color))
+        app.cameras.save(
+            SavedCamera(
+                ssid = ssid,
+                password = password,
+                lastUsed = stored?.lastUsed,
+                customName = stored?.customName,
+                color = color,
+            )
+        )
         if (place >= 0) app.cameras.move(ssid, place)
         opener.show(Screen.Home)
     }

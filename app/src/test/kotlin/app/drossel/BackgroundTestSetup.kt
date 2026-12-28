@@ -7,9 +7,7 @@ import androidx.lifecycle.Lifecycle
 import androidx.lifecycle.ViewModelProvider
 import androidx.lifecycle.ViewModelStore
 import drossel.camera.FakeCamera
-import drossel.camera.FakeCamera.Reply
 import drossel.camera.SonyCamera
-import java.net.HttpURLConnection.HTTP_OK
 import kotlin.test.assertEquals
 import kotlin.time.Duration.Companion.seconds
 import kotlinx.coroutines.CompletableDeferred
@@ -50,6 +48,12 @@ abstract class BackgroundTestSetup {
         Robolectric.buildService(TransferService::class.java)
     }
 
+    protected val Notification.title
+        get() = extras.getString(Notification.EXTRA_TITLE)
+
+    protected val Notification.text
+        get() = extras.getString(Notification.EXTRA_TEXT)
+
     protected fun newModel() =
         ViewModelProvider(store, ViewModelProvider.AndroidViewModelFactory(app))[
             AppViewModel::class.java]
@@ -58,16 +62,8 @@ abstract class BackgroundTestSetup {
     fun fill() {
         // Its own model would count as an open app. The tests use newModel().
         screen.runOnUiThread { screen.activity.viewModelStore.clear() }
-        val photos =
-            (1..3).map { number ->
-                app.fake.photo("$number", "DSC$number.JPG", date = "2020-01-0${number}T12:00:00")
-            }
         app.fake.describeA5100()
-        app.fake.folder(FakeCamera.WHOLE_CARD, photos)
-        app.fake.folder(FakeCamera.PICKED, photos)
-        for (number in 1..3) app.fake.photos["ORG_DSC$number.JPG"] = {
-            Reply(HTTP_OK, ByteArray(PHOTO_BYTES))
-        }
+        app.fake.fill(FakeCamera.WHOLE_CARD, FakeCamera.PICKED)
     }
 
     @After
@@ -101,10 +97,4 @@ abstract class BackgroundTestSetup {
     }
 
     protected fun shown(id: Int): Notification? = shadowOf(notifications).getNotification(id)
-
-    protected val Notification.title
-        get() = extras.getString(Notification.EXTRA_TITLE)
-
-    protected val Notification.text
-        get() = extras.getString(Notification.EXTRA_TEXT)
 }

@@ -60,11 +60,12 @@ class CameraSession(
     ): Boolean {
         val file = photo.original ?: return false
         val camera = camera
+        val reportSometimes: (Long, Long?) -> Unit = { received, total ->
+            if (isTimeToReport()) onProgress(received, total)
+        }
         return try {
             library.save(from, photo, file) { open ->
-                camera.download(file, open) { received, total ->
-                    if (isTimeToReport()) onProgress(received, total)
-                }
+                camera.download(file, open, onProgress = reportSometimes)
             }
             true
         } catch (_: CameraException.Refused) {
@@ -77,7 +78,7 @@ class CameraSession(
     }
 
     /** A JPEG, or null if the camera has none. */
-    suspend fun thumbnail(photo: Photo): ByteArray? {
+    suspend fun loadThumbnail(photo: Photo): ByteArray? {
         val file = photo.previews.firstOrNull() ?: return null
         val bytes = ByteArrayOutputStream()
         return try {
@@ -90,7 +91,7 @@ class CameraSession(
     }
 
     /** For exceptions that weren't just about one photo. */
-    suspend fun problem(e: CameraException, whileConnected: Boolean): Problem =
+    suspend fun findProblem(e: CameraException, whileConnected: Boolean): Problem =
         when (e) {
             is CameraException.Unreachable ->
                 if (whileConnected) Problem.DISCONNECTED else Problem.NO_ANSWER

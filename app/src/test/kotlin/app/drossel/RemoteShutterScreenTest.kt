@@ -1,7 +1,5 @@
 package app.drossel
 
-import androidx.compose.runtime.getValue
-import androidx.compose.runtime.setValue
 import androidx.compose.ui.semantics.SemanticsActions
 import androidx.compose.ui.test.assertIsDisplayed
 import androidx.compose.ui.test.assertIsEnabled
@@ -84,15 +82,6 @@ class RemoteShutterScreenTest : RemoteScreenTestSetup() {
         shutter.assertIsNotEnabled()
     }
 
-    private fun startBurstMode() {
-        startLive(Model.A6400)
-        waitFor(value("Shooting") and hasStateDescription("Single"))
-        tapValue("Shooting")
-        waitForCall(SonyFunction.SET_CONTINUOUS)
-        waitFor(value("Shooting") and hasStateDescription("Burst"))
-        shutter.assertIsEnabled()
-    }
-
     @Test
     fun `holding the shutter shoots a burst`() {
         startBurstMode()
@@ -155,5 +144,14 @@ class RemoteShutterScreenTest : RemoteScreenTestSetup() {
         startLive(Model.A5100)
         waitFor(value("Self-timer"))
         screen.onNode(value("Shooting") and hasStateDescription("Photo")).assertIsEnabled()
+    }
+
+    private fun startBurstMode() {
+        startLive(Model.A6400)
+        waitFor(value("Shooting") and hasStateDescription("Single"))
+        tapValue("Shooting")
+        waitForCall(SonyFunction.SET_CONTINUOUS)
+        waitFor(value("Shooting") and hasStateDescription("Burst"))
+        shutter.assertIsEnabled()
     }
 }

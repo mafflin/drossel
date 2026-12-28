@@ -20,7 +20,7 @@ class RemoteStatusTest : RemoteTestSetup() {
         val remote = remote(fake)
         assertEquals("ILCE-5100", remote.connect().model)
         assertEquals(1, fake.calls.count { call -> call == SonyFunction.START_SHOOTING_MODE })
-        val status = remote.status()
+        val status = remote.fetchStatus()
         assertTrue(
             status.canShoot &&
                 status.isIdle &&
@@ -52,7 +52,7 @@ class RemoteStatusTest : RemoteTestSetup() {
         val remote = remote(fake)
         assertEquals("ILCE-6400", remote.connect().model)
         assertFalse(SonyFunction.START_SHOOTING_MODE in fake.calls)
-        val status = remote.status()
+        val status = remote.fetchStatus()
         assertTrue(status.canShoot && status.canFocus)
         assertEquals(Focus.NONE, status.focus)
         assertEquals(listOf(0, 2, 5, 10), status.selfTimerChoices)
@@ -70,28 +70,28 @@ class RemoteStatusTest : RemoteTestSetup() {
         assertEquals("AUTO" to "102400", status.isoChoices.run { first() to last() })
         fake.show(StatusField.FOCUS, StatusValue.FOCUSED)
         fake.show(StatusField.APERTURE, NO_APERTURE)
-        assertEquals(Focus.FOCUSED, remote.status().focus)
-        assertNull(remote.status().aperture)
+        assertEquals(Focus.FOCUSED, remote.fetchStatus().focus)
+        assertNull(remote.fetchStatus().aperture)
     }
 
     @Test
     fun `lists the white balances that need nothing else`() = run {
         val fake = fake(Model.A6400)
         val remote = remote(fake).apply { connect() }
-        assertTrue(remote.status().canSetWhiteBalance)
-        assertEquals("Auto WB", remote.status().whiteBalance)
+        assertTrue(remote.fetchStatus().canSetWhiteBalance)
+        assertEquals("Auto WB", remote.fetchStatus().whiteBalance)
         // Without Underwater, Color Temperature and Custom, which the camera has too.
-        assertEquals(WhiteBalance.entries, remote.whiteBalances())
+        assertEquals(WhiteBalance.entries, remote.fetchWhiteBalances())
         fake.show(StatusField.WHITE_BALANCE, "Custom 1")
-        assertEquals("Custom 1", remote.status().whiteBalance)
+        assertEquals("Custom 1", remote.fetchStatus().whiteBalance)
         assertNull(WhiteBalance.of("Custom 1"))
         fake.answers[SonyFunction.GET_WHITE_BALANCES] = { FakeRemote.OK }
-        assertEquals(emptyList(), remote.whiteBalances())
+        assertEquals(emptyList(), remote.fetchWhiteBalances())
     }
 
     @Test
     fun `the a5100 only reports its white balance`() = run {
-        val status = remote(fake(Model.A5100)).apply { connect() }.status()
+        val status = remote(fake(Model.A5100)).apply { connect() }.fetchStatus()
         assertEquals("Auto WB", status.whiteBalance)
         assertFalse(status.canSetWhiteBalance)
     }
@@ -101,8 +101,8 @@ class RemoteStatusTest : RemoteTestSetup() {
         val fake = fake(Model.A6400)
         fake.offerOnlyBursts()
         val remote = remote(fake).apply { connect() }
-        assertTrue(remote.status().isContinuous)
-        assertFalse(remote.status().canShoot)
+        assertTrue(remote.fetchStatus().isContinuous)
+        assertFalse(remote.fetchStatus().canShoot)
     }
 
     @Test
@@ -110,23 +110,11 @@ class RemoteStatusTest : RemoteTestSetup() {
         for (model in Model.entries) checkMissing(model)
     }
 
-    private suspend fun checkMissing(model: Model) {
-        val fake = fake(model)
-        val remote = remote(fake).apply { connect() }
-        assertEquals(emptyList(), remote.status().missing)
-        fake.leaveOut(
-            StatusEntry.ISO,
-            StatusEntry.WHITE_BALANCE,
-            StatusEntry.EXPOSURE_COMPENSATION,
-        )
-        assertEquals(listOf(StatusEntry.ISO, StatusEntry.WHITE_BALANCE), remote.status().missing)
-    }
-
     @Test
     fun `doesn't wait for the aperture of a lens that never reports it`() = run {
         val fake = fake(Model.A6400)
         fake.show(StatusField.APERTURE, NO_APERTURE)
-        val status = remote(fake).apply { connect() }.status()
+        val status = remote(fake).apply { connect() }.fetchStatus()
         assertEquals(null to emptyList(), status.aperture to status.missing)
     }
 
@@ -147,7 +135,7 @@ class RemoteStatusTest : RemoteTestSetup() {
         remote.startBurst()
         remote.stopBurst()
         remote.setBurst(false)
-        remote.status()
+        remote.fetchStatus()
         assertEquals(
             listOf(
                 """{"method":"setSelfTimer","params":[2],"id":1,"version":"1.0"}""",
@@ -171,16 +159,16 @@ class RemoteStatusTest : RemoteTestSetup() {
     @Test
     fun `knows whether the camera shoots bursts`() = run {
         val remote = remote(fake(Model.A6400)).apply { connect() }
-        val single = remote.status()
+        val single = remote.fetchStatus()
         assertEquals(false, single.isBurst)
         assertTrue(single.canSetBurst)
         remote.setBurst(true)
-        val burst = remote.status()
+        val burst = remote.fetchStatus()
         assertEquals(true, burst.isBurst)
         assertFalse(burst.canShoot)
         assertFalse(burst.canSetSelfTimer)
         assertTrue(burst.isContinuous)
-        val old = remote(fake(Model.A5100)).apply { connect() }.status()
+        val old = remote(fake(Model.A5100)).apply { connect() }.fetchStatus()
         assertNull(old.isBurst)
         assertFalse(old.canSetBurst)
     }
@@ -190,12 +178,12 @@ class RemoteStatusTest : RemoteTestSetup() {
         val fake = fake(Model.A6400)
         val tooNew = FakeRemote.error(FakeRemote.VERSION_TOO_NEW, "Unsupported Version")
         fake.answers[SonyFunction.GET_STATUS] = { attempt ->
-            if (attempt == 1) tooNew else fake.status
+            if (attempt == 1) tooNew else fake.state.status
         }
         val remote = remote(fake).apply { connect() }
         fake.requests.clear()
-        assertTrue(remote.status().canShoot)
-        remote.status()
+        assertTrue(remote.fetchStatus().canShoot)
+        remote.fetchStatus()
         val versions =
             fake.requests.map { request ->
                 request.substringAfter("\"version\":\"").substringBefore("\"")
@@ -207,20 +195,20 @@ class RemoteStatusTest : RemoteTestSetup() {
     fun `a busy camera is still asked for the newest status`() = run {
         val fake = fake(Model.A6400)
         fake.answers[SonyFunction.GET_STATUS] = { attempt ->
-            if (attempt == 1) FakeRemote.DECLINED else fake.status
+            if (attempt == 1) FakeRemote.DECLINED else fake.state.status
         }
         val remote = remote(fake).apply { connect() }
-        assertFailsWith<CameraException.Declined> { remote.status() }
-        remote.status()
+        assertFailsWith<CameraException.Declined> { remote.fetchStatus() }
+        remote.fetchStatus()
         assertTrue("\"version\":\"1.2\"" in fake.requests.last())
     }
 
     @Test
     fun `the a6400 offers no settings while the focus is held`() = run {
         val remote = remote(fake(Model.A6400)).apply { connect() }
-        val before = remote.status()
+        val before = remote.fetchStatus()
         remote.holdFocus()
-        val held = remote.status()
+        val held = remote.fetchStatus()
         assertFalse(
             held.canSetIso || held.canSetShutterSpeed || held.canSetAperture || held.canSetSelfTimer
         )
@@ -228,6 +216,21 @@ class RemoteStatusTest : RemoteTestSetup() {
         assertNull(held.selfTimer)
         assertNull(held.whiteBalance)
         remote.releaseFocus()
-        assertEquals(before, remote.status())
+        assertEquals(before, remote.fetchStatus())
+    }
+
+    private suspend fun checkMissing(model: Model) {
+        val fake = fake(model)
+        val remote = remote(fake).apply { connect() }
+        assertEquals(emptyList(), remote.fetchStatus().missing)
+        fake.state.leaveOut(
+            StatusEntry.ISO,
+            StatusEntry.WHITE_BALANCE,
+            StatusEntry.EXPOSURE_COMPENSATION,
+        )
+        assertEquals(
+            listOf(StatusEntry.ISO, StatusEntry.WHITE_BALANCE),
+            remote.fetchStatus().missing,
+        )
     }
 }

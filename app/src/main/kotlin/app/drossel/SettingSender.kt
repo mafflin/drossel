@@ -53,6 +53,18 @@ class SettingSender(
         }
     }
 
+    /** Fills [Remote.whiteBalances], which aren't in the status. */
+    fun loadWhiteBalances() {
+        val display = connection.display
+        display.change { remote ->
+            remote.copy(whiteBalances = remote.whiteBalances?.ifEmpty { null })
+        }
+        connection.scope.launch {
+            val choices = fetchWhiteBalances()
+            display.change { remote -> remote.withWhiteBalances(choices) }
+        }
+    }
+
     /** Whether the shutter has waited long enough. */
     private fun isUrgent(): Boolean {
         val waited = urgentSince?.elapsedNow() ?: return false
@@ -136,20 +148,6 @@ class SettingSender(
         monitor.refresh()
     }
 
-    /** Fills [Remote.whiteBalances], which aren't in the status. */
-    fun loadWhiteBalances() {
-        val display = connection.display
-        display.change { remote ->
-            remote.copy(whiteBalances = remote.whiteBalances?.ifEmpty { null })
-        }
-        connection.scope.launch {
-            val choices = fetchWhiteBalances()
-            display.change { remote ->
-                remote.copy(whiteBalances = choices ?: remote.whiteBalances.orEmpty())
-            }
-        }
-    }
-
     /** Null if the camera has none, or is busy for too long. */
     private suspend fun fetchWhiteBalances(): List<WhiteBalance>? {
         val start = TimeSource.Monotonic.markNow()
@@ -163,10 +161,15 @@ class SettingSender(
 
     private suspend fun requestWhiteBalances(): List<WhiteBalance> =
         try {
-            connection.remote.whiteBalances()
-        } catch (_: CameraException.Declined) {
-            emptyList() // Probably busy.
+            connection.remote.fetchWhiteBalances()
+        } catch (e: CameraException.Unreachable) {
+            throw e
+        } catch (_: CameraException) {
+            emptyList() // Probably busy. Everything else works without them.
         }
+
+    private fun Remote.withWhiteBalances(choices: List<WhiteBalance>?) =
+        copy(whiteBalances = choices ?: whiteBalances.orEmpty())
 
     private companion object {
         /** Lost replies that give a change more time. */

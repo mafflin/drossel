@@ -3,7 +3,7 @@ package drossel.camera
 import drossel.camera.FakeRemote.Model
 
 /** The video mode of a [FakeRemote], as recorded from the real cameras. */
-class FakeVideo(private val remote: FakeRemote, private val model: Model) {
+class FakeVideo(private val state: FakeRemoteState, private val model: Model) {
     /** How often the camera accepts a stop, but goes on recording. */
     @Volatile var ignoredStops = 0
 
@@ -14,21 +14,20 @@ class FakeVideo(private val remote: FakeRemote, private val model: Model) {
     private val lockedSetting = if (model == Model.A5100) SHOOTING_KIND else WHITE_BALANCE
 
     val isRecording: Boolean
-        get() = RECORDING in remote.status
+        get() = RECORDING in state.status
 
     /** Only the a6400 has it, and the app can't turn it. */
     fun turnDial(toVideo: Boolean) = show(isVideo = toVideo)
 
     /** Also what happens when the card is full. */
     fun stopOnCamera() {
-        remote.status =
-            remote.status.replace(RECORDING, IDLE).replace(NAMES, "$NAMES$lockedSetting,")
+        state.status = state.status.replace(RECORDING, IDLE).replace(NAMES, "$NAMES$lockedSetting,")
         replaceOnA5100(STOP, START)
     }
 
     /** Also what happens when someone presses the camera's own button. */
     fun startOnCamera() {
-        remote.status = remote.status.replace(IDLE, RECORDING).replace("$lockedSetting,", "")
+        state.status = state.status.replace(IDLE, RECORDING).replace("$lockedSetting,", "")
         replaceOnA5100(START, STOP)
     }
 
@@ -42,7 +41,7 @@ class FakeVideo(private val remote: FakeRemote, private val model: Model) {
         }
 
     private fun switch(isVideo: Boolean): String {
-        if (SHOOTING_KIND !in remote.status) return FakeRemote.DECLINED
+        if (SHOOTING_KIND !in state.status) return FakeRemote.DECLINED
         if (isSlow) switchSlowly(isVideo) else show(isVideo)
         return FakeRemote.OK
     }
@@ -51,21 +50,21 @@ class FakeVideo(private val remote: FakeRemote, private val model: Model) {
     private fun switchSlowly(isVideo: Boolean) {
         val target = statusOf(isVideo)
         val functions = checkNotNull(FUNCTIONS.find(target)).value
-        remote.status = remote.status.replace(FUNCTIONS) { functions }
+        state.status = state.status.replace(FUNCTIONS) { functions }
         changeSoon {
-            remote.status =
+            state.status =
                 if (isVideo) target else target.replace(":-9,", ":-6,").replace(":9,", ":6,")
-            changeSoon { remote.status = target }
+            changeSoon { state.status = target }
         }
     }
 
     /** The a6400 always offers both. */
     private fun replaceOnA5100(function: String, other: String) {
-        if (model == Model.A5100) remote.status = remote.status.replace(function, other)
+        if (model == Model.A5100) state.status = state.status.replace(function, other)
     }
 
     private fun start(): String {
-        if (START !in remote.status || isRecording) return FakeRemote.DECLINED
+        if (START !in state.status || isRecording) return FakeRemote.DECLINED
         changeSoon(::startOnCamera)
         return FakeRemote.OK
     }
@@ -86,7 +85,7 @@ class FakeVideo(private val remote: FakeRemote, private val model: Model) {
     }
 
     private fun show(isVideo: Boolean) {
-        remote.status = statusOf(isVideo)
+        state.status = statusOf(isVideo)
     }
 
     private fun statusOf(isVideo: Boolean): String {

@@ -47,14 +47,28 @@ internal class PhotoCalls(private val client: OkHttpClient, private val address:
                 ALL_DETAILS +
                 "<StartingIndex>$start</StartingIndex>" +
                 ONE_PAGE
-        val request = soap(CONTENT_CONTROL, CONTENT_SERVICE, LIST_FOLDER, arguments)
+        val request =
+            soap(
+                path = CONTENT_CONTROL,
+                service = CONTENT_SERVICE,
+                action = LIST_FOLDER,
+                arguments = arguments,
+            )
         return fetch(request, FOLDER_LISTING)
     }
 
     /** Returns false if the camera refuses. */
     suspend fun push(action: String, arguments: String = ""): Boolean =
         try {
-            fetch(soap(PUSH_CONTROL, PUSH_SERVICE, action, arguments), action)
+            fetch(
+                soap(
+                    path = PUSH_CONTROL,
+                    service = PUSH_SERVICE,
+                    action = action,
+                    arguments = arguments,
+                ),
+                action,
+            )
             true
         } catch (_: CameraException.Refused) {
             false

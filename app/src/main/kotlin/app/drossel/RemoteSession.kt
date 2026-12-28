@@ -48,45 +48,6 @@ class RemoteSession(
         keepRefreshing()
     }
 
-    private suspend fun keepRefreshing() {
-        val connectionTimes = times.connection
-        while (true) {
-            val isLoading = monitor.isLoading
-            delay(if (isLoading) connectionTimes.loadingDelay else connectionTimes.statusDelay)
-            watchers.first { count -> count > 0 }
-            // The others ask for the status themselves, so don't hold them up.
-            val isAsked = burst.isRunning || video.isRunning || settings.isSending
-            if (!isAsked) monitor.refresh()
-        }
-    }
-
-    private suspend fun showWhileWatched(): Unit = coroutineScope {
-        var viewJob: Job? = null
-        watchers
-            .map { count -> count > 0 }
-            .distinctUntilChanged()
-            .collectLatest { isWatched ->
-                if (isWatched) {
-                    viewJob = showPictures(viewJob)
-                } else {
-                    delay(times.connection.hiddenDelay)
-                    photo.releaseFocus()
-                    burst.stop() // A video goes on.
-                    viewJob?.cancelAndJoin()
-                }
-            }
-    }
-
-    /** Keeps [lastView] if it's still running. */
-    private fun CoroutineScope.showPictures(lastView: Job?): Job {
-        if (lastView?.isActive == true) return lastView
-        return launch {
-            lastView?.join() // It may still be telling the camera to stop.
-            // Starting it again during a burst could hold up the stop.
-            connection.remote.liveView(burst::awaitStopped).collect(display::showPicture)
-        }
-    }
-
     /**
      * Ends what the camera would otherwise go on doing. A video goes on, unless it was told to
      * stop.
@@ -103,6 +64,44 @@ class RemoteSession(
         }
     }
 
+    private suspend fun keepRefreshing() {
+        val connectionTimes = times.connection
+        while (true) {
+            val isLoading = monitor.isLoading
+            delay(if (isLoading) connectionTimes.loadingDelay else connectionTimes.statusDelay)
+            watchers.first { count -> count > 0 }
+            // The others ask for the status themselves, so don't hold them up.
+            val isAsked = burst.isRunning || video.isRunning || settings.isSending
+            if (!isAsked) monitor.refresh()
+        }
+    }
+
+    private suspend fun showWhileWatched(): Unit = coroutineScope {
+        val hasWatchers = watchers.map { count -> count > 0 }.distinctUntilChanged()
+        var viewJob: Job? = null
+        hasWatchers.collectLatest { isWatched -> viewJob = switchPictures(isWatched, viewJob) }
+    }
+
+    /** Returns the job that shows the pictures, or null after a pause. */
+    private suspend fun CoroutineScope.switchPictures(isWatched: Boolean, lastView: Job?): Job? {
+        if (isWatched) return showPictures(lastView)
+        delay(times.connection.hiddenDelay)
+        photo.releaseFocus()
+        burst.stop() // A video goes on.
+        lastView?.cancelAndJoin()
+        return null
+    }
+
+    /** Keeps [lastView] if it's still running. */
+    private fun CoroutineScope.showPictures(lastView: Job?): Job {
+        if (lastView?.isActive == true) return lastView
+        return launch {
+            lastView?.join() // It may still be telling the camera to stop.
+            // Starting it again during a burst could hold up the stop.
+            connection.remote.liveView(burst::awaitStopped).collect(display::showPicture)
+        }
+    }
+
     private suspend fun stopIfPossible(tellToStop: suspend () -> Unit) {
         try {
             tellToStop()
@@ -114,7 +113,10 @@ class RemoteSession(
     private companion object {
         val RELEASE_TIMEOUT = 500.milliseconds
 
-        /** Longer, because otherwise the camera goes on shooting. */
-        val STOP_TIMEOUT = 3.seconds
+        /**
+         * Enough for a second try after a lost reply, because otherwise the camera goes on
+         * shooting.
+         */
+        val STOP_TIMEOUT = 8.seconds
     }
 }

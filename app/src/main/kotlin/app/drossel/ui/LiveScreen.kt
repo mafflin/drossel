@@ -34,6 +34,16 @@ import app.drossel.R
 import app.drossel.Remote
 import kotlinx.coroutines.flow.StateFlow
 
+private val TOP_BAR_HEIGHT = 64.dp
+private val CONTROLS_MIN_HEIGHT = 142.dp
+
+/** With the usual text size. */
+private val MODE_COLUMN_WIDTH = 48.dp
+private val READING_COLUMN_WIDTH = 76.dp
+
+/** With larger text, the columns would leave too little room for the picture. */
+private const val MAX_COLUMN_SCALE = 1.5f
+
 @Composable
 fun LiveScreen(
     remote: Remote,
@@ -214,13 +224,3 @@ private fun LiveDial(live: LiveState, dial: OpenDial, isVertical: Boolean) =
             dial.isCurrent,
         )
     }
-
-private val TOP_BAR_HEIGHT = 64.dp
-private val CONTROLS_MIN_HEIGHT = 142.dp
-
-/** With the usual text size. */
-private val MODE_COLUMN_WIDTH = 48.dp
-private val READING_COLUMN_WIDTH = 76.dp
-
-/** With larger text, the columns would leave too little room for the picture. */
-private const val MAX_COLUMN_SCALE = 1.5f

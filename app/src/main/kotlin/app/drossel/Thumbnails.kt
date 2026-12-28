@@ -9,19 +9,19 @@ import kotlinx.coroutines.withContext
 
 /** Keeps recent ones, because the camera is slow. */
 class Thumbnails(private val load: suspend (Photo) -> ByteArray?) {
-    private val recent =
+    private val cache =
         object : LruCache<String, Bitmap>(MAX_BYTES) {
             override fun sizeOf(key: String, value: Bitmap) = value.allocationByteCount
         }
 
-    fun recent(photo: Photo): Bitmap? = recent[key(photo)]
+    fun findRecent(photo: Photo): Bitmap? = cache[key(photo)]
 
     suspend fun get(photo: Photo): Bitmap? {
-        val cached = recent(photo)
+        val cached = findRecent(photo)
         if (cached != null) return cached
         val jpeg = load(photo) ?: return null
         val bitmap = withContext(Dispatchers.Default) { decode(jpeg) } ?: return null
-        recent.put(key(photo), bitmap)
+        cache.put(key(photo), bitmap)
         return bitmap
     }
 

@@ -1,14 +1,7 @@
 package app.drossel.ui
 
 import androidx.activity.compose.BackHandler
-import androidx.compose.foundation.layout.Box
-import androidx.compose.foundation.layout.fillMaxSize
-import androidx.compose.foundation.layout.padding
-import androidx.compose.material3.Scaffold
 import androidx.compose.runtime.Composable
-import androidx.compose.runtime.getValue
-import androidx.compose.runtime.setValue
-import androidx.compose.ui.Modifier
 import androidx.lifecycle.compose.LifecycleStartEffect
 import app.drossel.R
 import app.drossel.Remote
@@ -60,26 +53,15 @@ fun RemoteScreen(
 
     if (remote.isLive) {
         // Always dark, to judge the picture and not glare at night.
-        DrosselTheme(dark = true) {
+        DrosselTheme(isDark = true) {
             LiveScreen(remote, pictures, problemActions.retry, actions.copy(leave = leave))
         }
         return
     }
-    Scaffold(
-        topBar = { TopBar(remote.camera.name, leave) },
-        contentWindowInsets = ScreenInsets,
-    ) { insets ->
-        Box(Modifier.fillMaxSize().padding(insets)) {
-            Connecting(remote.step, R.string.step_live, remote.problem, R.string.keep_remote_open) {
-                remote.problem?.let { problem ->
-                    ProblemCard(
-                        problem,
-                        remote.camera,
-                        CameraMode.REMOTE,
-                        folderName = "",
-                        problemActions,
-                    )
-                }
+    ConnectingScaffold(remote.camera.name, leave) {
+        Connecting(remote.step, R.string.step_live, remote.problem, R.string.keep_remote_open) {
+            remote.problem?.let { problem ->
+                ProblemCard(problem, remote.camera, CameraMode.REMOTE, problemActions)
             }
         }
     }

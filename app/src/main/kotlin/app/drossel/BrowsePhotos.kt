@@ -63,7 +63,7 @@ class BrowsePhotos(
             change { browse -> browse.copy(items = emptyList()) }
             stop(Problem.SMALL_COPIES)
         } catch (e: CameraException) {
-            stop(session.problem(e, whileConnected = _state.value?.items?.isNotEmpty() == true))
+            stop(session.findProblem(e, whileConnected = _state.value?.items?.isNotEmpty() == true))
         }
     }
 
@@ -105,29 +105,21 @@ class BrowsePhotos(
             if (_state.value?.count(PhotoStatus.FAILED) != 0) return stop(Problem.SOME_FAILED)
             change { browse -> browse.copy(transfer = browse.transfer?.copy(isRunning = false)) }
         } catch (e: CameraException) {
-            stop(session.problem(e, whileConnected = true))
+            stop(session.findProblem(e, whileConnected = true))
         }
     }
 
     /** Cancel [transfer] first. */
     fun cancelTransfer() = change { browse ->
-        val unsaved = listOf(PhotoStatus.WAITING, PhotoStatus.SAVING, PhotoStatus.FAILED)
-        browse.copy(
-            problem = null,
-            transfer = null,
-            items =
-                browse.items.map { item ->
-                    if (item.status in unsaved) item.copy(status = PhotoStatus.NEW) else item
-                },
-        )
+        browse.copy(problem = null, transfer = null, items = browse.items.map(::withoutTransfer))
     }
 
     /** A JPEG, or null if the camera has none. */
-    suspend fun thumbnail(photo: Photo): ByteArray? {
+    suspend fun loadThumbnail(photo: Photo): ByteArray? {
         delay(SCROLLING_PAST)
         return oneThumbnail.withLock {
             try {
-                if (session.isUp) session.thumbnail(photo) else null
+                if (session.isUp) session.loadThumbnail(photo) else null
             } catch (_: CameraException) {
                 null // Real problems show up when saving.
             }
@@ -173,7 +165,7 @@ class BrowsePhotos(
             if (listedPhotos.size >= ENOUGH_TO_JUDGE) refuseSmallCopies(listedPhotos)
 
             val savable = page.filter { photo -> photo.original != null }
-            val newItems = savable.map { photo -> PhotoItem(photo, status(camera, photo)) }
+            val newItems = savable.map { photo -> PhotoItem(photo, findStatus(camera, photo)) }
             items = (items + newItems).sortedWith(NEWEST_FIRST)
             // When reconnecting, the old photos stay until the list is complete.
             if (interrupted == null) change { browse -> browse.copy(items = items) }
@@ -194,7 +186,10 @@ class BrowsePhotos(
         if (photos.areSmallCopies()) throw SmallCopies()
     }
 
-    private suspend fun status(camera: SavedCamera, photo: Photo) =
+    private fun withoutTransfer(item: PhotoItem) =
+        if (item.status in UNSAVED) item.copy(status = PhotoStatus.NEW) else item
+
+    private suspend fun findStatus(camera: SavedCamera, photo: Photo) =
         if (library.isSaved(camera, photo)) PhotoStatus.ALREADY_SAVED else PhotoStatus.NEW
 
     private suspend fun save(camera: SavedCamera, photo: Photo, clock: TransferClock) {
@@ -204,17 +199,15 @@ class BrowsePhotos(
                 .withStatus(id, PhotoStatus.SAVING)
                 .copy(transfer = browse.transfer?.copy(received = 0))
         }
-        val saved =
-            session.save(camera, photo) { received, _ ->
-                change { browse ->
-                    val timeLeft = clock.timeLeft(browse, received)
-                    val transfer = browse.transfer?.copy(received = received, timeLeft = timeLeft)
-                    browse.copy(transfer = transfer)
-                }
-            }
-        if (saved) clock.onFinished(photo.original?.size ?: 0)
-        val status = if (saved) PhotoStatus.SAVED else PhotoStatus.FAILED
+        val isSaved = session.save(camera, photo) { received, _ -> showProgress(received, clock) }
+        if (isSaved) clock.onFinished(photo.original?.size ?: 0)
+        val status = if (isSaved) PhotoStatus.SAVED else PhotoStatus.FAILED
         change { browse -> browse.withStatus(id, status) }
+    }
+
+    private fun showProgress(received: Long, clock: TransferClock) = change { browse ->
+        val timeLeft = clock.estimateTimeLeft(browse, received)
+        browse.copy(transfer = browse.transfer?.copy(received = received, timeLeft = timeLeft))
     }
 
     private fun stop(problem: Problem) {
@@ -232,6 +225,8 @@ class BrowsePhotos(
     private fun change(edit: (Browse) -> Browse) = _state.update { browse -> browse?.let(edit) }
 
     private companion object {
+        val UNSAVED = setOf(PhotoStatus.WAITING, PhotoStatus.SAVING, PhotoStatus.FAILED)
+
         val NEWEST_FIRST =
             compareByDescending<PhotoItem> { item -> item.photo.takenAt ?: LocalDateTime.MIN }
                 .thenByDescending { item -> item.photo.name }

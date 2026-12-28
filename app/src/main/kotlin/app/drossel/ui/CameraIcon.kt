@@ -10,6 +10,8 @@ import app.drossel.CameraModel
 import app.drossel.CameraShape
 import app.drossel.R
 
+private val CAMERA_ICON_SIZE = 60.dp
+
 @Composable
 fun CameraIcon(model: CameraModel) {
     val drawing =
@@ -32,5 +34,3 @@ fun CameraIcon(model: CameraModel) {
         }
     Image(painterResource(drawing), contentDescription = null, Modifier.size(CAMERA_ICON_SIZE))
 }
-
-private val CAMERA_ICON_SIZE = 60.dp

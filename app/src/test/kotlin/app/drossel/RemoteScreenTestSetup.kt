@@ -2,7 +2,6 @@ package app.drossel
 
 import androidx.activity.compose.setContent
 import androidx.compose.runtime.getValue
-import androidx.compose.runtime.setValue
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.semantics.SemanticsActions
 import androidx.compose.ui.test.SemanticsMatcher
@@ -20,7 +19,6 @@ import app.drossel.ui.ProblemActions
 import app.drossel.ui.RemoteActions
 import app.drossel.ui.ShootingActions
 import app.drossel.ui.VideoActions
-import app.drossel.ui.text
 import drossel.camera.FakeRemote
 import drossel.camera.FakeRemote.Model
 import drossel.camera.RemoteTiming
@@ -88,6 +86,24 @@ abstract class RemoteScreenTestSetup {
 
     protected val model by lazy { screen.newViewModel() }
 
+    /** For a screen without a camera. */
+    protected val noProblemActions = ProblemActions({}, {}, {}, {})
+
+    /** Far enough for the finger to have left the shutter. */
+    protected val TouchInjectionScope.besideShutter
+        get() = Offset(-width * 2f, centerY)
+
+    protected val TouchInjectionScope.aboveShutter
+        get() = Offset(centerX, -height * 2f)
+
+    protected val shutter
+        get() = screen.onNodeWithContentDescription("Take a photo")
+
+    protected val dial
+        get() = screen.onNode(isDial)
+
+    protected val isDial = SemanticsMatcher.keyIsDefined(SemanticsActions.SetProgress)
+
     protected fun start(kind: Model) {
         app.cameras.forgetAll()
         app.fake = FakeRemote(kind)
@@ -103,9 +119,6 @@ abstract class RemoteScreenTestSetup {
         screen.onNodeWithText("Connect").performClick()
         waitFor(hasContentDescription("Live view"))
     }
-
-    /** For a screen without a camera. */
-    protected val noProblemActions = ProblemActions({}, {}, {}, {})
 
     protected fun remoteActions(loadWhiteBalances: () -> Unit = {}) =
         RemoteActions(
@@ -130,21 +143,6 @@ abstract class RemoteScreenTestSetup {
     protected fun waitFor(text: String) = waitFor(hasText(text, substring = true))
 
     protected fun waitForCall(method: String) = screen.waitFor { method in fake.calls }
-
-    /** Far enough for the finger to have left the shutter. */
-    protected val TouchInjectionScope.besideShutter
-        get() = Offset(-width * 2f, centerY)
-
-    protected val TouchInjectionScope.aboveShutter
-        get() = Offset(centerX, -height * 2f)
-
-    protected val shutter
-        get() = screen.onNodeWithContentDescription("Take a photo")
-
-    protected val dial
-        get() = screen.onNode(isDial)
-
-    protected val isDial = SemanticsMatcher.keyIsDefined(SemanticsActions.SetProgress)
 
     /** The dial has the same name, but can't be clicked. */
     protected fun value(name: String) = hasContentDescription(name) and hasClickAction()

@@ -21,24 +21,24 @@ class RemoteVideoTest : RemoteTestSetup() {
     @Test
     fun `the app can switch the a5100 to videos and back`() = run {
         val remote = remote(fake(Model.A5100)).apply { connect() }
-        val photo = remote.status()
+        val photo = remote.fetchStatus()
         assertTrue(photo.canSetVideo && !photo.isVideo)
         remote.setVideoMode(isVideo = true)
-        val video = remote.status()
+        val video = remote.fetchStatus()
         assertTrue(video.canSetVideo && video.isVideo)
         remote.setVideoMode(isVideo = false)
-        assertEquals(photo, remote.status())
+        assertEquals(photo, remote.fetchStatus())
     }
 
     @Test
     fun `only the dial can switch the a6400 to videos`() = run {
         val fake = fake(Model.A6400)
         val remote = remote(fake).apply { connect() }
-        assertFalse(remote.status().canSetVideo || remote.status().isVideo)
+        assertFalse(remote.fetchStatus().canSetVideo || remote.fetchStatus().isVideo)
         assertFailsWith<CameraException.Declined> { remote.setVideoMode(isVideo = true) }
         fake.video.turnDial(toVideo = true)
-        assertTrue(remote.status().isVideo)
-        assertFalse(remote.status().canSetVideo)
+        assertTrue(remote.fetchStatus().isVideo)
+        assertFalse(remote.fetchStatus().canSetVideo)
     }
 
     @Test
@@ -48,7 +48,7 @@ class RemoteVideoTest : RemoteTestSetup() {
                 val fake = fake(model)
                 val remote = remote(fake).apply { connect() }
                 fake.video.turnDial(toVideo = true)
-                remote.status()
+                remote.fetchStatus()
             }
         for (status in statuses) {
             assertEquals(-6..6, status.exposureCompensation?.steps)
@@ -61,23 +61,6 @@ class RemoteVideoTest : RemoteTestSetup() {
     @Test
     fun `starts and stops a recording`() = run {
         for (model in Model.entries) checkRecording(model)
-    }
-
-    private suspend fun checkRecording(model: Model) {
-        val fake = fake(model)
-        val remote = remote(fake).apply { connect() }
-        fake.video.turnDial(toVideo = true)
-        val before = remote.status()
-        assertFalse(before.isRecording)
-        remote.startVideo()
-        val status = remote.status()
-        assertTrue(status.isRecording && status.isVideo)
-        assertFalse(status.isIdle || status.canSetVideo || status.canSetWhiteBalance)
-        assertTrue(status.canSetExposureCompensation)
-        remote.stopVideo()
-        val after = remote.status()
-        assertTrue(after.isIdle && !after.isRecording)
-        assertEquals(before, after)
     }
 
     @Test
@@ -121,7 +104,7 @@ class RemoteVideoTest : RemoteTestSetup() {
         fake.video.turnDial(toVideo = true)
         fake.loses = { method, attempt -> method == SonyFunction.START_VIDEO && attempt == 1 }
         assertFailsWith<CameraException.Unreachable> { remote.startVideo() }
-        assertTrue(remote.status().isRecording)
+        assertTrue(remote.fetchStatus().isRecording)
         assertEquals(1, fake.calls.count { call -> call == SonyFunction.START_VIDEO })
         fake.answers[SonyFunction.STOP_VIDEO] = { FakeRemote.OK }
         fake.loses = { method, attempt -> method == SonyFunction.STOP_VIDEO && attempt == 1 }
@@ -133,10 +116,10 @@ class RemoteVideoTest : RemoteTestSetup() {
     fun `reports the time of a recording if the camera does`() = run {
         val fake = fake(Model.A6400)
         val remote = remote(fake).apply { connect() }
-        assertNull(remote.status().recordingTime)
+        assertNull(remote.fetchStatus().recordingTime)
         fake.video.turnDial(toVideo = true)
         fake.show(StatusField.RECORDING_TIME, 42)
-        assertEquals(42, remote.status().recordingTime)
+        assertEquals(42, remote.fetchStatus().recordingTime)
     }
 
     @Test
@@ -151,5 +134,22 @@ class RemoteVideoTest : RemoteTestSetup() {
             assertFailsWith<CameraException.Unreachable> { remote.startVideo() }
         }
         assertTrue(time < LONGEST_START, "$time")
+    }
+
+    private suspend fun checkRecording(model: Model) {
+        val fake = fake(model)
+        val remote = remote(fake).apply { connect() }
+        fake.video.turnDial(toVideo = true)
+        val before = remote.fetchStatus()
+        assertFalse(before.isRecording)
+        remote.startVideo()
+        val status = remote.fetchStatus()
+        assertTrue(status.isRecording && status.isVideo)
+        assertFalse(status.isIdle || status.canSetVideo || status.canSetWhiteBalance)
+        assertTrue(status.canSetExposureCompensation)
+        remote.stopVideo()
+        val after = remote.fetchStatus()
+        assertTrue(after.isIdle && !after.isRecording)
+        assertEquals(before, after)
     }
 }

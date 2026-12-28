@@ -1,8 +1,6 @@
 package app.drossel
 
 import androidx.activity.compose.setContent
-import androidx.compose.runtime.getValue
-import androidx.compose.runtime.setValue
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.semantics.SemanticsActions
 import androidx.compose.ui.test.ScrollWheel
@@ -57,6 +55,12 @@ private const val REST_STEPS = 20
 private const val DRAG_STEP_MS = 10L
 
 class RemoteDialSwipeTest : RemoteScreenTestSetup() {
+    private val steps
+        get() =
+            fake.requests
+                .filter { request -> SonyFunction.SET_EXPOSURE_COMPENSATION in request }
+                .map { request -> request.substringAfter("[").substringBefore("]").toInt() }
+
     @Test
     fun `swiping sends only the value where the dial stops`() {
         startLive(Model.A6400)
@@ -141,32 +145,6 @@ class RemoteDialSwipeTest : RemoteScreenTestSetup() {
         screen.waitFor { fake.calls.count { call -> call == SonyFunction.SET_SHUTTER_SPEED } > 1 }
     }
 
-    private val steps
-        get() =
-            fake.requests
-                .filter { request -> SonyFunction.SET_EXPOSURE_COMPENSATION in request }
-                .map { request -> request.substringAfter("[").substringBefore("]").toInt() }
-
-    /** Opens the dial at −5 and forgets how it got there. */
-    private fun startAtMinusFive() {
-        startLive(Model.A6400)
-        tapValue("Exposure compensation")
-        turnTo(0)
-        waitForSetting(SonyFunction.SET_EXPOSURE_COMPENSATION, "-15")
-        waitFor(isDial and hasStateDescription("−5"))
-        screen.mainClock.advanceTimeBy(DIAL_MOVE_MS)
-        screen.waitForIdle()
-        fake.requests.clear()
-    }
-
-    /** Stops before letting go, so that the dial doesn't roll on. */
-    private fun drag(x: Float, y: Float) = dial.performTouchInput {
-        down(center - Offset(x, y) * (density / 2))
-        repeat(DRAG_STEPS) { moveBy(Offset(x, y) * (density / DRAG_STEPS), DRAG_STEP_MS) }
-        repeat(REST_STEPS) { moveBy(Offset.Zero, DRAG_STEP_MS) }
-        up()
-    }
-
     @Test
     @Config(qualifiers = SMALL_PHONE)
     fun `one swipe goes from −5 to 0 and sends only that`() {
@@ -227,5 +205,25 @@ class RemoteDialSwipeTest : RemoteScreenTestSetup() {
         screen.mainClock.autoAdvance = true
         screen.waitFor { steps.isNotEmpty() }
         assertTrue(steps.single() > -15)
+    }
+
+    /** Opens the dial at −5 and forgets how it got there. */
+    private fun startAtMinusFive() {
+        startLive(Model.A6400)
+        tapValue("Exposure compensation")
+        turnTo(0)
+        waitForSetting(SonyFunction.SET_EXPOSURE_COMPENSATION, "-15")
+        waitFor(isDial and hasStateDescription("−5"))
+        screen.mainClock.advanceTimeBy(DIAL_MOVE_MS)
+        screen.waitForIdle()
+        fake.requests.clear()
+    }
+
+    /** Stops before letting go, so that the dial doesn't roll on. */
+    private fun drag(x: Float, y: Float) = dial.performTouchInput {
+        down(center - Offset(x, y) * (density / 2))
+        repeat(DRAG_STEPS) { moveBy(Offset(x, y) * (density / DRAG_STEPS), DRAG_STEP_MS) }
+        repeat(REST_STEPS) { moveBy(Offset.Zero, DRAG_STEP_MS) }
+        up()
     }
 }

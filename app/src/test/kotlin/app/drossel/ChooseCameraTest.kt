@@ -2,8 +2,6 @@ package app.drossel
 
 import android.app.Activity
 import android.companion.CompanionDeviceManager
-import androidx.compose.runtime.getValue
-import androidx.compose.runtime.setValue
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.test.SemanticsNodeInteraction
 import androidx.compose.ui.test.assertIsDisplayed
@@ -127,17 +125,6 @@ class ChooseCameraTest : ChooseCameraTestSetup() {
 
     private data class Visible(val form: Boolean, val firstStep: Boolean)
 
-    private fun insideTopOf(button: SemanticsNodeInteraction): Offset =
-        button.fetchSemanticsNode().boundsInRoot.topLeft + FROM_BUTTON_CORNER
-
-    /** Each spot has the color of the background unless its step is visible. */
-    private fun visibleAt(formSpot: Offset, firstStepSpot: Offset): Visible = screen.runOnIdle {
-        val picture = screen.activity.window.decorView.drawToBitmap()
-        val background = picture.getPixel(0, picture.height - 1)
-        fun isDrawn(spot: Offset) = picture.getPixel(spot.x.toInt(), spot.y.toInt()) != background
-        Visible(form = isDrawn(formSpot), firstStep = isDrawn(firstStepSpot))
-    }
-
     @Test
     fun `leaving stops the search, even while the screen fades out`() {
         show(Activity.RESULT_OK, choose(A5100_SSID))
@@ -211,5 +198,16 @@ class ChooseCameraTest : ChooseCameraTestSetup() {
     fun `lists only names that cameras use`() {
         assertTrue(CAMERA_WIFI_NAME.matcher(A5100_SSID).matches())
         assertFalse(CAMERA_WIFI_NAME.matcher("Home Wi-Fi").matches())
+    }
+
+    private fun insideTopOf(button: SemanticsNodeInteraction): Offset =
+        button.fetchSemanticsNode().boundsInRoot.topLeft + FROM_BUTTON_CORNER
+
+    /** Each spot has the color of the background unless its step is visible. */
+    private fun visibleAt(formSpot: Offset, firstStepSpot: Offset): Visible = screen.runOnIdle {
+        val picture = screen.activity.window.decorView.drawToBitmap()
+        val background = picture.getPixel(0, picture.height - 1)
+        fun isDrawn(spot: Offset) = picture.getPixel(spot.x.toInt(), spot.y.toInt()) != background
+        Visible(form = isDrawn(formSpot), firstStep = isDrawn(firstStepSpot))
     }
 }

@@ -44,6 +44,22 @@ import app.drossel.RemoteSetting
 import drossel.camera.ExposureMode
 import drossel.camera.RemoteStatus
 
+/** With the usual text size. */
+private val READING_MIN_WIDTH = 62.dp
+val READING_MIN_HEIGHT = 52.dp
+
+private const val DOUBLE_TAP_MS = 350L
+
+private val ICON_SIZE = 24.dp
+private val BESIDE_ICON_SIZE = 28.dp
+private val SIGN_SIZE = 14.dp
+private val SIGN_LINE_HEIGHT = 20.dp
+private val BUTTON_CORNER = 12.dp
+private const val DISABLED_ALPHA = 0.6f
+
+/** Longer modes only fit in small letters if there's little room. */
+private const val LARGE_MODE_LENGTH = 2
+
 /** One row, or two for large text. */
 @Composable
 fun ReadingRows(readings: List<Reading>, reading: @Composable (Reading, Modifier) -> Unit) =
@@ -63,10 +79,6 @@ private fun ReadingRow(readings: List<Reading>, reading: @Composable (Reading, M
             reading(shown, Modifier.weight(1f).heightIn(min = READING_MIN_HEIGHT))
         }
     }
-
-/** With the usual text size. */
-private val READING_MIN_WIDTH = 62.dp
-val READING_MIN_HEIGHT = 52.dp
 
 /** Takes as much space as one row or column of values. */
 @Composable
@@ -156,17 +168,17 @@ fun ReadingButton(
                 stateDescription = reading.fullValue
                 // Screen readers use the double tap for something else.
                 if (onReset != null && enabled) {
-                    customActions =
-                        listOf(
-                            CustomAccessibilityAction(resetLabel) {
-                                onReset()
-                                true
-                            }
-                        )
+                    customActions = listOf(resetAction(resetLabel, onReset))
                 }
             },
     )
 }
+
+private fun resetAction(label: String, onReset: () -> Unit) =
+    CustomAccessibilityAction(label) {
+        onReset()
+        true
+    }
 
 @Composable
 private fun ReadingText(
@@ -269,15 +281,3 @@ class LastTap {
         return isSecond
     }
 }
-
-private const val DOUBLE_TAP_MS = 350L
-
-private val ICON_SIZE = 24.dp
-private val BESIDE_ICON_SIZE = 28.dp
-private val SIGN_SIZE = 14.dp
-private val SIGN_LINE_HEIGHT = 20.dp
-private val BUTTON_CORNER = 12.dp
-private const val DISABLED_ALPHA = 0.6f
-
-/** Longer modes only fit in small letters if there's little room. */
-private const val LARGE_MODE_LENGTH = 2

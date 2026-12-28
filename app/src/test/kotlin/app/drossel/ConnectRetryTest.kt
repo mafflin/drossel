@@ -10,19 +10,6 @@ import org.junit.Test
 
 /** Trying again looks for the camera's mode, unless there's something to continue. */
 class ConnectRetryTest : ConnectTestSetup() {
-    /** Saves DSC1, then loses the camera during DSC2. */
-    private fun interruptTransfer() {
-        pickOnCamera("DSC1.JPG", "DSC2.JPG")
-        val fake = app.photos // The activity is out of reach when the camera answers.
-        fake.photos["ORG_DSC2.JPG"] = {
-            Reply(HTTP_OK, ByteArray(PHOTO_BYTES), sendOnly = BYTES_BEFORE_LOSS).also {
-                fake.stopAnswering()
-            }
-        }
-        tap("Connect")
-        waitFor("Camera disconnected")
-    }
-
     @Test
     fun `opens the remote control after the Wi-Fi couldn't be joined`() {
         app.wifi.works = false
@@ -98,5 +85,18 @@ class ConnectRetryTest : ConnectTestSetup() {
         screen.onNodeWithText("Try again").performScrollTo().performClick()
 
         screen.waitFor { model.browse.value?.step == Step.DONE }
+    }
+
+    /** Saves DSC1, then loses the camera during DSC2. */
+    private fun interruptTransfer() {
+        pickOnCamera("DSC1.JPG", "DSC2.JPG")
+        val fake = app.photos // The activity is out of reach when the camera answers.
+        fake.photos["ORG_DSC2.JPG"] = {
+            Reply(HTTP_OK, ByteArray(PHOTO_BYTES), sendOnly = BYTES_BEFORE_LOSS).also {
+                fake.stopAnswering()
+            }
+        }
+        tap("Connect")
+        waitFor("Camera disconnected")
     }
 }

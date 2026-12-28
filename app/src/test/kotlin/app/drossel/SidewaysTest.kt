@@ -13,8 +13,6 @@ import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
 import app.drossel.ui.DrosselRoot
 import drossel.camera.FakeCamera
-import drossel.camera.FakeCamera.Reply
-import java.net.HttpURLConnection.HTTP_OK
 import kotlin.test.assertEquals
 import kotlin.test.assertTrue
 import org.junit.After
@@ -40,17 +38,14 @@ class SidewaysTest {
 
     private val model by lazy { screen.newViewModel() }
 
+    private val SemanticsNodeInteraction.bounds: Rect
+        get() = fetchSemanticsNode().boundsInRoot
+
     @Before
     fun start() {
         app.cameras.forgetAll()
         app.fake.describeA5100()
-        app.fake.folder(
-            FakeCamera.WHOLE_CARD,
-            (1..3).map { number -> app.fake.photo("$number", "DSC$number.JPG") },
-        )
-        for (number in 1..3) app.fake.photos["ORG_DSC$number.JPG"] = {
-            Reply(HTTP_OK, ByteArray(PHOTO_BYTES))
-        }
+        app.fake.fill(FakeCamera.WHOLE_CARD, isSameDay = true)
         screen.runOnUiThread {
             app.cameras.setKnowsMoving()
             for (code in listOf("ILCE-5100", "ILCE-6400")) app.cameras.save(
@@ -65,17 +60,6 @@ class SidewaysTest {
         screen.runOnUiThread { model.leaveCamera() }
         app.fake.close()
     }
-
-    private fun waitFor(text: String) = screen.waitFor {
-        screen.onAllNodes(hasText(text)).fetchSemanticsNodes().isNotEmpty()
-    }
-
-    private fun tap(text: String) = screen.onNodeWithText(text).performClick()
-
-    private val SemanticsNodeInteraction.bounds: Rect
-        get() = fetchSemanticsNode().boundsInRoot
-
-    private fun connectButton() = screen.onAllNodesWithText("Connect")[0]
 
     @Test
     fun `both cameras and the add button fit`() {
@@ -169,4 +153,12 @@ class SidewaysTest {
             )
         }
     }
+
+    private fun waitFor(text: String) = screen.waitFor {
+        screen.onAllNodes(hasText(text)).fetchSemanticsNodes().isNotEmpty()
+    }
+
+    private fun tap(text: String) = screen.onNodeWithText(text).performClick()
+
+    private fun connectButton() = screen.onAllNodesWithText("Connect")[0]
 }

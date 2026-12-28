@@ -19,8 +19,6 @@ import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
-import androidx.compose.runtime.getValue
-import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.res.painterResource
@@ -40,7 +38,7 @@ private val SIDEWAYS_TITLE_SPACE = 12.dp
 @Composable
 fun FindCamera(
     isLooking: Boolean,
-    notFound: Boolean,
+    hasFoundNothing: Boolean,
     scroll: ScrollState,
     onChoose: () -> Unit,
     onEnterManually: () -> Unit,
@@ -54,14 +52,20 @@ fun FindCamera(
             verticalAlignment = Alignment.CenterVertically,
         ) {
             FindIntro(isSideways, Modifier.weight(1f))
-            FindButtons(isLooking, notFound, onChoose, onEnterManually, Modifier.weight(1f))
+            FindButtons(isLooking, hasFoundNothing, onChoose, onEnterManually, Modifier.weight(1f))
         }
     } else {
         // The empty part centers the intro above the buttons.
         Column(screen, verticalArrangement = Arrangement.SpaceBetween) {
             Spacer(Modifier)
             FindIntro(isSideways, Modifier.fillMaxWidth())
-            FindButtons(isLooking, notFound, onChoose, onEnterManually, Modifier.fillMaxWidth())
+            FindButtons(
+                isLooking,
+                hasFoundNothing,
+                onChoose,
+                onEnterManually,
+                Modifier.fillMaxWidth(),
+            )
         }
     }
 }
@@ -100,7 +104,7 @@ private fun FindIntro(isSideways: Boolean, modifier: Modifier) {
 @Composable
 private fun FindButtons(
     isLooking: Boolean,
-    notFound: Boolean,
+    hasFoundNothing: Boolean,
     onChoose: () -> Unit,
     onEnterManually: () -> Unit,
     modifier: Modifier,
@@ -110,7 +114,7 @@ private fun FindButtons(
         verticalArrangement = Arrangement.spacedBy(8.dp),
         horizontalAlignment = Alignment.CenterHorizontally,
     ) {
-        if (notFound) {
+        if (hasFoundNothing) {
             Text(
                 stringResource(R.string.no_camera_found),
                 Modifier.padding(bottom = 8.dp).announced(),
