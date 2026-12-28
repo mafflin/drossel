@@ -2,29 +2,29 @@ package app.drossel
 
 import drossel.camera.FakeRemote
 import drossel.camera.Focus
+import drossel.camera.SonyFunction
+import drossel.camera.StatusEntry
+import drossel.camera.StatusField
+import drossel.camera.StatusValue
+import drossel.camera.offerOnlyBursts
+import drossel.camera.show
 import kotlin.test.Test
 import kotlin.test.assertEquals
 import kotlin.test.assertFalse
 import kotlin.test.assertNull
 import kotlin.test.assertTrue
-import kotlin.time.Duration.Companion.milliseconds
 import kotlinx.coroutines.delay
 
 /** Long enough to see the self-timer count down once. */
 private const val COUNTDOWN_MS = 1_300L
 
-class RemotePhotoTest : RemoteControlTestSetup() {
-    private fun focusIs(focus: String) {
-        fake.status =
-            fake.status.replace(
-                Regex("\"focusStatus\":\\s*\"[\\w ]+\""),
-                "\"focusStatus\":\"$focus\"",
-            )
-    }
+/** Long enough to see the self-timer start. */
+private const val COUNTDOWN_START_MS = 300L
 
+class RemotePhotoTest : RemoteControlTestSetup() {
     @Test
     fun `takes a photo while the settings load`() {
-        fake.leaveOut("whiteBalance")
+        fake.leaveOut(StatusEntry.WHITE_BALANCE)
         live {
             control.takePhoto()
             until { state -> state.result == Outcome.TAKEN }
@@ -39,39 +39,44 @@ class RemotePhotoTest : RemoteControlTestSetup() {
         until { state -> !state.isShooting }
         assertEquals(Outcome.TAKEN, now.result)
         until { state -> state.result == null }
-        assertEquals(1, fake.calls.count { call -> call == "actTakePicture" })
-        assertFalse("actHalfPressShutter" in fake.calls)
+        assertEquals(1, fake.calls.count { call -> call == SonyFunction.TAKE_PHOTO })
+        assertFalse(SonyFunction.HOLD_FOCUS in fake.calls)
     }
 
     @Test
     fun `a second press doesn't take a second photo`() = live {
-        fake.answers["actTakePicture"] = {
-            Thread.sleep(200)
+        fake.answers[SonyFunction.TAKE_PHOTO] = {
+            Thread.sleep(SLOW_ANSWER_MS)
             FakeRemote.OK
         }
         control.takePhoto()
         control.takePhoto()
         control.holdFocus()
         until { state -> !state.isShooting }
-        assertEquals(1, fake.calls.count { call -> call == "actTakePicture" })
-        assertFalse("actHalfPressShutter" in fake.calls)
+        assertEquals(1, fake.calls.count { call -> call == SonyFunction.TAKE_PHOTO })
+        assertFalse(SonyFunction.HOLD_FOCUS in fake.calls)
     }
 
     @Test
     fun `holds the focus, shoots and lets go`() = live {
-        focusIs("Focused")
+        fake.show(StatusField.FOCUS, StatusValue.FOCUSED)
         control.holdFocus()
         until { state -> state.status?.focus == Focus.FOCUSED }
         assertTrue(now.isFocusHeld)
         control.takePhoto()
-        untilCalled("cancelHalfPressShutter")
+        untilCalled(SonyFunction.RELEASE_FOCUS)
         until { state -> !state.isShooting }
         val steps =
             fake.calls.filter { call ->
-                call in setOf("actHalfPressShutter", "actTakePicture", "cancelHalfPressShutter")
+                call in
+                    setOf(
+                        SonyFunction.HOLD_FOCUS,
+                        SonyFunction.TAKE_PHOTO,
+                        SonyFunction.RELEASE_FOCUS,
+                    )
             }
         assertEquals(
-            listOf("actHalfPressShutter", "actTakePicture", "cancelHalfPressShutter"),
+            listOf(SonyFunction.HOLD_FOCUS, SonyFunction.TAKE_PHOTO, SonyFunction.RELEASE_FOCUS),
             steps,
         )
         assertFalse(now.isFocusHeld)
@@ -80,25 +85,25 @@ class RemotePhotoTest : RemoteControlTestSetup() {
     @Test
     fun `lets go of the focus without a photo`() = live {
         control.holdFocus()
-        untilCalled("actHalfPressShutter")
+        untilCalled(SonyFunction.HOLD_FOCUS)
         control.releaseFocus()
-        untilCalled("cancelHalfPressShutter")
+        untilCalled(SonyFunction.RELEASE_FOCUS)
         assertFalse(now.isFocusHeld)
-        assertFalse("actTakePicture" in fake.calls)
+        assertFalse(SonyFunction.TAKE_PHOTO in fake.calls)
     }
 
     @Test
     fun `lets go of the focus when leaving`() {
         live {
             control.holdFocus()
-            untilCalled("actHalfPressShutter")
+            untilCalled(SonyFunction.HOLD_FOCUS)
         }
-        assertTrue("cancelHalfPressShutter" in fake.calls)
+        assertTrue(SonyFunction.RELEASE_FOCUS in fake.calls)
     }
 
     @Test
     fun `says for a moment that it couldn't focus`() = live {
-        fake.answers["actTakePicture"] = {
+        fake.answers[SonyFunction.TAKE_PHOTO] = {
             FakeRemote.error(FakeRemote.SHOOTING_FAILED, "Shooting Fail")
         }
         control.takePhoto()
@@ -110,33 +115,32 @@ class RemotePhotoTest : RemoteControlTestSetup() {
 
     @Test
     fun `says when the camera declines`() = live {
-        fake.answers["actTakePicture"] = { FakeRemote.error(1, "Any") }
+        fake.answers[SonyFunction.TAKE_PHOTO] = { FakeRemote.DECLINED }
         control.takePhoto()
         until { state -> state.result == Outcome.DECLINED }
     }
 
     @Test
     fun `stays connected if only the reply to the shutter got lost`() = live {
-        fake.loses = { method, _ -> method == "actTakePicture" }
+        fake.loses = { method, _ -> method == SonyFunction.TAKE_PHOTO }
         control.holdFocus()
-        untilCalled("actHalfPressShutter")
+        untilCalled(SonyFunction.HOLD_FOCUS)
         control.takePhoto()
         until { state -> state.result == Outcome.UNSURE }
-        untilCalled("cancelHalfPressShutter")
+        untilCalled(SonyFunction.RELEASE_FOCUS)
         until { state -> state.result == null }
         assertTrue(now.canShoot)
         assertNull(now.problem)
-        assertEquals(1, fake.calls.count { call -> call == "actTakePicture" })
+        assertEquals(1, fake.calls.count { call -> call == SonyFunction.TAKE_PHOTO })
     }
 
     @Test
     fun `counts down with the self-timer`() = live {
-        fake.answers["actTakePicture"] = {
+        fake.answers[SonyFunction.TAKE_PHOTO] = {
             Thread.sleep(COUNTDOWN_MS)
             FakeRemote.OK
         }
-        fake.status =
-            fake.status.replace(Regex("\"currentSelfTimer\":\\s*0"), "\"currentSelfTimer\":2")
+        fake.show(StatusField.SELF_TIMER, 2)
         until { state -> state.status?.selfTimer == 2 }
         control.takePhoto()
         until { state -> state.countdown == 2 }
@@ -147,57 +151,56 @@ class RemotePhotoTest : RemoteControlTestSetup() {
 
     @Test
     fun `still lets go of the focus if the reply to holding it got lost`() = live {
-        fake.loses = { method, _ -> method == "actHalfPressShutter" }
+        fake.loses = { method, _ -> method == SonyFunction.HOLD_FOCUS }
         control.holdFocus()
-        untilCalled("actHalfPressShutter")
-        delay(100.milliseconds)
+        untilCalled(SonyFunction.HOLD_FOCUS)
+        delay(SEVERAL_STATUSES)
         control.releaseFocus()
-        untilCalled("cancelHalfPressShutter")
+        untilCalled(SonyFunction.RELEASE_FOCUS)
         assertNull(now.problem)
         until { state -> state.canShoot }
     }
 
     @Test
     fun `counts down with the self-timer that the camera really has`() = live {
-        fake.ignored += "setSelfTimer"
-        fake.answers["actTakePicture"] = {
-            Thread.sleep(200)
+        fake.ignored += SonyFunction.SET_SELF_TIMER
+        fake.answers[SonyFunction.TAKE_PHOTO] = {
+            Thread.sleep(SLOW_ANSWER_MS)
             FakeRemote.OK
         }
         control.set(SettingChange.Timer(10))
         control.takePhoto()
-        untilCalled("actTakePicture")
-        delay(50.milliseconds)
+        untilCalled(SonyFunction.TAKE_PHOTO)
+        delay(SHORTLY)
         assertNull(now.countdown)
     }
 
     @Test
     fun `holding the focus changes nothing else`() = live {
         val before = now.status!!
-        focusIs("Focused")
+        fake.show(StatusField.FOCUS, StatusValue.FOCUSED)
         control.holdFocus()
         until { state -> state.status?.focus == Focus.FOCUSED }
         assertEquals(before.copy(focus = Focus.FOCUSED), now.status)
         control.takePhoto()
         until { state -> !state.isShooting }
         assertEquals(before.copy(focus = Focus.FOCUSED), now.status)
-        untilCalled("cancelHalfPressShutter")
-        delay(100.milliseconds)
+        untilCalled(SonyFunction.RELEASE_FOCUS)
+        delay(SEVERAL_STATUSES)
         assertEquals(before.copy(focus = Focus.FOCUSED), now.status)
     }
 
     @Test
     fun `counts down after holding the focus too`() = live {
-        fake.answers["actTakePicture"] = {
-            Thread.sleep(300)
+        fake.answers[SonyFunction.TAKE_PHOTO] = {
+            Thread.sleep(COUNTDOWN_START_MS)
             FakeRemote.OK
         }
-        fake.status =
-            fake.status.replace(Regex("\"currentSelfTimer\":\\s*0"), "\"currentSelfTimer\":2")
+        fake.show(StatusField.SELF_TIMER, 2)
         until { state -> state.status?.selfTimer == 2 }
         control.holdFocus()
-        untilCalled("actHalfPressShutter")
-        delay(100.milliseconds)
+        untilCalled(SonyFunction.HOLD_FOCUS)
+        delay(SEVERAL_STATUSES)
         control.takePhoto()
         until { state -> state.countdown == 2 }
         until { state -> !state.isShooting }
@@ -206,18 +209,18 @@ class RemotePhotoTest : RemoteControlTestSetup() {
     @Test
     fun `lets go of the focus if the camera can't shoot any more`() = live {
         control.holdFocus()
-        untilCalled("actHalfPressShutter")
-        fake.status = fake.status.replace("\"actTakePicture\"", "\"startContShooting\"")
+        untilCalled(SonyFunction.HOLD_FOCUS)
+        fake.offerOnlyBursts()
         until { state -> state.status?.isContinuous == true }
         control.takePhoto()
-        untilCalled("cancelHalfPressShutter")
+        untilCalled(SonyFunction.RELEASE_FOCUS)
         assertFalse(now.isFocusHeld)
-        assertFalse("actTakePicture" in fake.calls)
+        assertFalse(SonyFunction.TAKE_PHOTO in fake.calls)
     }
 
     @Test
     fun `can still shoot if the camera won't focus separately`() = live {
-        fake.answers["actHalfPressShutter"] = { FakeRemote.error(1, "Any") }
+        fake.answers[SonyFunction.HOLD_FOCUS] = { FakeRemote.DECLINED }
         control.holdFocus()
         until { state -> !state.isFocusHeld }
         control.takePhoto()

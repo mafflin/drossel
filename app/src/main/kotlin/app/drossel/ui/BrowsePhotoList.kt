@@ -88,6 +88,9 @@ fun NoPhotos(browse: Browse, padding: PaddingValues) {
     }
 }
 
+/** Tells the keys of days from those of photos. */
+private const val DAY_KEY_PREFIX = "day "
+
 @Composable
 fun Photos(
     photos: List<PhotoItem>,
@@ -100,7 +103,7 @@ fun Photos(
     val days = remember(photos) { photos.groupBy { item -> item.photo.takenAt?.toLocalDate() } }
     PhotoGrid(Modifier.fillMaxSize(), grid, padding) {
         for ([day, items] in days) {
-            stickyHeader(key = "day $day") {
+            stickyHeader(key = "$DAY_KEY_PREFIX$day") {
                 val ids = remember(items) { items.ids() }
                 val isDayChosen = chosen != null && chosen.containsAll(ids)
                 DayHeader(dayName(day), isDayChosen, onToggle = { choice.set(ids, !isDayChosen) })
@@ -191,7 +194,7 @@ private fun BrowseTile(
                     corner
                         .size(TILE_MARK_SIZE)
                         .background(Color.Black.copy(alpha = UNSELECTED_ALPHA), CircleShape)
-                        .border(2.dp, Color.White, CircleShape)
+                        .border(UNSELECTED_BORDER, Color.White, CircleShape)
                 )
             null -> Unit
         }
@@ -199,6 +202,7 @@ private fun BrowseTile(
 }
 
 private const val UNSELECTED_ALPHA = 0.3f
+private val UNSELECTED_BORDER = 2.dp
 
 @Composable
 private fun Message(@StringRes title: Int, @StringRes text: Int, padding: PaddingValues) =

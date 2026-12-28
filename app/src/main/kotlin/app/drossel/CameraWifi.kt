@@ -41,6 +41,9 @@ val RETRY_DELAY = 1.seconds
 /** Worth logging, in dBm. */
 private const val SIGNAL_CHANGE = 10
 
+/** Shown in Android's battery reports. */
+private const val LOCK_NAME = "drossel:remote"
+
 /** The camera may need a moment after the Wi-Fi is up. */
 suspend fun <T> CameraLink.untilItAnswers(
     patience: Duration,
@@ -70,7 +73,7 @@ fun interface CameraWifi {
 
 /** Keeps Wi-Fi responsive while the app is visible. Without it, some phones stall for seconds. */
 fun lowLatency(wifi: WifiManager): AutoCloseable {
-    val lock = wifi.createWifiLock(WifiManager.WIFI_MODE_FULL_LOW_LATENCY, "drossel:remote")
+    val lock = wifi.createWifiLock(WifiManager.WIFI_MODE_FULL_LOW_LATENCY, LOCK_NAME)
     lock.acquire()
     return AutoCloseable { if (lock.isHeld) lock.release() }
 }

@@ -42,7 +42,7 @@ class CameraFinderTest : RemoteTestSetup() {
     fun `finds photos picked on the a6400`() = run {
         remote.stopAnswering()
         camera.playA6400Card()
-        camera.folder("PushRoot", listOf(camera.photo("1", "DSC1.JPG")))
+        camera.folder(FakeCamera.PICKED, listOf(camera.photo("1", "DSC1.JPG")))
 
         assertEquals(CameraMode.PICK, finder.findMode())
     }
@@ -67,7 +67,7 @@ class CameraFinderTest : RemoteTestSetup() {
     fun `shows the whole card if nothing is picked`() = run {
         remote.stopAnswering()
         camera.playA5100Card()
-        camera.folder("PushRoot", emptyList())
+        camera.folder(FakeCamera.PICKED, emptyList())
 
         assertEquals(CameraMode.BROWSE, finder.findMode())
     }
@@ -76,7 +76,7 @@ class CameraFinderTest : RemoteTestSetup() {
     fun `picked videos count too, although they can't be saved`() = run {
         remote.stopAnswering()
         camera.playA5100Card()
-        camera.folder("PushRoot", listOf(camera.photo("1", "C0001.MP4", type = "videoItem")))
+        camera.folder(FakeCamera.PICKED, listOf(camera.photo("1", "C0001.MP4", type = "videoItem")))
 
         assertEquals(CameraMode.PICK, finder.findMode())
     }

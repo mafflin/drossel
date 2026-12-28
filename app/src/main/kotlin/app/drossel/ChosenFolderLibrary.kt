@@ -51,7 +51,7 @@ class ChosenFolderLibrary(
         try {
             storage {
                 DocumentsContract.createDocument(resolver, directory, file.mimeType, file.saveName)
-            } ?: throw IOException("Android refused to create ${file.saveName}")
+            } ?: throw refusedToCreate(file)
         } catch (e: IOException) {
             throw CameraException.CannotSave(e)
         }

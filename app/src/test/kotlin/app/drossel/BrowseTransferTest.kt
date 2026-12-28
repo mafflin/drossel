@@ -1,6 +1,9 @@
 package app.drossel
 
+import drossel.camera.FakeCamera
 import drossel.camera.FakeCamera.Reply
+import java.net.HttpURLConnection.HTTP_INTERNAL_ERROR
+import java.net.HttpURLConnection.HTTP_OK
 import kotlin.test.Test
 import kotlin.test.assertEquals
 import kotlin.test.assertFalse
@@ -10,6 +13,9 @@ import kotlinx.coroutines.cancelAndJoin
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.runBlocking
+
+/** Long enough to act during a download. */
+private const val SLOW_DOWNLOAD_MS = 300L
 
 class BrowseTransferTest : BrowsePhotosTestSetup() {
     @Test
@@ -37,7 +43,7 @@ class BrowseTransferTest : BrowsePhotosTestSetup() {
         fake.photos["ORG_DSC3.JPG"] = {
             if (!added) browse.add(setOf("a1", "a3"))
             added = true
-            Reply(200, bytes)
+            Reply(HTTP_OK, bytes)
         }
         browse.add(setOf("a3"))
         browse.transfer()
@@ -48,12 +54,12 @@ class BrowseTransferTest : BrowsePhotosTestSetup() {
     @Test
     fun `one failed photo doesn't stop the others and can be retried`() {
         card(2)
-        fake.photos["ORG_DSC2.JPG"] = { Reply(500) }
+        fake.photos["ORG_DSC2.JPG"] = { Reply(HTTP_INTERNAL_ERROR) }
         open()
         save("DSC1", "DSC2")
         assertEquals(Problem.SOME_FAILED, state.problem)
         assertEquals(listOf("DSC1.JPG"), library.saved)
-        fake.photos["ORG_DSC2.JPG"] = { Reply(200, bytes) }
+        fake.photos["ORG_DSC2.JPG"] = { Reply(HTTP_OK, bytes) }
         assertTrue(browse.isOpen(camera))
         browse.retryFailed()
         transfer()
@@ -81,7 +87,7 @@ class BrowseTransferTest : BrowsePhotosTestSetup() {
         card(3)
         open()
         fake.photos["ORG_DSC2.JPG"] = {
-            Reply(200, bytes, sendOnly = 10).also { fake.stopAnswering() }
+            Reply(HTTP_OK, bytes, sendOnly = BYTES_BEFORE_LOSS).also { fake.stopAnswering() }
         }
         save("DSC1", "DSC2", "DSC3")
         assertEquals(Problem.DISCONNECTED, state.problem)
@@ -112,8 +118,8 @@ class BrowseTransferTest : BrowsePhotosTestSetup() {
         card(3)
         browse.open(camera)
         fake.photos["ORG_DSC2.JPG"] = {
-            Thread.sleep(300)
-            Reply(200, bytes)
+            Thread.sleep(SLOW_DOWNLOAD_MS)
+            Reply(HTTP_OK, bytes)
         }
         browse.add(setOf("a1", "a2", "a3"))
         val job = launch { browse.transfer() }
@@ -137,7 +143,7 @@ class BrowseTransferTest : BrowsePhotosTestSetup() {
         card(2)
         open()
         fake.photos["ORG_DSC2.JPG"] = {
-            Reply(200, bytes, sendOnly = 10).also { fake.stopAnswering() }
+            Reply(HTTP_OK, bytes, sendOnly = BYTES_BEFORE_LOSS).also { fake.stopAnswering() }
         }
         save("DSC1", "DSC2")
         library.saved += "DSC2.JPG"
@@ -153,11 +159,11 @@ class BrowseTransferTest : BrowsePhotosTestSetup() {
         card(1)
         open()
         fake.photos["ORG_DSC1.JPG"] = {
-            Reply(200, bytes, sendOnly = 10).also { fake.stopAnswering() }
+            Reply(HTTP_OK, bytes, sendOnly = BYTES_BEFORE_LOSS).also { fake.stopAnswering() }
         }
         save("DSC1")
         fake.answerAgain()
-        fake.folder("PhotoRoot", listOf(fake.photo("x", "DSC9.JPG")))
+        fake.folder(FakeCamera.WHOLE_CARD, listOf(fake.photo("x", "DSC9.JPG")))
         open()
         assertNull(state.transfer)
         assertEquals(PhotoStatus.NEW, state.items.single().status)
@@ -168,7 +174,7 @@ class BrowseTransferTest : BrowsePhotosTestSetup() {
         card(1)
         open()
         runBlocking { browse.finish() }
-        assertTrue(fake.soapActions.any { action -> "X_TransferEnd" in action })
+        assertTrue(fake.hasEndedTransfer)
         assertNull(browse.state.value)
         assertEquals(0, wifi.open)
     }

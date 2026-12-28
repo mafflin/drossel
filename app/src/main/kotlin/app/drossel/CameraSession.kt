@@ -27,8 +27,11 @@ class CameraSession(
     val isUp: Boolean
         get() = link?.isUp == true
 
+    private val currentLink: CameraLink
+        get() = checkNotNull(link) { "Not connected" }
+
     val camera: SonyCamera
-        get() = checkNotNull(link) { "Not connected" }.camera
+        get() = currentLink.camera
 
     /** Uses a connection that's already there. */
     fun adopt(newLink: CameraLink) {
@@ -47,9 +50,7 @@ class CameraSession(
     }
 
     /** Waits until the camera answers. */
-    suspend fun find() =
-        checkNotNull(link) { "Not connected" }
-            .untilItAnswers(patience, retryDelay) { camera.connect() }
+    suspend fun find() = currentLink.untilItAnswers(patience, retryDelay) { camera.connect() }
 
     /** Returns false if only this photo failed. */
     suspend fun save(

@@ -20,7 +20,7 @@ sealed interface SaveFolder {
     val path: String
 
     data object Default : SaveFolder {
-        val relativePath = "${Environment.DIRECTORY_PICTURES}/Drossel"
+        val relativePath = "${Environment.DIRECTORY_PICTURES}/$APP_FOLDER"
 
         override fun name(resources: Resources) = relativePath
 
@@ -34,14 +34,14 @@ sealed interface SaveFolder {
             get() = DocumentsContract.getTreeDocumentId(uri)
 
         private val volume
-            get() = id.substringBefore(':')
+            get() = id.substringBefore(VOLUME_SEPARATOR)
 
         private val folder: String
             get() {
-                val name = id.substringAfter(':', "")
+                val name = id.substringAfter(VOLUME_SEPARATOR, missingDelimiterValue = "")
                 if (volume != DOCUMENTS) return name
                 // Some Android versions have a separate ID for it.
-                return "${Environment.DIRECTORY_DOCUMENTS}/$name".trimEnd('/')
+                return pathOf(Environment.DIRECTORY_DOCUMENTS, name)
             }
 
         private val isOnPhone
@@ -51,20 +51,30 @@ sealed interface SaveFolder {
             if (isOnPhone) {
                 folder
             } else {
-                "${resources.getString(R.string.sd_card)}/$folder".trimEnd('/')
+                pathOf(resources.getString(R.string.sd_card), folder)
             }
 
         override val path: String
             get() {
-                val root = if (isOnPhone) phoneStorage else "/storage/$volume"
-                return "$root/$folder".trimEnd('/')
+                val root = if (isOnPhone) phoneStorage else "$SD_CARDS/$volume"
+                return pathOf(root, folder)
             }
     }
 
     private companion object {
+        const val APP_FOLDER = "Drossel"
+
         /** Android's volume names. Any others are SD cards. */
         const val PHONE = "primary"
         const val DOCUMENTS = "home"
+        const val VOLUME_SEPARATOR = ':'
+
+        const val SD_CARDS = "/storage"
+        const val PATH_SEPARATOR = '/'
+
+        /** [folder] is empty for the root itself. */
+        fun pathOf(root: String, folder: String) =
+            "$root$PATH_SEPARATOR$folder".trimEnd(PATH_SEPARATOR)
 
         @Suppress("DEPRECATION") // Showing the path is fine.
         val phoneStorage: String

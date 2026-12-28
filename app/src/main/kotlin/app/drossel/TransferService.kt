@@ -32,7 +32,7 @@ class TransferService : Service() {
     private val notifications by lazy { getSystemService(NotificationManager::class.java) }
     private val awake by lazy {
         getSystemService(PowerManager::class.java)
-            .newWakeLock(PowerManager.PARTIAL_WAKE_LOCK, "drossel:transfer")
+            .newWakeLock(PowerManager.PARTIAL_WAKE_LOCK, LOCK_NAME)
             .apply { setReferenceCounted(false) }
     }
 
@@ -132,6 +132,12 @@ class TransferService : Service() {
         private val UPDATE_INTERVAL = 1.seconds
         private const val CHANNEL = "transfers"
         private const val ASK_TO_STOP = "app.drossel.ASK_TO_STOP"
+
+        /** The intents already differ by their action. */
+        private const val REQUEST_CODE = 0
+
+        /** Shown in Android's battery reports. */
+        private const val LOCK_NAME = "drossel:transfer"
         private val AWAKE = 10.minutes
 
         fun start(context: Context) {
@@ -156,7 +162,7 @@ class TransferService : Service() {
                     )
             return PendingIntent.getActivity(
                 context,
-                0,
+                REQUEST_CODE,
                 intent,
                 PendingIntent.FLAG_IMMUTABLE or PendingIntent.FLAG_UPDATE_CURRENT,
             )

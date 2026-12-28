@@ -1,6 +1,8 @@
 package app.drossel
 
 import androidx.activity.compose.setContent
+import androidx.compose.ui.semantics.SemanticsProperties
+import androidx.compose.ui.test.SemanticsMatcher.Companion.expectValue
 import androidx.compose.ui.test.hasText
 import androidx.compose.ui.test.isSelectable
 import androidx.compose.ui.test.isSelected
@@ -23,10 +25,10 @@ class HelpTest {
 
     private val model by lazy { screen.newViewModel() }
 
-    private val a5100 = SavedCamera("DIRECT-xxE0:ILCE-5100", "12345678")
-    private val a6400 = SavedCamera("DIRECT-xxE1:ILCE-6400", "12345678")
+    private val a5100 = SavedCamera(A5100_SSID, PASSWORD)
+    private val a6400 = SavedCamera("DIRECT-xxE1:ILCE-6400", PASSWORD)
 
-    private fun camera(code: String) = SavedCamera("DIRECT-xxE3:$code", "12345678")
+    private fun camera(code: String) = SavedCamera("DIRECT-xxE3:$code", PASSWORD)
 
     private fun openHelp(vararg cameras: SavedCamera) {
         screen.runOnUiThread {
@@ -66,6 +68,12 @@ class HelpTest {
         )
 
     @Test
+    fun `screen readers announce the sheet as Help`() {
+        openHelp(a5100)
+        screen.onNode(expectValue(SemanticsProperties.PaneTitle, "Help")).assertExists()
+    }
+
+    @Test
     fun `one camera needs no choice`() {
         openHelp(a5100)
         assertA5100()
@@ -81,7 +89,7 @@ class HelpTest {
 
     @Test
     fun `choosing a model shows its menus`() {
-        openHelp(a5100.copy(customName = "Travel camera"), a6400)
+        openHelp(a5100.copy(customName = CUSTOM_NAME), a6400)
         screen.onNode(hasText("Sony a5100") and isSelected()).assertExists()
         assertA5100()
         chip("Sony a6400").performClick()
@@ -122,7 +130,7 @@ class HelpTest {
 
     @Test
     fun `a model with the remote control under Wireless`() {
-        openHelp(camera("DSC-RX10"))
+        openHelp(camera("ILCA-77M2"))
         assertPaths("Wireless, Send to Smartphone", "Wireless, Ctrl w/ Smartphone")
     }
 

@@ -10,16 +10,18 @@ import app.drossel.showsVideo
 import drossel.camera.ExposureCompensation
 import drossel.camera.RemoteStatus
 import drossel.camera.WhiteBalance
-import kotlin.math.abs
 
 class DialValues(
     val texts: List<String>,
-    /** -1 if it's not in the list. */
+    /** [NOT_IN_LIST] if the camera has another value. */
     val current: Int,
     /** For many values. */
     val ruler: Ruler?,
     val choose: (Int) -> Unit,
 )
+
+/** The same as from Kotlin's `indexOf`. */
+private const val NOT_IN_LIST = -1
 
 /** Only the values at [labels] have a number, about every [gap]. */
 data class Ruler(val labels: Set<Int>, val gap: Int)
@@ -33,8 +35,7 @@ private fun <T> rulerOf(options: List<T>, isFull: (T) -> Boolean): Ruler? {
     return Ruler(full.toSet(), gap)
 }
 
-/** Cameras change values in half or third steps. */
-private val RULER_GAPS = 2..3
+private val RULER_GAPS = ExposureCompensation.HALVES_PER_STOP..ExposureCompensation.THIRDS_PER_STOP
 
 @Composable
 fun dialValues(
@@ -52,7 +53,8 @@ fun dialValues(
         RemoteSetting.TIMER -> timerValues(status, change)
         // Their buttons switch between two values.
         RemoteSetting.BURST,
-        RemoteSetting.VIDEO -> DialValues(texts = emptyList(), current = -1, ruler = null) {}
+        RemoteSetting.VIDEO ->
+            DialValues(texts = emptyList(), current = NOT_IN_LIST, ruler = null) {}
     }
 
 @Composable
@@ -130,8 +132,10 @@ private fun isoRuler(choices: List<String>): Ruler? {
     val auto = choices.indexOf(RemoteStatus.AUTO_ISO)
     val ruler = rulerOf(choices) { iso -> iso.toIntOrNull() in FULL_ISOS } ?: return null
     val labels =
-        ruler.labels.filterTo(mutableSetOf()) { index -> auto < 0 || index - auto >= ruler.gap }
-    return ruler.copy(labels = if (auto < 0) labels else labels + auto)
+        ruler.labels.filterTo(mutableSetOf()) { index ->
+            auto == NOT_IN_LIST || index - auto >= ruler.gap
+        }
+    return ruler.copy(labels = if (auto == NOT_IN_LIST) labels else labels + auto)
 }
 
 private const val LOWEST_ISO = 100
@@ -141,11 +145,14 @@ private const val HIGHEST_ISO = 204_800
 private val FULL_ISOS =
     generateSequence(LOWEST_ISO) { iso -> iso * 2 }.takeWhile { iso -> iso <= HIGHEST_ISO }.toSet()
 
+/** Each lets in half as much light as the one before, written like on the camera. */
+private val FULL_SPEEDS_IN_SECONDS = setOf("30\"", "15\"", "8\"", "4\"", "2\"", "1\"", "0.5\"")
+
+/** The faster ones: 4 is 1/4 of a second. */
+private val FULL_SPEED_FRACTIONS = listOf(4, 8, 15, 30, 60, 125, 250, 500, 1000, 2000, 4000, 8000)
+
 private val FULL_SPEEDS =
-    setOf("30\"", "15\"", "8\"", "4\"", "2\"", "1\"", "0.5\"") +
-        listOf(4, 8, 15, 30, 60, 125, 250, 500, 1000, 2000, 4000, 8000).map { fraction ->
-            "1/$fraction"
-        }
+    FULL_SPEEDS_IN_SECONDS + FULL_SPEED_FRACTIONS.map { fraction -> "1/$fraction" }
 
 @Composable
 private fun <T : Any> dialValues(
@@ -256,20 +263,3 @@ private fun timerText(seconds: Int) =
     } else {
         stringResource(R.string.seconds, seconds)
     }
-
-/** For example −1⅓, like on the camera. */
-fun ExposureCompensation.text(): String {
-    if (step == 0) return "0"
-    val whole = abs(step) / stepsPerStop
-    val rest = abs(step) % stepsPerStop
-    val part =
-        when {
-            rest == 0 -> ""
-            stepsPerStop == 2 -> "½"
-            rest == 1 -> "⅓"
-            else -> "⅔"
-        }
-    val sign = if (step > 0) "+" else "−"
-    val number = if (whole > 0) "$whole" else ""
-    return sign + number + part
-}

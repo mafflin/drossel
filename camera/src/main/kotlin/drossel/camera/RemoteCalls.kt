@@ -50,7 +50,7 @@ internal class RemoteCalls(
     /** Live view pictures so far, for the log. */
     private val pictures = AtomicInteger()
 
-    private val _unanswered = MutableSharedFlow<Unit>(extraBufferCapacity = 8)
+    private val _unanswered = MutableSharedFlow<Unit>(extraBufferCapacity = MOST_WAITING)
 
     /** Emits for each request without an answer, even if a retry works. */
     val unanswered: SharedFlow<Unit> = _unanswered.asSharedFlow()
@@ -146,10 +146,10 @@ internal class RemoteCalls(
         client: OkHttpClient,
     ): JsonArray {
         val body = buildJsonObject {
-            put("method", method)
-            put("params", JsonArray(params))
-            put("id", REQUEST_ID)
-            put("version", version)
+            put(METHOD_FIELD, method)
+            put(PARAMETERS_FIELD, JsonArray(params))
+            put(ID_FIELD, REQUEST_ID)
+            put(VERSION_FIELD, version)
         }
         val url = checkNotNull(address) { "Call connect() first" }
         val request = request(url).post(body.toString().toRequestBody(JSON)).build()
@@ -172,20 +172,33 @@ internal class RemoteCalls(
             } catch (e: SerializationException) {
                 throw CameraException.BadReply(method, e)
             }
-        val error = json?.get("error") as? JsonArray
+        val error = json?.get(ERROR_FIELD) as? JsonArray
         if (error != null) {
             val code = (error.firstOrNull() as? JsonPrimitive)?.intOrNull
             throw CameraException.Declined(code ?: UNKNOWN_ERROR, method)
         }
-        return json?.get("result") as? JsonArray ?: throw CameraException.BadReply(method)
+        return json?.get(RESULT_FIELD) as? JsonArray ?: throw CameraException.BadReply(method)
     }
 
     // Reusing a connection that the camera has closed would fail.
-    private fun request(url: HttpUrl) = Request.Builder().url(url).header("Connection", "close")
+    private fun request(url: HttpUrl) =
+        Request.Builder().url(url).header(CONNECTION_HEADER, CLOSE_AFTER_REPLY)
 
     companion object {
         const val FIRST_VERSION = "1.0"
 
+        private const val CONNECTION_HEADER = "Connection"
+        private const val CLOSE_AFTER_REPLY = "close"
+
+        private const val METHOD_FIELD = "method"
+        private const val PARAMETERS_FIELD = "params"
+        private const val ID_FIELD = "id"
+        private const val VERSION_FIELD = "version"
+        private const val ERROR_FIELD = "error"
+        private const val RESULT_FIELD = "result"
+
+        /** Unanswered requests that nobody has collected yet. Any more are dropped. */
+        private const val MOST_WAITING = 8
         private const val REQUEST_ID = 1
         private const val UNKNOWN_ERROR = 0
         private val SLOW = 1.5.seconds

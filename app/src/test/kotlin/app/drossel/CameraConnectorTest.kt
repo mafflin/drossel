@@ -14,7 +14,7 @@ class CameraConnectorTest {
     private val wifi = FakeWifi({ SonyCamera(address = fake.address) })
     private val connector =
         CameraConnector(wifi, patience = 100.milliseconds, retryDelay = 10.milliseconds)
-    private val camera = SavedCamera("DIRECT-xxE0:ILCE-5100", "12345678")
+    private val camera = SavedCamera(A5100_SSID, PASSWORD)
 
     @AfterTest fun stop() = fake.close()
 
@@ -34,7 +34,7 @@ class CameraConnectorTest {
     @Test
     fun `leaves a camera with an unreadable reply`() {
         fake.describeA5100()
-        fake.folders["PushRoot"] = { _, _ -> "garbage" }
+        fake.folders[FakeCamera.PICKED] = { _, _ -> "garbage" }
 
         val found = connect()
 

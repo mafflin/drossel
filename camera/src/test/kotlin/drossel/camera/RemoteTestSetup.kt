@@ -16,6 +16,8 @@ internal const val HANG_MS = 3_000L
 /** A bit longer than the usual timeout in these tests. */
 internal const val LONGER_THAN_TIMEOUT_MS = 1_500L
 
+private val LONGEST_TEST = 20.seconds
+
 /** For the tests of [SonyRemote]. Closes each [fake] camera afterwards. */
 abstract class RemoteTestSetup {
     private val fakes = mutableListOf<FakeRemote>()
@@ -54,7 +56,7 @@ abstract class RemoteTestSetup {
         )
 
     protected fun run(block: suspend () -> Unit) = runBlocking {
-        withTimeout(20.seconds) { block() }
+        withTimeout(LONGEST_TEST) { block() }
     }
 
     @AfterTest fun stop() = fakes.forEach { fake -> fake.close() }

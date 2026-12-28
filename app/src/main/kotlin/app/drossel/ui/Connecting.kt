@@ -103,9 +103,18 @@ private fun StepMark(done: Boolean, active: Boolean, failed: Boolean) {
     when {
         done -> Mark(R.drawable.ic_check, colors.tertiary, colors.onTertiary, STEP_MARK_SIZE)
         active && failed -> Mark(R.drawable.ic_error, colors.error, colors.onError, STEP_MARK_SIZE)
-        active -> CircularProgressIndicator(Modifier.size(STEP_MARK_SIZE), strokeWidth = 3.dp)
-        else -> Box(Modifier.size(STEP_MARK_SIZE).border(2.dp, colors.outlineVariant, CircleShape))
+        active ->
+            CircularProgressIndicator(
+                Modifier.size(STEP_MARK_SIZE),
+                strokeWidth = SPINNER_STROKE,
+            )
+        else ->
+            Box(
+                Modifier.size(STEP_MARK_SIZE)
+                    .border(STEP_MARK_BORDER, colors.outlineVariant, CircleShape)
+            )
     }
 }
 
 private val STEP_MARK_SIZE = 32.dp
+private val STEP_MARK_BORDER = 2.dp

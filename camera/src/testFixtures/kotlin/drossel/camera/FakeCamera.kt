@@ -2,12 +2,29 @@ package drossel.camera
 
 import com.sun.net.httpserver.HttpExchange
 import com.sun.net.httpserver.HttpServer
+import java.net.HttpURLConnection.HTTP_INTERNAL_ERROR
+import java.net.HttpURLConnection.HTTP_NOT_FOUND
+import java.net.HttpURLConnection.HTTP_OK
 import java.net.InetAddress
 import java.net.InetSocketAddress
 import java.util.concurrent.CopyOnWriteArrayList
 import java.util.concurrent.Executors
 import okhttp3.HttpUrl
 import okhttp3.HttpUrl.Companion.toHttpUrl
+
+const val LOCALHOST = "127.0.0.1"
+
+/** Where the recorded cameras keep their photos. */
+private const val RECORDED_MEDIA = "http://192.168.122.1:60151"
+
+const val PUSH_DESCRIPTION = "DmsDescPush.xml"
+private const val IMAGING_DESCRIPTION = "DigitalImagingDesc.xml"
+const val DEVICE_DESCRIPTION = "dd.xml"
+
+/** Folders with the recorded replies. */
+private const val A5100 = "a5100"
+private const val A5100_CARD = "a5100-card"
+const val A6400_CARD = "a6400-card"
 
 /** Serves photos from a second port, like a real camera. Refuses what a test hasn't set up. */
 class FakeCamera : AutoCloseable {
@@ -17,8 +34,8 @@ class FakeCamera : AutoCloseable {
     private val control = server(::answerControl)
     private val media = server(::answerMedia)
 
-    val address: HttpUrl = "http://127.0.0.1:${control.address.port}/".toHttpUrl()
-    val mediaAddress = "http://127.0.0.1:${media.address.port}"
+    val address: HttpUrl = "http://$LOCALHOST:${control.address.port}/".toHttpUrl()
+    val mediaAddress = "http://$LOCALHOST:${media.address.port}"
 
     /** Description files by path. */
     val files = mutableMapOf<String, String>()
@@ -39,7 +56,7 @@ class FakeCamera : AutoCloseable {
     val photoRequests = CopyOnWriteArrayList<String>()
 
     private fun server(handler: (HttpExchange) -> Unit): HttpServer =
-        HttpServer.create(InetSocketAddress(InetAddress.getByName("127.0.0.1"), 0), 0).apply {
+        HttpServer.create(InetSocketAddress(InetAddress.getByName(LOCALHOST), 0), 0).apply {
             executor = threads
             createContext("/") { exchange -> exchange.use(handler) }
             start()
@@ -64,9 +81,12 @@ class FakeCamera : AutoCloseable {
     }
 
     private fun HttpExchange.send(text: String?) =
-        send(if (text == null) Reply(404) else Reply(200, text.toByteArray()))
+        send(if (text == null) Reply(HTTP_NOT_FOUND) else Reply(HTTP_OK, text.toByteArray()))
 
     @Volatile private var asleep = false
+
+    val hasEndedTransfer
+        get() = soapActions.any { action -> END_TRANSFER in action }
 
     /** From now on, drops every connection without a reply. */
     fun stopAnswering() {
@@ -91,16 +111,18 @@ class FakeCamera : AutoCloseable {
                     body.substringAfter("<$name>").substringBefore("</$name>")
                 val listing =
                     folders[argument("ObjectID")]
-                        ?: return exchange.send(Reply(500, resource("fault-701.xml").toByteArray()))
+                        ?: return exchange.send(
+                            Reply(HTTP_INTERNAL_ERROR, resource("fault-701.xml").toByteArray())
+                        )
                 exchange.send(
                     listing(argument("StartingIndex").toInt(), argument("RequestedCount").toInt())
                 )
             }
             acceptsPush -> {
-                if ("X_TransferEnd" in action) beforeEnd()
-                exchange.send(resource("a5100/TransferStart.xml"))
+                if (END_TRANSFER in action) beforeEnd()
+                exchange.send(resource("$A5100/TransferStart.xml"))
             }
-            else -> exchange.send(Reply(404))
+            else -> exchange.send(Reply(HTTP_NOT_FOUND))
         }
     }
 
@@ -109,13 +131,13 @@ class FakeCamera : AutoCloseable {
         val name = exchange.requestURI.path.removePrefix("/")
         photoRequests += name
         val attempt = photoRequests.count { request -> request == name }
-        exchange.send(photos[name]?.invoke(attempt) ?: Reply(404))
+        exchange.send(photos[name]?.invoke(attempt) ?: Reply(HTTP_NOT_FOUND))
     }
 
     /** Recorded from a real a5100 in Send to Smartphone mode. */
     fun describeA5100() {
-        files["/DmsDescPush.xml"] = resource("a5100/DmsDescPush.xml")
-        files["/DigitalImagingDesc.xml"] = resource("a5100/DigitalImagingDesc.xml")
+        files["/$PUSH_DESCRIPTION"] = resource("$A5100/$PUSH_DESCRIPTION")
+        files["/$IMAGING_DESCRIPTION"] = resource("$A5100/$IMAGING_DESCRIPTION")
     }
 
     /** Recorded from a real a5100 with one photo. */
@@ -123,13 +145,12 @@ class FakeCamera : AutoCloseable {
         describeA5100()
         for ([folder, file] in
             mapOf(
-                "PushRoot" to "browse-PushRoot",
-                "PhotoRoot" to "browse-PhotoRoot",
+                PICKED to "browse-PushRoot",
+                WHOLE_CARD to "browse-PhotoRoot",
                 "02_00_0000000001_000000_000000_000000" to "browse-dates",
                 "03_01_0000000001_000006_000000_000000" to "browse-day",
             )) {
-            val reply =
-                resource("a5100/$file.xml").replace("http://192.168.122.1:60151", mediaAddress)
+            val reply = resource("$A5100/$file.xml").replace(RECORDED_MEDIA, mediaAddress)
             folders[folder] = { _, _ -> reply }
         }
     }
@@ -137,31 +158,30 @@ class FakeCamera : AutoCloseable {
     /** Recorded in Select on Smartphone mode: 29 photos and 2 videos from 6 days. */
     fun playA5100Card() {
         describeA5100()
-        playCard("a5100-card", "0000000002", 1..6)
+        playCard(A5100_CARD, session = "0000000002", days = 1..6)
     }
 
     /** The a6400 describes its remote control at the address for photos. */
     fun playA6400Remote() {
-        files["/DmsDescPush.xml"] = resource("a6400-card/DmsDescPush.xml")
-        files["/dd.xml"] = resource("a6400-remote/description.xml")
+        files["/$PUSH_DESCRIPTION"] = resource("$A6400_CARD/$PUSH_DESCRIPTION")
+        files["/$DEVICE_DESCRIPTION"] = resource("${FakeRemote.Model.A6400.folder}/description.xml")
     }
 
     /** Recorded in Select on Smartphone mode, but only 3 of 17 days. */
     fun playA6400Card() {
-        for (file in listOf("DmsDescPush.xml", "dd.xml")) files["/$file"] =
-            resource("a6400-card/$file")
-        playCard("a6400-card", "0000000003", 15..17)
+        for (file in listOf(PUSH_DESCRIPTION, DEVICE_DESCRIPTION)) files["/$file"] =
+            resource("$A6400_CARD/$file")
+        playCard(A6400_CARD, session = "0000000003", days = 15..17)
     }
 
     private fun playCard(name: String, session: String, days: IntRange) {
         val listings =
-            mapOf("PhotoRoot" to "root", "02_00_${session}_000000_000000_000000" to "dates") +
+            mapOf(WHOLE_CARD to "root", "02_00_${session}_000000_000000_000000" to "dates") +
                 days.associate { day ->
                     "03_01_${session}_0000${"%02d".format(day)}_000000_000000" to "day$day"
                 }
         for ([folder, file] in listings) {
-            val reply =
-                resource("$name/$file.xml").replace("http://192.168.122.1:60151", mediaAddress)
+            val reply = resource("$name/$file.xml").replace(RECORDED_MEDIA, mediaAddress)
             folders[folder] = { _, _ -> reply }
         }
     }
@@ -207,6 +227,14 @@ class FakeCamera : AutoCloseable {
         control.stop(0)
         media.stop(0)
         threads.shutdownNow()
+    }
+
+    companion object {
+        /** The folder with the photos picked on the camera. */
+        const val PICKED = "PushRoot"
+        const val WHOLE_CARD = "PhotoRoot"
+
+        private const val END_TRANSFER = "X_TransferEnd"
     }
 }
 

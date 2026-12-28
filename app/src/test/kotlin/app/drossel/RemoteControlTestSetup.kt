@@ -3,7 +3,10 @@ package app.drossel
 import drossel.camera.FakeRemote
 import drossel.camera.FakeRemote.Model
 import drossel.camera.RemoteTiming
+import drossel.camera.SonyFunction
 import drossel.camera.SonyRemote
+import drossel.camera.StatusField
+import drossel.camera.shows
 import java.util.concurrent.CopyOnWriteArrayList
 import kotlin.test.AfterTest
 import kotlin.test.assertEquals
@@ -23,6 +26,23 @@ val TIMEOUT = 5.seconds
 
 /** Longer than the app waits for an answer. */
 const val HANG_MS = 3_000L
+
+/** Long enough for the regular status to be due before the answer. */
+const val SLOW_ANSWER_MS = 200L
+
+/** Enough for something that happens right away. */
+val SHORTLY = 50.milliseconds
+val SEVERAL_STATUSES = 100.milliseconds
+
+/** Longer than it takes the app to count as hidden. */
+val LONGER_THAN_HIDING = 200.milliseconds
+
+/** By then, the app would have sent a setting again. */
+val LONGER_THAN_RESENDING = 300.milliseconds
+
+/** After the camera has taken over a setting, until the app knows. */
+private val UNTIL_NOTICED = 150.milliseconds
+private val POLL_DELAY = 5.milliseconds
 
 private val SHORT_TIMES =
     RemoteTimes(
@@ -66,7 +86,7 @@ private val SHORT_TIMES =
 
 abstract class RemoteControlTestSetup {
     protected var fake = FakeRemote(Model.A6400)
-    protected val camera = SavedCamera("DIRECT-xxE0:ILCE-6400", "12345678")
+    protected val camera = SavedCamera(A6400_SSID, PASSWORD)
     protected val wifi =
         FakeWifi(
             remote = {
@@ -114,7 +134,7 @@ abstract class RemoteControlTestSetup {
 
     protected suspend fun untilCalled(method: String, times: Int = 1) =
         withTimeout(TIMEOUT) {
-            while (fake.calls.count { call -> call == method } < times) delay(5.milliseconds)
+            while (fake.calls.count { call -> call == method } < times) delay(POLL_DELAY)
         }
 
     /** Runs [block] in the live view, and leaves afterwards. */
@@ -128,34 +148,23 @@ abstract class RemoteControlTestSetup {
         assertEquals(0, wifi.open)
     }
 
-    protected val declined = FakeRemote.error(1, "Not Available Now")
-
     protected val step
         get() = now.status?.exposureCompensation?.step
 
     /** Waits until the camera has taken it over, and the app has noticed. */
     protected suspend fun untilTakenOver(step: Int) {
         withTimeout(TIMEOUT) {
-            val value = Regex("\"currentExposureCompensation\":\\s*$step\\b")
-            while (value !in fake.status) delay(5.milliseconds)
+            while (!fake.shows(StatusField.EXPOSURE_COMPENSATION, step)) delay(POLL_DELAY)
         }
-        delay(150.milliseconds)
+        delay(UNTIL_NOTICED)
         assertEquals(step, this.step)
         assertNull(now.result)
-    }
-
-    protected fun isoIs(value: String) {
-        fake.status =
-            fake.status.replace(
-                Regex("\"currentIsoSpeedRate\":\"\\w+\""),
-                "\"currentIsoSpeedRate\":\"$value\"",
-            )
     }
 
     protected val sentIsos
         get() =
             fake.requests
-                .filter { request -> "setIsoSpeedRate" in request }
+                .filter { request -> SonyFunction.SET_ISO in request }
                 .map { request -> request.substringAfter("[\"").substringBefore("\"") }
 
     protected fun sent(method: String) =

@@ -167,6 +167,9 @@ private fun Problem(text: String) =
         color = MaterialTheme.colorScheme.error,
     )
 
+private val ROW_MIN_HEIGHT = 72.dp
+private val ROW_CORNER = 4.dp
+
 /** Looks like one card that's cut into slices. */
 @Composable
 private fun Group(rows: @Composable ColumnScope.() -> Unit) =
@@ -188,10 +191,10 @@ private fun SettingRow(
     val colors = MaterialTheme.colorScheme
     Row(
         Modifier.fillMaxWidth()
-            .clip(RoundedCornerShape(4.dp))
+            .clip(RoundedCornerShape(ROW_CORNER))
             .background(colors.surfaceContainer)
             .clickable(role = Role.Button, onClick = onClick)
-            .heightIn(min = 72.dp)
+            .heightIn(min = ROW_MIN_HEIGHT)
             .padding(horizontal = 16.dp, vertical = 12.dp),
         horizontalArrangement = Arrangement.spacedBy(16.dp),
         verticalAlignment = Alignment.CenterVertically,

@@ -68,7 +68,7 @@ private fun Stop(text: String?, isChosen: Boolean, isVertical: Boolean, modifier
             verticalAlignment = Alignment.CenterVertically,
         ) {
             StopText(text.orEmpty(), isChosen)
-            Box(Modifier.size(length, 1.dp).then(line))
+            Box(Modifier.size(length, LINE_THICKNESS).then(line))
         }
     } else {
         Column(
@@ -77,7 +77,7 @@ private fun Stop(text: String?, isChosen: Boolean, isVertical: Boolean, modifier
             verticalArrangement = Arrangement.SpaceBetween,
         ) {
             StopText(text.orEmpty(), isChosen)
-            Box(Modifier.size(1.dp, length).then(line))
+            Box(Modifier.size(LINE_THICKNESS, length).then(line))
         }
     }
 }
@@ -103,5 +103,6 @@ private fun StopText(text: String, isChosen: Boolean) {
 
 private val SHORT_LINE = 7.dp
 private val LONG_LINE = 12.dp
+private val LINE_THICKNESS = 1.dp
 private const val SHORT_LINE_ALPHA = 0.35f
 private const val LONG_LINE_ALPHA = 0.5f

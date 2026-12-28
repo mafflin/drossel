@@ -130,6 +130,9 @@ private fun SwatchRow(
 /** With the usual text size, for the color's name. */
 private val SWATCH_MIN_WIDTH = 64.dp
 private val SWATCH_SIZE = 48.dp
+private val SWATCH_CORNER = 16.dp
+private val SWATCH_BORDER = 1.dp
+private val CHOSEN_SWATCH_BORDER = 2.dp
 
 @Composable
 private fun Swatch(
@@ -141,7 +144,7 @@ private fun Swatch(
     val scheme = MaterialTheme.colorScheme
     Column(
         modifier
-            .clip(RoundedCornerShape(16.dp))
+            .clip(RoundedCornerShape(SWATCH_CORNER))
             .selectable(isChosen, role = Role.RadioButton, onClick = onChoose)
             .padding(vertical = 8.dp),
         verticalArrangement = Arrangement.spacedBy(6.dp),
@@ -151,7 +154,7 @@ private fun Swatch(
             Modifier.size(SWATCH_SIZE)
                 .background(cameraColors(color).swatch, CircleShape)
                 .border(
-                    if (isChosen) 2.dp else 1.dp,
+                    if (isChosen) CHOSEN_SWATCH_BORDER else SWATCH_BORDER,
                     if (isChosen) scheme.onSurface else scheme.outlineVariant,
                     CircleShape,
                 ),

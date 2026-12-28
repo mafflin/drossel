@@ -4,7 +4,6 @@ import android.os.SystemClock
 import androidx.activity.compose.setContent
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.setValue
-import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.semantics.SemanticsActions
 import androidx.compose.ui.test.assertIsDisplayed
 import androidx.compose.ui.test.assertIsEnabled
@@ -15,6 +14,12 @@ import androidx.compose.ui.test.onNodeWithContentDescription
 import androidx.compose.ui.test.performTouchInput
 import app.drossel.ui.dialValues
 import drossel.camera.FakeRemote.Model
+import drossel.camera.SonyFunction
+import drossel.camera.StatusEntry
+import drossel.camera.StatusField
+import drossel.camera.offer
+import drossel.camera.show
+import drossel.camera.shows
 import kotlin.test.assertEquals
 import org.junit.Test
 
@@ -30,13 +35,13 @@ class RemoteDialTest : RemoteScreenTestSetup() {
         startLive(Model.A6400)
         tapValue("Self-timer")
         turnTo(2) // Of 0, 2, 5 and 10 seconds.
-        waitForSetting("setSelfTimer", "5")
+        waitForSetting(SonyFunction.SET_SELF_TIMER, "5")
 
         tapValue("Exposure compensation")
         turnTo(11) // From −15 on.
-        waitForSetting("setExposureCompensation", "-4")
+        waitForSetting(SonyFunction.SET_EXPOSURE_COMPENSATION, "-4")
         repeat(2) { tapValue("Exposure compensation") }
-        waitForSetting("setExposureCompensation", "0")
+        waitForSetting(SonyFunction.SET_EXPOSURE_COMPENSATION, "0")
 
         screen.back() // Only closes the dial.
         waitUntilClosed()
@@ -48,15 +53,15 @@ class RemoteDialTest : RemoteScreenTestSetup() {
         startLive(Model.A6400)
         tapValue("Aperture")
         turnTo(2)
-        waitForSetting("setFNumber", "\"5.6\"")
+        waitForSetting(SonyFunction.SET_APERTURE, "\"5.6\"")
         tapValue("Shutter")
         turnTo(35)
-        waitForSetting("setShutterSpeed", "\"1/100\"")
+        waitForSetting(SonyFunction.SET_SHUTTER_SPEED, "\"1/100\"")
         tapValue("ISO")
         turnTo(3)
-        waitForSetting("setIsoSpeedRate", "\"160\"")
+        waitForSetting(SonyFunction.SET_ISO, "\"160\"")
         turnTo(0)
-        waitForSetting("setIsoSpeedRate", "\"AUTO\"")
+        waitForSetting(SonyFunction.SET_ISO, "\"AUTO\"")
         SystemClock.sleep(NO_DOUBLE_TAP_MS)
         tapValue("ISO")
         waitUntilClosed()
@@ -67,21 +72,21 @@ class RemoteDialTest : RemoteScreenTestSetup() {
         startLive(Model.A6400)
         tapValue("ISO")
         turnTo(31)
-        waitForSetting("setIsoSpeedRate", "\"102400\"")
+        waitForSetting(SonyFunction.SET_ISO, "\"102400\"")
         waitFor(isDial and hasStateDescription("102400"))
         SystemClock.sleep(NO_DOUBLE_TAP_MS)
         tapValue("ISO")
         waitUntilClosed()
         SystemClock.sleep(NO_DOUBLE_TAP_MS)
 
-        val before = fake.calls.count { call -> call == "setIsoSpeedRate" }
+        val before = fake.calls.count { call -> call == SonyFunction.SET_ISO }
         fake.loses = { method, attempt ->
-            method == "setIsoSpeedRate" && attempt == before + 1
+            method == SonyFunction.SET_ISO && attempt == before + 1
         }
         repeat(2) { tapValue("ISO") }
-        waitForSetting("setIsoSpeedRate", "\"AUTO\"")
+        waitForSetting(SonyFunction.SET_ISO, "\"AUTO\"")
         waitFor(isDial and hasStateDescription("Auto"))
-        screen.waitFor { "\"currentIsoSpeedRate\":\"AUTO\"" in fake.status }
+        screen.waitFor { fake.shows(StatusField.ISO, "AUTO") }
         assertEquals(null, model.remote.value?.problem)
     }
 
@@ -106,17 +111,14 @@ class RemoteDialTest : RemoteScreenTestSetup() {
         screen.mainClock.advanceTimeBy(DIAL_MOVE_MS)
         dial.performTouchInput {
             down(center)
-            repeat(10) { moveBy(Offset(-20f, 0f)) }
+            repeat(FINGER_STEPS) { moveBy(FINGER_STEP) }
         }
-        fake.status =
-            fake.status.replace(Regex("(\"isoSpeedRateCandidates\":)\\[[^]]*]")) { match ->
-                match.groupValues[1] + "[]"
-            }
-        val seen = fake.calls.count { call -> call == "getEvent" }
-        screen.waitFor { fake.calls.count { call -> call == "getEvent" } > seen + 2 }
+        fake.offer(StatusEntry.ISO, choices = emptyList())
+        val seen = fake.calls.count { call -> call == SonyFunction.GET_STATUS }
+        screen.waitFor { fake.calls.count { call -> call == SonyFunction.GET_STATUS } > seen + 2 }
         screen.waitForIdle()
         dial.performTouchInput { up() }
-        waitForCall("setIsoSpeedRate")
+        waitForCall(SonyFunction.SET_ISO)
     }
 
     @Test
@@ -125,15 +127,16 @@ class RemoteDialTest : RemoteScreenTestSetup() {
         tapValue("ISO")
         shutter.performTouchInput { down(center) }
         screen.mainClock.advanceTimeBy(HOLD_MS)
-        waitForCall("actHalfPressShutter")
+        waitForCall(SonyFunction.HOLD_FOCUS)
         screen.waitFor {
-            fake.calls.lastIndexOf("getEvent") > fake.calls.indexOf("actHalfPressShutter") + 1
+            fake.calls.lastIndexOf(SonyFunction.GET_STATUS) >
+                fake.calls.indexOf(SonyFunction.HOLD_FOCUS) + 1
         }
         screen.waitForIdle()
         dial.assertIsNotEnabled()
         screen.onNodeWithContentDescription("Self-timer").assertIsDisplayed()
         shutter.performTouchInput { up() }
-        waitForCall("cancelHalfPressShutter")
+        waitForCall(SonyFunction.RELEASE_FOCUS)
         waitFor("Photo taken")
         dial.assertIsEnabled()
     }
@@ -142,11 +145,7 @@ class RemoteDialTest : RemoteScreenTestSetup() {
     fun `ISO is only text if there's nothing but Auto`() {
         startLive(Model.A6400)
         waitFor(value("ISO"))
-        fake.status =
-            fake.status.replace(
-                Regex("\"isoSpeedRateCandidates\":\\s*\\[[^]]*]"),
-                "\"isoSpeedRateCandidates\":[\"AUTO\"]",
-            )
+        fake.offer(StatusEntry.ISO, choices = listOf("AUTO"))
         screen.waitFor { screen.onAllNodes(value("ISO")).fetchSemanticsNodes().isEmpty() }
         screen
             .onNode(hasContentDescription("ISO") and hasStateDescription("Auto"))
@@ -185,14 +184,12 @@ class RemoteDialTest : RemoteScreenTestSetup() {
         )
     }
 
-    private val fixedExposure = Regex("\"stepIndexOfExposureCompensation\":\\s*1")
-
     @Test
     fun `the dial closes when the camera no longer has the setting, which stays as text`() {
         startLive(Model.A6400)
         tapValue("Exposure compensation")
         waitFor(isDial)
-        fake.status = fake.status.replace(fixedExposure, "\"stepIndexOfExposureCompensation\":0")
+        fake.show(StatusField.EXPOSURE_COMPENSATION_STEPS, 0)
         waitUntilClosed()
         waitFor(hasContentDescription("Exposure compensation") and hasStateDescription("0"))
         screen.onNode(value("Exposure compensation")).assertDoesNotExist()
@@ -204,7 +201,7 @@ class RemoteDialTest : RemoteScreenTestSetup() {
         tapValue("Exposure compensation")
         waitFor(isDial)
         val whole = fake.status
-        fake.status = whole.replace(fixedExposure, "\"stepIndexOfExposureCompensation\":0")
+        fake.show(StatusField.EXPOSURE_COMPENSATION_STEPS, 0)
         screen.waitFor {
             model.remote.value?.status?.exposureCompensation?.canChange == false
         }
@@ -218,12 +215,12 @@ class RemoteDialTest : RemoteScreenTestSetup() {
     @Test
     fun `says if the camera doesn't accept a value, and can be turned again`() {
         startLive(Model.A6400)
-        fake.ignored += "setExposureCompensation"
+        fake.ignored += SonyFunction.SET_EXPOSURE_COMPENSATION
         tapValue("Exposure compensation")
         turnTo(0)
         waitFor("The camera didn't accept the change")
         waitFor(isDial and hasStateDescription("0"))
         turnTo(16)
-        waitForSetting("setExposureCompensation", "1")
+        waitForSetting(SonyFunction.SET_EXPOSURE_COMPENSATION, "1")
     }
 }

@@ -29,7 +29,7 @@ private const val NO_SCROLL_MS = 2_000L
 
 /** The screen has room for all three cameras. */
 @RunWith(RobolectricTestRunner::class)
-@Config(qualifiers = "w400dp-h900dp")
+@Config(qualifiers = PHONE)
 class CameraOrderTest {
     @get:Rule val screen = createAndroidComposeRule<MainActivity>()
 
@@ -41,9 +41,7 @@ class CameraOrderTest {
     @Before
     fun start() = screen.runOnUiThread {
         store.forgetAll()
-        for (code in listOf("ILCE-5100", "ILCE-6400", "DSC-RX100M7")) store.save(
-            SavedCamera("DIRECT-xxE0:$code", "12345678")
-        )
+        for (code in CAMERA_CODES) store.save(SavedCamera(ssidOf(code), PASSWORD))
         screen.activity.setContent { DrosselRoot(model) }
     }
 
@@ -109,7 +107,7 @@ class CameraOrderTest {
     }
 
     @Test
-    @Config(qualifiers = "w400dp-h400dp")
+    @Config(qualifiers = LOW_SCREEN)
     fun `holding a card at the edge scrolls`() {
         card("a5100").performTouchInput { down(center) }
         screen.mainClock.advanceTimeBy(CARD_HOLD_MS)
@@ -127,7 +125,7 @@ class CameraOrderTest {
     }
 
     @Test
-    @Config(qualifiers = "w400dp-h400dp")
+    @Config(qualifiers = LOW_SCREEN)
     fun `holding a card that is cut off doesn't scroll`() {
         val before = card("a6400").fetchSemanticsNode().boundsInRoot.top
         card("a6400").performTouchInput { down(center) }
@@ -180,7 +178,7 @@ class CameraOrderTest {
     @Test
     fun `a camera with a new Wi-Fi name keeps its place`() {
         screen.runOnUiThread {
-            model.saveCamera(store.cameras.value[0], "DIRECT-yyE0:ILCE-5100", "12345678")
+            model.saveCamera(store.cameras.value[0], OTHER_A5100_SSID, PASSWORD)
         }
         assertOrder("a5100", "a6400", "RX100 VII")
     }

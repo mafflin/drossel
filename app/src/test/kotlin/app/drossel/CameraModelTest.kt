@@ -6,9 +6,16 @@ import kotlin.test.assertFalse
 import kotlin.test.assertNull
 import kotlin.test.assertTrue
 
+/** Not from a camera. */
+private const val OTHER_WIFI = "HomeWifi"
+
+/** One more than Wi-Fi allows. */
+private const val TOO_LONG_PASSWORD = 64
+private const val TOO_LONG_SSID = 33
+
 class CameraModelTest {
     private fun check(code: String, name: String?, shape: CameraShape?) {
-        val model = CameraModel.fromSsid("DIRECT-xxE0:$code")
+        val model = CameraModel.fromSsid(ssidOf(code))
         assertEquals(name, model.displayName, code)
         assertEquals(shape, model.shape, code)
     }
@@ -85,8 +92,8 @@ class CameraModelTest {
         check("ILCE-7M4", "Sony a7 IV", null)
         check("ilce-5100 ", "Sony a5100", CameraShape.A5100)
         check("Something", null, null)
-        assertNull(CameraModel.fromSsid("HomeWifi").displayName)
-        assertEquals("HomeWifi", SavedCamera("HomeWifi", "12345678").name)
+        assertNull(CameraModel.fromSsid(OTHER_WIFI).displayName)
+        assertEquals(OTHER_WIFI, SavedCamera(OTHER_WIFI, PASSWORD).name)
     }
 
     @Test
@@ -94,9 +101,9 @@ class CameraModelTest {
         assertTrue(SavedCamera.isValidPassword("aB3dE6gH"))
         assertFalse(SavedCamera.isValidPassword("short"))
         assertFalse(SavedCamera.isValidPassword("pässword"))
-        assertFalse(SavedCamera.isValidPassword("x".repeat(64)))
-        assertTrue(SavedCamera.isValidSsid("DIRECT-xxE0:ILCE-5100"))
+        assertFalse(SavedCamera.isValidPassword("x".repeat(TOO_LONG_PASSWORD)))
+        assertTrue(SavedCamera.isValidSsid(A5100_SSID))
         assertFalse(SavedCamera.isValidSsid(""))
-        assertFalse(SavedCamera.isValidSsid("x".repeat(33)))
+        assertFalse(SavedCamera.isValidSsid("x".repeat(TOO_LONG_SSID)))
     }
 }

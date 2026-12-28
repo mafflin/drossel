@@ -29,6 +29,14 @@ import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
 import app.drossel.R
 
+private val CIRCLE_SIZE = 168.dp
+private val CAMERA_SIZE = 128.dp
+private val TITLE_SPACE = 24.dp
+
+private val SIDEWAYS_CIRCLE_SIZE = 112.dp
+private val SIDEWAYS_CAMERA_SIZE = 88.dp
+private val SIDEWAYS_TITLE_SPACE = 12.dp
+
 @Composable
 fun FindCamera(
     isLooking: Boolean,
@@ -61,8 +69,9 @@ fun FindCamera(
 @Composable
 private fun FindIntro(isSideways: Boolean, modifier: Modifier) {
     val colors = MaterialTheme.colorScheme
-    val circleSize = if (isSideways) 112.dp else 168.dp
-    val cameraSize = if (isSideways) 88.dp else 128.dp
+    val circleSize = if (isSideways) SIDEWAYS_CIRCLE_SIZE else CIRCLE_SIZE
+    val cameraSize = if (isSideways) SIDEWAYS_CAMERA_SIZE else CAMERA_SIZE
+    val titleSpace = if (isSideways) SIDEWAYS_TITLE_SPACE else TITLE_SPACE
     Column(modifier.padding(16.dp), horizontalAlignment = Alignment.CenterHorizontally) {
         Box(
             Modifier.size(circleSize).background(colors.surfaceContainer, CircleShape),
@@ -76,7 +85,7 @@ private fun FindIntro(isSideways: Boolean, modifier: Modifier) {
         }
         Text(
             stringResource(R.string.connect_title),
-            Modifier.padding(top = if (isSideways) 12.dp else 24.dp, bottom = 8.dp),
+            Modifier.padding(top = titleSpace, bottom = 8.dp),
             style = MaterialTheme.typography.headlineSmall,
             textAlign = TextAlign.Center,
         )

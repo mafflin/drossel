@@ -81,7 +81,7 @@ class CameraStepsTest {
     @Test
     fun `remote control under Wireless`() =
         assertSteps(
-            "DSC-RX10",
+            "ILCA-77M2",
             CameraMode.REMOTE,
             "Press MENU, then open Wireless",
             "Choose Ctrl w/ Smartphone",

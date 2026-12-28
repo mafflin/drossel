@@ -18,6 +18,8 @@ import okhttp3.OkHttpClient
 
 private const val LOGGED_AS_SLOW_MS = 1_700L
 
+private const val NOT_USED = "Not used"
+
 class RemoteShutterTest : RemoteTestSetup() {
     @Test
     fun `waits long for a photo, but not for the connection`() = run {
@@ -32,23 +34,23 @@ class RemoteShutterTest : RemoteTestSetup() {
                         }
                     }
 
-                override fun createSocket(host: String, port: Int) = error("Not used")
+                override fun createSocket(host: String, port: Int) = error(NOT_USED)
 
-                override fun createSocket(host: InetAddress, port: Int) = error("Not used")
+                override fun createSocket(host: InetAddress, port: Int) = error(NOT_USED)
 
                 override fun createSocket(
                     host: String,
                     port: Int,
                     localHost: InetAddress,
                     localPort: Int,
-                ) = error("Not used")
+                ) = error(NOT_USED)
 
                 override fun createSocket(
                     host: InetAddress,
                     port: Int,
                     localHost: InetAddress,
                     localPort: Int,
-                ) = error("Not used")
+                ) = error(NOT_USED)
             }
         val client = OkHttpClient.Builder().socketFactory(sockets).build()
         val timeout = 5.seconds
@@ -63,45 +65,45 @@ class RemoteShutterTest : RemoteTestSetup() {
     fun `a long exposure is waited for, without taking another photo`() = run {
         val fake = fake(Model.A6400)
         val still = FakeRemote.error(FakeRemote.STILL_SHOOTING, "Still Capturing Not Finished")
-        fake.answers["actTakePicture"] = {
+        fake.answers[SonyFunction.TAKE_PHOTO] = {
             Thread.sleep(LONGER_THAN_TIMEOUT_MS)
             still
         }
-        fake.answers["awaitTakePicture"] = { attempt ->
-            if (attempt < 3) still else """{"id":1,"result":[[]]}"""
+        fake.answers[SonyFunction.AWAIT_PHOTO] = { attempt ->
+            if (attempt < 3) still else FakeRemote.NO_PHOTO
         }
         val remote = remote(fake).apply { connect() }
         remote.takePhoto()
-        assertEquals(1, fake.calls.count { call -> call == "actTakePicture" })
-        assertEquals(3, fake.calls.count { call -> call == "awaitTakePicture" })
+        assertEquals(1, fake.calls.count { call -> call == SonyFunction.TAKE_PHOTO })
+        assertEquals(3, fake.calls.count { call -> call == SonyFunction.AWAIT_PHOTO })
     }
 
     @Test
     fun `a lost reply during a long exposure doesn't end the wait`() = run {
         val fake = fake(Model.A6400)
         val still = FakeRemote.error(FakeRemote.STILL_SHOOTING, "Still Capturing Not Finished")
-        fake.answers["actTakePicture"] = { still }
-        fake.answers["awaitTakePicture"] = { attempt ->
+        fake.answers[SonyFunction.TAKE_PHOTO] = { still }
+        fake.answers[SonyFunction.AWAIT_PHOTO] = { attempt ->
             if (attempt < 5) still else FakeRemote.OK
         }
-        fake.loses = { method, attempt -> method == "awaitTakePicture" && attempt in 2..3 }
+        fake.loses = { method, attempt -> method == SonyFunction.AWAIT_PHOTO && attempt in 2..3 }
         val remote = remote(fake, repeatTime = 1.seconds).apply { connect() }
         remote.takePhoto()
-        assertEquals(1, fake.calls.count { call -> call == "actTakePicture" })
-        assertEquals(5, fake.calls.count { call -> call == "awaitTakePicture" })
+        assertEquals(1, fake.calls.count { call -> call == SonyFunction.TAKE_PHOTO })
+        assertEquals(5, fake.calls.count { call -> call == SonyFunction.AWAIT_PHOTO })
         // But not forever.
-        fake.loses = { method, _ -> method == "awaitTakePicture" }
+        fake.loses = { method, _ -> method == SonyFunction.AWAIT_PHOTO }
         assertFailsWith<CameraException.Unreachable> { remote.takePhoto() }
-        assertEquals(2, fake.calls.count { call -> call == "actTakePicture" })
+        assertEquals(2, fake.calls.count { call -> call == SonyFunction.TAKE_PHOTO })
     }
 
     @Test
     fun `doesn't wait twice as long if the camera hangs during a long exposure`() = run {
         val fake = fake(Model.A6400)
-        fake.answers["actTakePicture"] = {
+        fake.answers[SonyFunction.TAKE_PHOTO] = {
             FakeRemote.error(FakeRemote.STILL_SHOOTING, "Still Capturing")
         }
-        fake.answers["awaitTakePicture"] = {
+        fake.answers[SonyFunction.AWAIT_PHOTO] = {
             Thread.sleep(HANG_MS)
             FakeRemote.OK
         }
@@ -130,29 +132,29 @@ class RemoteShutterTest : RemoteTestSetup() {
 
     private suspend fun checkLostPhotoReply(nextCode: Int) {
         val fake = fake(Model.A6400)
-        fake.answers["actTakePicture"] = {
+        fake.answers[SonyFunction.TAKE_PHOTO] = {
             FakeRemote.error(FakeRemote.STILL_SHOOTING, "Still Capturing")
         }
-        fake.answers["awaitTakePicture"] = { FakeRemote.error(nextCode, "No photo") }
-        fake.loses = { method, attempt -> method == "awaitTakePicture" && attempt == 1 }
+        fake.answers[SonyFunction.AWAIT_PHOTO] = { FakeRemote.error(nextCode, "No photo") }
+        fake.loses = { method, attempt -> method == SonyFunction.AWAIT_PHOTO && attempt == 1 }
         val remote = remote(fake, repeatTime = 1.seconds).apply { connect() }
         assertFailsWith<CameraException.Unreachable> { remote.takePhoto() }
-        assertEquals(2, fake.calls.count { call -> call == "awaitTakePicture" })
+        assertEquals(2, fake.calls.count { call -> call == SonyFunction.AWAIT_PHOTO })
     }
 
     @Test
     fun `failed focus and other refusals`() = run {
         val fake = fake(Model.A6400)
         val remote = remote(fake).apply { connect() }
-        fake.answers["actTakePicture"] = {
+        fake.answers[SonyFunction.TAKE_PHOTO] = {
             FakeRemote.error(FakeRemote.SHOOTING_FAILED, "Shooting Fail")
         }
         assertFailsWith<CameraException.NoPhotoTaken> { remote.takePhoto() }
-        fake.answers["actTakePicture"] = { FakeRemote.error(1, "Not Available Now") }
+        fake.answers[SonyFunction.TAKE_PHOTO] = { FakeRemote.DECLINED }
         assertEquals(1, assertFailsWith<CameraException.Declined> { remote.takePhoto() }.code)
-        fake.answers["getEvent"] = { "<html>" }
+        fake.answers[SonyFunction.GET_STATUS] = { "<html>" }
         assertFailsWith<CameraException.BadReply> { remote.status() }
-        fake.answers["getEvent"] = { "[]" }
+        fake.answers[SonyFunction.GET_STATUS] = { "[]" }
         assertFailsWith<CameraException.BadReply> { remote.status() }
     }
 
@@ -160,9 +162,9 @@ class RemoteShutterTest : RemoteTestSetup() {
     fun `asks again if a reply gets lost, and logs it`() = run {
         val fake = fake(Model.A6400)
         val remote = remote(fake, repeatTime = 10.seconds).apply { connect() }
-        fake.loses = { method, attempt -> method == "getEvent" && attempt <= 5 }
+        fake.loses = { method, attempt -> method == SonyFunction.GET_STATUS && attempt <= 5 }
         assertEquals("Manual", remote.status().exposureMode)
-        assertEquals(6, fake.calls.count { call -> call == "getEvent" })
+        assertEquals(6, fake.calls.count { call -> call == SonyFunction.GET_STATUS })
         assertEquals(
             5,
             log.count { line -> "getEvent failed after" in line && "Exception" in line },
@@ -174,7 +176,7 @@ class RemoteShutterTest : RemoteTestSetup() {
     fun `gives up early on settings, but not on photos, and logs slow requests`() = run {
         val fake = fake(Model.A6400)
         val remote = impatientRemote(fake.descriptions).apply { connect() }
-        for (method in listOf("setIsoSpeedRate", "actTakePicture")) {
+        for (method in listOf(SonyFunction.SET_ISO, SonyFunction.TAKE_PHOTO)) {
             fake.answers[method] = {
                 Thread.sleep(LOGGED_AS_SLOW_MS)
                 FakeRemote.OK
@@ -195,7 +197,7 @@ class RemoteShutterTest : RemoteTestSetup() {
         fake.loses = { _, _ -> true }
         assertFailsWith<CameraException.Unreachable> { remote.takePhoto() }
         assertFailsWith<CameraException.Unreachable> { remote.startBurst() }
-        assertEquals(1, fake.calls.count { call -> call == "actTakePicture" })
-        assertEquals(1, fake.calls.count { call -> call == "startContShooting" })
+        assertEquals(1, fake.calls.count { call -> call == SonyFunction.TAKE_PHOTO })
+        assertEquals(1, fake.calls.count { call -> call == SonyFunction.START_CONTINUOUS })
     }
 }

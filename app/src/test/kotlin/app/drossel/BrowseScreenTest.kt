@@ -7,7 +7,9 @@ import androidx.compose.ui.test.onNodeWithContentDescription
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
 import androidx.compose.ui.test.performScrollTo
+import drossel.camera.FakeCamera
 import drossel.camera.FakeCamera.Reply
+import java.net.HttpURLConnection.HTTP_INTERNAL_ERROR
 import java.util.concurrent.CountDownLatch
 import java.util.concurrent.TimeUnit
 import kotlin.test.assertEquals
@@ -24,13 +26,16 @@ class BrowseScreenTest : BrowseScreenTestSetup() {
         val untilTestEnds = 8_000L
         app.fake.photos["ORG_DSC3.JPG"] = {
             Thread.sleep(untilTestEnds)
-            Reply(500)
+            Reply(HTTP_INTERNAL_ERROR)
         }
     }
 
     @Test
     fun `card with only RAW photos`() {
-        app.fake.folder("PhotoRoot", listOf(app.fake.photo("1", "DSC1.ARW", original = null)))
+        app.fake.folder(
+            FakeCamera.WHOLE_CARD,
+            listOf(app.fake.photo("1", "DSC1.ARW", original = null)),
+        )
         tap("Connect")
         waitFor("No JPEG photos on this card")
     }
@@ -50,7 +55,7 @@ class BrowseScreenTest : BrowseScreenTestSetup() {
         confirmDisconnect()
         waitFor("Connect")
         waitUntilDisconnected()
-        assertTrue(app.fake.soapActions.any { action -> "X_TransferEnd" in action })
+        assertTrue(app.fake.hasEndedTransfer)
     }
 
     @Test
@@ -82,8 +87,8 @@ class BrowseScreenTest : BrowseScreenTestSetup() {
     /** The camera only lists DSC1 until the result is counted down. */
     private fun holdOtherPhotos(): CountDownLatch {
         val mayGoOn = CountDownLatch(1)
-        val listing = app.fake.folders.getValue("PhotoRoot")
-        app.fake.folders["PhotoRoot"] = { start, count ->
+        val listing = app.fake.folders.getValue(FakeCamera.WHOLE_CARD)
+        app.fake.folders[FakeCamera.WHOLE_CARD] = { start, count ->
             if (start > 0) mayGoOn.await(HOLD_SECONDS, TimeUnit.SECONDS)
             listing(start, minOf(count, 1))
         }
@@ -182,7 +187,7 @@ class BrowseScreenTest : BrowseScreenTestSetup() {
 
     @Test
     fun `only RAW photos picked offers Browse all`() {
-        app.fake.folder("PushRoot", listOf(app.fake.photo("4", "DSC4.ARW", original = null)))
+        app.fake.folder(FakeCamera.PICKED, listOf(app.fake.photo("4", "DSC4.ARW", original = null)))
         tap("Connect")
         waitFor("Only RAW photos picked")
         screen.onNodeWithText("Browse all").performScrollTo().performClick()

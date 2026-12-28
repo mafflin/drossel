@@ -94,19 +94,22 @@ class SavedPhotos(context: Context) {
         }
 
     /** The camera's own IDs change every session. */
-    private fun key(camera: SavedCamera, photo: Photo) = "${camera.ssid}|${photo.key}"
+    private fun key(camera: SavedCamera, photo: Photo) = "${camera.ssid}$KEY_SEPARATOR${photo.key}"
 
     private companion object {
         const val PREFERENCES = "saved_photos"
 
-        /** Can't clash with a photo's key, which has a `|`. */
+        /** Can't clash with a photo's key, which has a [KEY_SEPARATOR]. */
         const val UNFINISHED = "unfinished_files"
     }
 }
 
+/** Between the parts of a photo's key. */
+internal const val KEY_SEPARATOR = "|"
+
 /** Stays the same in later sessions. */
 val Photo.key: String
-    get() = "$name|$takenAt"
+    get() = "$name$KEY_SEPARATOR$takenAt"
 
 /** Android reports storage problems with many, mostly undocumented runtime exceptions. */
 internal inline fun <T> storage(block: () -> T): T =

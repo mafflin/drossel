@@ -8,6 +8,8 @@ import kotlin.time.Duration.Companion.minutes
 import kotlin.time.Duration.Companion.seconds
 import kotlin.time.TestTimeSource
 
+private val RECORDED_TIME = 65.seconds
+
 class RecordingStartTest {
     private val clock = TestTimeSource()
     private val start = RecordingStart(clock)
@@ -17,9 +19,9 @@ class RecordingStartTest {
         start.onStatus(isRecording = false)
         clock += 1.seconds
         start.onStatus(isRecording = true)
-        clock += 65.seconds
+        clock += RECORDED_TIME
         start.onStatus(isRecording = true)
-        assertEquals(65.seconds, assertNotNull(start.mark).elapsedNow())
+        assertEquals(RECORDED_TIME, assertNotNull(start.mark).elapsedNow())
     }
 
     @Test

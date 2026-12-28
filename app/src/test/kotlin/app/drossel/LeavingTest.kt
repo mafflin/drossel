@@ -48,7 +48,7 @@ class LeavingTest {
         val fake =
             FakeCamera().apply {
                 describeA5100()
-                folder("PushRoot", listOf(photo("1", "DSC1.JPG")))
+                folder(FakeCamera.PICKED, listOf(photo("1", "DSC1.JPG")))
             }
         val started = CompletableDeferred<Unit>()
         val cleanup = CompletableDeferred<Unit>()
@@ -86,7 +86,7 @@ class LeavingTest {
 
     @get:Rule val screen = createAndroidComposeRule<MainActivity>()
 
-    private val camera = SavedCamera("DIRECT-xxE0:ILCE-5100", "12345678")
+    private val camera = SavedCamera(A5100_SSID, PASSWORD)
     private val transfer
         get() = (screen.activity.application as App).transfer
 

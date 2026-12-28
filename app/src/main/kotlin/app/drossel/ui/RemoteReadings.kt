@@ -96,9 +96,9 @@ fun LoadingReadings(isVertical: Boolean) {
 @Composable
 private fun LoadingSignAndText() {
     CircularProgressIndicator(
-        Modifier.size(20.dp),
+        Modifier.size(SMALL_SPINNER_SIZE),
         color = Color.White,
-        strokeWidth = 3.dp,
+        strokeWidth = SPINNER_STROKE,
         trackColor = RemoteColors.track,
     )
     Text(
@@ -149,7 +149,7 @@ fun ReadingButton(
         // Readable while disabled, because the photo is taken with it.
         modifier
             .alpha(if (enabled) 1f else DISABLED_ALPHA)
-            .clip(RoundedCornerShape(12.dp))
+            .clip(RoundedCornerShape(BUTTON_CORNER))
             .clickable(enabled = enabled, role = Role.Button, onClick = onClick)
             .semantics {
                 contentDescription = label
@@ -224,17 +224,9 @@ private fun ReadingSign(@StringRes sign: Int, color: Color) {
 /** Can only be changed on the camera. */
 @Composable
 fun ModeText(status: RemoteStatus?, isNarrow: Boolean, modifier: Modifier = Modifier) {
-    val auto = stringResource(R.string.auto)
-    val text =
-        when (status?.exposureMode?.let(ExposureMode::of)) {
-            ExposureMode.PROGRAM -> "P"
-            ExposureMode.APERTURE -> "A"
-            ExposureMode.SHUTTER -> "S"
-            ExposureMode.MANUAL -> "M"
-            ExposureMode.INTELLIGENT_AUTO -> auto
-            ExposureMode.SUPERIOR_AUTO -> "$auto+"
-            null -> status?.exposureMode ?: return
-        }
+    val sonyName = status?.exposureMode ?: return
+    val mode = ExposureMode.of(sonyName)
+    val text = if (mode == null) sonyName else stringResource(shortName(mode))
     val isSmall = isNarrow && text.length > LARGE_MODE_LENGTH
     val label = stringResource(R.string.exposure_mode)
     val typography = MaterialTheme.typography
@@ -251,6 +243,18 @@ fun ModeText(status: RemoteStatus?, isNarrow: Boolean, modifier: Modifier = Modi
         maxLines = 1,
     )
 }
+
+/** Like on the camera's mode dial. */
+@StringRes
+private fun shortName(mode: ExposureMode): Int =
+    when (mode) {
+        ExposureMode.PROGRAM -> R.string.mode_program
+        ExposureMode.APERTURE -> R.string.mode_aperture
+        ExposureMode.SHUTTER -> R.string.mode_shutter
+        ExposureMode.MANUAL -> R.string.mode_manual
+        ExposureMode.INTELLIGENT_AUTO -> R.string.auto
+        ExposureMode.SUPERIOR_AUTO -> R.string.mode_superior_auto
+    }
 
 /** Recognises double taps. */
 class LastTap {
@@ -272,6 +276,7 @@ private val ICON_SIZE = 24.dp
 private val BESIDE_ICON_SIZE = 28.dp
 private val SIGN_SIZE = 14.dp
 private val SIGN_LINE_HEIGHT = 20.dp
+private val BUTTON_CORNER = 12.dp
 private const val DISABLED_ALPHA = 0.6f
 
 /** Longer modes only fit in small letters if there's little room. */

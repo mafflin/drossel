@@ -2,7 +2,6 @@ package app.drossel
 
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.setValue
-import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.geometry.Rect
 import androidx.compose.ui.semantics.SemanticsActions
 import androidx.compose.ui.test.SemanticsNodeInteraction
@@ -19,6 +18,8 @@ import androidx.compose.ui.test.performTouchInput
 import androidx.compose.ui.text.TextLayoutResult
 import app.drossel.ui.text
 import drossel.camera.FakeRemote.Model
+import drossel.camera.SonyFunction
+import drossel.camera.StatusEntry
 import java.util.concurrent.CountDownLatch
 import java.util.concurrent.TimeUnit
 import kotlin.test.assertEquals
@@ -26,6 +27,12 @@ import kotlin.test.assertFalse
 import kotlin.test.assertTrue
 import org.junit.Test
 import org.robolectric.annotation.Config
+
+/** Half of 360 dp, which both the small phone and the phone on its side have. */
+private const val SCREEN_MIDDLE_DP = 180f
+
+/** So that a failed test ends. */
+private const val HOLD_SECONDS = 10L
 
 class RemoteLayoutTest : RemoteScreenTestSetup() {
     /** From the left, or sideways from the bottom. */
@@ -36,7 +43,7 @@ class RemoteLayoutTest : RemoteScreenTestSetup() {
         get() = place("Take a photo")
 
     @Test
-    @Config(qualifiers = "w320dp-h891dp", fontScale = 2f)
+    @Config(qualifiers = NARROW_PHONE, fontScale = 2f)
     fun `everything fits on a narrow screen with large text`() {
         startLive(Model.A6400)
         tapValue("ISO")
@@ -57,14 +64,14 @@ class RemoteLayoutTest : RemoteScreenTestSetup() {
     }
 
     @Test
-    @Config(qualifiers = "w411dp-h891dp")
+    @Config(qualifiers = LARGE_PHONE)
     fun `messages don't cover the picture`() {
         val [message, picture] = takePhotoAndCompare()
         assertTrue(message.height > 0 && message.bottom <= picture.top, "$message $picture")
     }
 
     @Test
-    @Config(qualifiers = "w740dp-h360dp-land")
+    @Config(qualifiers = PHONE_SIDEWAYS)
     fun `messages are on the picture if there's no room above it`() {
         val [message, picture] = takePhotoAndCompare()
         assertTrue(
@@ -74,7 +81,7 @@ class RemoteLayoutTest : RemoteScreenTestSetup() {
     }
 
     @Test
-    @Config(qualifiers = "w740dp-h360dp-land")
+    @Config(qualifiers = PHONE_SIDEWAYS)
     fun `everything fits in landscape`() {
         startLive(Model.A6400)
         for (name in
@@ -96,7 +103,7 @@ class RemoteLayoutTest : RemoteScreenTestSetup() {
         )
         assertTrue(place("Self-timer").bottom <= shutterPlace.top)
         assertTrue(shutterPlace.bottom <= place("Shooting").top)
-        assertEquals(180f, shutterPlace.center.y / screen.density.density, 4f)
+        assertEquals(SCREEN_MIDDLE_DP, shutterPlace.center.y / screen.density.density, 4f)
         screen.runOnUiThread { app.wifi.lose() }
         waitFor("Connect again")
         screen.onNodeWithText("Connect again").assertIsDisplayed()
@@ -106,11 +113,11 @@ class RemoteLayoutTest : RemoteScreenTestSetup() {
     private fun checkLoading() {
         start(Model.A6400)
         val whole = fake.status
-        fake.leaveOut("whiteBalance", "isoSpeedRate")
+        fake.leaveOut(StatusEntry.WHITE_BALANCE, StatusEntry.ISO)
         val partial = fake.status
         val isReady = CountDownLatch(1)
-        fake.answers["getEvent"] = { attempt ->
-            if (attempt > 1) isReady.await(10, TimeUnit.SECONDS)
+        fake.answers[SonyFunction.GET_STATUS] = { attempt ->
+            if (attempt > 1) isReady.await(HOLD_SECONDS, TimeUnit.SECONDS)
             if (attempt > 1) whole else partial
         }
         screen.onNodeWithText("Connect").performClick()
@@ -132,15 +139,15 @@ class RemoteLayoutTest : RemoteScreenTestSetup() {
     }
 
     @Test
-    @Config(qualifiers = "w360dp-h780dp")
+    @Config(qualifiers = SMALL_PHONE)
     fun `all settings appear together, and nothing moves`() = checkLoading()
 
     @Test
-    @Config(qualifiers = "w740dp-h360dp-land")
+    @Config(qualifiers = PHONE_SIDEWAYS)
     fun `all settings appear together in landscape too`() = checkLoading()
 
     @Test
-    @Config(qualifiers = "w360dp-h780dp")
+    @Config(qualifiers = SMALL_PHONE)
     fun `everything fits in one row on a narrow phone`() {
         startLive(Model.A6400)
         for (name in listOf("Leave", "Mode")) {
@@ -151,7 +158,7 @@ class RemoteLayoutTest : RemoteScreenTestSetup() {
         assertEquals(1, values.map { bounds -> bounds.top }.distinct().size)
         assertTrue(shutterPlace.right <= place("Self-timer").left)
         assertTrue(place("Shooting").right <= shutterPlace.left)
-        assertEquals(180f, shutterPlace.center.x / screen.density.density, 1f)
+        assertEquals(SCREEN_MIDDLE_DP, shutterPlace.center.x / screen.density.density, 1f)
     }
 
     /** Holds the shutter, then slides off it, and checks that nothing of the hints is cut off. */
@@ -162,10 +169,10 @@ class RemoteLayoutTest : RemoteScreenTestSetup() {
         screen.mainClock.advanceTimeBy(HOLD_MS)
         assertIsComplete("Release to shoot")
         assertEquals(before, shutterPlace)
-        shutter.performTouchInput { moveTo(Offset(-width * 2f, centerY)) }
+        shutter.performTouchInput { moveTo(besideShutter) }
         assertIsComplete("Release to cancel")
         shutter.performTouchInput { up() }
-        waitForCall("cancelHalfPressShutter")
+        waitForCall(SonyFunction.RELEASE_FOCUS)
     }
 
     private fun assertIsComplete(text: String) {
@@ -179,19 +186,19 @@ class RemoteLayoutTest : RemoteScreenTestSetup() {
     }
 
     @Test
-    @Config(qualifiers = "w740dp-h360dp-land-xxhdpi")
+    @Config(qualifiers = "$PHONE_SIDEWAYS-xxhdpi")
     fun `hints are complete in landscape`() = checkHints()
 
     @Test
-    @Config(qualifiers = "w740dp-h360dp-land-420dpi", fontScale = 1.1f)
+    @Config(qualifiers = "$PHONE_SIDEWAYS-420dpi", fontScale = 1.1f)
     fun `slightly larger hints are complete in landscape`() = checkHints()
 
     @Test
-    @Config(qualifiers = "w740dp-h360dp-land-420dpi", fontScale = 2f)
+    @Config(qualifiers = "$PHONE_SIDEWAYS-420dpi", fontScale = 2f)
     fun `large hints are complete in landscape`() = checkHints()
 
     @Test
-    @Config(qualifiers = "w740dp-h360dp-land", fontScale = 2f)
+    @Config(qualifiers = PHONE_SIDEWAYS, fontScale = 2f)
     fun `large text in landscape can be scrolled to`() {
         startLive(Model.A6400)
         for (name in inTheRow + listOf("Self-timer", "Take a photo", "Shooting")) {

@@ -1,6 +1,10 @@
 package app.drossel
 
 import drossel.camera.FakeRemote
+import drossel.camera.SonyFunction
+import drossel.camera.StatusField
+import drossel.camera.StatusValue
+import drossel.camera.with
 import java.util.concurrent.CopyOnWriteArrayList
 import java.util.concurrent.TimeUnit
 import kotlin.test.Test
@@ -15,14 +19,26 @@ import kotlinx.coroutines.delay
 /** Longer than any test takes. */
 private const val NEVER_FOCUSED_MS = 60_000L
 
+private val BURST_TIME = 200.milliseconds
+private val MANY_STATUSES = 400.milliseconds
+
+/** Requests only time out after 1 or 2 seconds. */
+private val LONGEST_STOP = 800.milliseconds
+
+private const val SLOW_STATUS_MS = 50L
+
+/** A bit less than the app waits between two statuses. */
+private const val SHORTEST_PAUSE_MS = 15L
+private const val PICTURE_INTERVAL_MS = 10L
+
 private fun nowMs() = TimeUnit.NANOSECONDS.toMillis(System.nanoTime())
 
 class RemoteBurstTest : RemoteControlTestSetup() {
     private suspend fun switchToBurst() {
         control.set(SettingChange.Burst(true))
         assertTrue(now.shootsBursts)
-        untilCalled("setContShootingMode")
-        delay(100.milliseconds)
+        untilCalled(SonyFunction.SET_CONTINUOUS)
+        delay(SEVERAL_STATUSES)
         assertTrue(now.shootsBursts && now.canShoot)
         assertNull(now.result)
     }
@@ -31,22 +47,22 @@ class RemoteBurstTest : RemoteControlTestSetup() {
     fun `shoots a burst until the shutter is let go`() = live {
         switchToBurst()
         control.startBurst()
-        untilCalled("startContShooting")
-        delay(200.milliseconds)
+        untilCalled(SonyFunction.START_CONTINUOUS)
+        delay(BURST_TIME)
         assertTrue(now.isShooting && now.isBursting)
-        assertFalse("stopContShooting" in fake.calls)
+        assertFalse(SonyFunction.STOP_CONTINUOUS in fake.calls)
         control.stopBurst()
         assertFalse(now.isBursting)
         until { state -> state.result == Outcome.BURST_TAKEN }
         assertTrue(fake.hasShot)
-        assertEquals(1, fake.calls.count { call -> call == "stopContShooting" })
-        assertFalse("actTakePicture" in fake.calls)
+        assertEquals(1, fake.calls.count { call -> call == SonyFunction.STOP_CONTINUOUS })
+        assertFalse(SonyFunction.TAKE_PHOTO in fake.calls)
         until { state -> state.canShoot }
         control.set(SettingChange.Burst(false))
-        untilCalled("setContShootingMode", times = 2)
+        untilCalled(SonyFunction.SET_CONTINUOUS, times = 2)
         until { state -> state.result == null }
         control.takePhoto()
-        untilCalled("actTakePicture")
+        untilCalled(SonyFunction.TAKE_PHOTO)
     }
 
     @Test
@@ -54,23 +70,24 @@ class RemoteBurstTest : RemoteControlTestSetup() {
         switchToBurst()
         val idle = fake.status
         control.startBurst()
-        delay(100.milliseconds)
+        delay(SEVERAL_STATUSES)
         control.stopBurst()
         val pauses = CopyOnWriteArrayList<Long>()
         var end: Long? = null
-        fake.answers["stopContShooting"] = {
-            fake.answers["getEvent"] = {
+        fake.answers[SonyFunction.STOP_CONTINUOUS] = {
+            fake.answers[SonyFunction.GET_STATUS] = {
                 end?.let { lastEnd -> pauses += nowMs() - lastEnd }
-                Thread.sleep(50)
+                Thread.sleep(SLOW_STATUS_MS)
                 end = nowMs()
-                idle.replace("\"IDLE\"", "\"StillCapturing\"")
+                idle.with(StatusField.CAMERA, StatusValue.SAVING)
             }
             FakeRemote.OK
         }
         until { state -> state.status?.isIdle == false }
-        delay(400.milliseconds)
-        assertTrue(pauses.size > 2 && pauses.all { pause -> pause >= 15 }, "$pauses")
-        fake.answers["getEvent"] = { idle }
+        delay(MANY_STATUSES)
+        val isOneAtATime = pauses.all { pause -> pause >= SHORTEST_PAUSE_MS }
+        assertTrue(pauses.size > 2 && isOneAtATime, "$pauses")
+        fake.answers[SonyFunction.GET_STATUS] = { idle }
         until { state -> state.result == Outcome.BURST_TAKEN }
         assertEquals(true, now.status?.isIdle)
     }
@@ -94,15 +111,15 @@ class RemoteBurstTest : RemoteControlTestSetup() {
         val idle = fake.status
         val focusing =
             idle
-                .replace("\"IDLE\"", "\"StillCapturing\"")
-                .replace(Regex("\"focusStatus\":\\s*\"[\\w ]+\""), "\"focusStatus\":\"Focusing\"")
-        fake.answers["getEvent"] = { focusing }
+                .with(StatusField.CAMERA, StatusValue.SAVING)
+                .with(StatusField.FOCUS, StatusValue.FOCUSING)
+        fake.answers[SonyFunction.GET_STATUS] = { focusing }
         control.startBurst()
         control.stopBurst()
-        untilCalled("stopContShooting")
-        delay(100.milliseconds)
+        untilCalled(SonyFunction.STOP_CONTINUOUS)
+        delay(SEVERAL_STATUSES)
         assertTrue(now.isShooting)
-        fake.answers["getEvent"] = { idle }
+        fake.answers[SonyFunction.GET_STATUS] = { idle }
         until { state -> state.result != null }
         assertEquals(Outcome.DECLINED, now.result)
     }
@@ -110,25 +127,25 @@ class RemoteBurstTest : RemoteControlTestSetup() {
     @Test
     fun `a camera that's still idle after the start is told to stop more than once`() = live {
         // It says that there's nothing to stop, because the start is still to come.
-        fake.answers["stopContShooting"] = { attempt ->
-            if (attempt < 4) declined else FakeRemote.OK
+        fake.answers[SonyFunction.STOP_CONTINUOUS] = { attempt ->
+            if (attempt < 4) FakeRemote.DECLINED else FakeRemote.OK
         }
-        fake.answers["getEvent"] = { fake.status }
+        fake.answers[SonyFunction.GET_STATUS] = { fake.status }
         switchToBurst()
         control.startBurst()
         control.stopBurst()
-        untilCalled("stopContShooting", times = 4)
+        untilCalled(SonyFunction.STOP_CONTINUOUS, times = 4)
     }
 
     @Test
     fun `an old self-timer doesn't show in a burst`() = live {
         control.set(SettingChange.Timer(10))
-        untilCalled("setSelfTimer")
-        delay(100.milliseconds)
+        untilCalled(SonyFunction.SET_SELF_TIMER)
+        delay(SEVERAL_STATUSES)
         assertEquals(10, now.status?.selfTimer)
         control.set(SettingChange.Burst(true))
         assertEquals(0, now.status?.selfTimer)
-        delay(200.milliseconds)
+        delay(SEVERAL_STATUSES * 2)
         assertTrue(now.shootsBursts)
         assertEquals(0, now.status?.selfTimer)
     }
@@ -137,29 +154,30 @@ class RemoteBurstTest : RemoteControlTestSetup() {
     private suspend fun checkStopsSoon() {
         switchToBurst()
         control.startBurst()
-        untilCalled("startContShooting")
+        untilCalled(SonyFunction.START_CONTINUOUS)
         control.stopBurst()
-        val time = measureTime { untilCalled("stopContShooting") }
-        assertTrue(time < 800.milliseconds, "$time") // Requests time out after 1 or 2 seconds.
+        val time = measureTime { untilCalled(SonyFunction.STOP_CONTINUOUS) }
+        assertTrue(time < LONGEST_STOP, "$time")
         assertNull(now.problem)
     }
 
     @Test
     fun `a burst stops soon even if the reply to its start never comes`() = live {
         fake.loses = { method, _ ->
-            if (method == "startContShooting") Thread.sleep(HANG_MS)
+            if (method == SonyFunction.START_CONTINUOUS) Thread.sleep(HANG_MS)
             false
         }
         checkStopsSoon()
         until { state -> state.canShoot }
-        assertEquals(1, fake.calls.count { call -> call == "startContShooting" })
+        assertEquals(1, fake.calls.count { call -> call == SonyFunction.START_CONTINUOUS })
     }
 
     @Test
     fun `a burst stops soon even if the status never comes`() = live {
         fake.loses = { method, _ ->
-            val lastAction = fake.calls.lastOrNull { call -> call != "getEvent" }
-            if (method == "getEvent" && lastAction == "startContShooting") Thread.sleep(HANG_MS)
+            val lastAction = fake.calls.lastOrNull { call -> call != SonyFunction.GET_STATUS }
+            val isBurst = lastAction == SonyFunction.START_CONTINUOUS
+            if (method == SonyFunction.GET_STATUS && isBurst) Thread.sleep(HANG_MS)
             false
         }
         checkStopsSoon()
@@ -169,55 +187,60 @@ class RemoteBurstTest : RemoteControlTestSetup() {
     fun `a live view that breaks off starts again only after the burst`() = live {
         val calls = fake.calls
         fake.loses = { method, attempt ->
-            val isDuringBurst = attempt > 2 && "stopContShooting" !in calls
-            if (method == "startLiveview" && isDuringBurst) Thread.sleep(HANG_MS)
+            val isDuringBurst = attempt > 2 && SonyFunction.STOP_CONTINUOUS !in calls
+            if (method == SonyFunction.START_LIVE_VIEW && isDuringBurst) Thread.sleep(HANG_MS)
             false
         }
         fake.liveView = {
-            while ("startContShooting" !in calls || "stopContShooting" in calls) {
+            while (
+                SonyFunction.START_CONTINUOUS !in calls || SonyFunction.STOP_CONTINUOUS in calls
+            ) {
                 picture(FakeRemote.picture)
-                Thread.sleep(10)
+                Thread.sleep(PICTURE_INTERVAL_MS)
             }
         }
         control.setWatched(false) // So that it uses this live view.
-        untilCalled("stopLiveview")
+        untilCalled(SonyFunction.STOP_LIVE_VIEW)
         control.setWatched(true)
-        untilCalled("startLiveview", times = 2)
+        untilCalled(SonyFunction.START_LIVE_VIEW, times = 2)
         switchToBurst()
         control.startBurst()
-        untilCalled("startContShooting")
-        delay(200.milliseconds) // It breaks off here.
+        untilCalled(SonyFunction.START_CONTINUOUS)
+        delay(BURST_TIME) // It breaks off here.
         control.stopBurst()
-        val time = measureTime { untilCalled("stopContShooting") }
-        assertTrue(time < 800.milliseconds, "$time")
-        untilCalled("startLiveview", times = 3)
-        assertTrue(calls.lastIndexOf("startLiveview") > calls.indexOf("stopContShooting"))
+        val time = measureTime { untilCalled(SonyFunction.STOP_CONTINUOUS) }
+        assertTrue(time < LONGEST_STOP, "$time")
+        untilCalled(SonyFunction.START_LIVE_VIEW, times = 3)
+        assertTrue(
+            calls.lastIndexOf(SonyFunction.START_LIVE_VIEW) >
+                calls.indexOf(SonyFunction.STOP_CONTINUOUS)
+        )
     }
 
     @Test
     fun `a burst goes on if only the reply to its start got lost`() = live {
-        fake.loses = { method, _ -> method == "startContShooting" }
+        fake.loses = { method, _ -> method == SonyFunction.START_CONTINUOUS }
         switchToBurst()
         control.startBurst()
-        untilCalled("startContShooting")
-        delay(300.milliseconds)
+        untilCalled(SonyFunction.START_CONTINUOUS)
+        delay(LONGER_THAN_RESENDING)
         assertTrue(now.isBursting)
         assertNull(now.problem)
         control.stopBurst()
         until { state -> state.result == Outcome.BURST_TAKEN }
-        assertEquals(1, fake.calls.count { call -> call == "startContShooting" })
+        assertEquals(1, fake.calls.count { call -> call == SonyFunction.START_CONTINUOUS })
     }
 
     @Test
     fun `asks the camera to stop a burst until it accepts that`() = live {
-        fake.answers["stopContShooting"] = { attempt ->
-            if (attempt < 4) declined else FakeRemote.OK
+        fake.answers[SonyFunction.STOP_CONTINUOUS] = { attempt ->
+            if (attempt < 4) FakeRemote.DECLINED else FakeRemote.OK
         }
         fake.focusTime = NEVER_FOCUSED_MS // Only so that it isn't idle.
         switchToBurst()
         control.startBurst()
         control.stopBurst()
-        untilCalled("stopContShooting", times = 4)
+        untilCalled(SonyFunction.STOP_CONTINUOUS, times = 4)
     }
 
     @Test
@@ -225,18 +248,18 @@ class RemoteBurstTest : RemoteControlTestSetup() {
         live {
             switchToBurst()
             control.startBurst()
-            untilCalled("startContShooting")
+            untilCalled(SonyFunction.START_CONTINUOUS)
         }
-        assertTrue("stopContShooting" in fake.calls)
+        assertTrue(SonyFunction.STOP_CONTINUOUS in fake.calls)
     }
 
     @Test
     fun `hiding the app stops a burst`() = live {
         switchToBurst()
         control.startBurst()
-        untilCalled("startContShooting")
+        untilCalled(SonyFunction.START_CONTINUOUS)
         control.setWatched(false)
-        untilCalled("stopContShooting")
+        untilCalled(SonyFunction.STOP_CONTINUOUS)
         control.setWatched(true)
     }
 }

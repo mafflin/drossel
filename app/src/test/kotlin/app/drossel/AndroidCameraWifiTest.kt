@@ -23,6 +23,8 @@ import org.robolectric.annotation.Implements
 import org.robolectric.shadows.ShadowConnectivityManager
 import org.robolectric.shadows.ShadowNetwork
 
+private const val NETWORK_ID = 5
+
 @RunWith(RobolectricTestRunner::class)
 @Config(application = android.app.Application::class)
 class AndroidCameraWifiTest {
@@ -31,7 +33,7 @@ class AndroidCameraWifiTest {
     private val callbacks
         get() = shadowOf(connectivity).networkCallbacks
 
-    private val camera = SavedCamera("DIRECT-xxE0:ILCE-5100", "12345678")
+    private val camera = SavedCamera(A5100_SSID, PASSWORD)
 
     /** Joins, with [answer] standing in for Android's reply. */
     private fun join(answer: (ConnectivityManager.NetworkCallback) -> Unit): CameraLink? =
@@ -46,7 +48,7 @@ class AndroidCameraWifiTest {
 
     @Test
     fun `connects, notices a lost connection and releases it`() {
-        val network = ShadowNetwork.newInstance(5)
+        val network = ShadowNetwork.newInstance(NETWORK_ID)
         val link = assertNotNull(join { callback -> callback.onAvailable(network) })
         assertTrue(link.isUp)
         var lost = 0
@@ -65,7 +67,7 @@ class AndroidCameraWifiTest {
             async(start = CoroutineStart.UNDISPATCHED) {
                 AndroidCameraWifi(connectivity).join(camera)
             }
-        callbacks.single().onAvailable(ShadowNetwork.newInstance(5))
+        callbacks.single().onAvailable(ShadowNetwork.newInstance(NETWORK_ID))
         // The link is on its way, but hasn't arrived yet.
         link.cancelAndJoin()
         assertTrue(callbacks.isEmpty())

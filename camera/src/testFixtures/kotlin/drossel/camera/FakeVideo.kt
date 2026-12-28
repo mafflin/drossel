@@ -11,8 +11,7 @@ class FakeVideo(private val remote: FakeRemote, private val model: Model) {
     @Volatile var isSlow = false
 
     /** Can't be changed while recording. */
-    private val lockedSetting =
-        if (model == Model.A5100) "\"setShootMode\"" else "\"setWhiteBalance\""
+    private val lockedSetting = if (model == Model.A5100) SHOOTING_KIND else WHITE_BALANCE
 
     val isRecording: Boolean
         get() = RECORDING in remote.status
@@ -36,14 +35,14 @@ class FakeVideo(private val remote: FakeRemote, private val model: Model) {
     /** Null for other functions. */
     internal fun answer(method: String, request: String): String? =
         when (method) {
-            "setShootMode" -> switch(isVideo = "\"movie\"" in request)
-            "startMovieRec" -> start()
-            "stopMovieRec" -> stop()
+            SonyFunction.SET_SHOOTING_KIND -> switch(isVideo = "\"movie\"" in request)
+            SonyFunction.START_VIDEO -> start()
+            SonyFunction.STOP_VIDEO -> stop()
             else -> null
         }
 
     private fun switch(isVideo: Boolean): String {
-        if ("\"setShootMode\"" !in remote.status) return DECLINED
+        if (SHOOTING_KIND !in remote.status) return FakeRemote.DECLINED
         if (isSlow) switchSlowly(isVideo) else show(isVideo)
         return FakeRemote.OK
     }
@@ -66,13 +65,13 @@ class FakeVideo(private val remote: FakeRemote, private val model: Model) {
     }
 
     private fun start(): String {
-        if (START !in remote.status || isRecording) return DECLINED
+        if (START !in remote.status || isRecording) return FakeRemote.DECLINED
         changeSoon(::startOnCamera)
         return FakeRemote.OK
     }
 
     private fun stop(): String {
-        if (!isRecording) return DECLINED
+        if (!isRecording) return FakeRemote.DECLINED
         if (ignoredStops > 0) ignoredStops-- else changeSoon(::stopOnCamera)
         return STOPPED
     }
@@ -98,13 +97,14 @@ class FakeVideo(private val remote: FakeRemote, private val model: Model) {
     private companion object {
         const val IDLE = "\"cameraStatus\":\"IDLE\""
         const val RECORDING = "\"cameraStatus\":\"MovieRecording\""
-        const val START = "\"startMovieRec\""
-        const val STOP = "\"stopMovieRec\""
+        const val START = "\"${SonyFunction.START_VIDEO}\""
+        const val STOP = "\"${SonyFunction.STOP_VIDEO}\""
+        const val SHOOTING_KIND = "\"${SonyFunction.SET_SHOOTING_KIND}\""
+        const val WHITE_BALANCE = "\"${SonyFunction.SET_WHITE_BALANCE}\""
         const val NAMES = "\"names\":["
         const val STOPPED = """{"id":1,"result":[""]}"""
         const val SLOW_MS = 150L
 
-        val DECLINED = FakeRemote.error(1, "Not Available Now")
         val FUNCTIONS = Regex("\"names\":\\[[^]]*]")
     }
 }

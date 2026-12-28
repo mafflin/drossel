@@ -12,6 +12,7 @@ import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
 import app.drossel.ui.RemoteScreen
 import drossel.camera.FakeRemote.Model
+import drossel.camera.SonyFunction
 import java.util.concurrent.atomic.AtomicInteger
 import kotlin.test.assertEquals
 import kotlin.test.assertTrue
@@ -30,12 +31,14 @@ class RemoteScreenTest : RemoteScreenTestSetup() {
     }
 
     @Test
-    @Config(qualifiers = "w360dp-h780dp")
+    @Config(qualifiers = SMALL_PHONE)
     fun `suggests turning off Bluetooth if the connection is slow`() {
         startLive(Model.A6400)
         Settings.Global.putInt(app.contentResolver, Settings.Global.BLUETOOTH_ON, 1)
         val lost = AtomicInteger()
-        fake.loses = { method, _ -> method == "getEvent" && lost.getAndIncrement() < 2 }
+        fake.loses = { method, _ ->
+            method == SonyFunction.GET_STATUS && lost.getAndIncrement() < 2
+        }
         waitFor("Slow? Try turning Bluetooth off")
         val tip = place(hasText("Slow? Try turning Bluetooth off"))
         shutter.assertIsEnabled().performClick()
@@ -52,7 +55,7 @@ class RemoteScreenTest : RemoteScreenTestSetup() {
     @Test
     fun `names the menu to open if the camera is in another mode`() {
         start(Model.A5100)
-        val camera = SavedCamera("DIRECT-xxE0:ILCE-5100", "12345678")
+        val camera = SavedCamera(A5100_SSID, PASSWORD)
         val remote = Remote(camera, problem = Problem.WRONG_MODE)
         screen.runOnUiThread {
             screen.activity.setContent {
@@ -69,7 +72,7 @@ class RemoteScreenTest : RemoteScreenTestSetup() {
     fun `the help says how to open the remote control on this camera`() {
         start(Model.A5100)
         screen.onNodeWithContentDescription("Help").performClick()
-        waitFor("Close Send to Smartphone first.")
+        waitFor("close Send to Smartphone first")
         waitFor("Smart Remote Embedded")
         assertTrue(
             screen

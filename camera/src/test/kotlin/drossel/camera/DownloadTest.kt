@@ -4,6 +4,8 @@ import drossel.camera.FakeCamera.Reply
 import java.io.ByteArrayOutputStream
 import java.io.IOException
 import java.io.OutputStream
+import java.net.HttpURLConnection.HTTP_NOT_ACCEPTABLE
+import java.net.HttpURLConnection.HTTP_OK
 import java.util.concurrent.CountDownLatch
 import java.util.concurrent.TimeUnit
 import java.util.concurrent.atomic.AtomicInteger
@@ -33,6 +35,19 @@ private const val SIZE = 300_000L
 /** Before the connection drops. */
 private const val SENT_BYTES = 100_000
 
+private const val PHOTO = "P.JPG"
+private const val PHONE_FULL = "No space left on device"
+
+/** Longer than a test may take, so that only cancelling can end a request. */
+private val ENDLESS = 60.seconds
+private const val STUCK_SECONDS = 20L
+private const val LONGEST_ASKING_SECONDS = 5L
+private val LONGEST_CANCELLING = 3.seconds
+private val POLL_DELAY = 5.milliseconds
+
+/** Long enough for other downloads to overlap. */
+private const val SLOW_REPLY_MS = 50L
+
 class DownloadTest {
     private val fake = FakeCamera()
     private val camera =
@@ -57,7 +72,7 @@ class DownloadTest {
     }
 
     private fun file(size: Long?) =
-        PhotoFile("${fake.mediaAddress}/P.JPG".toHttpUrl(), "P.JPG", PhotoFile.Kind.ORIGINAL, size)
+        PhotoFile("${fake.mediaAddress}/$PHOTO".toHttpUrl(), PHOTO, PhotoFile.Kind.ORIGINAL, size)
 
     @AfterTest
     fun stop() {
@@ -67,7 +82,7 @@ class DownloadTest {
 
     @Test
     fun `downloads every byte and reports progress`() = runBlocking {
-        fake.photos["P.JPG"] = { Reply(200, bytes) }
+        fake.photos[PHOTO] = { Reply(HTTP_OK, bytes) }
         val progress = mutableListOf<Pair<Long, Long?>>()
         assertEquals(
             SIZE,
@@ -80,8 +95,9 @@ class DownloadTest {
 
     @Test
     fun `dropped connection restarts from the beginning`() = runBlocking {
-        fake.photos["P.JPG"] = { attempt ->
-            if (attempt == 1) Reply(200, bytes, sendOnly = SENT_BYTES) else Reply(200, bytes)
+        fake.photos[PHOTO] = { attempt ->
+            val sentBytes = if (attempt == 1) SENT_BYTES else bytes.size
+            Reply(HTTP_OK, bytes, sentBytes)
         }
         camera.download(file, open)
         assertEquals(2, attempts.size)
@@ -90,7 +106,7 @@ class DownloadTest {
 
     @Test
     fun `gives up after three dropped connections`() {
-        fake.photos["P.JPG"] = { Reply(200, bytes, sendOnly = SENT_BYTES) }
+        fake.photos[PHOTO] = { Reply(HTTP_OK, bytes, sendOnly = SENT_BYTES) }
         assertFailsWith<CameraException.IncompleteDownload> {
             runBlocking { camera.download(file, open) }
         }
@@ -99,7 +115,7 @@ class DownloadTest {
 
     @Test
     fun `complete reply with the wrong size is not accepted`() {
-        fake.photos["P.JPG"] = { Reply(200, bytes) }
+        fake.photos[PHOTO] = { Reply(HTTP_OK, bytes) }
         assertFailsWith<CameraException.IncompleteDownload> {
             runBlocking { camera.download(file(size = SIZE + 1), open) }
         }
@@ -107,41 +123,41 @@ class DownloadTest {
 
     @Test
     fun `size is optional`() = runBlocking {
-        fake.photos["P.JPG"] = { Reply(200, bytes) }
+        fake.photos[PHOTO] = { Reply(HTTP_OK, bytes) }
         assertEquals(SIZE, camera.download(file(size = null), open))
     }
 
     @Test
     fun `refusal is reported without retrying`() {
-        fake.photos["P.JPG"] = { Reply(406) }
+        fake.photos[PHOTO] = { Reply(HTTP_NOT_ACCEPTABLE) }
         val error =
             assertFailsWith<CameraException.Refused> { runBlocking { camera.download(file, open) } }
-        assertEquals(406, error.httpStatus)
+        assertEquals(HTTP_NOT_ACCEPTABLE, error.httpStatus)
         assertEquals(1, fake.photoRequests.size)
         assertEquals(0, attempts.size)
     }
 
     @Test
     fun `full phone is reported without retrying`() {
-        fake.photos["P.JPG"] = { Reply(200, bytes) }
+        fake.photos[PHOTO] = { Reply(HTTP_OK, bytes) }
         val full =
             object : OutputStream() {
-                override fun write(b: Int) = throw IOException("No space left on device")
+                override fun write(b: Int) = throw IOException(PHONE_FULL)
             }
         val error =
             assertFailsWith<CameraException.CannotSave> {
                 runBlocking { camera.download(file, { full }) }
             }
-        assertEquals("No space left on device", error.cause.message)
+        assertEquals(PHONE_FULL, error.cause.message)
         assertEquals(1, fake.photoRequests.size)
     }
 
     @Test
     fun `phone that turns out to be full on closing is reported`() {
-        fake.photos["P.JPG"] = { Reply(200, bytes) }
+        fake.photos[PHOTO] = { Reply(HTTP_OK, bytes) }
         val full =
             object : ByteArrayOutputStream() {
-                override fun close() = throw IOException("No space left on device")
+                override fun close() = throw IOException(PHONE_FULL)
             }
         assertFailsWith<CameraException.CannotSave> {
             runBlocking { camera.download(file, { full }) }
@@ -151,22 +167,23 @@ class DownloadTest {
     @Test
     fun `cancelling stops a stuck download at once and closes the file`() = runBlocking {
         val stuck = CountDownLatch(1)
-        // Longer timeout than the test allows, so only cancelling can end this.
-        val patient = SonyCamera(address = fake.address, timeout = 60.seconds)
-        fake.photos["P.JPG"] = {
-            stuck.await(20, TimeUnit.SECONDS)
-            Reply(200, bytes)
+        val patient = SonyCamera(address = fake.address, timeout = ENDLESS)
+        fake.photos[PHOTO] = {
+            stuck.await(STUCK_SECONDS, TimeUnit.SECONDS)
+            Reply(HTTP_OK, bytes)
         }
         val download = async(Dispatchers.Default) { patient.download(file, open) }
-        while (fake.photoRequests.isEmpty()) delay(5.milliseconds)
+        while (fake.photoRequests.isEmpty()) delay(POLL_DELAY)
         download.cancel()
-        withTimeout(3.seconds) { assertFailsWith<CancellationException> { download.await() } }
+        withTimeout(LONGEST_CANCELLING) {
+            assertFailsWith<CancellationException> { download.await() }
+        }
         stuck.countDown()
     }
 
     @Test
     fun `cancelling midway is not retried or reported as an error`() = runBlocking {
-        fake.photos["P.JPG"] = { Reply(200, bytes) }
+        fake.photos[PHOTO] = { Reply(HTTP_OK, bytes) }
         lateinit var download: Deferred<Long>
         download =
             async(Dispatchers.Default, CoroutineStart.LAZY) {
@@ -182,17 +199,17 @@ class DownloadTest {
     fun `cancelling a listing isn't mistaken for an unreachable camera`() = runBlocking {
         val stuck = CountDownLatch(1)
         val asked = CountDownLatch(1)
-        val patient = SonyCamera(address = fake.address, timeout = 60.seconds)
-        fake.folders["PushRoot"] = { _, _ ->
+        val patient = SonyCamera(address = fake.address, timeout = ENDLESS)
+        fake.folders[FakeCamera.PICKED] = { _, _ ->
             asked.countDown()
-            stuck.await(20, TimeUnit.SECONDS)
+            stuck.await(STUCK_SECONDS, TimeUnit.SECONDS)
             ""
         }
         var ending: Throwable? = null
         val listing = launch(Dispatchers.Default) { patient.pickedPhotos() }
         listing.invokeOnCompletion { cause -> ending = cause }
-        assertTrue(asked.await(5, TimeUnit.SECONDS))
-        withTimeout(3.seconds) { listing.cancelAndJoin() }
+        assertTrue(asked.await(LONGEST_ASKING_SECONDS, TimeUnit.SECONDS))
+        withTimeout(LONGEST_CANCELLING) { listing.cancelAndJoin() }
         stuck.countDown()
         assertIs<CancellationException>(ending)
         Unit
@@ -202,11 +219,11 @@ class DownloadTest {
     fun `photos are downloaded one at a time`() = runBlocking {
         val active = AtomicInteger()
         val most = AtomicInteger()
-        fake.photos["P.JPG"] = {
+        fake.photos[PHOTO] = {
             most.accumulateAndGet(active.incrementAndGet(), ::maxOf)
-            Thread.sleep(50)
+            Thread.sleep(SLOW_REPLY_MS)
             active.decrementAndGet()
-            Reply(200, bytes)
+            Reply(HTTP_OK, bytes)
         }
         List(4) {
                 async(Dispatchers.Default) { camera.download(file, { ByteArrayOutputStream() }) }

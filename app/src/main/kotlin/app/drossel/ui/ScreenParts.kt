@@ -85,18 +85,29 @@ fun TopBar(
 fun barColor(isScrolled: Boolean) =
     with(MaterialTheme.colorScheme) { if (isScrolled) surfaceContainer else surface }
 
-val CardShape = RoundedCornerShape(20.dp)
+private val CARD_CORNER = 20.dp
+val CardShape = RoundedCornerShape(CARD_CORNER)
 
 private val MAIN_BUTTON_HEIGHT = 56.dp
 
 fun Modifier.mainButtonHeight() = heightIn(min = MAIN_BUTTON_HEIGHT)
 
+/** For spinners of any size. */
+val SPINNER_STROKE = 3.dp
+
+/** Next to a text. */
+val SMALL_SPINNER_SIZE = 20.dp
+
 /** Goes before the text of a button that has to wait. */
 @Composable
 fun ButtonSpinner() =
-    CircularProgressIndicator(Modifier.padding(end = 12.dp).size(20.dp), strokeWidth = 3.dp)
+    CircularProgressIndicator(
+        Modifier.padding(end = 12.dp).size(SMALL_SPINNER_SIZE),
+        strokeWidth = SPINNER_STROKE,
+    )
 
 private val TILE_MIN_SIZE = 110.dp
+private val TILE_GAP = 3.dp
 
 /** Screen readers read this out when it changes. */
 fun Modifier.announced() = semantics { liveRegion = LiveRegionMode.Polite }
@@ -113,8 +124,8 @@ fun PhotoGrid(
         modifier,
         state,
         contentPadding,
-        horizontalArrangement = Arrangement.spacedBy(3.dp),
-        verticalArrangement = Arrangement.spacedBy(3.dp),
+        horizontalArrangement = Arrangement.spacedBy(TILE_GAP),
+        verticalArrangement = Arrangement.spacedBy(TILE_GAP),
         content = content,
     )
 

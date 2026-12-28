@@ -116,6 +116,9 @@ private fun stopSpacing(ruler: Ruler?, isVertical: Boolean): Dp {
     return spacing * fontScale
 }
 
+/** The first and last value, which Compose doesn't count as steps. */
+private const val ENDS = 2
+
 private fun Modifier.dialSemantics(
     name: String,
     currentText: String,
@@ -129,7 +132,7 @@ private fun Modifier.dialSemantics(
         ProgressBarRangeInfo(
             values.current.coerceAtLeast(0).toFloat(),
             0f..texts.lastIndex.toFloat(),
-            steps = (texts.size - 2).coerceAtLeast(0),
+            steps = (texts.size - ENDS).coerceAtLeast(0),
         )
     if (!enabled) disabled()
     setProgress { target ->

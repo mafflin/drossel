@@ -27,7 +27,7 @@ import org.robolectric.RobolectricTestRunner
 import org.robolectric.annotation.Config
 
 @RunWith(RobolectricTestRunner::class)
-@Config(qualifiers = "w400dp-h900dp")
+@Config(qualifiers = PHONE)
 class CameraColorTest {
     @get:Rule val screen = createAndroidComposeRule<MainActivity>()
 
@@ -42,13 +42,11 @@ class CameraColorTest {
     @Before
     fun start() = screen.runOnUiThread {
         store.forgetAll()
-        for (code in listOf("ILCE-5100", "ILCE-6400", "DSC-RX100M7")) add(code)
+        for (code in CAMERA_CODES) add(code)
         screen.activity.setContent { DrosselRoot(model) }
     }
 
-    private fun ssid(code: String) = "DIRECT-xxE0:$code"
-
-    private fun add(code: String) = model.saveCamera(null, ssid(code), "12345678")
+    private fun add(code: String) = model.saveCamera(null, ssidOf(code), PASSWORD)
 
     private fun tap(text: String) = screen.onNodeWithText(text).performClick()
 
@@ -73,7 +71,7 @@ class CameraColorTest {
     @Test
     fun `a color that's free again is used first`() {
         screen.runOnUiThread {
-            store.forget(ssid("ILCE-6400"))
+            store.forget(ssidOf("ILCE-6400"))
             add("ILCE-7C")
         }
         assertEquals(listOf(GREY, ORANGE, BLUE), colors)
@@ -113,7 +111,7 @@ class CameraColorTest {
     }
 
     @Test
-    @Config(qualifiers = "w740dp-h360dp-land")
+    @Config(qualifiers = PHONE_SIDEWAYS)
     fun `the colors have one row sideways`() {
         openColors()
         assertEquals(1, CameraColor.entries.map(::top).distinct().size)
@@ -125,13 +123,13 @@ class CameraColorTest {
             // As after a problem, which still knows the camera by its old color.
             val old = store.cameras.value.first()
             model.setCameraColor(old.ssid, PURPLE)
-            model.renameCamera(old.ssid, "Travel camera")
+            model.renameCamera(old.ssid, CUSTOM_NAME)
             store.markUsed(old.ssid)
-            model.saveCamera(old, old.ssid, "87654321")
-            model.saveCamera(old, ssid("ILCE-5000"), "87654321")
+            model.saveCamera(old, old.ssid, OTHER_PASSWORD)
+            model.saveCamera(old, ssidOf("ILCE-5000"), OTHER_PASSWORD)
             // Adding a camera again only updates it.
             add("ILCE-5000")
-            model.moveCamera(ssid("ILCE-5000"), 2)
+            model.moveCamera(ssidOf("ILCE-5000"), 2)
         }
         assertEquals(listOf(BLUE, ORANGE, PURPLE), colors)
         assertNotNull(store.cameras.value.last().lastUsed)
@@ -141,19 +139,19 @@ class CameraColorTest {
     fun `cameras saved before colors existed get one for good`() {
         val saved =
             listOf("ILCE-5100", "ILCE-6400").joinToString(prefix = "[", postfix = "]") { code ->
-                """{"ssid":"${ssid(code)}","password":"12345678"}"""
+                """{"ssid":"${ssidOf(code)}","password":"$PASSWORD"}"""
             }
-        val preferences = screen.activity.getSharedPreferences("cameras", Context.MODE_PRIVATE)
-        preferences.edit(commit = true) { putString("cameras", saved) }
+        val preferences = screen.activity.getSharedPreferences(SAVED_CAMERAS, Context.MODE_PRIVATE)
+        preferences.edit(commit = true) { putString(SAVED_CAMERAS, saved) }
         val old = CameraStore(screen.activity)
         assertEquals(listOf(GREY, BLUE), old.cameras.value.map { camera -> camera.color })
         // Stored right away, not only with the next change.
-        val stored = JSONArray(preferences.getString("cameras", null))
+        val stored = JSONArray(preferences.getString(SAVED_CAMERAS, null))
         assertEquals(
             listOf("GREY", "BLUE"),
             List(stored.length()) { index -> stored.getJSONObject(index).getString("color") },
         )
-        old.move(ssid("ILCE-6400"), 0)
+        old.move(ssidOf("ILCE-6400"), 0)
         assertEquals(
             listOf(BLUE, GREY),
             CameraStore(screen.activity).cameras.value.map { camera -> camera.color },

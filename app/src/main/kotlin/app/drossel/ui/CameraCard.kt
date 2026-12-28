@@ -83,6 +83,9 @@ fun CameraCard(
     }
 }
 
+/** Keeps a short label from making the button narrow. */
+private val CONNECT_MIN_WIDTH = 176.dp
+
 @Composable
 private fun WideCard(
     camera: SavedCamera,
@@ -98,7 +101,7 @@ private fun WideCard(
         CameraIcon(camera.model)
         NameAndStatus(camera, status, actions, Modifier.weight(1f).padding(start = 4.dp))
         if (status == CardStatus.CONNECTED) DisconnectButton(actions.disconnect)
-        ConnectButton(status, canUse, actions.connect, Modifier.widthIn(min = 176.dp))
+        ConnectButton(status, canUse, actions.connect, Modifier.widthIn(min = CONNECT_MIN_WIDTH))
         CardMenu(camera.name, actions.menu)
     }
 

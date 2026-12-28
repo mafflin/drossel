@@ -9,6 +9,7 @@ import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performTextReplacement
 import java.util.concurrent.CountDownLatch
 import kotlin.test.assertEquals
+import kotlin.test.assertFalse
 import kotlin.test.assertTrue
 import org.junit.Test
 
@@ -44,7 +45,7 @@ class StayConnectedTest : BrowseScreenTestSetup() {
 
     @Test
     fun `disconnect from the camera on its card`() {
-        screen.runOnUiThread { app.cameras.save(SavedCamera("DIRECT-xxE1:ILCE-6400", "12345678")) }
+        screen.runOnUiThread { app.cameras.save(SavedCamera("DIRECT-xxE1:ILCE-6400", PASSWORD)) }
         screen.onNodeWithContentDescription("Disconnect").assertDoesNotExist()
         screen.runOnUiThread {
             model.browseAll(app.cameras.cameras.value.first { camera -> "5100" in camera.ssid })
@@ -57,13 +58,13 @@ class StayConnectedTest : BrowseScreenTestSetup() {
         tapIcon("Disconnect")
         tap("Cancel")
         screen.onNodeWithText("Connected").assertIsDisplayed()
-        assertTrue(app.fake.soapActions.none { action -> "X_TransferEnd" in action })
+        assertFalse(app.fake.hasEndedTransfer)
 
         tapIcon("Disconnect")
         confirmDisconnect()
         waitUntilDisconnected()
         screen.onNodeWithText("Connected").assertDoesNotExist()
-        assertTrue(app.fake.soapActions.any { action -> "X_TransferEnd" in action })
+        assertTrue(app.fake.hasEndedTransfer)
         screen.onNodeWithContentDescription("Disconnect").assertDoesNotExist()
     }
 

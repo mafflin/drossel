@@ -6,17 +6,15 @@ import android.database.Cursor
 import android.database.MatrixCursor
 import android.net.Uri
 import android.os.ParcelFileDescriptor
+import android.provider.MediaStore.MediaColumns
 import drossel.camera.CameraException
-import drossel.camera.Photo
-import drossel.camera.PhotoFile
 import java.io.File
-import java.time.LocalDateTime
+import java.net.HttpURLConnection.HTTP_INTERNAL_ERROR
 import kotlin.test.assertEquals
 import kotlin.test.assertFailsWith
 import kotlin.test.assertFalse
 import kotlin.test.assertTrue
 import kotlinx.coroutines.runBlocking
-import okhttp3.HttpUrl.Companion.toHttpUrl
 import org.junit.Test
 import org.junit.runner.RunWith
 import org.robolectric.Robolectric
@@ -31,11 +29,9 @@ class MediaStoreLibraryTest {
         Robolectric.buildContentProvider(FakeStorage::class.java).create("media").get()
     private val app = RuntimeEnvironment.getApplication()
     private val library = MediaStoreLibrary(app, SavedPhotos(app))
-    private val camera = SavedCamera("DIRECT-xxE0:ILCE-5100", "12345678")
-    private val file =
-        PhotoFile("http://192.168.122.1/a".toHttpUrl(), "DSC1.JPG", PhotoFile.Kind.ORIGINAL, 3)
-    private val photo =
-        Photo("1", "DSC1.JPG", LocalDateTime.of(2026, 12, 24, 12, 0), true, file, emptyList())
+    private val camera = SavedCamera(A5100_SSID, PASSWORD)
+    private val photo = SAMPLE_PHOTO
+    private val file = SAMPLE_FILE
 
     /** One photo at most. Throws what Android might throw in the step named by [failing]. */
     class FakeStorage : ContentProvider() {
@@ -53,7 +49,7 @@ class MediaStoreLibraryTest {
 
         override fun insert(uri: Uri, values: ContentValues?): Uri {
             step("insert")
-            pending = values!!.getAsInteger("is_pending")
+            pending = values!!.getAsInteger(MediaColumns.IS_PENDING)
             return Uri.withAppendedPath(uri, "7")
         }
 
@@ -69,7 +65,7 @@ class MediaStoreLibraryTest {
             args: Array<String>?,
         ): Int {
             step("update")
-            pending = values!!.getAsInteger("is_pending")
+            pending = values!!.getAsInteger(MediaColumns.IS_PENDING)
             return 1
         }
 
@@ -89,14 +85,16 @@ class MediaStoreLibraryTest {
             step("query")
             val cursor = MatrixCursor(columns!!)
             val isPending = pending ?: return cursor
-            cursor.addRow(columns.map { name -> if (name == "is_pending") isPending else 0 })
+            cursor.addRow(
+                columns.map { name -> if (name == MediaColumns.IS_PENDING) isPending else 0 }
+            )
             return cursor
         }
     }
 
     private fun save() = runBlocking {
         library.save(camera, photo, file) { open ->
-            open().use { output -> output.write(byteArrayOf(1, 2, 3)) }
+            open().use { output -> output.write(SAMPLE_BYTES) }
         }
     }
 
@@ -107,7 +105,7 @@ class MediaStoreLibraryTest {
         assertFalse(isSaved())
         save()
         assertEquals(0, storage.pending)
-        assertEquals(3, storage.content.length())
+        assertEquals(SAMPLE_FILE.size, storage.content.length())
         assertTrue(isSaved())
         storage.delete(Uri.EMPTY, null, null)
         assertFalse(isSaved(), "Deleted in the gallery")
@@ -135,7 +133,9 @@ class MediaStoreLibraryTest {
         storage.failing = "delete"
         assertFailsWith<CameraException.Refused> {
             runBlocking {
-                library.save(camera, photo, file) { throw CameraException.Refused(500, "DSC1.JPG") }
+                library.save(camera, photo, file) {
+                    throw CameraException.Refused(HTTP_INTERNAL_ERROR, "DSC1.JPG")
+                }
             }
         }
     }

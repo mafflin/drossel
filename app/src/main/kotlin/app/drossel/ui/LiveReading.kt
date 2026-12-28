@@ -43,7 +43,7 @@ private fun previewIcon(live: LiveState, setting: RemoteSetting, index: Int): In
 /** Set by a double tap. */
 private fun usualValue(setting: RemoteSetting, status: RemoteStatus): SettingChange? =
     when (setting) {
-        RemoteSetting.EXPOSURE -> SettingChange.Exposure(0)
+        RemoteSetting.EXPOSURE -> SettingChange.Exposure(step = 0)
         RemoteSetting.ISO -> autoIso(status)
         else -> null
     }

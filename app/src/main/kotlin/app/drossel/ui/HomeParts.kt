@@ -40,9 +40,13 @@ import app.drossel.R
 
 private val APP_ICON_SIZE = 36.dp
 private val APP_ICON_LAYER_SIZE = 54.dp
+private val APP_NAME_SIZE = 26.sp
+
+private val ADD_FIRST_HEIGHT = 48.dp
 
 /** The font only has the letters of the app's name. Its license is in `assets/licenses`. */
-private val NameStyle = TextStyle(fontFamily = FontFamily(Font(R.font.chewy)), fontSize = 26.sp)
+private val NameStyle =
+    TextStyle(fontFamily = FontFamily(Font(R.font.chewy)), fontSize = APP_NAME_SIZE)
 
 @Composable
 fun AppMark() =
@@ -89,7 +93,7 @@ fun FirstCamera(onAdd: () -> Unit) =
             textAlign = TextAlign.Center,
         )
         Spacer(Modifier.height(24.dp))
-        Button(onAdd, Modifier.heightIn(min = 48.dp)) {
+        Button(onAdd, Modifier.heightIn(min = ADD_FIRST_HEIGHT)) {
             Icon(painterResource(R.drawable.ic_plus), contentDescription = null)
             Spacer(Modifier.width(8.dp))
             Text(stringResource(R.string.add_camera))

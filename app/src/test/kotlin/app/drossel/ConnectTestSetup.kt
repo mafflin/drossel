@@ -13,6 +13,7 @@ import drossel.camera.FakeRemote
 import drossel.camera.FakeRemote.Model
 import drossel.camera.SonyCamera
 import drossel.camera.SonyRemote
+import java.net.HttpURLConnection.HTTP_OK
 import java.util.concurrent.CountDownLatch
 import java.util.concurrent.TimeUnit
 import kotlin.time.Duration.Companion.seconds
@@ -49,9 +50,9 @@ abstract class ConnectTestSetup {
     fun start() {
         app.cameras.forgetAll()
         app.photos.describeA5100()
-        fillFolder("PhotoRoot", "DSC1.JPG")
+        fillFolder(FakeCamera.WHOLE_CARD, "DSC1.JPG")
         screen.runOnUiThread {
-            app.cameras.save(SavedCamera("DIRECT-xxE0:ILCE-5100", "12345678"))
+            app.cameras.save(SavedCamera(A5100_SSID, PASSWORD))
             screen.activity.setContent { DrosselRoot(model) }
         }
     }
@@ -63,11 +64,13 @@ abstract class ConnectTestSetup {
         app.remote.close()
     }
 
-    protected fun pickOnCamera(vararg names: String) = fillFolder("PushRoot", *names)
+    protected fun pickOnCamera(vararg names: String) = fillFolder(FakeCamera.PICKED, *names)
 
     private fun fillFolder(folder: String, vararg names: String) {
         app.photos.folder(folder, names.map { name -> app.photos.photo(name, name) })
-        for (name in names) app.photos.photos["ORG_$name"] = { Reply(200, ByteArray(PHOTO_BYTES)) }
+        for (name in names) app.photos.photos["ORG_$name"] = {
+            Reply(HTTP_OK, ByteArray(PHOTO_BYTES))
+        }
     }
 
     protected fun openRemoteOnCamera() = app.photos.stopAnswering()
@@ -75,8 +78,8 @@ abstract class ConnectTestSetup {
     /** Holds up the list of picked photos until the result is counted down. */
     protected fun holdPickedPhotos(): CountDownLatch {
         val mayGoOn = CountDownLatch(1)
-        val answer = app.photos.folders.getValue("PushRoot")
-        app.photos.folders["PushRoot"] = { start, count ->
+        val answer = app.photos.folders.getValue(FakeCamera.PICKED)
+        app.photos.folders[FakeCamera.PICKED] = { start, count ->
             mayGoOn.await(HOLD_SECONDS, TimeUnit.SECONDS)
             answer(start, count)
         }
@@ -101,9 +104,6 @@ abstract class ConnectTestSetup {
     protected fun tap(text: String) = screen.onNodeWithText(text).performClick()
 
     protected companion object {
-        /** What the camera says about each photo's size. */
-        const val PHOTO_BYTES = 1000
-
         /** So that a failed test ends. */
         private const val HOLD_SECONDS = 10L
     }

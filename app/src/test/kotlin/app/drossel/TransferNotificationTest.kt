@@ -8,6 +8,7 @@ import androidx.compose.ui.test.onNodeWithText
 import androidx.lifecycle.ViewModelProvider
 import app.drossel.ui.DrosselRoot
 import drossel.camera.CameraException
+import drossel.camera.FakeCamera
 import java.io.IOException
 import kotlin.test.assertContains
 import kotlin.test.assertEquals
@@ -71,7 +72,7 @@ class TransferNotificationTest : BackgroundTestSetup() {
 
     @Test
     fun `the notification goes away if nothing is picked`() {
-        app.fake.folder("PushRoot", emptyList())
+        app.fake.folder(FakeCamera.PICKED, emptyList())
         val model = newModel()
 
         screen.runOnUiThread { model.connect(camera) }

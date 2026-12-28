@@ -3,8 +3,10 @@ package app.drossel
 import androidx.activity.compose.setContent
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.setValue
+import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.semantics.SemanticsActions
 import androidx.compose.ui.test.SemanticsMatcher
+import androidx.compose.ui.test.TouchInjectionScope
 import androidx.compose.ui.test.hasClickAction
 import androidx.compose.ui.test.hasContentDescription
 import androidx.compose.ui.test.hasText
@@ -37,6 +39,10 @@ const val HOLD_MS = 500L
 
 /** Until the dial has moved to its value. */
 const val DIAL_MOVE_MS = 1_000L
+
+/** A finger moves over the dial by this much at a time. */
+val FINGER_STEP = Offset(x = -20f, y = 0f)
+const val FINGER_STEPS = 10
 
 @RunWith(RobolectricTestRunner::class)
 @Config(application = RemoteScreenTestSetup.App::class)
@@ -87,7 +93,7 @@ abstract class RemoteScreenTestSetup {
         app.fake = FakeRemote(kind)
         screen.runOnUiThread {
             val code = if (kind == Model.A5100) "ILCE-5100" else "ILCE-6400"
-            app.cameras.save(SavedCamera("DIRECT-xxE0:$code", "12345678"))
+            app.cameras.save(SavedCamera(ssidOf(code), PASSWORD))
             screen.activity.setContent { DrosselRoot(model) }
         }
     }
@@ -124,6 +130,13 @@ abstract class RemoteScreenTestSetup {
     protected fun waitFor(text: String) = waitFor(hasText(text, substring = true))
 
     protected fun waitForCall(method: String) = screen.waitFor { method in fake.calls }
+
+    /** Far enough for the finger to have left the shutter. */
+    protected val TouchInjectionScope.besideShutter
+        get() = Offset(-width * 2f, centerY)
+
+    protected val TouchInjectionScope.aboveShutter
+        get() = Offset(centerX, -height * 2f)
 
     protected val shutter
         get() = screen.onNodeWithContentDescription("Take a photo")

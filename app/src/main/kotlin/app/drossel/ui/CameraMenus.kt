@@ -39,7 +39,7 @@ private enum class CameraMenus(
         R.array.steps_send_wireless,
         R.array.path_remote_wireless,
         R.array.steps_remote_wireless,
-        Regex("ILCA-77M2|DSC-(RX10|WX220|WX350)"),
+        Regex("ILCA-77M2"),
     ),
     WIRELESS_INFO(
         R.array.path_send_wireless,

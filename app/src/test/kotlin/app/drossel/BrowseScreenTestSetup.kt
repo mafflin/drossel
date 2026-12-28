@@ -12,6 +12,7 @@ import app.drossel.ui.DrosselRoot
 import drossel.camera.FakeCamera
 import drossel.camera.FakeCamera.Reply
 import drossel.camera.SonyCamera
+import java.net.HttpURLConnection.HTTP_OK
 import kotlin.time.Duration.Companion.seconds
 import org.junit.After
 import org.junit.Before
@@ -42,14 +43,16 @@ abstract class BrowseScreenTestSetup {
         app.cameras.forgetAll()
         app.fake.describeA5100()
         app.fake.folder(
-            "PhotoRoot",
+            FakeCamera.WHOLE_CARD,
             (1..3).map { number ->
                 app.fake.photo("$number", "DSC$number.JPG", date = "2020-01-0${number}T12:00:00")
             },
         )
-        for (number in 1..3) app.fake.photos["ORG_DSC$number.JPG"] = { Reply(200, ByteArray(1000)) }
+        for (number in 1..3) app.fake.photos["ORG_DSC$number.JPG"] = {
+            Reply(HTTP_OK, ByteArray(PHOTO_BYTES))
+        }
         screen.runOnUiThread {
-            app.cameras.save(SavedCamera("DIRECT-xxE0:ILCE-5100", "12345678"))
+            app.cameras.save(SavedCamera(A5100_SSID, PASSWORD))
             screen.activity.setContent { DrosselRoot(model) }
         }
     }

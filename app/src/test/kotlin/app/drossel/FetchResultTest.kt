@@ -18,6 +18,8 @@ import org.junit.Test
 import org.junit.runner.RunWith
 import org.robolectric.RobolectricTestRunner
 
+private const val FOLDER_NAME = "Pictures/Sony"
+
 @RunWith(RobolectricTestRunner::class)
 class FetchResultTest {
     @get:Rule val screen = createAndroidComposeRule<MainActivity>()
@@ -28,7 +30,7 @@ class FetchResultTest {
         }
         val fetch =
             Fetch(
-                SavedCamera("DIRECT-xxE0:ILCE-5100", "12345678"),
+                SavedCamera(A5100_SSID, PASSWORD),
                 Step.DONE,
                 items = items,
                 skippedRaw = skippedRaw,
@@ -36,7 +38,7 @@ class FetchResultTest {
             )
         screen.runOnUiThread {
             screen.activity.setContent {
-                FetchScreen(fetch, "Pictures/Sony", ProblemActions({}, {}, {}), onLeave = {})
+                FetchScreen(fetch, FOLDER_NAME, ProblemActions({}, {}, {}), onLeave = {})
             }
         }
     }
@@ -60,7 +62,7 @@ class FetchResultTest {
     fun `skipped photos may be in an earlier folder, so none is named`() {
         show(PhotoStatus.ALREADY_SAVED)
         screen.onNodeWithText("Already on your phone").assertIsDisplayed()
-        screen.onNodeWithText("Pictures/Sony", substring = true).assertDoesNotExist()
+        screen.onNodeWithText(FOLDER_NAME, substring = true).assertDoesNotExist()
     }
 
     @Test
@@ -80,11 +82,11 @@ class FetchResultTest {
                     PhotoStatus.WAITING,
                 )
             }
-        val camera = SavedCamera("DIRECT-xxE0:ILCE-5100", "12345678")
+        val camera = SavedCamera(A5100_SSID, PASSWORD)
         var fetch by mutableStateOf(Fetch(camera, Step.SAVE, Problem.DISCONNECTED, items))
         screen.runOnUiThread {
             screen.activity.setContent {
-                FetchScreen(fetch, "Pictures/Sony", ProblemActions({}, {}, {}), onLeave = {})
+                FetchScreen(fetch, FOLDER_NAME, ProblemActions({}, {}, {}), onLeave = {})
             }
         }
         screen.onRoot().performTouchInput { swipeUp() }

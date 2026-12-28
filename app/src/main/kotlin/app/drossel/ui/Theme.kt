@@ -10,32 +10,45 @@ import androidx.compose.runtime.staticCompositionLocalOf
 import androidx.compose.ui.graphics.Color
 import app.drossel.CameraColor
 
+/** The grays of both themes. The backgrounds are also in `colors.xml`, for the window. */
+private val LIGHT_BACKGROUND = Color(0xFFF9F9FA)
+private val LIGHT_RAISED = Color(0xFFEEEFF1)
+private val LIGHT_HIGHEST = Color(0xFFE2E4E7)
+private val LIGHT_TEXT = Color(0xFF1B1C1E)
+private val LIGHT_FAINT_TEXT = Color(0xFF5B5F65)
+
+private val DARK_BACKGROUND = Color(0xFF121315)
+private val DARK_RAISED = Color(0xFF1F2123)
+private val DARK_HIGHEST = Color(0xFF2D3033)
+private val DARK_TEXT = Color(0xFFE6E8EA)
+private val DARK_FAINT_TEXT = Color(0xFFA9ADB2)
+
 private val Light =
     lightColorScheme(
         primary = Color(0xFF1F6488),
         onPrimary = Color.White,
         primaryContainer = Color(0xFFC9E5F4),
         onPrimaryContainer = Color(0xFF001E2D),
-        secondaryContainer = Color(0xFFE2E4E7),
-        onSecondaryContainer = Color(0xFF1B1C1E),
+        secondaryContainer = LIGHT_HIGHEST,
+        onSecondaryContainer = LIGHT_TEXT,
         tertiary = Color(0xFF256B3A),
         onTertiary = Color.White,
-        background = Color(0xFFF9F9FA),
-        onBackground = Color(0xFF1B1C1E),
-        surface = Color(0xFFF9F9FA),
-        onSurface = Color(0xFF1B1C1E),
-        onSurfaceVariant = Color(0xFF5B5F65),
-        surfaceVariant = Color(0xFFE2E4E7),
-        surfaceContainerLow = Color(0xFFF9F9FA),
-        surfaceContainer = Color(0xFFEEEFF1),
-        surfaceContainerHigh = Color(0xFFEEEFF1),
-        surfaceContainerHighest = Color(0xFFE2E4E7),
-        outline = Color(0xFF5B5F65),
+        background = LIGHT_BACKGROUND,
+        onBackground = LIGHT_TEXT,
+        surface = LIGHT_BACKGROUND,
+        onSurface = LIGHT_TEXT,
+        onSurfaceVariant = LIGHT_FAINT_TEXT,
+        surfaceVariant = LIGHT_HIGHEST,
+        surfaceContainerLow = LIGHT_BACKGROUND,
+        surfaceContainer = LIGHT_RAISED,
+        surfaceContainerHigh = LIGHT_RAISED,
+        surfaceContainerHighest = LIGHT_HIGHEST,
+        outline = LIGHT_FAINT_TEXT,
         outlineVariant = Color(0xFFD1D4D8),
         error = Color(0xFFB3261E),
         onError = Color.White,
         errorContainer = Color(0xFFF9DEDC),
-        onErrorContainer = Color(0xFF1B1C1E),
+        onErrorContainer = LIGHT_TEXT,
     )
 
 private val Dark =
@@ -44,26 +57,26 @@ private val Dark =
         onPrimary = Color(0xFF00344A),
         primaryContainer = Color(0xFF164C66),
         onPrimaryContainer = Color(0xFFCDE6F3),
-        secondaryContainer = Color(0xFF2D3033),
-        onSecondaryContainer = Color(0xFFE6E8EA),
+        secondaryContainer = DARK_HIGHEST,
+        onSecondaryContainer = DARK_TEXT,
         tertiary = Color(0xFF8FD8A0),
-        onTertiary = Color(0xFF121315),
-        background = Color(0xFF121315),
-        onBackground = Color(0xFFE6E8EA),
-        surface = Color(0xFF121315),
-        onSurface = Color(0xFFE6E8EA),
-        onSurfaceVariant = Color(0xFFA9ADB2),
-        surfaceVariant = Color(0xFF2D3033),
-        surfaceContainerLow = Color(0xFF121315),
-        surfaceContainer = Color(0xFF1F2123),
-        surfaceContainerHigh = Color(0xFF1F2123),
-        surfaceContainerHighest = Color(0xFF2D3033),
-        outline = Color(0xFFA9ADB2),
+        onTertiary = DARK_BACKGROUND,
+        background = DARK_BACKGROUND,
+        onBackground = DARK_TEXT,
+        surface = DARK_BACKGROUND,
+        onSurface = DARK_TEXT,
+        onSurfaceVariant = DARK_FAINT_TEXT,
+        surfaceVariant = DARK_HIGHEST,
+        surfaceContainerLow = DARK_BACKGROUND,
+        surfaceContainer = DARK_RAISED,
+        surfaceContainerHigh = DARK_RAISED,
+        surfaceContainerHighest = DARK_HIGHEST,
+        outline = DARK_FAINT_TEXT,
         outlineVariant = Color(0xFF3D4145),
         error = Color(0xFFFFB4AB),
-        onError = Color(0xFF121315),
+        onError = DARK_BACKGROUND,
         errorContainer = Color(0xFF55201C),
-        onErrorContainer = Color(0xFFE6E8EA),
+        onErrorContainer = DARK_TEXT,
     )
 
 /** Colors that the theme has no name for. The remote control is always dark. */

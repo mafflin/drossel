@@ -44,11 +44,19 @@ value class CameraModel(val code: String) {
             val prefix = Series.valueOf(series).prefix
             val numeral = version.toIntOrNull()?.let(ROMAN::getOrNull)
             val suffix = if (numeral == null) "" else " $numeral$revision"
-            return "Sony $prefix$name$suffix"
+            return "$BRAND $prefix$name$suffix"
         }
 
     companion object {
-        fun fromSsid(ssid: String) = CameraModel(ssid.substringAfter(':', "").trim().uppercase())
+        private const val BRAND = "Sony"
+
+        /** Before the code in the Wi-Fi name. */
+        private const val CODE_SEPARATOR = ':'
+
+        fun fromSsid(ssid: String): CameraModel {
+            val code = ssid.substringAfter(CODE_SEPARATOR, missingDelimiterValue = "")
+            return CameraModel(code.trim().uppercase())
+        }
 
         private val CODE = Regex("""(${Series.entries.joinToString("|")})-(\w+?)(?:M(\d)(A?))?""")
         private val ROMAN = listOf("", "I", "II", "III", "IV", "V", "VI", "VII", "VIII", "IX")

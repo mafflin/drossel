@@ -1,6 +1,8 @@
 package app.drossel
 
+import drossel.camera.FakeCamera
 import drossel.camera.FakeCamera.Reply
+import java.net.HttpURLConnection.HTTP_OK
 import kotlin.test.Test
 import kotlin.test.assertContentEquals
 import kotlin.test.assertEquals
@@ -19,12 +21,12 @@ class BrowsePhotosTest : BrowsePhotosTestSetup() {
         assertEquals(PhotoStatus.ALREADY_SAVED, statuses()["DSC3"])
         assertEquals(PhotoStatus.NEW, statuses()["DSC5"])
         assertTrue(browse.isOpen(camera))
-        assertFalse(browse.isOpen(SavedCamera("DIRECT-x:ILCE-6400", "12345678")))
+        assertFalse(browse.isOpen(SavedCamera(A6400_SSID, PASSWORD)))
     }
 
     @Test
     fun `empty card is not a problem`() {
-        fake.folder("PhotoRoot", emptyList())
+        fake.folder(FakeCamera.WHOLE_CARD, emptyList())
         open()
         assertEquals(Step.DONE, state.step)
         assertFalse(state.hasHidden)
@@ -33,7 +35,7 @@ class BrowsePhotosTest : BrowsePhotosTestSetup() {
 
     @Test
     fun `small copies are refused instead of shown`() {
-        fake.folder("PhotoRoot", listOf(fake.photo("1", "DSC1.JPG", original = null)))
+        fake.folder(FakeCamera.WHOLE_CARD, listOf(fake.photo("1", "DSC1.JPG", original = null)))
         open()
         assertEquals(Problem.SMALL_COPIES, state.problem)
         assertEquals(0, state.items.size)
@@ -43,7 +45,7 @@ class BrowsePhotosTest : BrowsePhotosTestSetup() {
     fun `one photo without an original doesn't hide the others`() {
         val odd = fake.photo("2", "DSC2.JPG", original = null)
         fake.folder(
-            "PhotoRoot",
+            FakeCamera.WHOLE_CARD,
             listOf(fake.photo("1", "DSC1.JPG"), odd, fake.photo("3", "DSC3.JPG")),
         )
         open()
@@ -54,7 +56,7 @@ class BrowsePhotosTest : BrowsePhotosTestSetup() {
     @Test
     fun `RAW photos are hidden`() {
         fake.folder(
-            "PhotoRoot",
+            FakeCamera.WHOLE_CARD,
             listOf(fake.photo("1", "DSC1.ARW", original = null), fake.photo("2", "DSC1.JPG")),
         )
         open()
@@ -66,7 +68,7 @@ class BrowsePhotosTest : BrowsePhotosTestSetup() {
     @Test
     fun `card with only RAW photos is not taken for small copies`() {
         fake.folder(
-            "PhotoRoot",
+            FakeCamera.WHOLE_CARD,
             (1..12).map { number -> fake.photo("$number", "DSC$number.ARW", original = null) },
         )
         open()
@@ -78,7 +80,7 @@ class BrowsePhotosTest : BrowsePhotosTestSetup() {
     @Test
     fun `stuck thumbnail is given up after one try`() = runBlocking {
         card(1)
-        fake.photos["TN_DSC1.JPG"] = { Reply(200, bytes, sendOnly = 10) }
+        fake.photos["TN_DSC1.JPG"] = { Reply(HTTP_OK, bytes, sendOnly = BYTES_BEFORE_LOSS) }
         browse.open(camera)
         assertNull(browse.thumbnail(state.items.single().photo))
         assertEquals(1, fake.photoRequests.count { request -> request == "TN_DSC1.JPG" })

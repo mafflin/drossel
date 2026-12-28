@@ -9,6 +9,7 @@ import androidx.lifecycle.ViewModelStore
 import drossel.camera.FakeCamera
 import drossel.camera.FakeCamera.Reply
 import drossel.camera.SonyCamera
+import java.net.HttpURLConnection.HTTP_OK
 import kotlin.test.assertEquals
 import kotlin.time.Duration.Companion.seconds
 import kotlinx.coroutines.CompletableDeferred
@@ -43,7 +44,7 @@ abstract class BackgroundTestSetup {
     protected val notifications
         get() = app.getSystemService(NotificationManager::class.java)
 
-    protected val camera = SavedCamera("DIRECT-xxE0:ILCE-5100", "12345678")
+    protected val camera = SavedCamera(A5100_SSID, PASSWORD)
     protected var store = ViewModelStore()
     protected val service: ServiceController<TransferService> by lazy {
         Robolectric.buildService(TransferService::class.java)
@@ -62,9 +63,11 @@ abstract class BackgroundTestSetup {
                 app.fake.photo("$number", "DSC$number.JPG", date = "2020-01-0${number}T12:00:00")
             }
         app.fake.describeA5100()
-        app.fake.folder("PhotoRoot", photos)
-        app.fake.folder("PushRoot", photos)
-        for (number in 1..3) app.fake.photos["ORG_DSC$number.JPG"] = { Reply(200, ByteArray(1000)) }
+        app.fake.folder(FakeCamera.WHOLE_CARD, photos)
+        app.fake.folder(FakeCamera.PICKED, photos)
+        for (number in 1..3) app.fake.photos["ORG_DSC$number.JPG"] = {
+            Reply(HTTP_OK, ByteArray(PHOTO_BYTES))
+        }
     }
 
     @After

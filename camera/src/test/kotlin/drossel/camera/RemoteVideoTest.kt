@@ -15,6 +15,7 @@ private const val SLOW_START_MS = 1_000L
 
 /** Longer than the time limit for videos. */
 private const val LOST_REPLY_MS = 7_000L
+private val LONGEST_START = 6.seconds
 
 class RemoteVideoTest : RemoteTestSetup() {
     @Test
@@ -103,7 +104,7 @@ class RemoteVideoTest : RemoteTestSetup() {
     fun `waits longer for the start of a recording than for a setting`() = run {
         val fake = fake(Model.A6400)
         val remote = impatientRemote(fake.descriptions).apply { connect() }
-        for (method in listOf("startMovieRec", "setIsoSpeedRate")) {
+        for (method in listOf(SonyFunction.START_VIDEO, SonyFunction.SET_ISO)) {
             fake.answers[method] = {
                 Thread.sleep(SLOW_START_MS)
                 FakeRemote.OK
@@ -118,14 +119,14 @@ class RemoteVideoTest : RemoteTestSetup() {
         val fake = fake(Model.A6400)
         val remote = remote(fake, repeatTime = 10.seconds).apply { connect() }
         fake.video.turnDial(toVideo = true)
-        fake.loses = { method, attempt -> method == "startMovieRec" && attempt == 1 }
+        fake.loses = { method, attempt -> method == SonyFunction.START_VIDEO && attempt == 1 }
         assertFailsWith<CameraException.Unreachable> { remote.startVideo() }
         assertTrue(remote.status().isRecording)
-        assertEquals(1, fake.calls.count { call -> call == "startMovieRec" })
-        fake.answers["stopMovieRec"] = { FakeRemote.OK }
-        fake.loses = { method, attempt -> method == "stopMovieRec" && attempt == 1 }
+        assertEquals(1, fake.calls.count { call -> call == SonyFunction.START_VIDEO })
+        fake.answers[SonyFunction.STOP_VIDEO] = { FakeRemote.OK }
+        fake.loses = { method, attempt -> method == SonyFunction.STOP_VIDEO && attempt == 1 }
         remote.stopVideo()
-        assertEquals(2, fake.calls.count { call -> call == "stopMovieRec" })
+        assertEquals(2, fake.calls.count { call -> call == SonyFunction.STOP_VIDEO })
     }
 
     @Test
@@ -134,7 +135,7 @@ class RemoteVideoTest : RemoteTestSetup() {
         val remote = remote(fake).apply { connect() }
         assertNull(remote.status().recordingTime)
         fake.video.turnDial(toVideo = true)
-        fake.status = fake.status.replace("\"recordingTime\":0", "\"recordingTime\":42")
+        fake.show(StatusField.RECORDING_TIME, 42)
         assertEquals(42, remote.status().recordingTime)
     }
 
@@ -142,13 +143,13 @@ class RemoteVideoTest : RemoteTestSetup() {
     fun `doesn't wait too long for a lost reply to the start`() = run {
         val fake = fake(Model.A6400)
         val remote = SonyRemote(descriptions = fake.descriptions).apply { connect() }
-        fake.answers["startMovieRec"] = {
+        fake.answers[SonyFunction.START_VIDEO] = {
             Thread.sleep(LOST_REPLY_MS)
             FakeRemote.OK
         }
         val time = measureTime {
             assertFailsWith<CameraException.Unreachable> { remote.startVideo() }
         }
-        assertTrue(time < 6.seconds, "$time")
+        assertTrue(time < LONGEST_START, "$time")
     }
 }

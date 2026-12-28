@@ -1,12 +1,12 @@
 package app.drossel
 
 import drossel.camera.FakeRemote
+import drossel.camera.SonyFunction
 import drossel.camera.WhiteBalance
 import kotlin.test.Test
 import kotlin.test.assertEquals
 import kotlin.test.assertFalse
 import kotlin.test.assertTrue
-import kotlin.time.Duration.Companion.milliseconds
 import kotlinx.coroutines.delay
 
 class PhotoAfterSettingTest : RemoteControlTestSetup() {
@@ -20,11 +20,11 @@ class PhotoAfterSettingTest : RemoteControlTestSetup() {
         )
     private val everyFunction =
         listOf(
-            "setWhiteBalance",
-            "setShutterSpeed",
-            "setFNumber",
-            "setExposureCompensation",
-            "setIsoSpeedRate",
+            SonyFunction.SET_WHITE_BALANCE,
+            SonyFunction.SET_SHUTTER_SPEED,
+            SonyFunction.SET_APERTURE,
+            SonyFunction.SET_EXPOSURE_COMPENSATION,
+            SonyFunction.SET_ISO,
         )
 
     @Test
@@ -33,7 +33,7 @@ class PhotoAfterSettingTest : RemoteControlTestSetup() {
         fake.ignored += everyFunction
         everySetting.forEach(control::set)
         control.takePhoto()
-        untilCalled("actTakePicture")
+        untilCalled(SonyFunction.TAKE_PHOTO)
         // Without the common limit, each one would be sent at least twice.
         assertTrue(everyFunction.sumOf { method -> sent(method).size } <= everyFunction.size + 2)
         until { state -> !state.isShooting }
@@ -48,84 +48,92 @@ class PhotoAfterSettingTest : RemoteControlTestSetup() {
         control.holdFocus()
         control.set(SettingChange.Iso("400"))
         control.takePhoto()
-        untilCalled("actTakePicture")
+        untilCalled(SonyFunction.TAKE_PHOTO)
         assertEquals(listOf("400"), sentIsos)
     }
 
     @Test
     fun `sliding off the shutter doesn't make it wait longer for a setting`() = live {
-        fake.ignored += "setExposureCompensation"
+        fake.ignored += SonyFunction.SET_EXPOSURE_COMPENSATION
         control.set(SettingChange.Exposure(6))
         control.holdFocus()
         control.releaseFocus()
-        untilCalled("cancelHalfPressShutter")
-        assertTrue(sent("setExposureCompensation").size <= 2)
-        delay(50.milliseconds)
+        untilCalled(SonyFunction.RELEASE_FOCUS)
+        assertTrue(sent(SonyFunction.SET_EXPOSURE_COMPENSATION).size <= 2)
+        delay(SHORTLY)
         control.holdFocus()
-        untilCalled("actHalfPressShutter")
+        untilCalled(SonyFunction.HOLD_FOCUS)
     }
 
     @Test
     fun `a photo waits for only one status after a setting`() = live {
-        fake.answers["setExposureCompensation"] = {
-            Thread.sleep(200) // Long enough for the regular status to be due.
+        fake.answers[SonyFunction.SET_EXPOSURE_COMPENSATION] = {
+            Thread.sleep(SLOW_ANSWER_MS)
             FakeRemote.OK
         }
         control.set(SettingChange.Exposure(6))
         control.takePhoto()
-        untilCalled("actTakePicture")
-        val calls = fake.calls.dropWhile { call -> call != "setExposureCompensation" }
+        untilCalled(SonyFunction.TAKE_PHOTO)
+        val calls = fake.calls.dropWhile { call -> call != SonyFunction.SET_EXPOSURE_COMPENSATION }
         assertEquals(
-            listOf("setExposureCompensation", "getEvent", "actTakePicture"),
+            listOf(
+                SonyFunction.SET_EXPOSURE_COMPENSATION,
+                SonyFunction.GET_STATUS,
+                SonyFunction.TAKE_PHOTO,
+            ),
             calls.take(3),
         )
     }
 
     @Test
     fun `quick changes skip the values in between, and a photo waits for the last one`() = live {
-        fake.answers["setShutterSpeed"] = {
-            Thread.sleep(200)
+        fake.answers[SonyFunction.SET_SHUTTER_SPEED] = {
+            Thread.sleep(SLOW_ANSWER_MS)
             FakeRemote.OK
         }
         control.set(SettingChange.ShutterSpeed("1/100"))
-        untilCalled("setShutterSpeed")
+        untilCalled(SonyFunction.SET_SHUTTER_SPEED)
         for (value in listOf("1/125", "1/160", "1/200")) control.set(
             SettingChange.ShutterSpeed(value)
         )
         control.takePhoto()
         until { state -> !state.isShooting }
-        assertEquals(listOf("\"1/100\"", "\"1/200\""), sent("setShutterSpeed"))
-        assertTrue(fake.calls.lastIndexOf("setShutterSpeed") < fake.calls.indexOf("actTakePicture"))
+        assertEquals(listOf("\"1/100\"", "\"1/200\""), sent(SonyFunction.SET_SHUTTER_SPEED))
+        assertTrue(
+            fake.calls.lastIndexOf(SonyFunction.SET_SHUTTER_SPEED) <
+                fake.calls.indexOf(SonyFunction.TAKE_PHOTO)
+        )
     }
 
     @Test
     fun `holding the focus waits for the settings`() = live {
-        fake.answers["setShutterSpeed"] = {
-            Thread.sleep(200)
+        fake.answers[SonyFunction.SET_SHUTTER_SPEED] = {
+            Thread.sleep(SLOW_ANSWER_MS)
             FakeRemote.OK
         }
         control.set(SettingChange.ShutterSpeed("1/100"))
-        untilCalled("setShutterSpeed")
+        untilCalled(SonyFunction.SET_SHUTTER_SPEED)
         control.set(SettingChange.ShutterSpeed("1/200"))
         control.holdFocus()
-        untilCalled("actHalfPressShutter")
-        assertEquals(listOf("\"1/100\"", "\"1/200\""), sent("setShutterSpeed"))
+        untilCalled(SonyFunction.HOLD_FOCUS)
+        assertEquals(listOf("\"1/100\"", "\"1/200\""), sent(SonyFunction.SET_SHUTTER_SPEED))
         assertTrue(
-            fake.calls.lastIndexOf("setShutterSpeed") < fake.calls.indexOf("actHalfPressShutter")
+            fake.calls.lastIndexOf(SonyFunction.SET_SHUTTER_SPEED) <
+                fake.calls.indexOf(SonyFunction.HOLD_FOCUS)
         )
     }
 
     @Test
     fun `doesn't focus if it's let go before the settings are sent`() = live {
-        fake.answers["setShutterSpeed"] = {
-            Thread.sleep(200)
+        fake.answers[SonyFunction.SET_SHUTTER_SPEED] = {
+            Thread.sleep(SLOW_ANSWER_MS)
             FakeRemote.OK
         }
         control.set(SettingChange.ShutterSpeed("1/100"))
-        untilCalled("setShutterSpeed")
+        untilCalled(SonyFunction.SET_SHUTTER_SPEED)
         control.holdFocus()
         control.releaseFocus()
-        untilCalled("cancelHalfPressShutter")
-        assertFalse("actHalfPressShutter" in fake.calls)
+        untilCalled(SonyFunction.RELEASE_FOCUS)
+        assertFalse(SonyFunction.HOLD_FOCUS in fake.calls)
     }
 }

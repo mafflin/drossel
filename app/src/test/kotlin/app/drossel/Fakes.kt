@@ -1,6 +1,7 @@
 package app.drossel
 
 import drossel.camera.CameraException
+import drossel.camera.LOCALHOST
 import drossel.camera.Photo
 import drossel.camera.PhotoFile
 import drossel.camera.SonyCamera
@@ -11,8 +12,33 @@ import java.io.OutputStream
 import java.util.concurrent.CopyOnWriteArrayList
 import okhttp3.HttpUrl.Companion.toHttpUrl
 
+/** The Wi-Fi name of a camera with this model code. */
+fun ssidOf(code: String) = "DIRECT-xxE0:$code"
+
+const val A5100_SSID = "DIRECT-xxE0:ILCE-5100"
+const val A6400_SSID = "DIRECT-xxE0:ILCE-6400"
+const val PASSWORD = "12345678"
+
+/** A second a5100. */
+const val OTHER_A5100_SSID = "DIRECT-yyE0:ILCE-5100"
+const val OTHER_PASSWORD = "87654321"
+
+/** What a user might call a camera. */
+const val CUSTOM_NAME = "Travel camera"
+
+/** Three cameras that differ in name, shape and color. */
+val CAMERA_CODES = listOf("ILCE-5100", "ILCE-6400", "DSC-RX100M7")
+
+/** The preferences with the cameras, and the key in them. */
+const val SAVED_CAMERAS = "cameras"
+
+const val PHOTO_BYTES = 1000
+
+/** What arrives of a photo before the connection breaks off. */
+const val BYTES_BEFORE_LOSS = 10
+
 /** Nothing listens there. */
-private val NO_ADDRESS = "http://127.0.0.1:1/".toHttpUrl()
+private val NO_ADDRESS = "http://$LOCALHOST:1/".toHttpUrl()
 
 private fun missingCamera() = SonyCamera(address = NO_ADDRESS)
 

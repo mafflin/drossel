@@ -16,7 +16,6 @@ import kotlinx.coroutines.sync.Mutex
 import kotlinx.coroutines.sync.withLock
 import kotlinx.coroutines.withContext
 import okhttp3.HttpUrl
-import okhttp3.HttpUrl.Companion.toHttpUrl
 import okhttp3.OkHttpClient
 import okhttp3.Request
 import okhttp3.Response
@@ -90,11 +89,10 @@ public class SonyCamera(
     }
 
     /** Optional: shows "Transferring" on the camera. Returns false if it refuses. */
-    public suspend fun startTransfer(): Boolean = calls.push("X_TransferStart")
+    public suspend fun startTransfer(): Boolean = calls.push(START_TRANSFER)
 
     /** Closes Send to Smartphone, which also ends the Wi-Fi. Returns false if refused. */
-    public suspend fun finishTransfer(): Boolean =
-        calls.push("X_TransferEnd", "<ErrCode>0</ErrCode>")
+    public suspend fun finishTransfer(): Boolean = calls.push(END_TRANSFER, WITHOUT_ERROR)
 
     /**
      * Downloads [file] and returns its size in bytes.
@@ -108,7 +106,7 @@ public class SonyCamera(
     public suspend fun download(
         file: PhotoFile,
         open: () -> OutputStream,
-        attempts: Int = 3,
+        attempts: Int = DOWNLOAD_ATTEMPTS,
         onProgress: (received: Long, total: Long?) -> Unit = { _, _ -> },
     ): Long = oneAtATime.withLock {
         var lastError: IOException? = null
@@ -232,19 +230,26 @@ public class SonyCamera(
         }
 
     public companion object {
-        public val DEFAULT_ADDRESS: HttpUrl = "http://$CAMERA_HOST:64321/".toHttpUrl()
+        public val DEFAULT_ADDRESS: HttpUrl = cameraAddress(USUAL_PORT)
 
         private const val PICKED = "PushRoot"
         private const val WHOLE_CARD = "PhotoRoot"
+
+        private const val START_TRANSFER = "X_TransferStart"
+        private const val END_TRANSFER = "X_TransferEnd"
+        private const val WITHOUT_ERROR = "<ErrCode>0</ErrCode>"
+
+        private const val DOWNLOAD_ATTEMPTS = 3
         private const val BUFFER_BYTES = 64 * 1024
 
         /** The a5100 has the first and third, the a6400 the second. */
-        private val DESCRIPTIONS = listOf("/DmsDescPush.xml", "/dd.xml", "/DigitalImagingDesc.xml")
+        private val DESCRIPTIONS =
+            listOf(DescriptionPath.PUSH, DescriptionPath.DEVICE, DescriptionPath.IMAGING)
 
         /**
-         * `dd.xml` comes first, because the a6400's `DmsDescPush.xml` is the same in both modes.
+         * The device comes first, because the a6400's push description is the same in both modes.
          */
         private val MODE_DESCRIPTIONS =
-            listOf("/dd.xml", "/DmsDescPush.xml", "/DigitalImagingDesc.xml")
+            listOf(DescriptionPath.DEVICE, DescriptionPath.PUSH, DescriptionPath.IMAGING)
     }
 }

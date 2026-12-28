@@ -18,8 +18,6 @@ import okhttp3.OkHttpClient
 import okhttp3.Request
 import okhttp3.Response
 
-internal const val CAMERA_HOST = "192.168.122.1"
-
 /** For connecting, and between two parts of a reply. */
 internal val REQUEST_TIMEOUT = 15.seconds
 

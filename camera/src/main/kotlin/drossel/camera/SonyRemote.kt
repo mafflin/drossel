@@ -7,7 +7,6 @@ import kotlinx.coroutines.flow.SharedFlow
 import kotlinx.serialization.json.JsonObject
 import kotlinx.serialization.json.JsonPrimitive
 import okhttp3.HttpUrl
-import okhttp3.HttpUrl.Companion.toHttpUrl
 import okhttp3.OkHttpClient
 
 /**
@@ -203,8 +202,8 @@ public class SonyRemote(
         /** For the a6400 and the a5100. */
         public val DESCRIPTIONS: List<HttpUrl> =
             listOf(
-                "http://$CAMERA_HOST:64321/dd.xml".toHttpUrl(),
-                "http://$CAMERA_HOST:61000/scalarwebapi_dd.xml".toHttpUrl(),
+                cameraAddress(USUAL_PORT, DescriptionPath.DEVICE),
+                cameraAddress(A5100_REMOTE_PORT, DescriptionPath.A5100_REMOTE),
             )
 
         /** 1.1 added the focus, 1.2 bursts. */

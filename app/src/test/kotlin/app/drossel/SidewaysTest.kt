@@ -12,7 +12,9 @@ import androidx.compose.ui.test.onNodeWithContentDescription
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
 import app.drossel.ui.DrosselRoot
+import drossel.camera.FakeCamera
 import drossel.camera.FakeCamera.Reply
+import java.net.HttpURLConnection.HTTP_OK
 import kotlin.test.assertEquals
 import kotlin.test.assertTrue
 import org.junit.After
@@ -24,9 +26,12 @@ import org.robolectric.RobolectricTestRunner
 import org.robolectric.Shadows.shadowOf
 import org.robolectric.annotation.Config
 
+/** Material's height for it. */
+private const val TOP_BAR_HEIGHT_DP = 64
+
 /** The remote control has its own tests. */
 @RunWith(RobolectricTestRunner::class)
-@Config(application = BrowseScreenTestSetup.App::class, qualifiers = "w740dp-h360dp-land")
+@Config(application = BrowseScreenTestSetup.App::class, qualifiers = PHONE_SIDEWAYS)
 class SidewaysTest {
     @get:Rule val screen = createAndroidComposeRule<MainActivity>()
 
@@ -40,14 +45,16 @@ class SidewaysTest {
         app.cameras.forgetAll()
         app.fake.describeA5100()
         app.fake.folder(
-            "PhotoRoot",
+            FakeCamera.WHOLE_CARD,
             (1..3).map { number -> app.fake.photo("$number", "DSC$number.JPG") },
         )
-        for (number in 1..3) app.fake.photos["ORG_DSC$number.JPG"] = { Reply(200, ByteArray(1000)) }
+        for (number in 1..3) app.fake.photos["ORG_DSC$number.JPG"] = {
+            Reply(HTTP_OK, ByteArray(PHOTO_BYTES))
+        }
         screen.runOnUiThread {
             app.cameras.setKnowsMoving()
             for (code in listOf("ILCE-5100", "ILCE-6400")) app.cameras.save(
-                SavedCamera("DIRECT-xxE0:$code", "12345678")
+                SavedCamera(ssidOf(code), PASSWORD)
             )
             screen.activity.setContent { DrosselRoot(model) }
         }
@@ -113,7 +120,8 @@ class SidewaysTest {
         val filter = screen.onNodeWithText("Not saved")
         assertTrue(
             filter.bounds.bottom <=
-                64 * screen.density.density + screen.onNodeWithText("Sony a5100").bounds.top
+                TOP_BAR_HEIGHT_DP * screen.density.density +
+                    screen.onNodeWithText("Sony a5100").bounds.top
         )
         filter.performClick()
         screen.onNodeWithContentDescription("DSC1.JPG, saved").assertDoesNotExist()

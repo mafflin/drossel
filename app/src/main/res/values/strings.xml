@@ -12,9 +12,7 @@
     <string name="add_first_text">You\'ll need the Wi-Fi name and password from its screen.</string>
     <string name="connect">Connect</string>
     <string name="show_photos">Show photos</string>
-    <string name="get_picked">Get picked photos</string>
     <string name="browse_all">Browse all</string>
-    <string name="remote_control">Remote control</string>
     <string name="connected">Connected</string>
     <string name="never_used">Not used yet</string>
     <string name="last_used">Last used %s</string>
@@ -39,10 +37,12 @@
     <string name="forget">Forget</string>
 
     <string name="help_label">Help</string>
-    <string name="help_intro">On the camera, press MENU and open one of these. Then tap Connect here.</string>
-    <string name="help_pick_text">Pick photos on the camera and save them here.</string>
-    <string name="help_browse_text">See the whole card and choose here.</string>
-    <string name="help_remote_text">See through the camera and take photos. On some cameras, you can record videos or hold the shutter to focus. Close Send to Smartphone first.</string>
+    <string name="help_camera_step">On the camera, press MENU and open</string>
+    <string name="help_pick_goal">To save photos you pick on the camera</string>
+    <string name="help_browse_goal">To see all photos and choose here</string>
+    <string name="help_remote_goal">To use the remote control (close Send to Smartphone first)</string>
+    <string name="help_connect_step">Tap Connect here</string>
+    <string name="help_connect_text">Drossel does what fits.</string>
 
     <!-- What to open on the camera, one after another -->
     <string-array name="path_send_wireless">
@@ -105,6 +105,7 @@
 
     <!-- The same as numbered steps -->
     <string name="numbered_step">%1$d. %2$s</string>
+    <string name="menu_with_next">%s ›</string>
     <string-array name="steps_send_wireless">
         <item>Press MENU, then open Wireless</item>
         <item>Choose Send to Smartphone</item>
@@ -210,6 +211,11 @@
     <string name="seconds">%d s</string>
     <string name="reset">Reset</string>
     <string name="exposure_mode">Mode</string>
+    <string name="mode_program">P</string>
+    <string name="mode_aperture">A</string>
+    <string name="mode_shutter">S</string>
+    <string name="mode_manual">M</string>
+    <string name="mode_superior_auto">Auto+</string>
     <string name="aperture">Aperture</string>
     <string name="aperture_value">F%s</string>
     <string name="shutter_speed">Shutter</string>

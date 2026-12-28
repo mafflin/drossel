@@ -4,6 +4,7 @@ import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
 import androidx.compose.ui.test.performScrollTo
 import drossel.camera.FakeCamera.Reply
+import java.net.HttpURLConnection.HTTP_OK
 import kotlin.test.assertEquals
 import org.junit.Test
 
@@ -14,7 +15,9 @@ class ConnectRetryTest : ConnectTestSetup() {
         pickOnCamera("DSC1.JPG", "DSC2.JPG")
         val fake = app.photos // The activity is out of reach when the camera answers.
         fake.photos["ORG_DSC2.JPG"] = {
-            Reply(200, ByteArray(PHOTO_BYTES), sendOnly = 10).also { fake.stopAnswering() }
+            Reply(HTTP_OK, ByteArray(PHOTO_BYTES), sendOnly = BYTES_BEFORE_LOSS).also {
+                fake.stopAnswering()
+            }
         }
         tap("Connect")
         waitFor("Camera disconnected")

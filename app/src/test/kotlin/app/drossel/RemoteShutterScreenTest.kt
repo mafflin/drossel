@@ -2,7 +2,6 @@ package app.drossel
 
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.setValue
-import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.semantics.SemanticsActions
 import androidx.compose.ui.test.assertIsDisplayed
 import androidx.compose.ui.test.assertIsEnabled
@@ -14,6 +13,8 @@ import androidx.compose.ui.test.performClick
 import androidx.compose.ui.test.performSemanticsAction
 import androidx.compose.ui.test.performTouchInput
 import drossel.camera.FakeRemote.Model
+import drossel.camera.SonyFunction
+import drossel.camera.offerOnlyBursts
 import kotlin.test.assertEquals
 import kotlin.test.assertFalse
 import kotlin.test.assertNull
@@ -28,7 +29,7 @@ class RemoteShutterScreenTest : RemoteScreenTestSetup() {
         shutter.assertIsEnabled()
         shutter.performClick()
         waitFor("Photo taken")
-        assertEquals(1, fake.calls.count { call -> call == "actTakePicture" })
+        assertEquals(1, fake.calls.count { call -> call == SonyFunction.TAKE_PHOTO })
         screen.waitFor { screen.onAllNodes(hasText("Photo taken")).fetchSemanticsNodes().isEmpty() }
         shutter.assertIsEnabled()
 
@@ -44,11 +45,11 @@ class RemoteShutterScreenTest : RemoteScreenTestSetup() {
         shutter.performTouchInput { down(center) }
         screen.mainClock.advanceTimeBy(HOLD_MS)
         waitFor("Release to shoot")
-        waitForCall("actHalfPressShutter")
-        assertFalse("actTakePicture" in fake.calls)
+        waitForCall(SonyFunction.HOLD_FOCUS)
+        assertFalse(SonyFunction.TAKE_PHOTO in fake.calls)
         shutter.performTouchInput { up() }
-        waitForCall("actTakePicture")
-        waitForCall("cancelHalfPressShutter")
+        waitForCall(SonyFunction.TAKE_PHOTO)
+        waitForCall(SonyFunction.RELEASE_FOCUS)
     }
 
     @Test
@@ -58,11 +59,11 @@ class RemoteShutterScreenTest : RemoteScreenTestSetup() {
         shutter.performTouchInput { down(center) }
         screen.mainClock.advanceTimeBy(HOLD_MS)
         waitFor("Release to shoot")
-        shutter.performTouchInput { moveBy(Offset(0f, -300f)) }
+        shutter.performTouchInput { moveTo(aboveShutter) }
         waitFor("Release to cancel")
         shutter.performTouchInput { up() }
-        waitForCall("cancelHalfPressShutter")
-        assertFalse("actTakePicture" in fake.calls)
+        waitForCall(SonyFunction.RELEASE_FOCUS)
+        assertFalse(SonyFunction.TAKE_PHOTO in fake.calls)
     }
 
     @Test
@@ -71,14 +72,14 @@ class RemoteShutterScreenTest : RemoteScreenTestSetup() {
         shutter.performTouchInput { down(center) }
         screen.mainClock.advanceTimeBy(LONG_HOLD_MS)
         shutter.performTouchInput { up() }
-        waitForCall("actTakePicture")
-        assertFalse("actHalfPressShutter" in fake.calls)
+        waitForCall(SonyFunction.TAKE_PHOTO)
+        assertFalse(SonyFunction.HOLD_FOCUS in fake.calls)
     }
 
     @Test
     fun `continuous shooting blocks the shutter`() {
         startLive(Model.A6400)
-        fake.status = fake.status.replace("\"actTakePicture\"", "\"startContShooting\"")
+        fake.offerOnlyBursts()
         waitFor("The camera is set to continuous shooting")
         shutter.assertIsNotEnabled()
     }
@@ -87,7 +88,7 @@ class RemoteShutterScreenTest : RemoteScreenTestSetup() {
         startLive(Model.A6400)
         waitFor(value("Shooting") and hasStateDescription("Single"))
         tapValue("Shooting")
-        waitForCall("setContShootingMode")
+        waitForCall(SonyFunction.SET_CONTINUOUS)
         waitFor(value("Shooting") and hasStateDescription("Burst"))
         shutter.assertIsEnabled()
     }
@@ -96,15 +97,15 @@ class RemoteShutterScreenTest : RemoteScreenTestSetup() {
     fun `holding the shutter shoots a burst`() {
         startBurstMode()
         shutter.performTouchInput { down(center) }
-        waitForCall("startContShooting")
+        waitForCall(SonyFunction.START_CONTINUOUS)
         waitFor("Release to stop")
         waitFor("Taking photos…")
-        assertFalse("stopContShooting" in fake.calls)
+        assertFalse(SonyFunction.STOP_CONTINUOUS in fake.calls)
         shutter.performTouchInput { up() }
-        waitForCall("stopContShooting")
+        waitForCall(SonyFunction.STOP_CONTINUOUS)
         waitFor("Photos taken")
-        assertFalse("actHalfPressShutter" in fake.calls)
-        assertFalse("actTakePicture" in fake.calls)
+        assertFalse(SonyFunction.HOLD_FOCUS in fake.calls)
+        assertFalse(SonyFunction.TAKE_PHOTO in fake.calls)
     }
 
     @Test
@@ -123,9 +124,9 @@ class RemoteShutterScreenTest : RemoteScreenTestSetup() {
     fun `sliding off the shutter stops a burst`() {
         startBurstMode()
         shutter.performTouchInput { down(center) }
-        waitForCall("startContShooting")
-        shutter.performTouchInput { moveTo(Offset(-width * 2f, centerY)) }
-        waitForCall("stopContShooting")
+        waitForCall(SonyFunction.START_CONTINUOUS)
+        shutter.performTouchInput { moveTo(besideShutter) }
+        waitForCall(SonyFunction.STOP_CONTINUOUS)
         shutter.performTouchInput { up() }
     }
 
@@ -133,20 +134,20 @@ class RemoteShutterScreenTest : RemoteScreenTestSetup() {
     fun `leaving while the shutter is held stops a burst`() {
         startBurstMode()
         shutter.performTouchInput { down(center) }
-        waitForCall("startContShooting")
+        waitForCall(SonyFunction.START_CONTINUOUS)
         screen.back()
-        waitForCall("stopContShooting")
+        waitForCall(SonyFunction.STOP_CONTINUOUS)
     }
 
     @Test
     fun `a screen reader starts a burst with one press and stops it with the next`() {
         startBurstMode()
         shutter.performSemanticsAction(SemanticsActions.OnClick)
-        waitForCall("startContShooting")
+        waitForCall(SonyFunction.START_CONTINUOUS)
         waitFor("Release to stop")
-        assertFalse("stopContShooting" in fake.calls)
+        assertFalse(SonyFunction.STOP_CONTINUOUS in fake.calls)
         shutter.performSemanticsAction(SemanticsActions.OnClick)
-        waitForCall("stopContShooting")
+        waitForCall(SonyFunction.STOP_CONTINUOUS)
     }
 
     @Test

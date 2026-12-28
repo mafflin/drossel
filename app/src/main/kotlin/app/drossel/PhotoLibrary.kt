@@ -88,7 +88,7 @@ class MediaStoreLibrary(context: Context, private val saved: SavedPhotos) : Phot
 
     /** Makes the photo visible to other apps. */
     private fun publish(uri: Uri) {
-        val done = ContentValues().apply { put(MediaStore.MediaColumns.IS_PENDING, 0) }
+        val done = ContentValues().apply { put(MediaStore.MediaColumns.IS_PENDING, COMPLETE) }
         val updated = storage { resolver.update(uri, done, null, null) }
         if (updated != 1) throw CameraException.CannotSave(IOException("$uri is gone"))
     }
@@ -107,22 +107,36 @@ class MediaStoreLibrary(context: Context, private val saved: SavedPhotos) : Phot
                 put(MediaStore.MediaColumns.DISPLAY_NAME, file.saveName)
                 put(MediaStore.MediaColumns.MIME_TYPE, file.mimeType)
                 put(MediaStore.MediaColumns.RELATIVE_PATH, SaveFolder.Default.relativePath)
-                put(MediaStore.MediaColumns.IS_PENDING, 1)
+                put(MediaStore.MediaColumns.IS_PENDING, PENDING)
             }
         val images = MediaStore.Images.Media.getContentUri(MediaStore.VOLUME_EXTERNAL_PRIMARY)
         return storage { resolver.insert(images, values) }
-            ?: throw CameraException.CannotSave(
-                IOException("Android refused to create ${file.saveName}")
-            )
+            ?: throw CameraException.CannotSave(refusedToCreate(file))
+    }
+
+    private companion object {
+        /** Values of `IS_PENDING`, which hides incomplete files from other apps. */
+        const val PENDING = 1
+        const val COMPLETE = 0
     }
 }
 
-internal val PhotoFile.mimeType: String
-    get() =
-        when {
-            isRaw -> "image/x-sony-arw"
-            saveName.substringAfterLast('.').uppercase() in HEIF_EXTENSIONS -> "image/heif"
-            else -> "image/jpeg"
-        }
+internal fun refusedToCreate(file: PhotoFile) =
+    IOException("Android refused to create ${file.saveName}")
+
+private const val RAW_TYPE = "image/x-sony-arw"
+private const val HEIF_TYPE = "image/heif"
+private const val JPEG_TYPE = "image/jpeg"
 
 private val HEIF_EXTENSIONS = setOf("HIF", "HEIF")
+private const val EXTENSION_SEPARATOR = '.'
+
+internal val PhotoFile.mimeType: String
+    get() {
+        val extension = saveName.substringAfterLast(EXTENSION_SEPARATOR).uppercase()
+        return when {
+            isRaw -> RAW_TYPE
+            extension in HEIF_EXTENSIONS -> HEIF_TYPE
+            else -> JPEG_TYPE
+        }
+    }

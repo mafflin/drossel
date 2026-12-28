@@ -29,8 +29,10 @@ import org.robolectric.annotation.Config
 private const val DURING_SWIPE_END_MS = 50L
 private const val DURING_TRANSITION_MS = 100L
 
+private const val TYPED_SSID = "DIRECT-x:ILCE-7"
+
 @RunWith(RobolectricTestRunner::class)
-@Config(qualifiers = "w400dp-h400dp")
+@Config(qualifiers = LOW_SCREEN)
 class NavigationTest {
     @get:Rule val screen = createAndroidComposeRule<MainActivity>()
 
@@ -46,9 +48,7 @@ class NavigationTest {
     }
 
     private fun addCameras() = screen.runOnUiThread {
-        for (code in listOf("ILCE-5100", "ILCE-6400", "DSC-RX100M7")) store.save(
-            SavedCamera("DIRECT-xxE0:$code", "12345678")
-        )
+        for (code in CAMERA_CODES) store.save(SavedCamera(ssidOf(code), PASSWORD))
     }
 
     private val addButton
@@ -110,7 +110,7 @@ class NavigationTest {
 
     @Test
     fun `a screen that was swiped away takes no more taps`() {
-        val camera = SavedCamera("DIRECT-xxE0:ILCE-5100", "12345678")
+        val camera = SavedCamera(A5100_SSID, PASSWORD)
         screen.runOnUiThread { model.open(Screen.Details(camera)) }
         val save = screen.onNodeWithText("Save").performScrollTo().fetchSemanticsNode()
         val place = save.boundsInRoot.center
@@ -136,14 +136,14 @@ class NavigationTest {
         addCameras()
         addButton.performClick()
         val name = screen.onNodeWithText("Wi-Fi name (SSID)")
-        name.performScrollTo().performTextInput("DIRECT-x:ILCE-7")
+        name.performScrollTo().performTextInput(TYPED_SSID)
         screen.mainClock.autoAdvance = false
         screen.onNodeWithContentDescription("Back").performClick()
         screen.mainClock.advanceTimeBy(DURING_TRANSITION_MS)
-        screen.onNodeWithText("DIRECT-x:ILCE-7").assertExists()
+        screen.onNodeWithText(TYPED_SSID).assertExists()
         addButton.performClick()
         screen.mainClock.autoAdvance = true
         name.assertExists()
-        screen.onNodeWithText("DIRECT-x:ILCE-7").assertDoesNotExist()
+        screen.onNodeWithText(TYPED_SSID).assertDoesNotExist()
     }
 }

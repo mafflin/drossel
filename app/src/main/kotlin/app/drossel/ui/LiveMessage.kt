@@ -173,8 +173,12 @@ private fun runningTime(start: TimeMark): Duration {
 
 /** For example 1:05. */
 private fun clockText(time: Duration): String = time.toComponents { minutes, seconds, _ ->
-    "$minutes:" + "$seconds".padStart(length = 2, padChar = '0')
+    val paddedSeconds = "$seconds".padStart(SECONDS_LENGTH, padChar = '0')
+    "$minutes$MINUTES_END$paddedSeconds"
 }
+
+private const val MINUTES_END = ':'
+private const val SECONDS_LENGTH = 2
 
 @Composable
 private fun MessagePill(modifier: Modifier, dot: @Composable () -> Unit, text: String) =
@@ -204,7 +208,7 @@ private fun BlinkingDot() {
 
 @Composable
 private fun Dot(color: Color, modifier: Modifier = Modifier) =
-    Box(modifier.size(10.dp).background(color, CircleShape))
+    Box(modifier.size(DOT_SIZE).background(color, CircleShape))
 
 /** Just above the picture, or on its upper edge if there's no room. */
 private fun Modifier.abovePicture() = layout { content, space ->
@@ -220,6 +224,7 @@ private val LATE = 1.seconds
 /** Short enough that no second is skipped. */
 private val TICK = 200.milliseconds
 
+private val DOT_SIZE = 10.dp
 private const val MESSAGE_ALPHA = 0.7f
 private const val DIMMED_ALPHA = 0.2f
 private const val BLINK_MS = 700

@@ -8,6 +8,9 @@ import okhttp3.HttpUrl.Companion.toHttpUrlOrNull
 /** Only in the description of the remote control. */
 internal const val REMOTE_ADDRESS_FIELD = "X_ScalarWebAPI_ActionList_URL"
 
+/** The part of the remote control's address that takes the requests. */
+private const val CAMERA_SERVICE = "camera"
+
 /** Finds a camera's remote control at one of the [descriptions]. */
 internal class RemoteFinder(
     private val calls: RemoteCalls,
@@ -60,6 +63,7 @@ internal class RemoteFinder(
                 return null
             }
         val url = root.text(REMOTE_ADDRESS_FIELD)?.let(::cameraUrl) ?: return null
-        return FoundRemote(url.newBuilder().addPathSegment("camera").build(), findModel(root))
+        val serviceUrl = url.newBuilder().addPathSegment(CAMERA_SERVICE).build()
+        return FoundRemote(serviceUrl, findModel(root))
     }
 }

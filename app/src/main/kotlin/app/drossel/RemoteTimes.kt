@@ -32,7 +32,11 @@ class SettingTimes(
     val checkDelay: Duration = 100.milliseconds,
 ) {
     /** Until a busy camera may accept a request. */
-    val busyDelay: Duration = checkDelay * 3
+    val busyDelay: Duration = checkDelay * CHECKS_WHILE_BUSY
+
+    private companion object {
+        const val CHECKS_WHILE_BUSY = 3
+    }
 }
 
 class ShootingTimes(

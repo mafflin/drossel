@@ -86,7 +86,7 @@ private fun TileMark(item: PhotoItem, modifier: Modifier) {
         item.status == PhotoStatus.FAILED ->
             Mark(R.drawable.ic_error, colors.error, colors.onError, size, modifier)
         item.status == PhotoStatus.SAVING ->
-            CircularProgressIndicator(modifier.size(size), strokeWidth = 3.dp)
+            CircularProgressIndicator(modifier.size(size), strokeWidth = SPINNER_STROKE)
     }
 }
 

@@ -14,6 +14,10 @@ import androidx.compose.ui.test.performClick
 import app.drossel.ui.RemoteScreen
 import drossel.camera.FakeRemote
 import drossel.camera.FakeRemote.Model
+import drossel.camera.SonyFunction
+import drossel.camera.StatusField
+import drossel.camera.show
+import drossel.camera.withdraw
 import kotlin.test.assertEquals
 import kotlinx.coroutines.flow.MutableStateFlow
 import org.junit.Test
@@ -41,7 +45,7 @@ class RemoteWhiteBalanceTest : RemoteScreenTestSetup() {
         tapValue("White balance")
         waitFor(isDial)
         turnTo(5)
-        waitForSetting("setWhiteBalance", "\"Fluorescent: Warm White (-1)\",false,-1")
+        waitForSetting(SonyFunction.SET_WHITE_BALANCE, "\"Fluorescent: Warm White (-1)\",false,-1")
         waitFor(isDial and hasStateDescription("Fluorescent: Warm White"))
         waitFor("Fluor −1")
         tapValue("White balance")
@@ -55,7 +59,7 @@ class RemoteWhiteBalanceTest : RemoteScreenTestSetup() {
             tapValue("White balance")
             waitFor(isDial)
             screen.waitFor {
-                fake.calls.count { call -> call == "getAvailableWhiteBalance" } == times
+                fake.calls.count { call -> call == SonyFunction.GET_WHITE_BALANCES } == times
             }
             tapValue("White balance")
             waitUntilClosed()
@@ -67,7 +71,7 @@ class RemoteWhiteBalanceTest : RemoteScreenTestSetup() {
         startLive(Model.A6400)
         tapValue("White balance")
         waitFor(isDial)
-        fake.status = fake.status.replace("\"setWhiteBalance\",", "")
+        fake.withdraw(SonyFunction.SET_WHITE_BALANCE)
         waitUntilClosed()
         waitFor(hasContentDescription("White balance") and hasStateDescription("Auto"))
         screen.onNode(value("White balance")).assertDoesNotExist()
@@ -120,25 +124,25 @@ class RemoteWhiteBalanceTest : RemoteScreenTestSetup() {
     @Test
     fun `shows a white balance that can only be chosen on the camera`() {
         startLive(Model.A6400)
-        fake.status = fake.status.replace("\"Auto WB\"", "\"Custom 1\"")
+        fake.show(StatusField.WHITE_BALANCE, "Custom 1")
         waitFor(value("White balance") and hasStateDescription("Custom 1"))
         waitFor("Cust. 1")
         tapValue("White balance")
         waitFor(isDial and hasStateDescription("Custom 1"))
         turnTo(1)
-        waitForSetting("setWhiteBalance", "\"Daylight\",false,-1")
+        waitForSetting(SonyFunction.SET_WHITE_BALANCE, "\"Daylight\",false,-1")
     }
 
     @Test
     fun `the white balance closes if the camera won't say what there is, and can be tried again`() {
         startLive(Model.A6400)
-        fake.answers["getAvailableWhiteBalance"] = {
-            FakeRemote.error(1, "Not Available Now")
+        fake.answers[SonyFunction.GET_WHITE_BALANCES] = {
+            FakeRemote.DECLINED
         }
         tapValue("White balance")
         screen.waitFor { model.remote.value?.whiteBalances?.isEmpty() == true }
         screen.waitForIdle()
-        fake.answers -= "getAvailableWhiteBalance"
+        fake.answers -= SonyFunction.GET_WHITE_BALANCES
         tapValue("White balance") // It would only close, if it was still open.
         waitFor(isDial)
     }

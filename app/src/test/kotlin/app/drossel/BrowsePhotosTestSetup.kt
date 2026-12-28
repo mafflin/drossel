@@ -3,6 +3,7 @@ package app.drossel
 import drossel.camera.FakeCamera
 import drossel.camera.FakeCamera.Reply
 import drossel.camera.SonyCamera
+import java.net.HttpURLConnection.HTTP_OK
 import kotlin.test.AfterTest
 import kotlin.test.assertEquals
 import kotlin.time.Duration.Companion.milliseconds
@@ -18,15 +19,15 @@ abstract class BrowsePhotosTestSetup {
         })
     protected val browse =
         BrowsePhotos(wifi, library, patience = 300.milliseconds, retryDelay = 10.milliseconds)
-    protected val camera = SavedCamera("DIRECT-xxE0:ILCE-5100", "12345678")
-    protected val bytes = ByteArray(1000) { 7 }
+    protected val camera = SavedCamera(A5100_SSID, PASSWORD)
+    protected val bytes = ByteArray(PHOTO_BYTES) { 7 }
 
     /**
      * DSC1 is the oldest. The IDs start with [session], because the camera changes them every time.
      */
     protected fun card(photos: Int, session: String = "a") {
         fake.folder(
-            "PhotoRoot",
+            FakeCamera.WHOLE_CARD,
             (1..photos).map { number ->
                 fake.photo(
                     "$session$number",
@@ -38,7 +39,7 @@ abstract class BrowsePhotosTestSetup {
         )
         for (number in 1..photos) {
             for (kind in listOf("ORG", "TN")) {
-                fake.photos["${kind}_DSC$number.JPG"] = { Reply(200, bytes) }
+                fake.photos["${kind}_DSC$number.JPG"] = { Reply(HTTP_OK, bytes) }
             }
         }
     }

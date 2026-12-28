@@ -10,13 +10,16 @@ import kotlin.test.assertTrue
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.flow.toList
 
+/** From a lens that doesn't report it. */
+private const val NO_APERTURE = "--"
+
 class RemoteStatusTest : RemoteTestSetup() {
     @Test
     fun `a5100 needs its shooting mode started`() = run {
         val fake = fake(Model.A5100)
         val remote = remote(fake)
         assertEquals("ILCE-5100", remote.connect().model)
-        assertEquals(1, fake.calls.count { call -> call == "startRecMode" })
+        assertEquals(1, fake.calls.count { call -> call == SonyFunction.START_SHOOTING_MODE })
         val status = remote.status()
         assertTrue(
             status.canShoot &&
@@ -48,7 +51,7 @@ class RemoteStatusTest : RemoteTestSetup() {
         val fake = fake(Model.A6400)
         val remote = remote(fake)
         assertEquals("ILCE-6400", remote.connect().model)
-        assertFalse("startRecMode" in fake.calls)
+        assertFalse(SonyFunction.START_SHOOTING_MODE in fake.calls)
         val status = remote.status()
         assertTrue(status.canShoot && status.canFocus)
         assertEquals(Focus.NONE, status.focus)
@@ -65,10 +68,8 @@ class RemoteStatusTest : RemoteTestSetup() {
             status.shutterSpeedChoices.run { first() to last() },
         ) // No BULB.
         assertEquals("AUTO" to "102400", status.isoChoices.run { first() to last() })
-        fake.status =
-            fake.status
-                .replace("Not Focusing", "Focused")
-                .replace("\"4.5\",\"fNumber", "\"--\",\"fNumber")
+        fake.show(StatusField.FOCUS, StatusValue.FOCUSED)
+        fake.show(StatusField.APERTURE, NO_APERTURE)
         assertEquals(Focus.FOCUSED, remote.status().focus)
         assertNull(remote.status().aperture)
     }
@@ -81,10 +82,10 @@ class RemoteStatusTest : RemoteTestSetup() {
         assertEquals("Auto WB", remote.status().whiteBalance)
         // Without Underwater, Color Temperature and Custom, which the camera has too.
         assertEquals(WhiteBalance.entries, remote.whiteBalances())
-        fake.status = fake.status.replace("\"Auto WB\"", "\"Custom 1\"")
+        fake.show(StatusField.WHITE_BALANCE, "Custom 1")
         assertEquals("Custom 1", remote.status().whiteBalance)
         assertNull(WhiteBalance.of("Custom 1"))
-        fake.answers["getAvailableWhiteBalance"] = { FakeRemote.OK }
+        fake.answers[SonyFunction.GET_WHITE_BALANCES] = { FakeRemote.OK }
         assertEquals(emptyList(), remote.whiteBalances())
     }
 
@@ -98,7 +99,7 @@ class RemoteStatusTest : RemoteTestSetup() {
     @Test
     fun `continuous shooting takes the place of single photos`() = run {
         val fake = fake(Model.A6400)
-        fake.status = fake.status.replace("\"actTakePicture\"", "\"startContShooting\"")
+        fake.offerOnlyBursts()
         val remote = remote(fake).apply { connect() }
         assertTrue(remote.status().isContinuous)
         assertFalse(remote.status().canShoot)
@@ -113,14 +114,18 @@ class RemoteStatusTest : RemoteTestSetup() {
         val fake = fake(model)
         val remote = remote(fake).apply { connect() }
         assertEquals(emptyList(), remote.status().missing)
-        fake.leaveOut("isoSpeedRate", "whiteBalance", "exposureCompensation")
-        assertEquals(listOf("isoSpeedRate", "whiteBalance"), remote.status().missing)
+        fake.leaveOut(
+            StatusEntry.ISO,
+            StatusEntry.WHITE_BALANCE,
+            StatusEntry.EXPOSURE_COMPENSATION,
+        )
+        assertEquals(listOf(StatusEntry.ISO, StatusEntry.WHITE_BALANCE), remote.status().missing)
     }
 
     @Test
     fun `doesn't wait for the aperture of a lens that never reports it`() = run {
         val fake = fake(Model.A6400)
-        fake.status = fake.status.replace(Regex("(\"currentFNumber\":\\s*)\"[^\"]*\""), "$1\"--\"")
+        fake.show(StatusField.APERTURE, NO_APERTURE)
         val status = remote(fake).apply { connect() }.status()
         assertEquals(null to emptyList(), status.aperture to status.missing)
     }
@@ -183,8 +188,9 @@ class RemoteStatusTest : RemoteTestSetup() {
     @Test
     fun `asks for an older status if the camera doesn't know the newest`() = run {
         val fake = fake(Model.A6400)
-        fake.answers["getEvent"] = { attempt ->
-            if (attempt == 1) FakeRemote.error(14, "Unsupported Version") else fake.status
+        val tooNew = FakeRemote.error(FakeRemote.VERSION_TOO_NEW, "Unsupported Version")
+        fake.answers[SonyFunction.GET_STATUS] = { attempt ->
+            if (attempt == 1) tooNew else fake.status
         }
         val remote = remote(fake).apply { connect() }
         fake.requests.clear()
@@ -200,8 +206,8 @@ class RemoteStatusTest : RemoteTestSetup() {
     @Test
     fun `a busy camera is still asked for the newest status`() = run {
         val fake = fake(Model.A6400)
-        fake.answers["getEvent"] = { attempt ->
-            if (attempt == 1) FakeRemote.error(1, "Any") else fake.status
+        fake.answers[SonyFunction.GET_STATUS] = { attempt ->
+            if (attempt == 1) FakeRemote.DECLINED else fake.status
         }
         val remote = remote(fake).apply { connect() }
         assertFailsWith<CameraException.Declined> { remote.status() }

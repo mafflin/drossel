@@ -2,13 +2,21 @@ package app.drossel
 
 import drossel.camera.FakeRemote
 import drossel.camera.FakeRemote.Model
+import drossel.camera.SonyFunction
+import drossel.camera.StatusEntry
+import drossel.camera.StatusField
 import drossel.camera.WhiteBalance
+import drossel.camera.offer
+import drossel.camera.show
 import kotlin.test.Test
 import kotlin.test.assertEquals
 import kotlin.test.assertNotEquals
 import kotlin.test.assertNull
 import kotlin.time.Duration.Companion.milliseconds
 import kotlinx.coroutines.delay
+
+/** Longer than the app keeps asking for the white balances. */
+private val LONGER_THAN_ASKING = 500.milliseconds
 
 class RemoteSettingsTest : RemoteControlTestSetup() {
     @Test
@@ -24,13 +32,13 @@ class RemoteSettingsTest : RemoteControlTestSetup() {
             now.status?.run { listOf(aperture, shutterSpeed, iso) },
         )
 
-        untilCalled("setIsoSpeedRate")
+        untilCalled(SonyFunction.SET_ISO)
 
-        assertEquals(listOf("-4"), sent("setExposureCompensation"))
-        assertEquals(listOf("5"), sent("setSelfTimer"))
-        assertEquals(listOf("\"8.0\""), sent("setFNumber"))
-        assertEquals(listOf("\"1/250\""), sent("setShutterSpeed"))
-        assertEquals(listOf("\"400\""), sent("setIsoSpeedRate"))
+        assertEquals(listOf("-4"), sent(SonyFunction.SET_EXPOSURE_COMPENSATION))
+        assertEquals(listOf("5"), sent(SonyFunction.SET_SELF_TIMER))
+        assertEquals(listOf("\"8.0\""), sent(SonyFunction.SET_APERTURE))
+        assertEquals(listOf("\"1/250\""), sent(SonyFunction.SET_SHUTTER_SPEED))
+        assertEquals(listOf("\"400\""), sent(SonyFunction.SET_ISO))
     }
 
     @Test
@@ -40,19 +48,19 @@ class RemoteSettingsTest : RemoteControlTestSetup() {
         until { state -> state.whiteBalances == WhiteBalance.entries }
         control.set(SettingChange.Balance(WhiteBalance.CLOUDY))
         assertEquals("Cloudy", now.status?.whiteBalance)
-        untilCalled("setWhiteBalance")
-        assertEquals(listOf("\"Cloudy\",false,-1"), sent("setWhiteBalance"))
+        untilCalled(SonyFunction.SET_WHITE_BALANCE)
+        assertEquals(listOf("\"Cloudy\",false,-1"), sent(SonyFunction.SET_WHITE_BALANCE))
     }
 
     @Test
     fun `has no white balances if the camera declines`() = live {
-        fake.answers["getAvailableWhiteBalance"] = {
-            FakeRemote.error(1, "Not Available Now")
+        fake.answers[SonyFunction.GET_WHITE_BALANCES] = {
+            FakeRemote.DECLINED
         }
         control.loadWhiteBalances()
         until { state -> state.whiteBalances?.isEmpty() == true }
         assertNull(now.problem)
-        fake.answers -= "getAvailableWhiteBalance"
+        fake.answers -= SonyFunction.GET_WHITE_BALANCES
         control.loadWhiteBalances()
         assertNull(now.whiteBalances)
         until { state -> state.whiteBalances?.isNotEmpty() == true }
@@ -60,8 +68,8 @@ class RemoteSettingsTest : RemoteControlTestSetup() {
 
     @Test
     fun `keeps the white balance while the camera leaves it blank`() = live {
-        fake.status =
-            fake.status.replace("\"Auto WB\"", "\"\"").replace("\"1/80\",\"sh", "\"1/60\",\"sh")
+        fake.show(StatusField.WHITE_BALANCE, "")
+        fake.show(StatusField.SHUTTER_SPEED, "1/60")
         until { state -> state.status?.shutterSpeed == "1/60" }
         assertEquals("Auto WB", now.status?.whiteBalance)
     }
@@ -70,19 +78,18 @@ class RemoteSettingsTest : RemoteControlTestSetup() {
     fun `keeps the choices while a busy camera sends none`() = live {
         val before = now.status!!
         val full = fake.status
-        fake.status =
-            full.replace(Regex("(\"(iso|shutter|fNumber)\\w*Candidates\":)\\[[^]]*]")) { match ->
-                match.groupValues[1] + "[]"
-            }
+        for (entry in listOf(StatusEntry.ISO, StatusEntry.SHUTTER_SPEED, StatusEntry.APERTURE)) {
+            fake.offer(entry, choices = emptyList())
+        }
         assertNotEquals(full, fake.status)
-        isoIs("400") // To see when it has arrived.
+        fake.show(StatusField.ISO, "400") // To see when it has arrived.
         until { state -> state.status?.iso == "400" }
         assertEquals(before.isoChoices, now.status?.isoChoices)
         assertEquals(before.shutterSpeedChoices, now.status?.shutterSpeedChoices)
         assertEquals(before.apertureChoices, now.status?.apertureChoices)
 
         // In another mode, the old ones may be wrong.
-        fake.status = fake.status.replace("\"Manual\"", "\"Intelligent Auto\"")
+        fake.show(StatusField.EXPOSURE_MODE, "Intelligent Auto")
         until { state -> state.status?.isoChoices?.isEmpty() == true }
     }
 
@@ -92,20 +99,20 @@ class RemoteSettingsTest : RemoteControlTestSetup() {
         untilTakenOver(-15)
         control.set(SettingChange.Exposure(0))
         untilTakenOver(0)
-        delay(300.milliseconds)
-        assertEquals(listOf("-15", "0"), sent("setExposureCompensation"))
+        delay(LONGER_THAN_RESENDING)
+        assertEquals(listOf("-15", "0"), sent(SonyFunction.SET_EXPOSURE_COMPENSATION))
     }
 
     @Test
     fun `sends the newest value as soon as the camera has answered`() = live {
         // It would never report this one, so waiting for that would take long.
-        fake.ignored += "setExposureCompensation"
+        fake.ignored += SonyFunction.SET_EXPOSURE_COMPENSATION
         control.set(SettingChange.Exposure(-15))
-        untilCalled("setExposureCompensation")
+        untilCalled(SonyFunction.SET_EXPOSURE_COMPENSATION)
         for (step in listOf(-9, -3, 0, 3)) control.set(SettingChange.Exposure(step))
         fake.ignored.clear()
         untilTakenOver(3)
-        assertEquals(listOf("-15", "3"), sent("setExposureCompensation"))
+        assertEquals(listOf("-15", "3"), sent(SonyFunction.SET_EXPOSURE_COMPENSATION))
     }
 
     @Test
@@ -122,17 +129,17 @@ class RemoteSettingsTest : RemoteControlTestSetup() {
 
     @Test
     fun `asks a busy camera for the white balances again`() = live {
-        fake.answers["getAvailableWhiteBalance"] = { attempt ->
-            if (attempt == 1) declined else """{"id":1,"result":[{},[]]}"""
+        fake.answers[SonyFunction.GET_WHITE_BALANCES] = { attempt ->
+            if (attempt == 1) FakeRemote.DECLINED else """{"id":1,"result":[{},[]]}"""
         }
         control.loadWhiteBalances()
-        untilCalled("getAvailableWhiteBalance", times = 3)
-        fake.answers -= "getAvailableWhiteBalance"
+        untilCalled(SonyFunction.GET_WHITE_BALANCES, times = 3)
+        fake.answers -= SonyFunction.GET_WHITE_BALANCES
         until { state -> state.whiteBalances == WhiteBalance.entries }
         // And keeps the known ones if that doesn't help.
-        fake.answers["getAvailableWhiteBalance"] = { declined }
+        fake.answers[SonyFunction.GET_WHITE_BALANCES] = { FakeRemote.DECLINED }
         control.loadWhiteBalances()
-        delay(500.milliseconds)
+        delay(LONGER_THAN_ASKING)
         assertEquals(WhiteBalance.entries, now.whiteBalances)
     }
 
@@ -141,11 +148,7 @@ class RemoteSettingsTest : RemoteControlTestSetup() {
         control.set(SettingChange.Exposure(6))
         untilTakenOver(6)
         val whole = fake.status
-        fake.status =
-            whole.replace(
-                Regex("""\{[^{}]*"type":\s*"exposureCompensation"[^{}]*}"""),
-                "null",
-            )
+        fake.leaveOut(StatusEntry.EXPOSURE_COMPENSATION)
         until { state -> state.status?.exposureCompensation?.canChange == false }
         assertEquals(6, step)
         fake.status = whole

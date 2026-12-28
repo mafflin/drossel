@@ -1,6 +1,8 @@
 package app.drossel
 
 import drossel.camera.FakeRemote
+import drossel.camera.SonyFunction
+import drossel.camera.StatusEntry
 import java.util.concurrent.CopyOnWriteArrayList
 import java.util.concurrent.atomic.AtomicInteger
 import kotlin.test.Test
@@ -26,6 +28,11 @@ import kotlinx.coroutines.withTimeout
 private val GIVING_UP_TIMEOUT = 10.seconds
 
 private const val LONGER_THAN_LEAVING_MS = 4_000L
+private val LONGEST_LEAVING = 2.seconds
+
+/** Two lost replies only count within less time. */
+private val FAR_APART = 700.milliseconds
+private val ROTATION_TIME = 10.milliseconds
 
 class RemoteControlTest : RemoteControlTestSetup() {
     private fun failToOpen(): Remote = runBlocking {
@@ -47,7 +54,7 @@ class RemoteControlTest : RemoteControlTestSetup() {
             job.cancelAndJoin()
         }
         assertEquals(1, used)
-        assertTrue("stopLiveview" in fake.calls)
+        assertTrue(SonyFunction.STOP_LIVE_VIEW in fake.calls)
     }
 
     @Test
@@ -75,15 +82,15 @@ class RemoteControlTest : RemoteControlTestSetup() {
     @Test
     fun `waits until the camera has sent all settings`() {
         val whole = fake.status
-        fake.leaveOut("whiteBalance", "fNumber", "isoSpeedRate")
+        fake.leaveOut(StatusEntry.WHITE_BALANCE, StatusEntry.APERTURE, StatusEntry.ISO)
         val partial = fake.status
-        fake.answers["getEvent"] = { attempt -> if (attempt < 3) partial else whole }
+        fake.answers[SonyFunction.GET_STATUS] = { attempt -> if (attempt < 3) partial else whole }
         live {
             assertTrue(now.isLoadingSettings)
             assertTrue(now.canShoot)
             until { state -> !state.isLoadingSettings }
             assertEquals("AUTO", now.status?.iso)
-            assertEquals(3, fake.calls.count { call -> call == "getEvent" })
+            assertEquals(3, fake.calls.count { call -> call == SonyFunction.GET_STATUS })
             val line = log.single()
             assertTrue("3 replies. Late: [fNumber, isoSpeedRate, whiteBalance]" in line, line)
         }
@@ -91,11 +98,11 @@ class RemoteControlTest : RemoteControlTestSetup() {
 
     @Test
     fun `doesn't wait for settings that never come`() {
-        fake.leaveOut("whiteBalance")
+        fake.leaveOut(StatusEntry.WHITE_BALANCE)
         live {
             assertTrue(now.isLoadingSettings)
             until { state -> !state.isLoadingSettings }
-            assertEquals(10, fake.calls.count { call -> call == "getEvent" })
+            assertEquals(10, fake.calls.count { call -> call == SonyFunction.GET_STATUS })
             assertTrue("missing: [whiteBalance]" in log.single(), "$log")
         }
     }
@@ -109,9 +116,11 @@ class RemoteControlTest : RemoteControlTestSetup() {
     /** Loses the next replies to status requests, and waits until the camera answers again. */
     private suspend fun loseReplies(count: Int) {
         val lost = AtomicInteger()
-        val before = fake.calls.count { call -> call == "getEvent" }
-        fake.loses = { method, _ -> method == "getEvent" && lost.getAndIncrement() < count }
-        untilCalled("getEvent", times = before + count + 3)
+        val before = fake.calls.count { call -> call == SonyFunction.GET_STATUS }
+        fake.loses = { method, _ ->
+            method == SonyFunction.GET_STATUS && lost.getAndIncrement() < count
+        }
+        untilCalled(SonyFunction.GET_STATUS, times = before + count + 3)
     }
 
     @Test
@@ -129,7 +138,7 @@ class RemoteControlTest : RemoteControlTestSetup() {
             assertTrue(now.canShoot)
             until { state -> !state.showsBluetoothTip }
             loseReplies(2)
-            delay(100.milliseconds)
+            delay(SEVERAL_STATUSES)
             watching.cancelAndJoin()
         }
         assertEquals(listOf(false, true, false), tips.toList())
@@ -138,9 +147,9 @@ class RemoteControlTest : RemoteControlTestSetup() {
     @Test
     fun `one lost reply doesn't mean that the connection is slow`() = live {
         loseReplies(1)
-        delay(700.milliseconds) // Longer than the time in which two count.
+        delay(FAR_APART)
         loseReplies(1)
-        delay(100.milliseconds)
+        delay(SEVERAL_STATUSES)
         assertFalse(now.showsBluetoothTip)
         assertEquals(emptyList(), log.toList())
     }
@@ -149,7 +158,7 @@ class RemoteControlTest : RemoteControlTestSetup() {
     fun `doesn't suggest turning off Bluetooth if it's off`() = live {
         hasBluetooth = false
         loseReplies(2)
-        delay(100.milliseconds)
+        delay(SEVERAL_STATUSES)
         assertFalse(now.showsBluetoothTip)
         assertEquals("The connection is slow, Bluetooth is off", log.first())
     }
@@ -179,16 +188,16 @@ class RemoteControlTest : RemoteControlTestSetup() {
             Thread.sleep(LONGER_THAN_LEAVING_MS)
             FakeRemote.OK
         }
-        fake.answers["stopLiveview"] = hang
-        fake.answers["cancelHalfPressShutter"] = hang
+        fake.answers[SonyFunction.STOP_LIVE_VIEW] = hang
+        fake.answers[SonyFunction.RELEASE_FOCUS] = hang
         runBlocking {
             control.setWatched(true)
             val job = launch { openRemote() }
             until { state -> state.isLive }
             control.holdFocus()
-            untilCalled("actHalfPressShutter")
+            untilCalled(SonyFunction.HOLD_FOCUS)
             val time = measureTime { job.cancelAndJoin() }
-            assertTrue(time < 2.seconds, "took $time")
+            assertTrue(time < LONGEST_LEAVING, "took $time")
         }
     }
 
@@ -196,8 +205,8 @@ class RemoteControlTest : RemoteControlTestSetup() {
     fun `an old screen that closes late doesn't stop the live view`() = live {
         control.setWatched(true) // The new one,
         control.setWatched(false) // and then the old one.
-        delay(200.milliseconds)
-        assertFalse("stopLiveview" in fake.calls)
+        delay(LONGER_THAN_HIDING)
+        assertFalse(SonyFunction.STOP_LIVE_VIEW in fake.calls)
     }
 
     @Test
@@ -240,22 +249,22 @@ class RemoteControlTest : RemoteControlTestSetup() {
     @Test
     fun `stops the live view while nobody is watching`() = live {
         control.holdFocus()
-        untilCalled("actHalfPressShutter")
+        untilCalled(SonyFunction.HOLD_FOCUS)
         control.setWatched(false)
-        untilCalled("stopLiveview")
-        assertTrue("cancelHalfPressShutter" in fake.calls)
+        untilCalled(SonyFunction.STOP_LIVE_VIEW)
+        assertTrue(SonyFunction.RELEASE_FOCUS in fake.calls)
         control.setWatched(true)
-        untilCalled("startLiveview", times = 2)
+        untilCalled(SonyFunction.START_LIVE_VIEW, times = 2)
         assertNull(now.problem)
     }
 
     @Test
     fun `rotating the phone doesn't interrupt the live view`() = live {
         control.setWatched(false)
-        delay(10.milliseconds)
+        delay(ROTATION_TIME)
         control.setWatched(true)
-        delay(150.milliseconds)
-        assertEquals(1, fake.calls.count { call -> call == "startLiveview" })
-        assertFalse("stopLiveview" in fake.calls)
+        delay(LONGER_THAN_HIDING)
+        assertEquals(1, fake.calls.count { call -> call == SonyFunction.START_LIVE_VIEW })
+        assertFalse(SonyFunction.STOP_LIVE_VIEW in fake.calls)
     }
 }

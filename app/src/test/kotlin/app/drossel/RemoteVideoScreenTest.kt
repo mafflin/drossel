@@ -21,6 +21,7 @@ import androidx.compose.ui.test.performTouchInput
 import app.drossel.ui.RemoteScreen
 import drossel.camera.FakeRemote
 import drossel.camera.FakeRemote.Model
+import drossel.camera.SonyFunction
 import kotlin.test.assertEquals
 import kotlin.test.assertFalse
 import kotlin.test.assertNotNull
@@ -93,7 +94,7 @@ class RemoteVideoScreenTest : RemoteScreenTestSetup() {
         waitFor("Video saved")
         waitFor(hasContentDescription("Record a video"))
         assertFalse(fake.video.isRecording)
-        assertFalse("actTakePicture" in fake.calls)
+        assertFalse(SonyFunction.TAKE_PHOTO in fake.calls)
     }
 
     @Test
@@ -126,8 +127,8 @@ class RemoteVideoScreenTest : RemoteScreenTestSetup() {
         record.performTouchInput { down(center) }
         screen.mainClock.advanceTimeBy(HOLD_MS)
         record.performTouchInput { up() }
-        waitForCall("startMovieRec")
-        assertFalse("actHalfPressShutter" in fake.calls)
+        waitForCall(SonyFunction.START_VIDEO)
+        assertFalse(SonyFunction.HOLD_FOCUS in fake.calls)
     }
 
     @Test
@@ -146,7 +147,7 @@ class RemoteVideoScreenTest : RemoteScreenTestSetup() {
     @Test
     fun `says if the recording doesn't start`() {
         startVideoMode()
-        fake.answers["startMovieRec"] = { FakeRemote.error(1, "Not Available Now") }
+        fake.answers[SonyFunction.START_VIDEO] = { FakeRemote.DECLINED }
         screen.onNodeWithContentDescription("Record a video").performClick()
         waitFor("The camera didn't start recording")
         screen.onNodeWithContentDescription("Record a video").assertExists()
@@ -159,7 +160,7 @@ class RemoteVideoScreenTest : RemoteScreenTestSetup() {
         askToLeave()
         screen.onNodeWithText("Keep recording").performClick()
         screen.onNodeWithText("Stop recording?").assertDoesNotExist()
-        assertFalse("stopMovieRec" in fake.calls)
+        assertFalse(SonyFunction.STOP_VIDEO in fake.calls)
         assertTrue(fake.video.isRecording)
     }
 
@@ -210,7 +211,7 @@ class RemoteVideoScreenTest : RemoteScreenTestSetup() {
             .onNodeWithContentDescription("Record a video")
             .performSemanticsAction(SemanticsActions.OnClick)
         waitFor(hasContentDescription("Stop recording"))
-        assertEquals(1, fake.calls.count { call -> call == "startMovieRec" })
+        assertEquals(1, fake.calls.count { call -> call == SonyFunction.START_VIDEO })
     }
 
     @Test
@@ -273,8 +274,8 @@ class RemoteVideoScreenTest : RemoteScreenTestSetup() {
         fake.video.startOnCamera()
         waitFor(hasContentDescription("Stop recording"))
         screen.onNodeWithContentDescription("Stop recording").performClick()
-        waitForCall("stopMovieRec")
-        assertFalse("actTakePicture" in fake.calls)
+        waitForCall(SonyFunction.STOP_VIDEO)
+        assertFalse(SonyFunction.TAKE_PHOTO in fake.calls)
     }
 
     @Test

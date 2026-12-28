@@ -1,12 +1,5 @@
 package drossel.camera
 
-import kotlinx.serialization.json.JsonArray
-import kotlinx.serialization.json.JsonElement
-import kotlinx.serialization.json.JsonObject
-import kotlinx.serialization.json.JsonPrimitive
-import kotlinx.serialization.json.contentOrNull
-import kotlinx.serialization.json.intOrNull
-
 /** Values are null if the camera doesn't report them. */
 public data class RemoteStatus(
     /** Sony's names of the functions that work right now. */
@@ -141,11 +134,15 @@ public enum class WhiteBalance(public val sonyName: String) {
     }
 }
 
-public enum class Focus {
-    NONE,
-    FOCUSING,
-    FOCUSED,
-    FAILED,
+public enum class Focus(private val sonyName: String) {
+    NONE("Not Focusing"),
+    FOCUSING("Focusing"),
+    FOCUSED("Focused"),
+    FAILED("Failed");
+
+    internal companion object {
+        fun of(sonyName: String): Focus? = entries.find { focus -> focus.sonyName == sonyName }
+    }
 }
 
 /** A step is a third or half a stop (EV). */
@@ -154,115 +151,9 @@ public data class ExposureCompensation(
     val steps: IntRange,
     val stepsPerStop: Int,
     val canChange: Boolean = true,
-)
-
-/** Sent if the lens doesn't report its aperture. */
-private const val NO_APERTURE = "--"
-private const val BULB = "BULB"
-
-/** Entry types that are also the name of the field with their value. */
-private const val CAMERA_STATUS = "cameraStatus"
-private const val FOCUS_STATUS = "focusStatus"
-private const val RECORDING_TIME = "recordingTime"
-
-private const val IDLE = "IDLE"
-private const val RECORDING = "MovieRecording"
-
-private const val EXPOSURE_MODE = "exposureMode"
-private const val F_NUMBER = "fNumber"
-private const val SHUTTER_SPEED = "shutterSpeed"
-private const val ISO = "isoSpeedRate"
-private const val WHITE_BALANCE = "whiteBalance"
-
-/** Entry types that every camera has, and the field with their value. */
-private val USUAL_VALUES =
-    mapOf(
-        EXPOSURE_MODE to "currentExposureMode",
-        F_NUMBER to "currentFNumber",
-        SHUTTER_SPEED to "currentShutterSpeed",
-        ISO to "currentIsoSpeedRate",
-        WHITE_BALANCE to "currentWhiteBalanceMode",
-    )
-
-/** Values of `stepIndexOfExposureCompensation`. It's 0 if the exposure can't be changed. */
-private const val THIRD_STEPS = 1
-private const val HALF_STEPS = 2
-
-private const val SHOOTING_KIND = "shootMode"
-internal const val PHOTO = "still"
-internal const val VIDEO = "movie"
-
-internal const val CONTINUOUS_MODE = "contShootingMode"
-
-internal const val SINGLE = "Single"
-internal const val BURST = "Continuous"
-
-/** Finds the entries of a getEvent reply by type, because their number varies. */
-internal fun parseStatus(result: JsonArray): RemoteStatus {
-    val entries = result.filterIsInstance<JsonObject>().associateBy { entry -> entry.text("type") }
-    val compensation = entries["exposureCompensation"]
-    val selfTimer = entries["selfTimer"]
-    val continuousMode = entries[CONTINUOUS_MODE]
-    val activity = entries[CAMERA_STATUS]?.text(CAMERA_STATUS)
-    val current = { type: String -> entries[type]?.text(USUAL_VALUES.getValue(type)) }
-    return RemoteStatus(
-        functions = entries["availableApiList"]?.get("names").texts().toSet(),
-        isIdle = activity == IDLE,
-        focus = parseFocus(entries[FOCUS_STATUS]?.text(FOCUS_STATUS)),
-        selfTimer = selfTimer?.number("currentSelfTimer"),
-        selfTimerChoices =
-            (selfTimer?.get("selfTimerCandidates") as? JsonArray).orEmpty().mapNotNull { seconds ->
-                (seconds as? JsonPrimitive)?.intOrNull
-            },
-        exposureCompensation = compensation?.let(::parseCompensation),
-        exposureMode = current(EXPOSURE_MODE),
-        aperture = current(F_NUMBER)?.takeIf { aperture -> aperture != NO_APERTURE },
-        shutterSpeed = current(SHUTTER_SPEED),
-        iso = current(ISO),
-        whiteBalance = current(WHITE_BALANCE),
-        isBurst = continuousMode?.text(CONTINUOUS_MODE)?.let { mode -> mode != SINGLE },
-        hasBurst = continuousMode?.get("candidate").texts().containsAll(listOf(SINGLE, BURST)),
-        isVideo = entries[SHOOTING_KIND]?.text("currentShootMode") == VIDEO,
-        isRecording = activity == RECORDING,
-        recordingTime = entries[RECORDING_TIME]?.number(RECORDING_TIME),
-        apertureChoices = entries[F_NUMBER]?.get("fNumberCandidates").texts() - NO_APERTURE,
-        shutterSpeedChoices = entries[SHUTTER_SPEED]?.get("shutterSpeedCandidates").texts() - BULB,
-        isoChoices = entries[ISO]?.get("isoSpeedRateCandidates").texts(),
-        missing = USUAL_VALUES.keys.filter { type -> current(type) == null },
-    )
-}
-
-/** [result] has the current one, then a list of all. */
-internal fun parseWhiteBalances(result: JsonArray): List<WhiteBalance> =
-    (result.getOrNull(1) as? JsonArray).orEmpty().mapNotNull { entry ->
-        (entry as? JsonObject)?.text("whiteBalanceMode")?.let(WhiteBalance::of)
+) {
+    public companion object {
+        public const val HALVES_PER_STOP: Int = 2
+        public const val THIRDS_PER_STOP: Int = 3
     }
-
-private fun parseFocus(name: String?): Focus? =
-    when (name) {
-        "Not Focusing" -> Focus.NONE
-        "Focusing" -> Focus.FOCUSING
-        "Focused" -> Focus.FOCUSED
-        "Failed" -> Focus.FAILED
-        else -> null
-    }
-
-private fun parseCompensation(entry: JsonObject): ExposureCompensation? {
-    val min = entry.number("minExposureCompensation") ?: return null
-    val max = entry.number("maxExposureCompensation") ?: return null
-    val stepIndex = entry.number("stepIndexOfExposureCompensation")
-    return ExposureCompensation(
-        step = entry.number("currentExposureCompensation") ?: return null,
-        steps = min..max,
-        stepsPerStop = if (stepIndex == HALF_STEPS) 2 else 3,
-        canChange = stepIndex == THIRD_STEPS || stepIndex == HALF_STEPS,
-    )
 }
-
-private fun JsonObject.text(name: String): String? =
-    (get(name) as? JsonPrimitive)?.contentOrNull?.ifEmpty { null }
-
-private fun JsonObject.number(name: String): Int? = (get(name) as? JsonPrimitive)?.intOrNull
-
-internal fun JsonElement?.texts(): List<String> =
-    (this as? JsonArray).orEmpty().mapNotNull { text -> (text as? JsonPrimitive)?.contentOrNull }

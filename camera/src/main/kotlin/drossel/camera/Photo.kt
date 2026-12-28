@@ -44,4 +44,6 @@ public data class PhotoFile(
     }
 }
 
-internal fun isRawName(name: String): Boolean = name.endsWith(".ARW", ignoreCase = true)
+private const val RAW_EXTENSION = ".ARW"
+
+internal fun isRawName(name: String): Boolean = name.endsWith(RAW_EXTENSION, ignoreCase = true)

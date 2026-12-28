@@ -1,6 +1,5 @@
 package app.drossel.ui
 
-import androidx.annotation.DrawableRes
 import androidx.annotation.StringRes
 import androidx.compose.foundation.background
 import androidx.compose.foundation.horizontalScroll
@@ -10,10 +9,10 @@ import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.WindowInsetsSides
+import androidx.compose.foundation.layout.defaultMinSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.only
 import androidx.compose.foundation.layout.padding
-import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.windowInsetsPadding
 import androidx.compose.foundation.relocation.BringIntoViewRequester
 import androidx.compose.foundation.relocation.bringIntoViewRequester
@@ -23,7 +22,6 @@ import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.FilterChip
 import androidx.compose.material3.FilterChipDefaults
-import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.ModalBottomSheet
 import androidx.compose.material3.SheetValue
@@ -39,10 +37,10 @@ import androidx.compose.runtime.setValue
 import androidx.compose.runtime.withFrameNanos
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.clearAndSetSemantics
 import androidx.compose.ui.semantics.heading
+import androidx.compose.ui.semantics.paneTitle
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.semantics.text
 import androidx.compose.ui.text.AnnotatedString
@@ -61,82 +59,98 @@ fun HelpSheet(cameras: List<SavedCamera>, onDismiss: () -> Unit) {
     var chosen by rememberSaveable { mutableStateOf<String?>(null) }
     val model = models.find { camera -> camera.model.code == chosen }?.model ?: lastUsed
     val isSideways = isSideways()
+    val label = stringResource(R.string.help_label)
 
     ModalBottomSheet(
         onDismiss,
-        Modifier.windowInsetsPadding(ScreenInsets.only(WindowInsetsSides.Horizontal)),
+        Modifier.windowInsetsPadding(ScreenInsets.only(WindowInsetsSides.Horizontal)).semantics {
+            paneTitle = label
+        },
         // Half open, it would hide the last part.
         rememberBottomSheetState(SheetValue.Hidden, setOf(SheetValue.Hidden, SheetValue.Expanded)),
         sheetMaxWidth = if (isSideways) SIDEWAYS_MAX_WIDTH else MAX_WIDTH,
     ) {
-        Column(Modifier.verticalScroll(rememberScrollState()).padding(bottom = 24.dp)) {
-            HelpHeader(models, model, isSideways) { newModel -> chosen = newModel.code }
-            Text(
-                stringResource(R.string.help_intro),
-                Modifier.padding(start = 24.dp, top = if (isSideways) 0.dp else 8.dp, end = 24.dp),
-                color = MaterialTheme.colorScheme.onSurfaceVariant,
-            )
-            if (isSideways) HelpColumns(model) else HelpRows(model)
+        if (isSideways) {
+            SidewaysHelp(models, model) { newModel -> chosen = newModel.code }
+        } else {
+            UprightHelp(models, model) { newModel -> chosen = newModel.code }
         }
     }
 }
 
+/** The chips stay visible below the scrolling text. */
 @Composable
-private fun HelpHeader(
+private fun UprightHelp(
     cameras: List<SavedCamera>,
     model: CameraModel?,
-    isSideways: Boolean,
     onChoose: (CameraModel) -> Unit,
-) {
-    if (isSideways) {
+) =
+    Column(Modifier.padding(bottom = 16.dp)) {
+        Column(
+            Modifier.weight(1f, fill = false)
+                .verticalScroll(rememberScrollState())
+                .padding(start = SIDE_SPACE, end = SIDE_SPACE, bottom = 8.dp)
+        ) {
+            StepHeading(number = 1, R.string.help_camera_step)
+            Column(
+                Modifier.padding(start = STEP_INDENT, top = 8.dp),
+                verticalArrangement = Arrangement.spacedBy(16.dp),
+            ) {
+                for (mode in CameraMode.entries) Goal(mode, model)
+            }
+            ConnectStep()
+        }
+        ModelChips(cameras, model, Modifier.padding(top = 8.dp), onChoose)
+    }
+
+/** There is no height to spare, so the chips are next to the first step. */
+@Composable
+private fun SidewaysHelp(
+    cameras: List<SavedCamera>,
+    model: CameraModel?,
+    onChoose: (CameraModel) -> Unit,
+) =
+    Column(Modifier.verticalScroll(rememberScrollState()).padding(bottom = 24.dp)) {
         Row(
             Modifier.fillMaxWidth(),
             horizontalArrangement = Arrangement.SpaceBetween,
             verticalAlignment = Alignment.CenterVertically,
         ) {
-            HelpTitle()
+            val headingModifier = Modifier.weight(1f).padding(horizontal = SIDE_SPACE)
+            StepHeading(number = 1, R.string.help_camera_step, headingModifier)
             ModelChips(cameras, model, Modifier.weight(1f, fill = false), onChoose)
         }
-    } else {
-        HelpTitle()
-        ModelChips(cameras, model, Modifier.padding(top = 4.dp), onChoose)
-    }
-}
-
-@Composable
-private fun HelpColumns(model: CameraModel?) =
-    Row(
-        Modifier.padding(start = 24.dp, top = 8.dp, end = 24.dp),
-        horizontalArrangement = Arrangement.spacedBy(20.dp),
-    ) {
-        for (mode in CameraMode.entries) {
-            Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(4.dp)) {
-                HelpIcon(mode)
-                HelpText(mode, model)
-            }
-        }
-    }
-
-@Composable
-private fun HelpRows(model: CameraModel?) {
-    for (mode in CameraMode.entries) {
         Row(
-            Modifier.padding(start = 24.dp, top = 24.dp, end = 24.dp),
-            horizontalArrangement = Arrangement.spacedBy(12.dp),
+            Modifier.padding(start = SIDE_SPACE + STEP_INDENT, top = 4.dp, end = SIDE_SPACE),
+            horizontalArrangement = Arrangement.spacedBy(20.dp),
         ) {
-            HelpIcon(mode)
-            HelpText(mode, model, Modifier.weight(1f))
+            for (mode in CameraMode.entries) Goal(mode, model, Modifier.weight(1f))
         }
+        ConnectStep(Modifier.padding(horizontal = SIDE_SPACE))
     }
-}
 
 @Composable
-private fun HelpTitle() =
-    Text(
-        stringResource(R.string.help_label),
-        Modifier.padding(horizontal = 24.dp).semantics { heading() },
-        style = MaterialTheme.typography.titleLarge,
-    )
+private fun StepHeading(number: Int, @StringRes title: Int, modifier: Modifier = Modifier) =
+    Row(
+        modifier.semantics(mergeDescendants = true) { heading() },
+        horizontalArrangement = Arrangement.spacedBy(STEP_INDENT - STEP_CIRCLE_SIZE),
+    ) {
+        Box(
+            Modifier.defaultMinSize(STEP_CIRCLE_SIZE, STEP_CIRCLE_SIZE)
+                .background(MaterialTheme.colorScheme.surfaceContainerHighest, CircleShape),
+            contentAlignment = Alignment.Center,
+        ) {
+            Text(number.toString(), style = MaterialTheme.typography.titleSmall)
+        }
+        Text(stringResource(title), style = MaterialTheme.typography.titleMedium)
+    }
+
+@Composable
+private fun ConnectStep(modifier: Modifier = Modifier) =
+    Column(modifier.padding(top = 24.dp)) {
+        StepHeading(number = 2, R.string.help_connect_step)
+        HelpText(R.string.help_connect_text, Modifier.padding(start = STEP_INDENT))
+    }
 
 /** Only shown if there are several models. */
 @Composable
@@ -154,7 +168,7 @@ private fun ModelChips(
         chosenChip.bringIntoView()
     }
     Row(
-        modifier.horizontalScroll(rememberScrollState()).padding(horizontal = 24.dp),
+        modifier.horizontalScroll(rememberScrollState()).padding(horizontal = SIDE_SPACE),
         horizontalArrangement = Arrangement.spacedBy(8.dp),
     ) {
         for (camera in cameras) {
@@ -185,73 +199,43 @@ private fun ModelChip(
             ),
     )
 
+/** What the user wants to do, and what to open on the camera for it. */
 @Composable
-private fun HelpIcon(mode: CameraMode) {
-    @DrawableRes
-    val icon =
-        when (mode) {
-            CameraMode.PICK -> R.drawable.ic_check
-            CameraMode.BROWSE -> R.drawable.ic_grid
-            CameraMode.REMOTE -> R.drawable.ic_remote
-        }
-    val scheme = MaterialTheme.colorScheme
-    Box(
-        Modifier.size(HELP_CIRCLE_SIZE).background(scheme.surfaceContainerHighest, CircleShape),
-        contentAlignment = Alignment.Center,
-    ) {
-        Icon(
-            painterResource(icon),
-            contentDescription = null,
-            Modifier.size(HELP_ICON_SIZE),
-            tint = scheme.onSurface,
-        )
-    }
-}
-
-@Composable
-private fun HelpText(mode: CameraMode, model: CameraModel?, modifier: Modifier = Modifier) =
+private fun Goal(mode: CameraMode, model: CameraModel?, modifier: Modifier = Modifier) =
     Column(modifier) {
-        @StringRes val title: Int
-        @StringRes val text: Int
-        when (mode) {
-            CameraMode.PICK -> {
-                title = R.string.get_picked
-                text = R.string.help_pick_text
+        @StringRes
+        val goal =
+            when (mode) {
+                CameraMode.PICK -> R.string.help_pick_goal
+                CameraMode.BROWSE -> R.string.help_browse_goal
+                CameraMode.REMOTE -> R.string.help_remote_goal
             }
-            CameraMode.BROWSE -> {
-                title = R.string.browse_all
-                text = R.string.help_browse_text
-            }
-            CameraMode.REMOTE -> {
-                title = R.string.remote_control
-                text = R.string.help_remote_text
-            }
-        }
-        Text(
-            stringResource(title),
-            Modifier.semantics { heading() },
-            style = MaterialTheme.typography.titleMedium,
-        )
-        Text(
-            stringResource(text),
-            color = MaterialTheme.colorScheme.onSurfaceVariant,
-            style = MaterialTheme.typography.bodyMedium,
-        )
+        HelpText(goal)
         MenuPath(menuPath(mode, model))
     }
+
+@Composable
+private fun HelpText(@StringRes text: Int, modifier: Modifier = Modifier) =
+    Text(
+        stringResource(text),
+        modifier,
+        color = MaterialTheme.colorScheme.onSurfaceVariant,
+        style = MaterialTheme.typography.bodyMedium,
+    )
 
 /** Only wraps between names. Screen readers get one text without the arrows. */
 @Composable
 private fun MenuPath(names: List<String>) =
     FlowRow(
-        Modifier.padding(top = 6.dp).clearAndSetSemantics {
+        Modifier.padding(top = 2.dp).clearAndSetSemantics {
             text = AnnotatedString(names.joinToString())
         },
         horizontalArrangement = Arrangement.spacedBy(4.dp),
     ) {
         names.forEachIndexed { index, name ->
+            val hasNext = index < names.lastIndex
             Text(
-                if (index < names.lastIndex) "$name ›" else name,
+                if (hasNext) stringResource(R.string.menu_with_next, name) else name,
                 style = MaterialTheme.typography.titleSmall,
             )
         }
@@ -259,5 +243,10 @@ private fun MenuPath(names: List<String>) =
 
 private val MAX_WIDTH = 640.dp
 private val SIDEWAYS_MAX_WIDTH = 760.dp
-private val HELP_CIRCLE_SIZE = 36.dp
-private val HELP_ICON_SIZE = 20.dp
+private val STEP_CIRCLE_SIZE = 24.dp
+
+/** To the left and right of everything. */
+private val SIDE_SPACE = 24.dp
+
+/** Texts below a step's heading start where the heading does, after the circle. */
+private val STEP_INDENT = 36.dp

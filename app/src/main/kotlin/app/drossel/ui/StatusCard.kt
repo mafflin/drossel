@@ -72,6 +72,9 @@ private fun WideStatus(
         if (onClose != null) CloseButton(onClose)
     }
 
+/** Keeps the title from running under the button. */
+private val CLOSE_BUTTON_SPACE = 36.dp
+
 @Composable
 private fun NarrowStatus(
     title: String,
@@ -83,7 +86,7 @@ private fun NarrowStatus(
         Column(Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
             Text(
                 title,
-                Modifier.padding(end = if (onClose != null) 36.dp else 0.dp),
+                if (onClose != null) Modifier.padding(end = CLOSE_BUTTON_SPACE) else Modifier,
                 style = MaterialTheme.typography.titleLarge,
             )
             content()

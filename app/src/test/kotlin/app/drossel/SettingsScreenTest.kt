@@ -29,6 +29,8 @@ import org.junit.Test
 import org.junit.runner.RunWith
 import org.robolectric.RobolectricTestRunner
 
+private const val PRIVACY_POLICY = "https://mafflin.github.io/drossel/privacy.html"
+
 @RunWith(RobolectricTestRunner::class)
 class SettingsScreenTest {
     @get:Rule val screen = createAndroidComposeRule<MainActivity>()
@@ -129,7 +131,7 @@ class SettingsScreenTest {
     fun `privacy policy opens in the browser`() {
         show()
         screen.onNodeWithText("Privacy policy").performScrollTo().performClick()
-        assertEquals(listOf("https://mafflin.github.io/drossel/privacy.html"), opened)
+        assertEquals(listOf(PRIVACY_POLICY), opened)
     }
 
     @Test
@@ -142,7 +144,7 @@ class SettingsScreenTest {
         )
         screen.onNodeWithText("Privacy policy").performScrollTo().performClick()
         screen
-            .onNodeWithText("https://mafflin.github.io/drossel/privacy.html", substring = true)
+            .onNodeWithText(PRIVACY_POLICY, substring = true)
             .performScrollTo()
             .assertIsDisplayed()
     }

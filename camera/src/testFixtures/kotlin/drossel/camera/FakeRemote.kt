@@ -2,18 +2,23 @@ package drossel.camera
 
 import com.sun.net.httpserver.HttpExchange
 import com.sun.net.httpserver.HttpServer
-import java.awt.Color
-import java.awt.image.BufferedImage
-import java.io.ByteArrayOutputStream
 import java.io.IOException
+import java.net.HttpURLConnection.HTTP_NOT_FOUND
+import java.net.HttpURLConnection.HTTP_OK
 import java.net.InetAddress
 import java.net.InetSocketAddress
 import java.util.concurrent.CopyOnWriteArrayList
 import java.util.concurrent.Executors
 import java.util.concurrent.TimeUnit
-import javax.imageio.ImageIO
 import okhttp3.HttpUrl
 import okhttp3.HttpUrl.Companion.toHttpUrl
+
+private const val DESCRIPTION_PATH = "/description.xml"
+private const val CALL_PATH = "/sony/camera"
+private const val LIVE_VIEW_PATH = "/live"
+
+/** In the recorded descriptions. */
+private val RECORDED_ADDRESS = Regex("http://192\\.168\\.122\\.1:\\d+/sony")
 
 /** Uses replies recorded from real cameras, with made-up pictures. */
 class FakeRemote(private val model: Model) : AutoCloseable {
@@ -24,7 +29,7 @@ class FakeRemote(private val model: Model) : AutoCloseable {
 
     private val threads = Executors.newCachedThreadPool()
     private val server =
-        HttpServer.create(InetSocketAddress(InetAddress.getByName("127.0.0.1"), 0), 0).apply {
+        HttpServer.create(InetSocketAddress(InetAddress.getByName(LOCALHOST), 0), 0).apply {
             executor = threads
             createContext("/") { exchange ->
                 try {
@@ -37,14 +42,13 @@ class FakeRemote(private val model: Model) : AutoCloseable {
             }
             start()
         }
-    val address = "http://127.0.0.1:${server.address.port}"
-    val descriptions: List<HttpUrl> = listOf("$address/description.xml".toHttpUrl())
+    val address = "http://$LOCALHOST:${server.address.port}"
+    val descriptions: List<HttpUrl> = listOf("$address$DESCRIPTION_PATH".toHttpUrl())
 
     /** Null for a camera in Send to Smartphone mode. */
     @Volatile
     var description: String? =
-        resource("${model.folder}/description.xml")
-            .replace(Regex("http://192\\.168\\.122\\.1:\\d+/sony"), "$address/sony")
+        resource("${model.folder}$DESCRIPTION_PATH").replace(RECORDED_ADDRESS, "$address/sony")
 
     val video = FakeVideo(this, model)
 
@@ -97,13 +101,13 @@ class FakeRemote(private val model: Model) : AutoCloseable {
     private fun answer(exchange: HttpExchange) {
         if (asleep) return
         when (exchange.requestURI.path) {
-            "/description.xml" -> {
+            DESCRIPTION_PATH -> {
                 beforeDescription()
                 exchange.send(description?.toByteArray())
             }
-            "/sony/camera" -> answerCall(exchange)
-            "/live" -> {
-                exchange.sendResponseHeaders(200, 0)
+            CALL_PATH -> answerCall(exchange)
+            LIVE_VIEW_PATH -> {
+                exchange.sendResponseHeaders(HTTP_OK, 0)
                 FakeLiveView(exchange).liveView()
             }
             else -> exchange.send(null)
@@ -128,28 +132,28 @@ class FakeRemote(private val model: Model) : AutoCloseable {
         }
         act(method, request)
         return when (method) {
-            "getVersions" -> resource("${model.folder}/versions.json")
-            "getAvailableApiList" -> functions()
-            "getEvent" -> event(request)
-            "getAvailableWhiteBalance" -> resource("${Model.A6400.folder}/white-balances.json")
-            "startLiveview" -> """{"id":1,"result":["$address/live"]}"""
-            "actTakePicture",
-            "awaitTakePicture" -> """{"id":1,"result":[["$address/copy.jpg"]]}"""
+            SonyFunction.GET_VERSIONS -> resource("${model.folder}/versions.json")
+            SonyFunction.GET_AVAILABLE -> functions()
+            SonyFunction.GET_STATUS -> event(request)
+            SonyFunction.GET_WHITE_BALANCES -> resource("${Model.A6400.folder}/white-balances.json")
+            SonyFunction.START_LIVE_VIEW -> """{"id":1,"result":["$address$LIVE_VIEW_PATH"]}"""
+            SonyFunction.TAKE_PHOTO,
+            SonyFunction.AWAIT_PHOTO -> """{"id":1,"result":[["$address/copy.jpg"]]}"""
             else -> OK
         }
     }
 
     private fun act(method: String, request: String) {
         when (method) {
-            "startRecMode" -> isShooting = true
-            "actHalfPressShutter" -> isFocusHeld = true
-            "cancelHalfPressShutter" -> isFocusHeld = false
-            "setContShootingMode" -> setShootingMode(request)
-            "startContShooting" -> {
+            SonyFunction.START_SHOOTING_MODE -> isShooting = true
+            SonyFunction.HOLD_FOCUS -> isFocusHeld = true
+            SonyFunction.RELEASE_FOCUS -> isFocusHeld = false
+            SonyFunction.SET_CONTINUOUS -> setShootingMode(request)
+            SonyFunction.START_CONTINUOUS -> {
                 hasShot = false
                 burstStart = nowMs()
             }
-            "stopContShooting" -> {
+            SonyFunction.STOP_CONTINUOUS -> {
                 burstStart?.let { start -> hasShot = nowMs() - start >= focusTime }
                 burstStart = null
             }
@@ -163,7 +167,7 @@ class FakeRemote(private val model: Model) : AutoCloseable {
 
     private fun event(request: String): String {
         val isTooNew = model == Model.A5100 && "\"version\":\"1.0\"" !in request
-        if (isTooNew) return error(14, "1.1")
+        if (isTooNew) return error(VERSION_TOO_NEW, "1.1")
         return if (isFocusHeld) statusWhileHeld() else statusNow()
     }
 
@@ -173,43 +177,39 @@ class FakeRemote(private val model: Model) : AutoCloseable {
     private fun useBursts() {
         status =
             status
-                .replace("\"actTakePicture\"", "\"startContShooting\"")
-                .replace("\"setSelfTimer\",", "\"noSelfTimer\",")
+                .withFunction(SonyFunction.TAKE_PHOTO, SonyFunction.START_CONTINUOUS)
+                .withFunction(SonyFunction.SET_SELF_TIMER, NO_SELF_TIMER)
                 .replace(SHOOTING_MODE, "\"contShootingMode\":\"Continuous\"")
     }
 
     private fun useSinglePhotos() {
         status =
             status
-                .replace("\"startContShooting\"", "\"actTakePicture\"")
-                .replace("\"noSelfTimer\",", "\"setSelfTimer\",")
+                .withFunction(SonyFunction.START_CONTINUOUS, SonyFunction.TAKE_PHOTO)
+                .withFunction(NO_SELF_TIMER, SonyFunction.SET_SELF_TIMER)
                 .replace(SHOOTING_MODE, "\"contShootingMode\":\"Single\"")
     }
 
     private fun takeOver(method: String, request: String) {
         val name =
             when (method) {
-                "setExposureCompensation" -> "currentExposureCompensation"
-                "setSelfTimer" -> "currentSelfTimer"
-                "setFNumber" -> "currentFNumber"
-                "setShutterSpeed" -> "currentShutterSpeed"
-                "setIsoSpeedRate" -> "currentIsoSpeedRate"
-                "setWhiteBalance" -> "currentWhiteBalanceMode"
+                SonyFunction.SET_EXPOSURE_COMPENSATION -> StatusField.EXPOSURE_COMPENSATION
+                SonyFunction.SET_SELF_TIMER -> StatusField.SELF_TIMER
+                SonyFunction.SET_APERTURE -> StatusField.APERTURE
+                SonyFunction.SET_SHUTTER_SPEED -> StatusField.SHUTTER_SPEED
+                SonyFunction.SET_ISO -> StatusField.ISO
+                SonyFunction.SET_WHITE_BALANCE -> StatusField.WHITE_BALANCE
                 else -> return
             }
-        val value = Regex("""\[($TEXT|-?\d+)""").find(request)!!.groupValues[1]
-        status =
-            status.replace(Regex("""("$name":\s*)($TEXT|-?\d+)""")) { match ->
-                match.groupValues[1] + value
-            }
+        val value = Regex("""\[($STATUS_VALUE)""").find(request)!!.groupValues[1]
+        status = status.withValue(name, value)
     }
 
     @Volatile var status: String = resource("${model.folder}/status.json")
 
     /** Leaves entries out of the status, like the a6400 in the first seconds. */
     fun leaveOut(vararg types: String) {
-        for (type in types) status =
-            status.replace(Regex("""\{[^{}]*"type":\s*"$type"[^{}]*}"""), "null")
+        for (type in types) status = status.without(type)
     }
 
     private fun statusNow(): String {
@@ -217,32 +217,26 @@ class FakeRemote(private val model: Model) : AutoCloseable {
         val time = nowMs() - start
         val focus =
             when {
-                time < idleTime -> "Not Focusing"
-                time < focusTime -> "Focusing"
-                else -> "Failed"
+                time < idleTime -> StatusValue.NOT_FOCUSING
+                time < focusTime -> StatusValue.FOCUSING
+                else -> StatusValue.FOCUS_FAILED
             }
-        return status
-            .replace(Regex("(\"cameraStatus\":\\s*)\"IDLE\""), "$1\"StillCapturing\"")
-            .replace(
-                Regex("(\"focusStatus\":\\s*)\"[\\w ]+\""),
-                "$1\"$focus\"",
-            )
+        return status.with(StatusField.CAMERA, StatusValue.SAVING).with(StatusField.FOCUS, focus)
     }
 
     /** The a6400 leaves out settings, the self-timer and the white balance. */
     private fun statusWhileHeld() =
         status
-            .replace(Regex("""("currentWhiteBalanceMode":\s*)"[^"]*"""")) { match ->
-                match.groupValues[1] + "\"\""
-            }
-            .replace(Regex(""""set\w+",\s*"""), "")
-            .replace(Regex("""("\w+Candidates":\s*)\[[^]]*]""")) { match ->
-                match.groupValues[1] + "[]"
-            }
-            .replace(Regex("""\{[^{}]*"type":\s*"selfTimer"[^{}]*}"""), "null")
+            .with(StatusField.WHITE_BALANCE, "")
+            .replace(SETTING_FUNCTIONS, "")
+            .withoutChoices()
+            .without(StatusEntry.SELF_TIMER)
 
     private fun HttpExchange.send(body: ByteArray?) {
-        sendResponseHeaders(if (body == null) 404 else 200, body?.size?.toLong() ?: -1)
+        sendResponseHeaders(
+            if (body == null) HTTP_NOT_FOUND else HTTP_OK,
+            body?.size?.toLong() ?: -1,
+        )
         if (body != null) responseBody.write(body)
     }
 
@@ -252,15 +246,24 @@ class FakeRemote(private val model: Model) : AutoCloseable {
     }
 
     companion object {
-        /** May contain quotes, as in `"2\""`. */
-        private const val TEXT = """"(?:[^"\\]|\\.)*""""
+        private val SETTING_FUNCTIONS = Regex(""""set\w+",\s*""")
+
+        /** Takes the place of the function for the self-timer, which bursts don't have. */
+        private const val NO_SELF_TIMER = "noSelfTimer"
 
         private val SHOOTING_MODE = Regex("\"contShootingMode\":\"(Single|Continuous)\"")
 
         const val OK = """{"id":1,"result":[0]}"""
 
+        /** The answer to a call for a photo, before there is one. */
+        const val NO_PHOTO = """{"id":1,"result":[[]]}"""
+
         const val SHOOTING_FAILED = 40400
         const val STILL_SHOOTING = 40403
+        const val VERSION_TOO_NEW = 14
+
+        /** The answer to something that the camera doesn't allow at the moment. */
+        val DECLINED = error(1, "Not Available Now")
 
         private fun nowMs() = TimeUnit.NANOSECONDS.toMillis(System.nanoTime())
 
@@ -269,17 +272,6 @@ class FakeRemote(private val model: Model) : AutoCloseable {
 
         fun error(code: Int, text: String) = """{"id":1,"error":[$code,"$text"]}"""
 
-        /** Has the real size. */
-        val picture: ByteArray by lazy {
-            val image = BufferedImage(640, 424, BufferedImage.TYPE_INT_RGB)
-            image.createGraphics().apply {
-                color = Color(0x4FA3D9)
-                fillRect(0, 0, 640, 424)
-                dispose()
-            }
-            val jpeg = ByteArrayOutputStream()
-            ImageIO.write(image, "jpg", jpeg)
-            jpeg.toByteArray()
-        }
+        val picture: ByteArray by lazy { drawPicture() }
     }
 }

@@ -2,13 +2,13 @@ package app.drossel
 
 import drossel.camera.FakeRemote
 import drossel.camera.FakeRemote.Model
+import drossel.camera.SonyFunction
 import kotlin.test.Test
 import kotlin.test.assertEquals
 import kotlin.test.assertFalse
 import kotlin.test.assertNotNull
 import kotlin.test.assertNull
 import kotlin.test.assertTrue
-import kotlin.time.Duration.Companion.milliseconds
 import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Job
@@ -56,7 +56,7 @@ class RemoteVideoTest : RemoteControlTestSetup() {
         fake.video.isSlow = true
         live {
             switchToVideo()
-            assertEquals(listOf("\"movie\""), sent("setShootMode"))
+            assertEquals(listOf("\"movie\""), sent(SonyFunction.SET_SHOOTING_KIND))
             assertEquals(-6..6, now.status?.exposureCompensation?.steps)
             control.switchVideoMode()
             assertEquals(VideoStep.SWITCHING_TO_PHOTO, now.videoStep)
@@ -69,7 +69,7 @@ class RemoteVideoTest : RemoteControlTestSetup() {
     @Test
     fun `says if the camera doesn't switch`() {
         useA5100()
-        fake.answers["setShootMode"] = { declined }
+        fake.answers[SonyFunction.SET_SHOOTING_KIND] = { FakeRemote.DECLINED }
         live {
             control.switchVideoMode()
             until { state -> state.result == Outcome.NOT_CHANGED }
@@ -85,7 +85,7 @@ class RemoteVideoTest : RemoteControlTestSetup() {
         turnDialToVideo()
         fake.video.turnDial(toVideo = false)
         until { state -> !state.showsVideo }
-        assertFalse("setShootMode" in fake.calls)
+        assertFalse(SonyFunction.SET_SHOOTING_KIND in fake.calls)
     }
 
     @Test
@@ -99,14 +99,14 @@ class RemoteVideoTest : RemoteControlTestSetup() {
         assertFalse(fake.video.isRecording)
         until { state -> state.canShoot }
         until { state -> state.recordingSince == null }
-        assertEquals(1, fake.calls.count { call -> call == "startMovieRec" })
-        assertEquals(1, fake.calls.count { call -> call == "stopMovieRec" })
+        assertEquals(1, fake.calls.count { call -> call == SonyFunction.START_VIDEO })
+        assertEquals(1, fake.calls.count { call -> call == SonyFunction.STOP_VIDEO })
     }
 
     @Test
     fun `says if the camera doesn't start recording`() = live {
         turnDialToVideo()
-        fake.answers["startMovieRec"] = { declined }
+        fake.answers[SonyFunction.START_VIDEO] = { FakeRemote.DECLINED }
         control.startOrStopVideo()
         until { state -> state.result == Outcome.NOT_RECORDED }
         assertFalse(now.isRecording)
@@ -116,10 +116,10 @@ class RemoteVideoTest : RemoteControlTestSetup() {
     @Test
     fun `believes the status if the reply to the start gets lost`() = live {
         turnDialToVideo()
-        fake.loses = { method, _ -> method == "startMovieRec" }
+        fake.loses = { method, _ -> method == SonyFunction.START_VIDEO }
         startRecording()
         assertNull(now.result)
-        assertEquals(1, fake.calls.count { call -> call == "startMovieRec" })
+        assertEquals(1, fake.calls.count { call -> call == SonyFunction.START_VIDEO })
     }
 
     @Test
@@ -129,7 +129,7 @@ class RemoteVideoTest : RemoteControlTestSetup() {
         fake.video.ignoredStops = 1
         control.startOrStopVideo()
         until { state -> state.result == Outcome.VIDEO_SAVED }
-        assertEquals(2, fake.calls.count { call -> call == "stopMovieRec" })
+        assertEquals(2, fake.calls.count { call -> call == SonyFunction.STOP_VIDEO })
     }
 
     @Test
@@ -172,13 +172,13 @@ class RemoteVideoTest : RemoteControlTestSetup() {
         startRecording()
         val start = assertNotNull(now.recordingSince)
         control.setWatched(watched = false)
-        delay(200.milliseconds) // Longer than it takes to count as hidden.
-        val statuses = fake.calls.count { call -> call == "getEvent" }
+        delay(LONGER_THAN_HIDING)
+        val statuses = fake.calls.count { call -> call == SonyFunction.GET_STATUS }
         control.setWatched(watched = true)
-        untilCalled("getEvent", times = statuses + 2)
+        untilCalled(SonyFunction.GET_STATUS, times = statuses + 2)
         assertTrue(fake.video.isRecording && now.isRecording)
         assertEquals(start, now.recordingSince)
-        assertFalse("stopMovieRec" in fake.calls)
+        assertFalse(SonyFunction.STOP_VIDEO in fake.calls)
     }
 
     @Test
@@ -201,8 +201,8 @@ class RemoteVideoTest : RemoteControlTestSetup() {
         control.stopVideo { stopped.complete(Unit) }
         withTimeout(TIMEOUT) { stopped.await() }
         assertFalse(fake.video.isRecording)
-        assertEquals(1, fake.calls.count { call -> call == "startMovieRec" })
-        assertEquals(1, fake.calls.count { call -> call == "stopMovieRec" })
+        assertEquals(1, fake.calls.count { call -> call == SonyFunction.START_VIDEO })
+        assertEquals(1, fake.calls.count { call -> call == SonyFunction.STOP_VIDEO })
     }
 
     @Test
@@ -211,7 +211,7 @@ class RemoteVideoTest : RemoteControlTestSetup() {
         startRecording()
         fake.video.ignoredStops = 1 // So that only another stop helps.
         control.startOrStopVideo()
-        untilCalled("stopMovieRec")
+        untilCalled(SonyFunction.STOP_VIDEO)
         job.cancelAndJoin()
         assertFalse(fake.video.isRecording)
         control.close()
@@ -239,9 +239,9 @@ class RemoteVideoTest : RemoteControlTestSetup() {
     @Test
     fun `accepts a recording that someone has just started on the camera`() = live {
         turnDialToVideo()
-        fake.answers["startMovieRec"] = {
+        fake.answers[SonyFunction.START_VIDEO] = {
             fake.video.startOnCamera()
-            declined
+            FakeRemote.DECLINED
         }
         startRecording()
         assertNull(now.result)
@@ -250,13 +250,13 @@ class RemoteVideoTest : RemoteControlTestSetup() {
     @Test
     fun `remembers that a recording was starting when the connection was lost`() = runBlocking {
         val job = openWithDialOnVideo()
-        fake.answers["startMovieRec"] = {
+        fake.answers[SonyFunction.START_VIDEO] = {
             fake.video.startOnCamera()
             Thread.sleep(HANG_MS)
             FakeRemote.OK
         }
         control.startOrStopVideo()
-        untilCalled("startMovieRec")
+        untilCalled(SonyFunction.START_VIDEO)
         wifi.lose()
         until { state -> state.problem == Problem.DISCONNECTED }
         job.join()
@@ -272,6 +272,6 @@ class RemoteVideoTest : RemoteControlTestSetup() {
         control.startOrStopVideo()
         until { state -> state.result == Outcome.VIDEO_SAVED }
         assertFalse(now.showsVideo)
-        assertFalse("actTakePicture" in fake.calls)
+        assertFalse(SonyFunction.TAKE_PHOTO in fake.calls)
     }
 }

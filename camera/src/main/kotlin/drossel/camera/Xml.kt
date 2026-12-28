@@ -13,9 +13,12 @@ import org.w3c.dom.Element
 import org.xml.sax.InputSource
 import org.xml.sax.SAXException
 
+private const val DOCTYPE = "<!DOCTYPE"
+private const val ANY_NAMESPACE = "*"
+
 internal fun parseXml(text: String, what: String): Element {
     // Rules out entity attacks. Unlike the parser's own switches, this also works on Android.
-    if (text.contains("<!DOCTYPE", ignoreCase = true)) {
+    if (text.contains(DOCTYPE, ignoreCase = true)) {
         throw CameraException.BadReply("$what has a DOCTYPE")
     }
     try {
@@ -33,7 +36,7 @@ internal fun parseXml(text: String, what: String): Element {
 }
 
 internal fun Element.all(localName: String): List<Element> {
-    val nodes = getElementsByTagNameNS("*", localName)
+    val nodes = getElementsByTagNameNS(ANY_NAMESPACE, localName)
     return List(nodes.length) { index -> nodes.item(index) as Element }
 }
 
@@ -53,35 +56,50 @@ internal class BrowsePage(
     val total: Int,
 )
 
+/** Names for error messages. */
+internal const val FOLDER_LISTING = "folder listing"
+private const val FOLDER_CONTENTS = "folder contents"
+
+/** The elements of a listing. */
+private const val CONTENTS = "Result"
+private const val RETURNED_COUNT = "NumberReturned"
+private const val TOTAL_COUNT = "TotalMatches"
+private const val FOLDER = "container"
+private const val ITEM = "item"
+
 internal fun parseBrowsePage(xml: String, cameraHost: String, picked: Boolean): BrowsePage {
-    val reply = parseXml(xml, "folder listing")
-    // The listing is a second XML document, escaped inside <Result>.
-    val contents = reply.text("Result")
+    val reply = parseXml(xml, FOLDER_LISTING)
+    // The listing is a second XML document, escaped inside this element.
+    val contents = reply.text(CONTENTS)
     val entries =
-        if (contents == null) emptyList() else parseXml(contents, "folder contents").children()
-    val returned = reply.text("NumberReturned")?.toIntOrNull() ?: entries.size
+        if (contents == null) emptyList() else parseXml(contents, FOLDER_CONTENTS).children()
+    val returned = reply.text(RETURNED_COUNT)?.toIntOrNull() ?: entries.size
     return BrowsePage(
-        folders =
-            entries.filter { entry -> entry.localName == "container" }.mapNotNull(::parseFolder),
+        folders = entries.filter { entry -> entry.localName == FOLDER }.mapNotNull(::parseFolder),
         photos =
             entries
-                .filter { entry -> entry.localName == "item" }
+                .filter { entry -> entry.localName == ITEM }
                 .mapNotNull { item -> parsePhoto(item, cameraHost, picked) },
         returned = returned,
-        total = reply.text("TotalMatches")?.toIntOrNull() ?: returned,
+        total = reply.text(TOTAL_COUNT)?.toIntOrNull() ?: returned,
     )
 }
 
+/** Both folders and items have these. */
+private const val ID = "id"
+private const val TITLE = "title"
+
 /** Year, month and day. */
 private const val DATE_PARTS = 3
+private const val DATE_SEPARATOR = '-'
 
 private fun parseFolder(container: Element): Folder? {
     val id =
-        container.getAttribute("id").ifEmpty {
+        container.getAttribute(ID).ifEmpty {
             return null
         }
-    val numbers =
-        container.text("title")?.split('-')?.map { part -> part.toIntOrNull() ?: 0 }.orEmpty()
+    val dateParts = container.text(TITLE)?.split(DATE_SEPARATOR).orEmpty()
+    val numbers = dateParts.map { part -> part.toIntOrNull() ?: 0 }
     val day =
         try {
             if (numbers.size == DATE_PARTS) {
@@ -97,25 +115,32 @@ private fun parseFolder(container: Element): Folder? {
 }
 
 private val UNSAFE_IN_PATHS = Regex("""[/\\\p{Cntrl}]""")
+private const val SAFE_IN_PATHS = "_"
+
+/** The elements of an item. */
+private const val KIND = "class"
+private const val VIDEO_KIND = "videoItem"
+private const val DATE = "date"
+private const val FILE = "res"
 
 /** Null for anything else, such as a video. */
 private fun parsePhoto(item: Element, cameraHost: String, picked: Boolean): Photo? {
     val id =
-        item.getAttribute("id").ifEmpty {
+        item.getAttribute(ID).ifEmpty {
             return null
         }
     // The name becomes part of a file path on the phone.
-    val name = item.text("title")?.replace(UNSAFE_IN_PATHS, "_") ?: return null
-    if (item.text("class")?.contains("videoItem") == true) return null
+    val name = item.text(TITLE)?.replace(UNSAFE_IN_PATHS, SAFE_IN_PATHS) ?: return null
+    if (item.text(KIND)?.contains(VIDEO_KIND) == true) return null
 
     val isRaw = isRawName(name)
-    val files = item.all("res").mapNotNull { res -> parseFile(res, name, isRaw, cameraHost) }
+    val files = item.all(FILE).mapNotNull { res -> parseFile(res, name, isRaw, cameraHost) }
     if (files.isEmpty()) return null
     val [originals, previews] = files.partition { file -> file.kind == PhotoFile.Kind.ORIGINAL }
     return Photo(
         id = id,
         name = name,
-        takenAt = item.text("date")?.let(::parseDate),
+        takenAt = item.text(DATE)?.let(::parseDate),
         picked = picked,
         original = originals.maxByOrNull { file -> file.size ?: 0 },
         previews = previews.sortedBy(PhotoFile::kind),
@@ -130,10 +155,18 @@ private val SIZES =
     )
 private val SIZE_MARKER = Regex("JPEG_(${SIZES.keys.joinToString("|")})")
 
+/** The place of the size's name in [SIZE_MARKER]. */
+private const val SIZE_NAME_GROUP = 1
+
 private const val IMAGE_PREFIX = "image/"
 private const val JPEG = "image/jpeg"
 
-/** Its place in `protocolInfo`, such as `http-get:*:image/jpeg:*`. */
+/** The attributes of a file. */
+private const val PROTOCOL = "protocolInfo"
+private const val BYTES = "size"
+
+/** The protocol looks like `http-get:*:image/jpeg:*`. */
+private const val PROTOCOL_SEPARATOR = ':'
 private const val MIME_TYPE_PART = 2
 
 private fun parseFile(res: Element, name: String, isRaw: Boolean, cameraHost: String): PhotoFile? {
@@ -141,13 +174,13 @@ private fun parseFile(res: Element, name: String, isRaw: Boolean, cameraHost: St
     val url =
         res.textContent.trim().toHttpUrlOrNull()?.takeIf { link -> link.host == cameraHost }
             ?: return null
-    val protocolInfo = res.getAttribute("protocolInfo")
-    val mimeType = protocolInfo.split(':').getOrNull(MIME_TYPE_PART).orEmpty()
+    val protocol = res.getAttribute(PROTOCOL)
+    val mimeType = protocol.split(PROTOCOL_SEPARATOR).getOrNull(MIME_TYPE_PART).orEmpty()
     if (!mimeType.startsWith(IMAGE_PREFIX)) return null
 
-    val size = res.getAttribute("size").toLongOrNull()?.takeIf { bytes -> bytes > 0 }
-    val marker = SIZE_MARKER.find(protocolInfo)
-    val markedKind = marker?.let { SIZES[marker.groupValues[1]] }
+    val size = res.getAttribute(BYTES).toLongOrNull()?.takeIf { bytes -> bytes > 0 }
+    val marker = SIZE_MARKER.find(protocol)
+    val markedKind = marker?.let { SIZES[marker.groupValues[SIZE_NAME_GROUP]] }
     val kind =
         when {
             markedKind != null -> markedKind
@@ -171,8 +204,9 @@ private fun parseDate(text: String): LocalDateTime? =
 
 private val MODEL = Regex("""(ILCE|ILCA|ILME|DSC|NEX|SLT|ZV)-\w+""")
 
-/** The field with the model name differs between cameras. */
-internal fun findModel(description: Element): String? =
-    listOf("friendlyName", "X_ModelName", "modelName").firstNotNullOfOrNull { field ->
-        description.text(field)?.takeIf(MODEL::matches)
-    }
+/** Which one has the model differs between cameras. */
+private val MODEL_FIELDS = listOf("friendlyName", "X_ModelName", "modelName")
+
+internal fun findModel(description: Element): String? = MODEL_FIELDS.firstNotNullOfOrNull { field ->
+    description.text(field)?.takeIf(MODEL::matches)
+}

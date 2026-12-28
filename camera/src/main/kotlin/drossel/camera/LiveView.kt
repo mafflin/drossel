@@ -15,6 +15,11 @@ import kotlinx.serialization.json.contentOrNull
 import okhttp3.HttpUrl
 import okio.BufferedSource
 
+/** Names for error messages. */
+private const val STREAM = "live view"
+private const val STREAM_ADDRESS = "live view address"
+private const val STREAM_PACKET = "live view packet"
+
 /** Streams what the camera sees. */
 internal class LiveView(
     private val calls: RemoteCalls,
@@ -56,9 +61,9 @@ internal class LiveView(
             // During an exposure, this waits for its end.
             val result = calls.call(RemoteFunction.START_LIVE_VIEW)
             val address = (result.firstOrNull() as? JsonPrimitive)?.contentOrNull
-            val url = address?.let(cameraUrl) ?: throw CameraException.BadReply("live view address")
+            val url = address?.let(cameraUrl) ?: throw CameraException.BadReply(STREAM_ADDRESS)
             calls.fetch(url) { response ->
-                response.requireOk("live view")
+                response.requireOk(STREAM)
                 readPictures(response.body.source(), onPicture)
             }
         } catch (e: IOException) {
@@ -111,10 +116,10 @@ private fun readPictures(source: BufferedSource, onPicture: (ByteArray) -> Unit)
 private class Packet(val kind: Int, val content: ByteArray)
 
 private fun readPacket(source: BufferedSource): Packet {
-    if (source.readByte() != PACKET_START) throw CameraException.BadReply("live view packet")
+    if (source.readByte() != PACKET_START) throw CameraException.BadReply(STREAM_PACKET)
     val kind = source.readByte().toInt()
     source.skip(PACKET_DETAILS_BYTES)
-    if (source.readInt() != SIZES_START) throw CameraException.BadReply("live view packet")
+    if (source.readInt() != SIZES_START) throw CameraException.BadReply(STREAM_PACKET)
     val sizes = source.readInt()
     source.skip(SIZES_REST_BYTES)
     val contentBytes = sizes ushr PADDING_BITS

@@ -10,19 +10,17 @@ import android.net.Uri
 import android.os.Bundle
 import android.os.ParcelFileDescriptor
 import android.provider.DocumentsContract
+import android.provider.DocumentsContract.Document
 import androidx.core.net.toUri
 import drossel.camera.CameraException
-import drossel.camera.Photo
-import drossel.camera.PhotoFile
 import java.io.File
 import java.io.IOException
-import java.time.LocalDateTime
+import java.net.HttpURLConnection.HTTP_INTERNAL_ERROR
 import kotlin.test.assertEquals
 import kotlin.test.assertFailsWith
 import kotlin.test.assertFalse
 import kotlin.test.assertTrue
 import kotlinx.coroutines.runBlocking
-import okhttp3.HttpUrl.Companion.toHttpUrl
 import org.junit.Before
 import org.junit.Test
 import org.junit.runner.RunWith
@@ -30,6 +28,15 @@ import org.robolectric.Robolectric
 import org.robolectric.RobolectricTestRunner
 import org.robolectric.RuntimeEnvironment
 import org.robolectric.annotation.Config
+
+/** As Android names them: the storage, then the path. */
+private const val PHONE_FOLDER = "primary:Pictures/Sony"
+private const val CARD_FOLDER = "1A2B-3C4D:Drossel"
+
+/** What Android calls these internally. */
+private const val CREATE_DOCUMENT = "android:createDocument"
+private const val DELETE_DOCUMENT = "android:deleteDocument"
+private const val URI_EXTRA = "uri"
 
 @RunWith(RobolectricTestRunner::class)
 @Config(application = Application::class)
@@ -39,15 +46,13 @@ class ChosenFolderLibraryTest {
         Robolectric.buildContentProvider(FakeFolders::class.java).create(LOCAL).get()
     private val folders = FolderStore(context)
     private val library = PhoneLibrary(context, folders)
-    private val camera = SavedCamera("DIRECT-xxE0:ILCE-5100", "12345678")
-    private val file =
-        PhotoFile("http://192.168.122.1/a".toHttpUrl(), "DSC1.JPG", PhotoFile.Kind.ORIGINAL, 3)
-    private val photo =
-        Photo("1", "DSC1.JPG", LocalDateTime.of(2026, 12, 24, 12, 0), true, file, emptyList())
+    private val camera = SavedCamera(A5100_SSID, PASSWORD)
+    private val photo = SAMPLE_PHOTO
+    private val file = SAMPLE_FILE
 
     /** Like Android's own, with file IDs such as `primary:Pictures/Sony/DSC1.JPG`. */
     class FakeFolders : ContentProvider() {
-        val folders = mutableSetOf("primary:Pictures/Sony", "1A2B-3C4D:Drossel")
+        val folders = mutableSetOf(PHONE_FOLDER, CARD_FOLDER)
         val files = mutableMapOf<String, File>()
         var full = false
 
@@ -68,13 +73,13 @@ class ChosenFolderLibraryTest {
 
         @Suppress("DEPRECATION") // The replacement needs Android 13.
         override fun call(method: String, arg: String?, extras: Bundle?): Bundle {
-            val uri = extras!!.getParcelable<Uri>("uri")!!
+            val uri = extras!!.getParcelable<Uri>(URI_EXTRA)!!
             val id = DocumentsContract.getDocumentId(uri)
             when (method) {
-                "android:createDocument" -> {
+                CREATE_DOCUMENT -> {
                     require(id in folders) { "Missing folder" }
                     check(!full)
-                    val name = extras.getString("_display_name")!!
+                    val name = extras.getString(Document.COLUMN_DISPLAY_NAME)!!
                     // Like Android, never overwrites a file.
                     val newId =
                         generateSequence(0) { number -> number + 1 }
@@ -85,12 +90,12 @@ class ChosenFolderLibraryTest {
                     files[newId] = File.createTempFile("photo", null, context!!.cacheDir)
                     return Bundle().apply {
                         putParcelable(
-                            "uri",
+                            URI_EXTRA,
                             DocumentsContract.buildDocumentUriUsingTree(uri, newId),
                         )
                     }
                 }
-                "android:deleteDocument" -> {
+                DELETE_DOCUMENT -> {
                     require(id.substringBeforeLast('/') in folders) { "Missing folder" }
                     requireNotNull(files.remove(id)) { "Missing file" }
                 }
@@ -114,21 +119,23 @@ class ChosenFolderLibraryTest {
             require(id in folders || (id in files && id.substringBeforeLast('/') in folders)) {
                 "Missing"
             }
-            val flags = DocumentsContract.Document.FLAG_DIR_SUPPORTS_CREATE
+            val flags = Document.FLAG_DIR_SUPPORTS_CREATE
             val cursor = MatrixCursor(columns!!)
-            cursor.addRow(columns.map { column -> if (column == "flags") flags else id })
+            cursor.addRow(
+                columns.map { column -> if (column == Document.COLUMN_FLAGS) flags else id }
+            )
             return cursor
         }
     }
 
-    @Before fun chooseFolder() = assertTrue(folders.choose(tree("primary:Pictures/Sony")))
+    @Before fun chooseFolder() = assertTrue(folders.choose(tree(PHONE_FOLDER)))
 
     private fun tree(id: String, authority: String = LOCAL) =
         DocumentsContract.buildTreeDocumentUri(authority, id)
 
     private fun save() = runBlocking {
         library.save(camera, photo, file) { open ->
-            open().use { output -> output.write(byteArrayOf(1, 2, 3)) }
+            open().use { output -> output.write(SAMPLE_BYTES) }
         }
     }
 
@@ -141,7 +148,7 @@ class ChosenFolderLibraryTest {
         assertTrue(isAvailable())
         assertFalse(isSaved())
         save()
-        assertEquals(3, storage.files.getValue("primary:Pictures/Sony/DSC1.JPG").length())
+        assertEquals(SAMPLE_FILE.size, storage.files.getValue("$PHONE_FOLDER/DSC1.JPG").length())
         assertTrue(isSaved())
         storage.files.clear()
         assertFalse(isSaved(), "Deleted in the gallery")
@@ -150,7 +157,7 @@ class ChosenFolderLibraryTest {
     @Test
     fun `photos in an earlier folder still count as saved`() {
         save()
-        folders.choose(tree("1A2B-3C4D:Drossel"))
+        folders.choose(tree(CARD_FOLDER))
         assertTrue(isSaved())
         folders.useDefault()
         assertTrue(isSaved())
@@ -162,7 +169,7 @@ class ChosenFolderLibraryTest {
             runBlocking {
                 library.save(camera, photo, file) { open ->
                     open().close()
-                    throw CameraException.Refused(500, "DSC1.JPG")
+                    throw CameraException.Refused(HTTP_INTERNAL_ERROR, "DSC1.JPG")
                 }
             }
         }
@@ -172,21 +179,19 @@ class ChosenFolderLibraryTest {
 
     @Test
     fun `photo cut off when the app was killed is deleted before the next save`() {
-        val id = "primary:Pictures/Sony/DSC0.JPG"
+        val id = "$PHONE_FOLDER/DSC0.JPG"
         storage.files[id] = File.createTempFile("photo", null, context.cacheDir)
         SavedPhotos(context)
-            .addUnfinished(
-                DocumentsContract.buildDocumentUriUsingTree(tree("primary:Pictures/Sony"), id)
-            )
+            .addUnfinished(DocumentsContract.buildDocumentUriUsingTree(tree(PHONE_FOLDER), id))
         save()
-        assertEquals(setOf("primary:Pictures/Sony/DSC1.JPG"), storage.files.keys)
+        assertEquals(setOf("$PHONE_FOLDER/DSC1.JPG"), storage.files.keys)
         save()
         assertEquals(2, storage.files.size, "A finished photo must not be deleted")
     }
 
     @Test
     fun `photo cut off by removing the SD card is deleted once the card is back`() {
-        val card = "1A2B-3C4D:Drossel"
+        val card = CARD_FOLDER
         folders.choose(tree(card))
         assertFailsWith<CameraException.CannotSave> {
             runBlocking {
@@ -201,7 +206,7 @@ class ChosenFolderLibraryTest {
         assertFalse(isAvailable())
 
         // Saving elsewhere in the meantime doesn't make the app forget it.
-        folders.choose(tree("primary:Pictures/Sony"))
+        folders.choose(tree(PHONE_FOLDER))
         save()
         storage.folders += card
         save()
@@ -219,7 +224,7 @@ class ChosenFolderLibraryTest {
     @Test
     fun `lost access is noticed`() {
         val both = Intent.FLAG_GRANT_READ_URI_PERMISSION or Intent.FLAG_GRANT_WRITE_URI_PERMISSION
-        context.contentResolver.releasePersistableUriPermission(tree("primary:Pictures/Sony"), both)
+        context.contentResolver.releasePersistableUriPermission(tree(PHONE_FOLDER), both)
         assertFalse(isAvailable())
     }
 
@@ -246,8 +251,8 @@ class ChosenFolderLibraryTest {
     @Test
     fun `names and paths`() {
         val phone = SaveFolder.Default.path.removeSuffix("/Pictures/Drossel")
-        checkFolder("primary:Pictures/Sony", "Pictures/Sony", "$phone/Pictures/Sony")
-        checkFolder("1A2B-3C4D:Drossel", "SD card/Drossel", "/storage/1A2B-3C4D/Drossel")
+        checkFolder(PHONE_FOLDER, "Pictures/Sony", "$phone/Pictures/Sony")
+        checkFolder(CARD_FOLDER, "SD card/Drossel", "/storage/1A2B-3C4D/Drossel")
         checkFolder("1A2B-3C4D:", "SD card", "/storage/1A2B-3C4D")
         checkFolder("home:Sony", "Documents/Sony", "$phone/Documents/Sony")
         assertEquals(tree("home:"), "content://$LOCAL/tree/home%3A".toUri())

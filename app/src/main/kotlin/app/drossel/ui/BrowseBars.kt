@@ -36,6 +36,11 @@ import drossel.camera.CameraMode
 /** How much of the usual text color is left on a disabled button. */
 private const val DISABLED_TEXT_STRENGTH = 0.75f
 
+/** For what floats above the photos. */
+private val SHADOW = 6.dp
+private val NOTE_SHADOW = 3.dp
+private val NO_SHADOW = 0.dp
+
 @Composable
 fun TransferBar(
     browse: Browse,
@@ -45,7 +50,9 @@ fun TransferBar(
 ) {
     val transfer = browse.transfer
     if (transfer == null && browse.problem == null) return
-    Box(Modifier.padding(horizontal = 12.dp, vertical = 8.dp).shadow(6.dp, CardShape).announced()) {
+    Box(
+        Modifier.padding(horizontal = 12.dp, vertical = 8.dp).shadow(SHADOW, CardShape).announced()
+    ) {
         when {
             browse.problem != null ->
                 TransferProblem(browse, browse.problem, folderName, actions, onCancel)
@@ -204,7 +211,7 @@ private fun AlreadySavedNote(count: Int) {
     Text(
         stringResource(R.string.already_count, count),
         Modifier.padding(bottom = 8.dp)
-            .shadow(3.dp, CircleShape)
+            .shadow(NOTE_SHADOW, CircleShape)
             .background(MaterialTheme.colorScheme.surfaceContainer)
             .padding(horizontal = 12.dp, vertical = 4.dp),
         style = MaterialTheme.typography.bodyMedium,
@@ -226,7 +233,7 @@ private fun SaveButton(
         lerp(scheme.secondaryContainer, scheme.onSurfaceVariant, DISABLED_TEXT_STRENGTH)
     Button(
         onClick,
-        Modifier.shadow(if (enabled) 6.dp else 0.dp, CircleShape).mainButtonHeight(),
+        Modifier.shadow(if (enabled) SHADOW else NO_SHADOW, CircleShape).mainButtonHeight(),
         enabled = enabled,
         shape = CircleShape,
         colors =

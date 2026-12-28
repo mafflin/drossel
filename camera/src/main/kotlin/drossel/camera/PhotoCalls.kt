@@ -15,6 +15,18 @@ private const val CONTENT_SERVICE = "urn:schemas-upnp-org:service:ContentDirecto
 private const val PUSH_CONTROL = "/upnp/control/XPushList"
 private const val PUSH_SERVICE = "urn:schemas-sony-com:service:XPushList:1"
 
+private const val LIST_FOLDER = "Browse"
+private const val ALL_DETAILS = "<BrowseFlag>BrowseDirectChildren</BrowseFlag><Filter>*</Filter>"
+private const val ONE_PAGE =
+    "<RequestedCount>$PAGE_SIZE</RequestedCount><SortCriteria></SortCriteria>"
+
+private const val ACTION_HEADER = "SOAPACTION"
+private const val ENVELOPE_START =
+    """<?xml version="1.0" encoding="utf-8"?>""" +
+        """<s:Envelope xmlns:s="http://schemas.xmlsoap.org/soap/envelope/" """ +
+        """s:encodingStyle="http://schemas.xmlsoap.org/soap/encoding/"><s:Body>"""
+private const val ENVELOPE_END = "</s:Body></s:Envelope>"
+
 private val XML = "text/xml; charset=utf-8".toMediaType()
 
 /** Sends the requests of [SonyCamera], except for downloads. */
@@ -30,17 +42,13 @@ internal class PhotoCalls(private val client: OkHttpClient, private val address:
         }
 
     suspend fun fetchPage(folder: String, start: Int): String {
-        val request =
-            soap(
-                CONTENT_CONTROL,
-                CONTENT_SERVICE,
-                "Browse",
-                "<ObjectID>${escape(folder)}</ObjectID>" +
-                    "<BrowseFlag>BrowseDirectChildren</BrowseFlag>" +
-                    "<Filter>*</Filter><StartingIndex>$start</StartingIndex>" +
-                    "<RequestedCount>$PAGE_SIZE</RequestedCount><SortCriteria></SortCriteria>",
-            )
-        return fetch(request, "folder listing")
+        val arguments =
+            "<ObjectID>${escape(folder)}</ObjectID>" +
+                ALL_DETAILS +
+                "<StartingIndex>$start</StartingIndex>" +
+                ONE_PAGE
+        val request = soap(CONTENT_CONTROL, CONTENT_SERVICE, LIST_FOLDER, arguments)
+        return fetch(request, FOLDER_LISTING)
     }
 
     /** Returns false if the camera refuses. */
@@ -57,13 +65,12 @@ internal class PhotoCalls(private val client: OkHttpClient, private val address:
 
     private fun soap(path: String, service: String, action: String, arguments: String): Request {
         val body =
-            """<?xml version="1.0" encoding="utf-8"?>""" +
-                """<s:Envelope xmlns:s="http://schemas.xmlsoap.org/soap/envelope/" """ +
-                """s:encodingStyle="http://schemas.xmlsoap.org/soap/encoding/"><s:Body>""" +
-                """<u:$action xmlns:u="$service">$arguments</u:$action></s:Body></s:Envelope>"""
+            ENVELOPE_START +
+                """<u:$action xmlns:u="$service">$arguments</u:$action>""" +
+                ENVELOPE_END
         return Request.Builder()
             .url(resolve(path))
-            .header("SOAPACTION", "\"$service#$action\"")
+            .header(ACTION_HEADER, "\"$service#$action\"")
             .post(body.toRequestBody(XML))
             .build()
     }

@@ -2,80 +2,23 @@ package app.drossel
 
 import drossel.camera.FakeCamera
 import drossel.camera.FakeCamera.Reply
-import drossel.camera.SonyCamera
-import java.io.IOException
-import kotlin.test.AfterTest
+import java.net.HttpURLConnection.HTTP_INTERNAL_ERROR
+import java.net.HttpURLConnection.HTTP_OK
 import kotlin.test.Test
 import kotlin.test.assertContentEquals
 import kotlin.test.assertEquals
 import kotlin.test.assertFalse
 import kotlin.test.assertNull
 import kotlin.test.assertTrue
-import kotlin.time.Duration.Companion.milliseconds
-import kotlin.time.Duration.Companion.seconds
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.cancelAndJoin
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.runBlocking
-import okhttp3.OkHttpClient
 
-class PickedPhotosTest {
-    private val fake = FakeCamera()
-    private var failFirst = 0
-    private val wifi =
-        FakeWifi({
-            SonyCamera(client(), fake.address, timeout = 1.seconds, retryDelay = 1.milliseconds)
-        })
-    private val library = FileLibrary()
-    private val picked =
-        PickedPhotos(wifi, library, patience = 300.milliseconds, retryDelay = 10.milliseconds)
-    private val camera = SavedCamera("DIRECT-xxE0:ILCE-5100", "12345678")
-    private val bytes = ByteArray(1000) { 7 }
+private const val SLOW_REPLY_MS = 500L
 
-    /** Fails the first [failFirst] requests, like a camera that isn't ready yet. */
-    private fun client() =
-        OkHttpClient.Builder()
-            .addInterceptor { chain ->
-                if (failFirst-- > 0) throw IOException("not ready")
-                chain.proceed(chain.request())
-            }
-            .build()
-
-    /** Puts photos in the camera's picked list and makes them downloadable. */
-    private fun pick(vararg names: String) {
-        fake.folder(
-            "PushRoot",
-            names.mapIndexed { index, name ->
-                if (name.endsWith(".ARW")) {
-                    fake.photo("$index", name, original = null)
-                } else {
-                    fake.photo("$index", name)
-                }
-            },
-        )
-        for (name in names) {
-            for (kind in listOf("ORG", "LRG", "SM", "TN")) fake.photos["${kind}_$name"] = {
-                Reply(200, bytes)
-            }
-        }
-    }
-
-    private fun fetch(): Fetch = runBlocking {
-        picked.fetch(camera)
-        picked.state.value!!
-    }
-
-    private val closedOnCamera
-        get() = fake.soapActions.any { action -> "X_TransferEnd" in action }
-
-    @AfterTest
-    fun stop() {
-        picked.close()
-        assertEquals(0, wifi.open, "The camera's Wi-Fi must be released")
-        fake.close()
-    }
-
+class PickedPhotosTest : PickedPhotosTestSetup() {
     @Test
     fun `saves everything, then closes the camera's transfer mode and leaves its Wi-Fi`() {
         pick("DSC1.JPG", "DSC2.JPG")
@@ -156,7 +99,7 @@ class PickedPhotosTest {
 
     @Test
     fun `nothing picked is not mixed up with the whole card`() {
-        fake.folder("PhotoRoot", listOf(fake.photo("1", "DSC1.JPG")))
+        fake.folder(FakeCamera.WHOLE_CARD, listOf(fake.photo("1", "DSC1.JPG")))
         assertEquals(Problem.NOTHING_PICKED, fetch().problem)
         assertFalse(closedOnCamera)
     }
@@ -164,7 +107,7 @@ class PickedPhotosTest {
     @Test
     fun `small copies are refused instead of saved`() {
         pick("DSC1.JPG")
-        fake.folder("PushRoot", listOf(fake.photo("1", "DSC1.JPG", original = null)))
+        fake.folder(FakeCamera.PICKED, listOf(fake.photo("1", "DSC1.JPG", original = null)))
         assertEquals(Problem.SMALL_COPIES, fetch().problem)
         assertTrue(library.files.isEmpty())
         assertFalse(closedOnCamera)
@@ -173,7 +116,7 @@ class PickedPhotosTest {
     @Test
     fun `small copies are noticed next to RAW photos`() {
         fake.folder(
-            "PushRoot",
+            FakeCamera.PICKED,
             listOf("DSC1.ARW", "DSC2.JPG").map { name -> fake.photo(name, name, original = null) },
         )
         assertEquals(Problem.SMALL_COPIES, fetch().problem)
@@ -183,7 +126,7 @@ class PickedPhotosTest {
     fun `a single photo without its original doesn't stop the others`() {
         pick("DSC1.JPG")
         fake.folder(
-            "PushRoot",
+            FakeCamera.PICKED,
             listOf(
                 fake.photo("1", "DSC1.JPG"),
                 fake.photo("2", "DSC2.JPG", original = null),
@@ -200,13 +143,13 @@ class PickedPhotosTest {
     @Test
     fun `one failed photo doesn't stop the others and can be retried`() {
         pick("DSC1.JPG", "DSC2.JPG", "DSC3.JPG")
-        fake.photos["ORG_DSC2.JPG"] = { Reply(500) }
+        fake.photos["ORG_DSC2.JPG"] = { Reply(HTTP_INTERNAL_ERROR) }
         val first = fetch()
         assertEquals(Problem.SOME_FAILED, first.problem)
         assertEquals(2, first.count(PhotoStatus.SAVED))
         assertFalse(closedOnCamera, "The camera must stay ready for a retry")
 
-        fake.photos["ORG_DSC2.JPG"] = { Reply(200, bytes) }
+        fake.photos["ORG_DSC2.JPG"] = { Reply(HTTP_OK, bytes) }
         val second = fetch()
         assertEquals(Step.DONE, second.step)
         // Still "3 saved", not "1 saved, 2 already on your phone".
@@ -221,7 +164,7 @@ class PickedPhotosTest {
         pick("DSC1.JPG", "DSC2.JPG")
         fake.photos["ORG_DSC2.JPG"] = {
             fake.stopAnswering()
-            Reply(200, bytes, sendOnly = 10)
+            Reply(HTTP_OK, bytes, sendOnly = BYTES_BEFORE_LOSS)
         }
         val result = fetch()
         assertEquals(Step.SAVE to Problem.DISCONNECTED, result.step to result.problem)
@@ -235,7 +178,7 @@ class PickedPhotosTest {
         pick("DSC1.JPG", "DSC2.JPG")
         fake.photos["ORG_DSC2.JPG"] = {
             fake.stopAnswering()
-            Reply(200, bytes, sendOnly = 10)
+            Reply(HTTP_OK, bytes, sendOnly = BYTES_BEFORE_LOSS)
         }
         fetch()
 
@@ -284,8 +227,8 @@ class PickedPhotosTest {
     fun `leaving midway releases the Wi-Fi and keeps the camera's mode open`() = runBlocking {
         pick("DSC1.JPG")
         fake.photos["ORG_DSC1.JPG"] = {
-            Thread.sleep(500)
-            Reply(200, bytes)
+            Thread.sleep(SLOW_REPLY_MS)
+            Reply(HTTP_OK, bytes)
         }
         val job = launch(Dispatchers.Default) { picked.fetch(camera) }
         picked.state.first { fetch -> fetch != null && fetch.count(PhotoStatus.SAVING) == 1 }

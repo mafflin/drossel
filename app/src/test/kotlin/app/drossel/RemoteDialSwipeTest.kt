@@ -14,6 +14,11 @@ import androidx.compose.ui.test.performTouchInput
 import androidx.compose.ui.test.swipeLeft
 import androidx.compose.ui.unit.dp
 import drossel.camera.FakeRemote.Model
+import drossel.camera.SonyFunction
+import drossel.camera.StatusEntry
+import drossel.camera.StatusField
+import drossel.camera.offer
+import drossel.camera.show
 import kotlin.test.assertEquals
 import kotlin.test.assertFalse
 import kotlin.test.assertTrue
@@ -24,17 +29,44 @@ import org.robolectric.annotation.Config
 private const val BETWEEN_SWIPES_MS = 400L
 private const val MOMENT_MS = 50L
 
+/** Where 1/80 is in the list of shutter speeds. */
+private const val START_PLACE = 34
+
+/** From −5 to 0, and what it takes to notice the swipe. */
+private const val FIFTEEN_STEPS_DP = 318f
+private const val FIFTEEN_STEPS_SIDEWAYS_DP = 258f
+
+/** Moves the dial by a few steps, but not to the end. */
+private const val FEW_STEPS_DP = 80f
+
+/** An ordinary swipe moves by 1000 dp per second. */
+private const val SWIPE_STEPS = 25
+private const val SWIPE_STEP_DP = 8
+private const val SWIPE_STEP_MS = 8L
+
+/** In a dial that stands upright. */
+private const val STEPS_DOWN = 11
+private val STEP_DOWN = 8.dp
+
+/** Before letting go, so that the dial doesn't roll on. */
+private const val REST_MS = 200L
+private const val WHEEL_NOTCHES = 3f
+
+private const val DRAG_STEPS = 40
+private const val REST_STEPS = 20
+private const val DRAG_STEP_MS = 10L
+
 class RemoteDialSwipeTest : RemoteScreenTestSetup() {
     @Test
     fun `swiping sends only the value where the dial stops`() {
         startLive(Model.A6400)
         tapValue("Shutter")
         dial.performTouchInput { swipeLeft() }
-        waitForCall("setShutterSpeed")
+        waitForCall(SonyFunction.SET_SHUTTER_SPEED)
         screen.waitForIdle()
-        assertEquals(1, fake.calls.count { call -> call == "setShutterSpeed" })
+        assertEquals(1, fake.calls.count { call -> call == SonyFunction.SET_SHUTTER_SPEED })
         val chosen = model.remote.value?.status?.run { shutterSpeedChoices.indexOf(shutterSpeed) }
-        assertTrue(chosen != null && chosen > 34, "$chosen") // It was on 1/80.
+        assertTrue(chosen != null && chosen > START_PLACE, "$chosen")
     }
 
     @Test
@@ -43,14 +75,15 @@ class RemoteDialSwipeTest : RemoteScreenTestSetup() {
         tapValue("Shutter")
         dial.performTouchInput {
             down(center)
-            repeat(10) { moveBy(Offset(-20f, 0f)) }
+            repeat(FINGER_STEPS) { moveBy(FINGER_STEP) }
         }
         screen.waitForIdle()
-        assertFalse("setShutterSpeed" in fake.calls)
+        assertFalse(SonyFunction.SET_SHUTTER_SPEED in fake.calls)
         shutter.performSemanticsAction(SemanticsActions.OnClick)
-        waitForCall("actTakePicture")
+        waitForCall(SonyFunction.TAKE_PHOTO)
         assertTrue(
-            fake.calls.indexOf("setShutterSpeed") in 0..<fake.calls.indexOf("actTakePicture")
+            fake.calls.indexOf(SonyFunction.SET_SHUTTER_SPEED) in
+                0..<fake.calls.indexOf(SonyFunction.TAKE_PHOTO)
         )
     }
 
@@ -60,9 +93,9 @@ class RemoteDialSwipeTest : RemoteScreenTestSetup() {
         tapValue("Shutter")
         dial.performMouseInput {
             moveTo(center)
-            scroll(3f, ScrollWheel.Horizontal)
+            scroll(WHEEL_NOTCHES, ScrollWheel.Horizontal)
         }
-        waitForCall("setShutterSpeed")
+        waitForCall(SonyFunction.SET_SHUTTER_SPEED)
     }
 
     @Test
@@ -71,47 +104,47 @@ class RemoteDialSwipeTest : RemoteScreenTestSetup() {
         tapValue("Aperture")
         dial.performTouchInput {
             down(center)
-            repeat(10) { moveBy(Offset(-20f, 0f)) }
+            repeat(FINGER_STEPS) { moveBy(FINGER_STEP) }
         }
-        fake.status =
-            fake.status
-                .replace("\"4.5\",\"5.0\",\"5.6\",", "")
-                .replace("\"currentFNumber\":\"4.5\"", "\"currentFNumber\":\"6.3\"")
+        val choices = checkNotNull(model.remote.value?.status).apertureChoices
+        val longerZoom = choices.dropWhile { aperture -> aperture != "6.3" }
+        fake.offer(StatusEntry.APERTURE, longerZoom)
+        fake.show(StatusField.APERTURE, longerZoom.first())
         screen.waitFor { model.remote.value?.status?.aperture == "6.3" }
         screen.waitForIdle()
         dial.performTouchInput { up() }
         screen.waitForIdle()
-        assertFalse("setFNumber" in fake.calls)
+        assertFalse(SonyFunction.SET_APERTURE in fake.calls)
         dial.assert(hasStateDescription("F6.3"))
     }
 
     @Test
-    @Config(qualifiers = "w740dp-h360dp-land")
+    @Config(qualifiers = PHONE_SIDEWAYS)
     fun `the vertical dial has higher values above`() {
         startLive(Model.A6400)
         tapValue("Shutter")
         // The next value moves down to the mark.
         dial.performTouchInput {
             down(center)
-            repeat(11) { moveBy(Offset(0f, 8.dp.toPx())) }
-            advanceEventTime(200)
+            repeat(STEPS_DOWN) { moveBy(Offset(0f, STEP_DOWN.toPx())) }
+            advanceEventTime(REST_MS)
             up()
         }
-        waitForCall("setShutterSpeed")
+        waitForCall(SonyFunction.SET_SHUTTER_SPEED)
         screen.waitForIdle()
         val chosen = model.remote.value?.status?.run { shutterSpeedChoices.indexOf(shutterSpeed) }
-        assertTrue(chosen != null && chosen > 34, "$chosen") // It was on 1/80.
+        assertTrue(chosen != null && chosen > START_PLACE, "$chosen")
         dial.performMouseInput {
             moveTo(center)
-            scroll(3f)
+            scroll(WHEEL_NOTCHES)
         }
-        screen.waitFor { fake.calls.count { call -> call == "setShutterSpeed" } > 1 }
+        screen.waitFor { fake.calls.count { call -> call == SonyFunction.SET_SHUTTER_SPEED } > 1 }
     }
 
     private val steps
         get() =
             fake.requests
-                .filter { request -> "setExposureCompensation" in request }
+                .filter { request -> SonyFunction.SET_EXPOSURE_COMPENSATION in request }
                 .map { request -> request.substringAfter("[").substringBefore("]").toInt() }
 
     /** Opens the dial at −5 and forgets how it got there. */
@@ -119,7 +152,7 @@ class RemoteDialSwipeTest : RemoteScreenTestSetup() {
         startLive(Model.A6400)
         tapValue("Exposure compensation")
         turnTo(0)
-        waitForSetting("setExposureCompensation", "-15")
+        waitForSetting(SonyFunction.SET_EXPOSURE_COMPENSATION, "-15")
         waitFor(isDial and hasStateDescription("−5"))
         screen.mainClock.advanceTimeBy(DIAL_MOVE_MS)
         screen.waitForIdle()
@@ -129,16 +162,16 @@ class RemoteDialSwipeTest : RemoteScreenTestSetup() {
     /** Stops before letting go, so that the dial doesn't roll on. */
     private fun drag(x: Float, y: Float) = dial.performTouchInput {
         down(center - Offset(x, y) * (density / 2))
-        repeat(40) { moveBy(Offset(x, y) * (density / 40), 10) }
-        repeat(20) { moveBy(Offset.Zero, 10) }
+        repeat(DRAG_STEPS) { moveBy(Offset(x, y) * (density / DRAG_STEPS), DRAG_STEP_MS) }
+        repeat(REST_STEPS) { moveBy(Offset.Zero, DRAG_STEP_MS) }
         up()
     }
 
     @Test
-    @Config(qualifiers = "w360dp-h780dp")
+    @Config(qualifiers = SMALL_PHONE)
     fun `one swipe goes from −5 to 0 and sends only that`() {
         startAtMinusFive()
-        drag(-318f, 0f) // Fifteen steps, and what it takes to notice the swipe.
+        drag(-FIFTEEN_STEPS_DP, 0f)
         screen.waitFor { steps.isNotEmpty() }
         screen.waitForIdle()
         assertEquals(1, steps.size)
@@ -146,21 +179,21 @@ class RemoteDialSwipeTest : RemoteScreenTestSetup() {
     }
 
     @Test
-    @Config(qualifiers = "w740dp-h360dp-land")
+    @Config(qualifiers = PHONE_SIDEWAYS)
     fun `one swipe goes from −5 to 0 sideways too`() {
         startAtMinusFive()
-        drag(0f, 258f)
+        drag(0f, FIFTEEN_STEPS_SIDEWAYS_DP)
         screen.waitFor { steps.isNotEmpty() }
         assertTrue(steps.single() in -1..1, "$steps")
     }
 
     @Test
-    @Config(qualifiers = "w411dp-h891dp")
+    @Config(qualifiers = LARGE_PHONE)
     fun `an ordinary swipe rolls on, but not to the other end`() {
         startAtMinusFive()
         dial.performTouchInput {
             down(center)
-            repeat(25) { moveBy(Offset(-8 * density, 0f), 8) } // 1000 dp per second
+            repeat(SWIPE_STEPS) { moveBy(Offset(-SWIPE_STEP_DP * density, 0f), SWIPE_STEP_MS) }
             up()
         }
         screen.waitFor { steps.isNotEmpty() }
@@ -172,7 +205,7 @@ class RemoteDialSwipeTest : RemoteScreenTestSetup() {
         startAtMinusFive()
         screen.mainClock.autoAdvance = false
         repeat(3) {
-            drag(-80f, 0f)
+            drag(-FEW_STEPS_DP, 0f)
             screen.mainClock.advanceTimeBy(BETWEEN_SWIPES_MS)
         }
         assertEquals(emptyList(), steps)
@@ -186,7 +219,7 @@ class RemoteDialSwipeTest : RemoteScreenTestSetup() {
     fun `a value isn't lost if the screen closes right after turning the dial`() {
         startAtMinusFive()
         screen.mainClock.autoAdvance = false
-        drag(-100f, 0f)
+        drag(-FEW_STEPS_DP, 0f)
         screen.mainClock.advanceTimeBy(MOMENT_MS)
         assertEquals(emptyList(), steps)
         screen.runOnUiThread { screen.activity.setContent {} }

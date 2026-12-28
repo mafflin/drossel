@@ -83,7 +83,7 @@ class ListingTest {
         fake.playA6400Card()
         assertFailsWith<CameraException.Refused> { runBlocking { camera.allPhotos().toList() } }
         // Also if there are picked photos.
-        fake.folder("PushRoot", listOf(fake.photo("1", "DSC1.JPG")))
+        fake.folder(FakeCamera.PICKED, listOf(fake.photo("1", "DSC1.JPG")))
         assertFailsWith<CameraException.Refused> { runBlocking { camera.allPhotos().toList() } }
     }
 
@@ -91,9 +91,9 @@ class ListingTest {
 
     @Test
     fun `model is found in the a6400's own description file`() = runBlocking {
-        fake.files["/DmsDescPush.xml"] =
+        fake.files["/$PUSH_DESCRIPTION"] =
             "<root><friendlyName>SonyDigitalMediaServer</friendlyName></root>"
-        fake.files["/dd.xml"] = "<root><friendlyName>ILCE-6400</friendlyName></root>"
+        fake.files["/$DEVICE_DESCRIPTION"] = "<root><friendlyName>ILCE-6400</friendlyName></root>"
         assertEquals("ILCE-6400", camera.connect().model)
     }
 
@@ -111,7 +111,7 @@ class ListingTest {
 
     @Test
     fun `nothing picked never falls back to the whole card`() = runBlocking {
-        fake.folder("PhotoRoot", listOf(fake.photo("1", "DSC1.JPG")))
+        fake.folder(FakeCamera.WHOLE_CARD, listOf(fake.photo("1", "DSC1.JPG")))
         assertEquals(emptyList(), camera.pickedPhotos())
         assertEquals(1, fake.soapBodies.size)
         val photos = camera.allPhotos().toList().flatten()
@@ -121,14 +121,14 @@ class ListingTest {
     @Test
     fun `whole card is an error only if nothing at all is offered`() {
         assertFailsWith<CameraException.Refused> { runBlocking { camera.allPhotos().toList() } }
-        fake.folder("PushRoot", listOf(fake.photo("1", "DSC1.JPG")))
+        fake.folder(FakeCamera.PICKED, listOf(fake.photo("1", "DSC1.JPG")))
         assertEquals(1, runBlocking { camera.allPhotos().toList() }.flatten().size)
     }
 
     @Test
     fun `long lists are read completely when the camera sends short pages`() = runBlocking {
         fake.folder(
-            "PhotoRoot",
+            FakeCamera.WHOLE_CARD,
             listOf("""<container id="a&amp;b"/>""", """<container id="day2"/>"""),
             cap = 1,
         )
@@ -145,11 +145,11 @@ class ListingTest {
 
     @Test
     fun `folders that contain each other don't loop forever`() = runBlocking {
-        fake.folder("PhotoRoot", listOf("""<container id="x"/>"""))
+        fake.folder(FakeCamera.WHOLE_CARD, listOf("""<container id="x"/>"""))
         fake.folder(
             "x",
             listOf(
-                """<container id="PhotoRoot"/>""",
+                """<container id="${FakeCamera.WHOLE_CARD}"/>""",
                 """<container id="x"/>""",
                 fake.photo("1", "DSC1.JPG"),
             ),
@@ -159,9 +159,9 @@ class ListingTest {
 
     @Test
     fun `wrong total doesn't loop forever`() = runBlocking {
-        fake.folder("PushRoot", listOf(fake.photo("1", "DSC1.JPG")))
-        val listing = fake.folders.getValue("PushRoot")
-        fake.folders["PushRoot"] = { start, count ->
+        fake.folder(FakeCamera.PICKED, listOf(fake.photo("1", "DSC1.JPG")))
+        val listing = fake.folders.getValue(FakeCamera.PICKED)
+        fake.folders[FakeCamera.PICKED] = { start, count ->
             listing(start, count).replace("<TotalMatches>1<", "<TotalMatches>99<")
         }
         assertEquals(1, camera.pickedPhotos().size)
@@ -169,7 +169,7 @@ class ListingTest {
 
     @Test
     fun `RAW photo has previews but no original`() = runBlocking {
-        fake.folder("PushRoot", listOf(fake.photo("1", "DSC1.ARW", original = null)))
+        fake.folder(FakeCamera.PICKED, listOf(fake.photo("1", "DSC1.ARW", original = null)))
         val photo = camera.pickedPhotos().single()
         assertTrue(photo.isRaw)
         assertFalse(photo.isOriginalWithheld)
@@ -180,7 +180,7 @@ class ListingTest {
     @Test
     fun `unmarked JPEG of a RAW photo is not taken for the original`() = runBlocking {
         fake.folder(
-            "PushRoot",
+            FakeCamera.PICKED,
             listOf(
                 fake.photo(
                     "1",
@@ -195,7 +195,7 @@ class ListingTest {
     @Test
     fun `real RAW file is used if a camera offers one`() = runBlocking {
         fake.folder(
-            "PushRoot",
+            FakeCamera.PICKED,
             listOf(
                 fake.photo(
                     "1",
@@ -210,7 +210,7 @@ class ListingTest {
     @Test
     fun `original is recognised without a size`() = runBlocking {
         fake.folder(
-            "PushRoot",
+            FakeCamera.PICKED,
             listOf(
                 fake.photo("1", "DSC1.JPG", original = """protocolInfo="http-get:*:image/jpeg:*"""")
             ),
@@ -220,14 +220,14 @@ class ListingTest {
 
     @Test
     fun `JPEG without an original is reported as withheld`() = runBlocking {
-        fake.folder("PushRoot", listOf(fake.photo("1", "DSC1.JPG", original = null)))
+        fake.folder(FakeCamera.PICKED, listOf(fake.photo("1", "DSC1.JPG", original = null)))
         assertTrue(camera.pickedPhotos().single().isOriginalWithheld)
     }
 
     @Test
     fun `videos and links to other hosts are ignored`() = runBlocking {
         fake.folder(
-            "PushRoot",
+            FakeCamera.PICKED,
             listOf(
                 fake.photo("1", "C0001.MP4", type = "videoItem"),
                 fake.photo("2", "DSC2.JPG", host = "http://example.com"),
@@ -239,14 +239,14 @@ class ListingTest {
 
     @Test
     fun `photo name can't point to another folder`() = runBlocking {
-        fake.folder("PushRoot", listOf(fake.photo("1", "../../DSC1.JPG")))
+        fake.folder(FakeCamera.PICKED, listOf(fake.photo("1", "../../DSC1.JPG")))
         assertEquals(".._.._DSC1.JPG", camera.pickedPhotos().single().original!!.saveName)
     }
 
     @Test
     fun `garbage and DOCTYPE replies are reported`() {
         for (reply in listOf("not xml", "", """<!DOCTYPE a [<!ENTITY b "c">]><a>&b;</a>""")) {
-            fake.folders["PushRoot"] = { _, _ -> reply }
+            fake.folders[FakeCamera.PICKED] = { _, _ -> reply }
             assertFailsWith<CameraException.BadReply>(reply) {
                 runBlocking { camera.pickedPhotos() }
             }
