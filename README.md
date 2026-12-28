@@ -1,6 +1,7 @@
 <h1><img src="docs/icon.svg" width="40" alt=""> Drossel</h1>
 
-Photo transfer and remote control for Sony cameras on Android, over the camera's own Wi-Fi.
+Photo transfer and remote control for Sony cameras, over the camera's own Wi-Fi. For Android 10 and
+macOS 14 or later.
 
 <p>
   <img src="docs/screenshots/home.png" width="24%" alt="Home screen with two cameras">
@@ -9,23 +10,33 @@ Photo transfer and remote control for Sony cameras on Android, over the camera's
   <img src="docs/screenshots/home-dark.png" width="24%" alt="Home screen in dark mode">
 </p>
 
+On the Mac:
+
+<p>
+  <img src="docs/screenshots/mac-home-dark.png" width="49%" alt="Mac app with two cameras, in dark mode">
+  <img src="docs/screenshots/mac-photos.png" width="49%" alt="Mac app saving photos, with the camera's photos sorted by day">
+  <img src="docs/screenshots/mac-remote.png" width="49%" alt="Mac app with live view, camera settings and shutter button">
+  <img src="docs/screenshots/mac-remote-dark.png" width="49%" alt="Remote control in dark mode, with more settings that can be changed">
+</p>
+
 ## Features
 
 - **One button:** Connect finds out what's open on the camera and does what fits.
-- **Save picked photos:** saves the photos you picked on the camera.
-- **See all photos:** shows the whole card by date, so you can choose on the phone.
-- **Remote control:** shows what the camera sees, takes photos and records videos. They stay on the
+- **Photos:** save the ones you picked on the camera, or see the whole card by date and choose in the
+  app.
+- **Remote control:** see what the camera sees, take photos and record videos. They stay on the
   camera's card.
-- Saves original JPEGs in the background and skips photos you already have.
+- Saves original JPEGs and skips photos you already have.
 
-RAW photos and videos can't be copied to the phone.
+RAW photos and videos can't be copied.
 
 ## Usage
 
 1. On the camera, open **Send to Smartphone**.
-2. In the app, tap **Add camera**, choose your camera and enter the password from its screen.
-3. Open one of these on the camera, then tap **Connect** in the app:
-   - **Send to Smartphone > Select on This Device**, and pick photos. The app saves them right away.
+2. In the app, choose **Add camera**, then your camera, and enter the password from its screen.
+3. Open one of these on the camera, then choose **Connect** in the app:
+   - **Send to Smartphone > Select on This Device**, and pick photos. Android saves them right away.
+     On the Mac, they're already selected, so you only click Save.
    - **Send to Smartphone > Select on Smartphone**. The app shows the whole card.
    - The remote control.
 
@@ -41,6 +52,9 @@ Where to find them in the camera's menu:
 | RX0 | Network > Send to Smartphone | Network > Ctrl w/ Smartphone > On, Connection Type > Single, then Connection Info. |
 
 Only the cameras in bold are tested. The menus of the others are from Sony's help guides.
+
+The Mac saves to `Pictures/Drossel`, or a folder you choose. It asks for Location access, because
+macOS only shows Wi-Fi names to apps that have it.
 
 ## Cameras
 
@@ -62,18 +76,28 @@ connection: ZV-E10, a1, a7 IV, a7R V, FX3 and FX30.
 
 The RX10 (the first one), WX220 and WX350 don't work, because they use a different address.
 
-If the remote control lags, turn off Bluetooth on the phone. It can slow down the Wi-Fi.
+If the remote control lags on the phone, turn off its Bluetooth. It can slow down the Wi-Fi.
 
 ## Development
 
-Open the project in Android Studio, or build it with `./gradlew assembleDebug`. All checks:
+**Android:** open the project in Android Studio, or build it with `./gradlew assembleDebug`. All
+checks:
 
 ```
 ./gradlew testDebugUnitTest :camera:test lintDebug spotlessCheck detekt
 ```
 
-- `camera/`: Kotlin library that connects to the camera: photo downloads, remote control and live view
+**Mac:** build and open it with `mac/App/build.sh`. Needs Xcode. Tests:
+
+```
+swift test --package-path mac/Camera
+swift test --package-path mac/App
+```
+
 - `app/`: the Android app
+- `camera/`: its Kotlin library for the camera: photo downloads, remote control and live view
+- `mac/App/`: the Mac app
+- `mac/Camera/`: the same camera library in Swift
 - `docs/mockup/index.html`: clickable mockup of all screens
 
 ## License

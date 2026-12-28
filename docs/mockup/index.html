@@ -161,7 +161,8 @@ h1,h2{font-size:22px;line-height:28px;font-weight:400}
 .prog.endless i{width:40%;animation:endless 1.5s linear infinite}@keyframes endless{from{transform:translateX(-100%)}to{transform:translateX(250%)}}
 
 /* Always dark, to judge the picture and not glare at night. */
-#live{--acc:#93ceec;--acctext:#93ceec;--onacc:#00344a;--card2:#2d3033;flex:1;min-height:0;background:#000;color:#fff;display:grid;grid-template:"top" auto "view" 1fr "read" auto "dial" auto "ctl" auto/minmax(0,1fr);user-select:none;-webkit-user-select:none;-webkit-touch-callout:none}
+#phone #live{--acc:#93ceec;--acctext:#93ceec;--onacc:#00344a;--card2:#2d3033}
+#live{flex:1;min-height:0;background:#000;color:#fff;display:grid;grid-template:"top" auto "view" 1fr "read" auto "dial" auto "ctl" auto/minmax(0,1fr);user-select:none;-webkit-user-select:none;-webkit-touch-callout:none}
 #live .top{grid-area:top}
 #view{container-type:size;grid-area:view;position:relative;min-height:0;min-width:0;display:grid;place-items:center;overflow:hidden}
 #pic{position:relative;width:min(100cqw,100cqh*640/424);aspect-ratio:640/424;overflow:hidden;background:#111}
@@ -200,12 +201,12 @@ h1,h2{font-size:22px;line-height:28px;font-weight:400}
 .side{justify-self:center;min-width:54px;min-height:54px;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:3px;font-size:13px;color:#fff}
 .side svg{width:28px;height:28px}
 .side.on{color:var(--acc)}.side:disabled{opacity:.6}.side.fixed{color:#a9adb2;opacity:1}
-#shutter{width:84px;height:84px;border-radius:50%;border:5px solid #fff;display:grid;place-items:center;touch-action:none;position:relative}
-#shutter b{width:64px;height:64px;border-radius:50%;background:#fff;transition:.12s}
+#shutter{width:84px;height:84px;border-radius:50%;border:5px solid var(--shutter,#fff);display:grid;place-items:center;touch-action:none;position:relative}
+#shutter b{width:64px;height:64px;border-radius:50%;background:var(--shutter,#fff);transition:.12s}
 #shutter.half b{transform:scale(.84);background:var(--acc)}
 /* Red for videos: a disc to start, a square to stop. */
 #shutter.video b{background:#f2453d}#shutter.rec b{transform:scale(.5);border-radius:16px}#shutter.away b{background:#777}
-#shutter.busy{border-color:#444;border-top-color:#fff;animation:spin 1s linear infinite}#shutter.busy b{background:#777}
+#shutter.busy{border-color:var(--track,#444);border-top-color:var(--shutter,#fff);animation:spin 1s linear infinite}#shutter.busy b{background:#777}
 #hint{font-size:13px;color:#a9adb2;text-align:center;margin-top:12px;min-height:20px;line-height:20px}
 #lost{background:#55201c;border-radius:20px;padding:10px 14px;font-size:14px}#lost b{font-size:16px;font-weight:500}.live #ctl{min-height:166px}
 #warn{position:absolute;left:10px;right:10px;bottom:10px;z-index:3;background:#55201c;border-radius:20px;padding:10px 14px;font-size:14px}
@@ -267,7 +268,7 @@ h1,h2{font-size:22px;line-height:28px;font-weight:400}
 #panel legend{padding:0 6px;font-weight:500}
 #panel label{display:flex;gap:9px;padding:5px 0;align-items:flex-start;cursor:pointer}
 #panel input{accent-color:var(--acc);margin-top:4px}
-#panel .acts .btn{font-size:14px;min-height:40px}
+#panel .acts{display:grid;grid-template-columns:1fr 1fr;gap:8px}#panel .acts .btn{font-size:14px;min-height:40px;margin:0}#panel .acts .btn:last-child:nth-child(odd){grid-column:1/-1}
 #panel .checks{display:flex;flex-wrap:wrap;column-gap:24px;margin-top:10px}
 #panel summary{padding:6px 0;font-size:14px;font-weight:500;cursor:pointer}
 #panel .armed{color:var(--bad)}#panel [open] .armed{display:none}
@@ -296,6 +297,10 @@ h1,h2{font-size:22px;line-height:28px;font-weight:400}
 /* ---------- Mac ---------- */
 body:not(.on-mac) .only-mac,body.on-mac .only-phone,body.on-mac #phone{display:none!important}
 #mac{width:min(1080px,calc(100vw - 468px));height:min(760px,calc(100vh - 32px));flex:none;display:flex;flex-direction:column;gap:14px;font:13px/1.4 -apple-system,BlinkMacSystemFont,"SF Pro Text",Roboto,sans-serif}
+/* Apple's system colors, instead of the phone's. */
+#mac{--bg:#fff;--card:#f5f5f6;--card2:#e6e6e8;--hover:#ededef;--ink:#1d1d1f;--dim:#6e6e73;--line:#e0e0e3;--acc:#08f;--acctext:#0068d6;--onacc:#fff;--soft:#d6ebff;--onsoft:#003a70;--press:#d8d8db;--glass:#ffffffb8;--rim:#0000001a}
+[data-theme=dark] #mac{--bg:#1e1e20;--card:#2a2a2c;--card2:#3d3d40;--hover:#323235;--ink:#f5f5f7;--dim:#a1a1a6;--line:#3f3f43;--acc:#0091ff;--acctext:#4db2ff;--onacc:#fff;--soft:#0a3d66;--onsoft:#d6ebff;--press:#535357;--glass:#ffffff17;--rim:#ffffff26}
+#mac [data-color=grey]{--tag:#8e8e93}#mac [data-color=blue]{--tag:#08f}#mac [data-color=orange]{--tag:#ff8d28}#mac [data-color=purple]{--tag:#cb30e0}#mac [data-color=teal]{--tag:#00c3d0}#mac [data-color=yellow]{--tag:#fc0}
 #macbar{height:26px;flex:none;display:flex;align-items:center;gap:18px;padding:0 14px;border-radius:8px;background:color-mix(in srgb,var(--bg) 70%,transparent)}
 #macwindow{flex:1;min-height:0;position:relative;display:flex;flex-direction:column;overflow:hidden;border-radius:12px;border:1px solid var(--line);background:var(--bg);color:var(--ink);box-shadow:0 20px 60px #0005}
 #macapp{flex:1;min-height:0;display:flex;flex-direction:column}
@@ -303,12 +308,15 @@ body:not(.on-mac) .only-mac,body.on-mac .only-phone,body.on-mac #phone{display:n
 #mac .sm{font-size:12px;line-height:16px}
 #mac svg.i{width:18px;height:18px}
 
-.mtool{height:52px;flex:none;display:flex;align-items:center;gap:12px;padding:0 14px;border-bottom:1px solid var(--line);background:var(--card)}
+.mtool{height:52px;flex:none;display:flex;align-items:center;gap:10px;padding:0 14px;background:var(--bg)}
+/* Liquid Glass, which macOS only uses for what floats above the content. macOS draws it by itself. */
+.mtool>.mbtn,.mtool>.seg{border:1px solid var(--rim);border-radius:99px;background:var(--glass);backdrop-filter:blur(14px) saturate(1.6);box-shadow:0 2px 10px #00000014,inset 0 1px #ffffff40}
+.mtool>.mbtn{min-height:38px;padding:0 16px}.mtool>.mbtn.icon{width:38px;padding:0}.mtool>.seg button{border-radius:99px;min-height:32px}.mtool>.seg [aria-pressed=true]{background:var(--card2);box-shadow:none}
 .lights{display:flex;gap:8px;margin-right:8px}.lights i{width:12px;height:12px;border-radius:50%;background:#ff5f57}.lights i+i{background:#febc2e}.lights i+i+i{background:#28c840}
-.mbtn{min-height:28px;padding:0 12px;border-radius:7px;border:1px solid var(--line);background:var(--bg);display:inline-flex;align-items:center;justify-content:center;gap:6px;white-space:nowrap}
-.mbtn:hover:enabled{background:var(--card2)}
+.mbtn{min-height:28px;padding:0 12px;border-radius:7px;border:1px solid transparent;background:var(--card2);transition:background .12s;display:inline-flex;align-items:center;justify-content:center;gap:6px;white-space:nowrap}
+.mbtn:hover:enabled{background:var(--press)}.mbtn:active:enabled{background:color-mix(in srgb,var(--press) 86%,var(--ink))}
 .mbtn.main{background:var(--acc);border-color:transparent;color:var(--onacc);font-weight:500}.mbtn.main:hover:enabled{background:color-mix(in srgb,var(--acc) 88%,var(--ink))}
-.mbtn.icon{width:30px;padding:0;border-color:transparent;background:none}.mbtn.link{border:0;background:none;color:var(--acctext);padding:0 4px}
+.mbtn.icon{width:30px;padding:0;background:none}.mbtn.link,.mbtn.link:hover:enabled{border:0;background:none;color:var(--acctext);padding:0 4px}.mbtn.link:hover{text-decoration:underline}
 #mac select{height:28px;border:1px solid var(--line);border-radius:7px;background:var(--bg);color:var(--ink);font:inherit;padding:0 8px}
 .seg{display:flex;padding:2px;border-radius:8px;background:var(--card2)}
 .seg button{min-height:24px;padding:0 12px;border-radius:6px}.seg [aria-pressed=true]{background:var(--bg);box-shadow:0 1px 2px #0003}
@@ -316,15 +324,26 @@ body:not(.on-mac) .only-mac,body.on-mac .only-phone,body.on-mac #phone{display:n
 
 /* Camera cards. */
 .mcards{flex:1;overflow-y:auto;padding:24px;display:grid;grid-template-columns:repeat(auto-fill,minmax(210px,1fr));gap:16px;align-content:start}
-.mcard{position:relative;padding:20px 16px 16px;border-radius:14px;background:var(--tint,var(--card));display:flex;flex-direction:column;align-items:center;text-align:center;gap:4px}
-.mcard .ico.cam{width:104px;height:92px}.mcard .main{width:100%;margin-top:12px}
-.mcard>.icon{position:absolute;right:8px;top:8px}
+/* The whole card has the camera's color, like in Apple's Shortcuts. It gets darker towards the text, to keep that readable. */
+.mcard{--on:#fff;--top:var(--tag);--key:#ffffffeb;--keyhover:#fff;--keyink:#1d1d1f;--spot:#ffffff2e;--spothover:#ffffff59;--shine:transparent;position:relative;padding:20px 16px 18px;border-radius:24px;color:var(--on);background:linear-gradient(var(--shine),var(--shine)),linear-gradient(var(--top) 10%,var(--deep) 72%);box-shadow:0 1px 3px #0000002e,inset 0 1px #ffffff59;display:flex;flex-direction:column;align-items:center;text-align:center;gap:3px}
+.mcard[data-color=blue]{--deep:#0a69dc}.mcard[data-color=orange]{--deep:#c44f00}.mcard[data-color=purple]{--deep:#9a25b5}.mcard[data-color=teal]{--deep:#007a87}
+.mcard[data-color=yellow]{--top:#ffe066;--deep:#fc0}
+.mcard[data-color=grey]{--top:#fff;--deep:#dfdfe4}
+.mcard[data-color=yellow],.mcard[data-color=grey]{--on:#1d1d1f;--spot:#00000012;--spothover:#00000026}
+[data-theme=dark] .mcard[data-color=grey]{--on:#fff;--top:#6a6a70;--deep:#48484c;--spot:#ffffff24;--spothover:#ffffff47}
+.mcard:hover,.mcard:has(.mmenu){--shine:#ffffff1f;box-shadow:0 5px 16px #00000038,inset 0 1px #ffffff59}
+.mcard[data-color=grey]:hover,.mcard[data-color=grey]:has(.mmenu){--shine:#ffffff66}[data-theme=dark] .mcard[data-color=grey]:is(:hover,:has(.mmenu)){--shine:#ffffff1a}
+.mcard .ico.cam{width:116px;height:104px;margin-bottom:2px}.mcard>.dim{color:inherit}
+.mcard [data-m=connect]{margin-top:12px;padding:0 20px;border-radius:99px;background:var(--key);color:var(--keyink);font-weight:500;box-shadow:0 1px 2px #0000002e}
+.mcard [data-m=connect]:hover:enabled{background:var(--keyhover);box-shadow:0 2px 7px #0000004d}.mcard [data-m=connect]:active:enabled{background:#dcdce0}
+.mcard>.icon{position:absolute;right:12px;top:12px;width:28px;border-radius:50%;background:var(--spot);color:inherit}.mcard>.icon svg{rotate:90deg}
+.mcard>.icon:hover:enabled,.mcard>.icon[aria-expanded=true]{background:var(--spothover)}
 .mcard{user-select:none;touch-action:none;transition:transform .2s ease-out,box-shadow .2s}
 .mcard.lifted{z-index:2;box-shadow:0 6px 24px #0004;transition:box-shadow .2s}
-.mmenu{position:absolute;right:8px;top:40px;z-index:3;min-width:190px;padding:5px;border-radius:9px;border:1px solid var(--line);background:var(--bg);box-shadow:0 8px 24px #0004;text-align:left}
-.mmenu>button{display:block;width:100%;padding:5px 9px;border-radius:5px;text-align:left}.mmenu>button:hover,.mmenu>button:focus-visible{background:var(--acc);color:var(--onacc);outline:0}
+.mmenu{position:absolute;right:12px;top:46px;color:var(--ink);z-index:3;min-width:190px;padding:5px;border-radius:13px;border:1px solid var(--rim);background:color-mix(in srgb,var(--bg) 82%,transparent);backdrop-filter:blur(20px) saturate(1.6);box-shadow:0 8px 24px #0004;text-align:left}
+.mmenu>button{display:block;width:100%;padding:5px 9px;border-radius:8px;text-align:left}.mmenu>button:hover:enabled,.mmenu>button:focus-visible{background:var(--acc);color:var(--onacc);outline:0}
 .swatches{display:flex;gap:7px;padding:7px 9px}
-.swatches button{width:20px;height:20px;padding:0;border-radius:50%;border:1px solid var(--dim);background:var(--tint2,var(--card2))}.swatches [data-color=grey]{background:var(--card2)}.swatches [aria-pressed=true]{box-shadow:0 0 0 2px var(--bg),0 0 0 4px var(--acc)}
+.swatches button{width:18px;height:18px;padding:0;border-radius:50%;background:var(--tag);transition:scale .12s}.swatches button:hover{scale:1.2}.swatches [aria-pressed=true]{box-shadow:0 0 0 2px var(--bg),0 0 0 4px var(--tag)}
 .mhero{flex:1;min-height:0;overflow-y:auto;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:10px;padding:24px;text-align:center}
 .mhero .ico.cam{width:150px;height:130px}.mhero p{max-width:420px}.mhero .prog{width:240px}.mhero .how{text-align:left}
 .mrow{display:flex;align-items:center;gap:8px}
@@ -355,22 +374,22 @@ body:not(.on-mac) .only-mac,body.on-mac .only-phone,body.on-mac #phone{display:n
 .mform{margin:12px 0 0;border-radius:10px;background:var(--card);overflow:hidden}.mform>*{display:flex;align-items:center;gap:10px;width:100%;min-height:40px;padding:6px 12px;text-align:left}.mform>*+*{border-top:1px solid var(--line)}
 #mac .mform input{flex:1;min-width:0;border:0;outline:0;background:none;color:var(--ink);font:inherit;text-align:right}.mform .ico.cam{width:40px;height:36px}.mform button:hover{background:var(--card2)}
 .msheet .mhint{margin:6px 12px 0;font-size:11px;line-height:15px;color:var(--dim)}
-.msheet .buttons .aside{margin-right:auto}.msheet .buttons .main{background:#0a7aff;color:#fff}.msheet .buttons .main:hover:enabled{background:#0a6fe6}.msheet .buttons .main:disabled{opacity:.45}
+.msheet .buttons .aside{margin-right:auto}.msheet .buttons .main:disabled{opacity:.45}
 #mactoast{position:absolute;left:50%;bottom:68px;z-index:20;transform:translateX(-50%);padding:8px 14px;border-radius:8px;background:var(--ink);color:var(--bg);opacity:0;pointer-events:none;transition:opacity .2s}#mactoast.on{opacity:1}
 
 /* The remote control has the phone's parts, with all settings in a column at the side. */
 #mac #live{grid-template:"view top" auto "view read" minmax(0,1fr) "view ctl" auto/minmax(0,1fr) 300px}
-#mac #live .top{height:auto;margin:14px 14px 0;padding:8px 12px;justify-content:space-between;border-radius:10px 10px 0 0;border-bottom:1px solid #ffffff1a;background:#292a2d}
+#mac #live .top{height:auto;margin:14px 14px 0;padding:8px 12px;justify-content:space-between;border-radius:10px 10px 0 0;border-bottom:1px solid var(--line);background:var(--card)}
 #mac #mode{margin:0;padding:0;font-size:13px}
-#mac #live{background:#1c1d1f}#mac #read{flex-direction:column;overflow-y:auto;gap:0;padding:0 14px;font-size:13px;background:#1c1d1f}
+#mac #live{--shutter:var(--ink);--track:var(--card2);background:var(--bg)}#mac #view{background:#000}#mac #live .top{color:var(--ink)}#mac #mode,#mac #hint,#mac #read span{color:var(--dim)}#mac #read{flex-direction:column;overflow-y:auto;gap:0;padding:0 14px;font-size:13px;background:var(--bg)}
 #mac #read>.load{flex:none;justify-content:center;padding:20px 0}
-#mac #read>.setting{flex:none;flex-direction:row;justify-content:space-between;gap:8px;min-height:38px;padding:0 12px;border-radius:0;background:#292a2d;color:#fff}#mac #read>.setting+.setting{border-top:1px solid #ffffff1a}#mac #read>.setting:last-child{border-radius:0 0 10px 10px}
-#mac #read>.setting>:first-child{color:#fff}#mac #read>.setting.on>:first-child{color:#93ceec;font-weight:600}
-#mac #read select{width:auto;max-width:140px;field-sizing:content;background:#2d3033;border-color:#4a4e53;color:#fff}#mac #read select:disabled{opacity:.6}
+#mac #read>.setting{flex:none;flex-direction:row;justify-content:space-between;gap:8px;min-height:38px;padding:0 12px;border-radius:0;background:var(--card);color:var(--ink)}#mac #read>.setting+.setting{border-top:1px solid var(--line)}#mac #read>.setting:last-child{border-radius:0 0 10px 10px}
+#mac #read>.setting>:first-child{color:var(--ink)}#mac #read>.setting.on>:first-child{color:var(--acctext);font-weight:600}
+#mac #read select{width:auto;max-width:140px;field-sizing:content;background:var(--card2);border-color:var(--line);color:var(--ink)}#mac #read select:disabled{opacity:.6}
 #mac #dial{display:none}
-#mac #ctl{min-height:0;padding:14px 16px 18px;background:#1c1d1f}
-#mac #shooting{background:#3a3d41}#mac #shooting button{min-width:60px;color:#fff}
-#mac #shooting [aria-pressed=true]{background:#6a6e73}
+#mac #ctl{min-height:0;padding:14px 16px 18px;background:var(--bg)}
+#mac #shooting{background:var(--card2)}#mac #shooting button{min-width:60px;color:var(--ink)}
+#mac #shooting [aria-pressed=true]{background:var(--bg)}
 #mac #shoot{grid-template-columns:1fr}#mac #shutter{justify-self:center}
 #mac #hint{font-size:12px;margin-top:8px}#mac #lost,#mac #warn{font-size:13px;border-radius:10px}
 #mac #shutter{width:72px;height:72px}#mac #shutter b{width:54px;height:54px}#mac #shutter.busy b{display:none}
@@ -466,7 +485,8 @@ const SYMBOLS={
   /* shield */ shield:"M467-85q-6-1-12-3-135-45-215-166.5T160-516v-189q0-25 14.5-45t37.5-29l240-90q14-5 28-5t28 5l240 90q23 9 37.5 29t14.5 45v189q0 140-80 261.5T505-88q-6 2-12 3t-13 1q-7 0-13-1Zm13-79q104-33 172-132t68-220v-189l-240-90-240 90v189q0 121 68 220t172 132Zm0-316Z",
   /* arrow_outward */ out:"M640-624 284-268q-11 11-28 11t-28-11q-11-11-11-28t11-28l356-356H280q-17 0-28.5-11.5T240-720q0-17 11.5-28.5T280-760h400q17 0 28.5 11.5T720-720v400q0 17-11.5 28.5T680-280q-17 0-28.5-11.5T640-320v-304Z",
   /* settings */ gear:"M433-80q-27 0-46.5-18T363-142l-9-66q-13-5-24.5-12T307-235l-62 26q-25 11-50 2t-39-32l-47-82q-14-23-8-49t27-43l53-40q-1-7-1-13.5v-27q0-6.5 1-13.5l-53-40q-21-17-27-43t8-49l47-82q14-23 39-32t50 2l62 26q11-8 23-15t24-12l9-66q4-26 23.5-44t46.5-18h94q27 0 46.5 18t23.5 44l9 66q13 5 24.5 12t22.5 15l62-26q25-11 50-2t39 32l47 82q14 23 8 49t-27 43l-53 40q1 7 1 13.5v27q0 6.5-2 13.5l53 40q21 17 27 43t-8 49l-48 82q-14 23-39 32t-50-2l-60-26q-11 8-23 15t-24 12l-9 66q-4 26-23.5 44T527-80h-94Zm7-80h79l14-106q31-8 57.5-23.5T639-327l99 41 39-68-86-65q5-14 7-29.5t2-31.5q0-16-2-31.5t-7-29.5l86-65-39-68-99 42q-22-23-48.5-38.5T533-694l-13-106h-79l-14 106q-31 8-57.5 23.5T321-633l-99-41-39 68 86 64q-5 15-7 30t-2 32q0 16 2 31t7 30l-86 65 39 68 99-42q22 23 48.5 38.5T427-266l13 106Zm42-180q58 0 99-41t41-99q0-58-41-99t-99-41q-59 0-99.5 41T342-480q0 58 40.5 99t99.5 41Zm-2-140Z",
-  /* help */ help:"M513.5-254.5Q528-269 528-290t-14.5-35.5Q499-340 478-340t-35.5 14.5Q428-311 428-290t14.5 35.5Q457-240 478-240t35.5-14.5ZM480-80q-83 0-156-31.5T197-197q-54-54-85.5-127T80-480q0-83 31.5-156T197-763q54-54 127-85.5T480-880q83 0 156 31.5T763-763q54 54 85.5 127T880-480q0 83-31.5 156T763-197q-54 54-127 85.5T480-80Zm0-80q134 0 227-93t93-227q0-134-93-227t-227-93q-134 0-227 93t-93 227q0 134 93 227t227 93Zm0-320Zm4-172q25 0 43.5 16t18.5 40q0 22-13.5 39T502-525q-23 20-40.5 44T444-427q0 14 10.5 23.5T479-394q15 0 25.5-10t13.5-25q4-21 18-37.5t30-31.5q23-22 39.5-48t16.5-58q0-51-41.5-83.5T484-720q-38 0-72.5 16T359-655q-7 12-4.5 25.5T368-609q14 8 29 5t25-17q11-15 27.5-23t34.5-8Z"};
+  /* help */ question:"M527.9 -221.5Q547.5 -241 547.5 -269.4t-19.6 -47.9Q508.4 -336.9 480 -336.9t-47.9 19.6Q412.5 -297.8 412.5 -269.4t19.6 47.9Q451.6 -201.9 480 -201.9t47.9 -19.6ZM488.1 -758.1q33.8 0 58.7 21.6t25 54q0 29.7 -18.2 52.7T512.4 -586.6q-31.1 27 -54.7 59.4T434.1 -454.4q0 18.9 14.2 31.7T481.4 -409.8q20.2 0 34.4 -13.5t18.2 -33.8q5.4 -28.4 24.3 -50.6t40.5 -42.5q31.1 -29.7 53.3 -64.8t22.3 -78.3q0 -68.9 -56 -112.7T488.1 -849.9q-51.3 0 -97.9 21.6T319.4 -762.2q-9.5 16.2 -6.1 34.4T331.5 -700q18.9 10.8 39.2 6.8t33.8 -23q14.9 -20.2 37.1 -31.1t46.6 -10.8Z",
+help:"M513.5-254.5Q528-269 528-290t-14.5-35.5Q499-340 478-340t-35.5 14.5Q428-311 428-290t14.5 35.5Q457-240 478-240t35.5-14.5ZM480-80q-83 0-156-31.5T197-197q-54-54-85.5-127T80-480q0-83 31.5-156T197-763q54-54 127-85.5T480-880q83 0 156 31.5T763-763q54 54 85.5 127T880-480q0 83-31.5 156T763-197q-54 54-127 85.5T480-80Zm0-80q134 0 227-93t93-227q0-134-93-227t-227-93q-134 0-227 93t-93 227q0 134 93 227t227 93Zm0-320Zm4-172q25 0 43.5 16t18.5 40q0 22-13.5 39T502-525q-23 20-40.5 44T444-427q0 14 10.5 23.5T479-394q15 0 25.5-10t13.5-25q4-21 18-37.5t30-31.5q23-22 39.5-48t16.5-58q0-51-41.5-83.5T484-720q-38 0-72.5 16T359-655q-7 12-4.5 25.5T368-609q14 8 29 5t25-17q11-15 27.5-23t34.5-8Z"};
 const ic=n=>`<svg class="i" viewBox="0 -960 960 960" aria-hidden="true"><path d="${SYMBOLS[n]}"/></svg>`;
 
 const SCENARIOS={
@@ -1544,12 +1564,12 @@ function macMenu(camera){
 }
 function macCard(camera){
   const name=esc(nameOf(camera));
-  return `<div class="mcard" data-color="${camera.color}">${camIcon(camera.ssid)}<h2>${name}</h2><p class="dim sm">${esc(camera.last)}</p>
-    <button class="mbtn main" data-m="connect" data-v="${camera.id}" aria-label="Connect to ${name}">Connect</button>
-    ${iconButton("menu","more",`More options for ${nameOf(camera)}`,camera.id)}${M.menu===camera.id?macMenu(camera):""}</div>`;
+  return `<div class="mcard" data-color="${camera.color}" data-camera="${camera.id}">${camIcon(camera.ssid)}<h2>${name}</h2><p class="dim sm">${esc(camera.last)}</p>
+    <button class="mbtn" data-m="connect" data-v="${camera.id}" aria-label="Connect to ${name}">Connect</button>
+    ${iconButton("menu","more",`More options for ${nameOf(camera)}`,camera.id).replace("<button",`<button aria-haspopup="menu" aria-expanded="${M.menu===camera.id}"`)}${M.menu===camera.id?macMenu(camera):""}</div>`;
 }
 function macHome(){
-  const toolbar=macToolbar("Drossel","",iconButton("help","help","Help")+iconButton("add","plus","Add camera"));
+  const toolbar=macToolbar("Drossel","",iconButton("help","question","Help")+iconButton("add","plus","Add camera"));
   if(S.cams.length)return `${toolbar}<div class="mcards">${S.cams.map(macCard).join("")}</div>`;
   return `${toolbar}<div class="mhero">${camIcon("DIRECT-:ILCE-6400")}<h2>Add your first camera</h2><p class="dim">Save its photos to your Mac, or control it from here.</p>${macButton("add","Add camera…","main")}</div>`;
 }
@@ -1559,7 +1579,7 @@ const PERMISSIONS={
   asknetwork:{title:"Allow the local network",text:"Drossel needs it to talk to the camera. If macOS doesn't ask, turn on Drossel under Privacy &amp; Security › Local Network.",button:macButton("allownetwork","Open System Settings")}};
 function macConnecting(){
   const camera=S.cam,problem=M.error;
-  const toolbar=macToolbar(esc(nameOf(camera)),"",macButton("leave","Cancel"));
+  const toolbar=macToolbar(esc(nameOf(camera)),"",iconButton("leave","x","Cancel"));
   if(M.screen==="joinbyhand")return `${toolbar}<div class="mhero">${camIcon(camera.ssid)}<h2>Join the camera's Wi-Fi</h2>
     <p class="dim">Choose this network in your Mac's Wi-Fi menu. Drossel then connects by itself.</p>
     <p><b>${esc(camera.ssid)}</b></p><p class="mrow">Password: <b>${esc(camera.pw)}</b>${macButton("copy","Copy")}</p>
@@ -1594,12 +1614,12 @@ function macCount(){
 function macPhotos(){
   const filters=[["all","All"],["new","Not saved"]].map(([filter,label])=>`<button data-m="filter" data-v="${filter}" aria-pressed="${M.filter===filter}">${label}</button>`).join("");
   const tools=M.photos.length?`<div class="seg" role="group" aria-label="Show">${filters}</div><input type="range" id="shotsize" min="100" max="280" value="${M.shotSize}" aria-label="Photo size">`:"";
-  return macToolbar(esc(nameOf(S.cam)),macCount(),tools+macButton("leave","Disconnect"))+
+  return macToolbar(esc(nameOf(S.cam)),macCount(),tools+iconButton("leave","logout","Disconnect"))+
     `<div id="mgrid" style="--shot:${M.shotSize}px">${macGrid()}</div><div id="mfoot"></div>`;
 }
 function macRemote(){
   const mode=caps().read[0][1];
-  return macToolbar(esc(nameOf(S.cam)),"Remote control",macButton("leave","Disconnect"))+
+  return macToolbar(esc(nameOf(S.cam)),"Remote control",iconButton("leave","logout","Disconnect"))+
     `<div id="live"><div class="top"><span>Mode</span><div id="mode">${mode}</div></div>
     <div id="view"><div id="pic"><canvas width="640" height="424" role="img" aria-label="Live view from ${esc(nameOf(S.cam))}"></canvas><div id="flash"></div><div id="count" hidden></div></div><div id="pill" role="status" hidden></div><div id="warn" role="alert" hidden></div></div>
     <div id="read"></div><div id="dial"></div>
@@ -1609,8 +1629,6 @@ function macRender(){
   const screens={home:macHome,connecting:macConnecting,joinbyhand:macConnecting,asklocation:macConnecting,asknetwork:macConnecting,photos:macPhotos,remote:macRemote};
   const top=$("#mgrid")?.scrollTop||0;
   $("#macapp").innerHTML=screens[M.screen]();
-  /* The remote control is always dark. */
-  if(M.screen==="remote")$("#macwindow").dataset.theme="dark";else delete $("#macwindow").dataset.theme;
   $("#macnet").textContent=M.linked?"Camera Wi-Fi":"Home Wi-Fi";
   if(M.screen==="photos"){$("#mgrid").scrollTop=top;paintShots();paintFooter()}
   paintSheet();
@@ -2029,6 +2047,10 @@ function dragCard(event,card){
 mac.addEventListener("pointerdown",event=>{
   const card=event.target.closest(".mcard"),isOnButton=event.target.closest("button,.mmenu");
   if(card&&!isOnButton&&!event.button)dragCard(event,card)});
+mac.addEventListener("contextmenu",event=>{
+  const card=event.target.closest(".mcard");
+  if(!card||event.target.closest(".mmenu"))return;
+  event.preventDefault();M.menu=null;MAC_ACTIONS.menu(card.dataset.camera)});
 mac.addEventListener("submit",event=>{event.preventDefault();if(M.sheet)submitSheet(M.sheet)});
 mac.addEventListener("pointerdown",event=>{
   const isEmptySpot=event.target.closest("#mgrid")&&!event.target.closest("button");

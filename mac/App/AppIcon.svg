@@ -1,0 +1,13 @@
+<!-- docs/icon.svg in the shape of a Mac icon. AppIcon.png is this file, 1024 pixels wide. -->
+<svg xmlns="http://www.w3.org/2000/svg" xmlns:xlink="http://www.w3.org/1999/xlink" viewBox="0 0 1024 1024">
+<defs>
+<rect id="shape" x="100" y="100" width="824" height="824" rx="185.4"/>
+<clipPath id="clip"><use xlink:href="#shape"/></clipPath>
+<filter id="shadow" x="-10%" y="-10%" width="120%" height="120%"><feDropShadow dx="0" dy="10" stdDeviation="10" flood-opacity=".3"/></filter>
+</defs>
+<use xlink:href="#shape" fill="#bcd9e4" filter="url(#shadow)"/>
+<g clip-path="url(#clip)"><g transform="translate(100 100) scale(11.444) translate(-23 -17)">
+<path fill="#f2a51a" d="M70 41Q82 43 92 53.500L70 54Z"/><path fill="#d98a10" d="M70 54L92 53.500Q82 62 70 63Z"/>
+<path fill="#1d1d20" d="M4 108V62C4 36 24 21 44 21C64 21 76 36 76 54C76 74 84 88 86 108Z"/>
+<circle cx="50" cy="50" r="18" fill="#f2a51a"/><circle cx="50" cy="50" r="15" fill="#0c0c0e"/><circle cx="50" cy="50" r="11.500" fill="#39464a"/><circle cx="50" cy="50" r="8.500" fill="#3f7fa6"/><circle cx="50" cy="50" r="4.300" fill="#101820"/><circle cx="45" cy="45" r="2.700" fill="#fff"/>
+</g></g></svg>

@@ -1,0 +1,38 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE plist PUBLIC "-//Apple//DTD PLIST 1.0//EN" "http://www.apple.com/DTDs/PropertyList-1.0.dtd">
+<plist version="1.0">
+<dict>
+    <key>CFBundleIdentifier</key>
+    <string>app.drossel</string>
+    <key>CFBundleName</key>
+    <string>Drossel</string>
+    <key>CFBundleExecutable</key>
+    <string>Drossel</string>
+    <key>CFBundleIconFile</key>
+    <string>AppIcon</string>
+    <key>CFBundlePackageType</key>
+    <string>APPL</string>
+    <key>CFBundleShortVersionString</key>
+    <string>1</string>
+    <key>CFBundleVersion</key>
+    <string>1</string>
+    <key>LSApplicationCategoryType</key>
+    <string>public.app-category.photography</string>
+    <key>LSMinimumSystemVersion</key>
+    <string>14.0</string>
+    <key>NSHighResolutionCapable</key>
+    <true/>
+    <key>NSLocationWhenInUseUsageDescription</key>
+    <string>macOS only shows Wi-Fi names to apps with Location access. Drossel doesn't use your location.</string>
+    <key>NSLocationUsageDescription</key>
+    <string>macOS only shows Wi-Fi names to apps with Location access. Drossel doesn't use your location.</string>
+    <key>NSLocalNetworkUsageDescription</key>
+    <string>Drossel talks to the camera over its Wi-Fi.</string>
+    <!-- The camera only speaks plain HTTP. -->
+    <key>NSAppTransportSecurity</key>
+    <dict>
+        <key>NSAllowsLocalNetworking</key>
+        <true/>
+    </dict>
+</dict>
+</plist>

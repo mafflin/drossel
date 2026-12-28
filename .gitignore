@@ -2,6 +2,7 @@
 .gradle/
 .kotlin/
 build/
+.build/
 app/release/
 
 # Local setup
