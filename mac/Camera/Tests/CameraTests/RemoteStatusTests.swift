@@ -98,7 +98,7 @@ struct RemoteStatusTests {
         #expect(versions == [false, true])
     }
 
-    @Test func `records a video`() async throws {
+    @Test func `starts and stops a recording`() async throws {
         let remote = try await connect(a5100)
         try await remote.setVideoMode(true)
         #expect(try await remote.status().isVideo)

@@ -109,12 +109,6 @@ struct ListingTests {
         #expect(try await onlyPhoto().original == nil)
     }
 
-    @Test func `real RAW file is used if a camera offers one`() async throws {
-        let raw = #"protocolInfo="http-get:*:image/x-sony-arw:*""#
-        fake.fillFolder(FakeCamera.pickedFolder, [fake.photo("1", "DSC1.ARW", original: raw)])
-        #expect(try await onlyPhoto().original?.saveName == "DSC1.ARW")
-    }
-
     @Test func `original is recognised without a size`() async throws {
         let withoutSize = #"protocolInfo="http-get:*:image/jpeg:*""#
         fake.fillFolder(

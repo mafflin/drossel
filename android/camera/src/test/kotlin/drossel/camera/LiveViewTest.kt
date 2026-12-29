@@ -39,7 +39,7 @@ private const val FOCUS_FRAME_PACKET = 2
 
 class LiveViewTest : RemoteTestSetup() {
     @Test
-    fun `live view shows pictures and stops with the collector`() = run {
+    fun `live view shows pictures and stops when it's no longer needed`() = run {
         val fake = fake(Model.A5100)
         fake.liveView = {
             packet(FOCUS_FRAME_PACKET, ByteArray(size = 16), padding = 3)

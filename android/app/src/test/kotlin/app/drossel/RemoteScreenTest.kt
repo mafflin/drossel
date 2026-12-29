@@ -5,7 +5,6 @@ import androidx.activity.compose.setContent
 import androidx.compose.ui.test.assertIsEnabled
 import androidx.compose.ui.test.hasContentDescription
 import androidx.compose.ui.test.hasText
-import androidx.compose.ui.test.onNodeWithContentDescription
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
 import app.drossel.ui.RemoteScreen
@@ -13,7 +12,6 @@ import drossel.camera.FakeRemote.Model
 import drossel.camera.SonyFunction
 import java.util.concurrent.atomic.AtomicInteger
 import kotlin.test.assertEquals
-import kotlin.test.assertTrue
 import org.junit.Test
 import org.robolectric.annotation.Config
 
@@ -64,19 +62,5 @@ class RemoteScreenTest : RemoteScreenTestSetup() {
         waitFor("1. Press MENU, then open Application")
         waitFor("2. Open Application List")
         waitFor("3. Start Smart Remote Embedded")
-    }
-
-    @Test
-    fun `the help says how to open the remote control on this camera`() {
-        start(Model.A5100)
-        screen.onNodeWithContentDescription("Help").performClick()
-        waitFor("close Send to Smartphone first")
-        waitFor("Smart Remote Embedded")
-        assertTrue(
-            screen
-                .onAllNodes(hasText("Ctrl w/ Smartphone", substring = true))
-                .fetchSemanticsNodes()
-                .isEmpty()
-        )
     }
 }

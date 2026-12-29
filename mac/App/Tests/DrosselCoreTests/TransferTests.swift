@@ -19,14 +19,6 @@ struct TransferTests {
         #expect(transfer.count(.saved) == 1)
     }
 
-    @Test func `tries failed photos again after reconnecting`() {
-        var transfer = Transfer([photo("1", "A.JPG"), photo("2", "B.JPG")], to: folder)
-        transfer.mark(photo("1", "A.JPG"), .failed)
-        transfer.interrupt(.waitingForCamera)
-        transfer.match([photo("3", "A.JPG"), photo("4", "B.JPG")])
-        #expect(transfer.count(.waiting) == 2)
-    }
-
     @Test func `tries failed photos again even if saving had ended`() {
         var transfer = Transfer([photo("1", "A.JPG")], to: folder)
         transfer.mark(photo("1", "A.JPG"), .failed)

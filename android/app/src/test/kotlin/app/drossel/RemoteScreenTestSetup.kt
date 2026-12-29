@@ -23,6 +23,7 @@ import drossel.camera.FakeRemote
 import drossel.camera.FakeRemote.Model
 import drossel.camera.RemoteTiming
 import drossel.camera.SonyRemote
+import java.util.concurrent.atomic.AtomicBoolean
 import kotlin.time.Duration.Companion.milliseconds
 import kotlin.time.Duration.Companion.seconds
 import org.junit.After
@@ -41,6 +42,8 @@ const val DIAL_MOVE_MS = 1_000L
 /** A finger moves over the dial by this much at a time. */
 val FINGER_STEP = Offset(x = -20f, y = 0f)
 const val FINGER_STEPS = 10
+
+private const val PICTURE_INTERVAL_MS = 20L
 
 @RunWith(RobolectricTestRunner::class)
 @Config(application = RemoteScreenTestSetup.App::class)
@@ -116,8 +119,25 @@ abstract class RemoteScreenTestSetup {
 
     protected fun startLive(kind: Model) {
         start(kind)
+        connect()
+    }
+
+    protected fun connect() {
         screen.onNodeWithText("Connect").performClick()
         waitFor(hasContentDescription("Live view"))
+    }
+
+    /** Call it before [connect]. Returns what pauses the live view. */
+    protected fun sendPicturesUntilPaused(): () -> Unit {
+        val isPaused = AtomicBoolean(false)
+        fake.liveView = {
+            while (!isPaused.get()) {
+                picture(FakeRemote.picture)
+                Thread.sleep(PICTURE_INTERVAL_MS)
+            }
+            Thread.sleep(HANG_MS)
+        }
+        return { isPaused.set(true) }
     }
 
     protected fun remoteActions(loadWhiteBalances: () -> Unit = {}) =

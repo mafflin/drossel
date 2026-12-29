@@ -83,22 +83,12 @@ class BrowseTransferTest : BrowsePhotosTestSetup() {
     }
 
     @Test
-    fun `unsaved photos wait while the camera is gone`() {
-        card(3)
-        open()
-        loseCameraDuring("DSC2")
-
-        save("DSC1", "DSC2", "DSC3")
-
-        assertEquals(2, state.count(PhotoStatus.WAITING))
-    }
-
-    @Test
     fun `lost camera - the transfer continues after connecting again, although all IDs changed`() {
         card(3)
         open()
         loseCameraDuring("DSC2")
         save("DSC1", "DSC2", "DSC3")
+        assertEquals(2, state.count(PhotoStatus.WAITING))
         assertEquals(Problem.DISCONNECTED, state.problem)
         assertEquals(3, state.items.size)
         assertFalse(browse.isOpen(camera))

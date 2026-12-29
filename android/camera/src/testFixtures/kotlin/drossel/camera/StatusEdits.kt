@@ -50,11 +50,6 @@ fun FakeRemote.offer(entry: String, choices: List<String>) {
         }
 }
 
-/** Offers the [function] no longer. */
-fun FakeRemote.withdraw(function: String) {
-    state.status = state.status.replace("\"$function\",", "")
-}
-
 /** Like a camera whose dial or menu is set to continuous shooting. */
 fun FakeRemote.offerOnlyBursts() {
     state.status = state.status.withFunction(SonyFunction.TAKE_PHOTO, SonyFunction.START_CONTINUOUS)

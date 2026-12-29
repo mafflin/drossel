@@ -251,10 +251,16 @@ class RemoteVideoScreenTest : RemoteScreenTestSetup() {
 
     @Test
     fun `still shows the recording while the live view pauses`() {
-        startWithDialOnVideo()
-        fake.liveView = { Thread.sleep(HANG_MS) }
+        start(Model.A6400)
+        val pauseLiveView = sendPicturesUntilPaused()
+        connect()
+        turnDialToVideo()
+
         startRecording()
-        waitFor(hasContentDescription("Recording") and hasStateDescription("0:01"))
+        pauseLiveView()
+        // By then, the app would say that it's waiting.
+        waitFor(hasContentDescription("Recording") and hasStateDescription("0:02"))
+
         screen.onNodeWithText("Waiting for picture…").assertDoesNotExist()
     }
 
@@ -269,6 +275,10 @@ class RemoteVideoScreenTest : RemoteScreenTestSetup() {
     /** Like [startVideoMode], but with the dial on the camera. */
     private fun startWithDialOnVideo() {
         startLive(Model.A6400)
+        turnDialToVideo()
+    }
+
+    private fun turnDialToVideo() {
         fake.video.turnDial(toVideo = true)
         waitFor(hasContentDescription("Record a video"))
     }

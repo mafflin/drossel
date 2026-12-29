@@ -79,7 +79,7 @@ struct DownloadTests {
         #expect(attempts.all.isEmpty)
     }
 
-    @Test func `full Mac is reported without retrying`() async {
+    @Test func `full storage is reported without retrying`() async {
         fake.setPhoto(photoName) { _ in Reply(body: photoBytes) }
         await expectCannotSave {
             try await camera.download(file()) { FullDestination(isFullOnWriting: true) }
@@ -87,7 +87,7 @@ struct DownloadTests {
         #expect(fake.photoRequests.count == 1)
     }
 
-    @Test func `Mac that turns out to be full on closing is reported`() async {
+    @Test func `storage that turns out to be full on closing is reported`() async {
         fake.setPhoto(photoName) { _ in Reply(body: photoBytes) }
         await expectCannotSave {
             try await camera.download(file()) { FullDestination(isFullOnWriting: false) }

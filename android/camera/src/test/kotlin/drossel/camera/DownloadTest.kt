@@ -135,7 +135,7 @@ class DownloadTest {
     }
 
     @Test
-    fun `full phone is reported without retrying`() {
+    fun `full storage is reported without retrying`() {
         fake.photos[PHOTO] = { Reply(HTTP_OK, bytes) }
         val full =
             object : OutputStream() {
@@ -150,7 +150,7 @@ class DownloadTest {
     }
 
     @Test
-    fun `phone that turns out to be full on closing is reported`() {
+    fun `storage that turns out to be full on closing is reported`() {
         fake.photos[PHOTO] = { Reply(HTTP_OK, bytes) }
         val full =
             object : ByteArrayOutputStream() {
@@ -162,7 +162,7 @@ class DownloadTest {
     }
 
     @Test
-    fun `cancelling stops a stuck download at once and closes the file`() = runBlocking {
+    fun `cancelling stops a stuck download at once`() = runBlocking {
         val stuck = CountDownLatch(1)
         val patient = SonyCamera(address = fake.address, timeout = ENDLESS)
         fake.photos[PHOTO] = {
@@ -179,7 +179,7 @@ class DownloadTest {
     }
 
     @Test
-    fun `cancelling midway is not retried or reported as an error`() = runBlocking {
+    fun `cancelling midway closes the file and isn't retried`() = runBlocking {
         fake.photos[PHOTO] = { Reply(HTTP_OK, bytes) }
         lateinit var download: Deferred<Long>
         download =

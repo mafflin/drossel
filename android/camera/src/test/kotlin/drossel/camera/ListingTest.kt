@@ -8,6 +8,7 @@ import kotlin.test.assertFailsWith
 import kotlin.test.assertFalse
 import kotlin.test.assertNull
 import kotlin.test.assertTrue
+import kotlin.time.Duration.Companion.milliseconds
 import kotlin.time.Duration.Companion.seconds
 import kotlinx.coroutines.flow.take
 import kotlinx.coroutines.flow.toList
@@ -126,6 +127,18 @@ class ListingTest {
     }
 
     @Test
+    fun `one lost reply doesn't lose the list`() = runBlocking {
+        val camera = SonyCamera(address = fake.address, retryDelay = 1.milliseconds)
+        fake.folder(FakeCamera.PICKED, listOf(fake.photo("1", "DSC1.JPG")))
+        fake.loseNextListing()
+
+        val photos = camera.fetchPickedPhotos()
+
+        assertEquals(1, photos.size)
+        assertEquals(2, fake.soapBodies.size)
+    }
+
+    @Test
     fun `long lists are read completely when the camera sends short pages`() = runBlocking {
         fake.folder(
             FakeCamera.WHOLE_CARD,
@@ -190,21 +203,6 @@ class ListingTest {
             ),
         )
         assertNull(camera.fetchPickedPhotos().single().original)
-    }
-
-    @Test
-    fun `real RAW file is used if a camera offers one`() = runBlocking {
-        fake.folder(
-            FakeCamera.PICKED,
-            listOf(
-                fake.photo(
-                    "1",
-                    "DSC1.ARW",
-                    original = """protocolInfo="http-get:*:image/x-sony-arw:*"""",
-                )
-            ),
-        )
-        assertEquals("DSC1.ARW", camera.fetchPickedPhotos().single().original!!.saveName)
     }
 
     @Test

@@ -56,6 +56,7 @@ class FakeCamera : AutoCloseable {
     val photoRequests = CopyOnWriteArrayList<String>()
 
     @Volatile private var asleep = false
+    @Volatile private var losesNextListing = false
 
     val hasEndedTransfer
         get() = soapActions.any { action -> END_TRANSFER in action }
@@ -67,6 +68,11 @@ class FakeCamera : AutoCloseable {
 
     fun answerAgain() {
         asleep = false
+    }
+
+    /** Drops the connection of the next Browse call without a reply. */
+    fun loseNextListing() {
+        losesNextListing = true
     }
 
     /** Recorded from a real a5100 in Send to Smartphone mode. */
@@ -188,8 +194,13 @@ class FakeCamera : AutoCloseable {
         val action = exchange.requestHeaders.getFirst("SOAPACTION").orEmpty()
         soapActions += action
         soapBodies += body
+        val isListing = action.endsWith("#Browse\"")
+        if (isListing && losesNextListing) {
+            losesNextListing = false
+            return
+        }
         when {
-            action.endsWith("#Browse\"") -> {
+            isListing -> {
                 fun argument(name: String) =
                     body.substringAfter("<$name>").substringBefore("</$name>")
                 val listing =

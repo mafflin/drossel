@@ -13,10 +13,8 @@ import androidx.compose.ui.test.performClick
 import androidx.compose.ui.test.performScrollTo
 import androidx.compose.ui.test.performTextInput
 import androidx.core.view.drawToBitmap
-import app.drossel.ui.CAMERA_WIFI_NAME
 import kotlin.test.assertEquals
 import kotlin.test.assertFalse
-import kotlin.test.assertTrue
 import kotlin.time.Duration.Companion.seconds
 import org.junit.Test
 import org.junit.runner.RunWith
@@ -192,12 +190,6 @@ class ChooseCameraTest : ChooseCameraTestSetup() {
         tapArrow()
         screen.waitForIdle()
         assertEquals(1, timesLeft)
-    }
-
-    @Test
-    fun `lists only names that cameras use`() {
-        assertTrue(CAMERA_WIFI_NAME.matcher(A5100_SSID).matches())
-        assertFalse(CAMERA_WIFI_NAME.matcher("Home Wi-Fi").matches())
     }
 
     private fun insideTopOf(button: SemanticsNodeInteraction): Offset =

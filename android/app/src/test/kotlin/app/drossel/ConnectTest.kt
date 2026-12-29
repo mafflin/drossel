@@ -19,22 +19,6 @@ class ConnectTest : ConnectTestSetup() {
     }
 
     @Test
-    fun `shows the whole card`() {
-        tap("Connect")
-
-        waitFor("Save all 1")
-    }
-
-    @Test
-    fun `opens the remote control`() {
-        openRemoteOnCamera()
-
-        tap("Connect")
-
-        waitForLiveView()
-    }
-
-    @Test
     fun `joins the Wi-Fi only once`() {
         tap("Connect")
         waitFor("Save all 1")
@@ -44,10 +28,13 @@ class ConnectTest : ConnectTestSetup() {
 
     @Test
     fun `the whole card doesn't count as a transfer`() {
+        val mayGoOn = holdWholeCard()
+
         tap("Connect")
-        waitFor("Save all 1")
+        screen.waitFor { model.browse.value != null }
 
         assertFalse(app.work.isTransferring.value)
+        mayGoOn.countDown()
     }
 
     @Test

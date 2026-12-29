@@ -31,6 +31,9 @@ private const val SLOW_STATUS_MS = 50L
 private const val SHORTEST_PAUSE_MS = 15L
 private const val PICTURE_INTERVAL_MS = 10L
 
+/** More than the app tries with a camera that's idle. */
+private const val MANY_STOPS = 8
+
 private fun nowMs() = TimeUnit.NANOSECONDS.toMillis(System.nanoTime())
 
 class RemoteBurstTest : RemoteControlTestSetup() {
@@ -214,13 +217,13 @@ class RemoteBurstTest : RemoteControlTestSetup() {
     @Test
     fun `asks the camera to stop a burst until it accepts that`() = live {
         fake.answers[SonyFunction.STOP_CONTINUOUS] = { attempt ->
-            if (attempt < 4) FakeRemote.DECLINED else FakeRemote.OK
+            if (attempt < MANY_STOPS) FakeRemote.DECLINED else FakeRemote.OK
         }
         fake.state.burst.focusTime = NEVER_FOCUSED_MS // Only so that it isn't idle.
         switchToBurst()
         control.startBurst()
         control.stopBurst()
-        untilCalled(SonyFunction.STOP_CONTINUOUS, times = 4)
+        untilCalled(SonyFunction.STOP_CONTINUOUS, times = MANY_STOPS)
     }
 
     @Test

@@ -146,6 +146,12 @@ abstract class RemoteControlTestSetup {
             while (fake.calls.count { call -> call == method } < times) delay(POLL_DELAY)
         }
 
+    /** Gives the app time for a wrong request. */
+    protected suspend fun untilMoreStatuses() {
+        val statusCount = fake.calls.count { call -> call == SonyFunction.GET_STATUS }
+        untilCalled(SonyFunction.GET_STATUS, times = statusCount + 2)
+    }
+
     protected fun answerSlowly(method: String) {
         fake.answers[method] = {
             Thread.sleep(SLOW_ANSWER_MS)

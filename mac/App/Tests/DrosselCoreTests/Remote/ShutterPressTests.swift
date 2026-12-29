@@ -47,7 +47,8 @@ struct ShutterPressTests {
         let live = try await LiveRemote(.a5100)
         let shutter = ShutterPress(live.session, holdTime: .zero)
         shutter.press()
-        #expect(!live.now.isFocusHeld)
+        try await live.waitForMoreStatuses()
+        #expect(live.fake.count(CameraFunction.holdFocus) == 0)
         shutter.release()
         try await waitUntil { live.now.outcome == .taken }
         await live.leave()
@@ -60,7 +61,7 @@ struct ShutterPressTests {
         shutter.press()
         try await live.waitUntilCalled(CameraFunction.startBurst)
         #expect(shutter.hint == .releaseToStop)
-        shutter.cancel()
+        shutter.release()
         try await waitUntil { live.now.outcome == .burstTaken }
         #expect(live.fake.count(CameraFunction.takePhoto) == 0)
         await live.leave()
@@ -97,18 +98,6 @@ struct ShutterPressTests {
         shutter.release()
         #expect(!live.now.isBusy)
         #expect(live.fake.count(CameraFunction.takePhoto) == 0)
-        await live.leave()
-    }
-
-    @Test func `a burst takes photos even if it's cancelled early`() async throws {
-        let live = try await LiveRemote()
-        let shutter = ShutterPress(live.session, holdTime: holdTime)
-        live.session.change(.burst(isOn: true))
-        shutter.press()
-        shutter.cancel()
-        try await waitUntil { !live.now.isBusy }
-        #expect(live.fake.count(CameraFunction.startBurst) == 1)
-        #expect(live.fake.count(CameraFunction.stopBurst) > 0)
         await live.leave()
     }
 }

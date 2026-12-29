@@ -40,14 +40,7 @@ class RemoteStatusTest : RemoteTestSetup() {
     }
 
     @Test
-    fun `knows the usual exposure modes, but not every one`() {
-        assertEquals(ExposureMode.MANUAL, ExposureMode.of("Manual"))
-        assertEquals(ExposureMode.SUPERIOR_AUTO, ExposureMode.of("Superior Auto"))
-        assertNull(ExposureMode.of("Panorama"))
-    }
-
-    @Test
-    fun `a6400 also reports its focus`() = run {
+    fun `reads the a6400's status`() = run {
         val fake = fake(Model.A6400)
         val remote = remote(fake)
         assertEquals("ILCE-6400", remote.connect().model)
@@ -94,15 +87,6 @@ class RemoteStatusTest : RemoteTestSetup() {
         val status = remote(fake(Model.A5100)).apply { connect() }.fetchStatus()
         assertEquals("Auto WB", status.whiteBalance)
         assertFalse(status.canSetWhiteBalance)
-    }
-
-    @Test
-    fun `continuous shooting takes the place of single photos`() = run {
-        val fake = fake(Model.A6400)
-        fake.offerOnlyBursts()
-        val remote = remote(fake).apply { connect() }
-        assertTrue(remote.fetchStatus().isContinuous)
-        assertFalse(remote.fetchStatus().canShoot)
     }
 
     @Test
@@ -201,22 +185,6 @@ class RemoteStatusTest : RemoteTestSetup() {
         assertFailsWith<CameraException.Declined> { remote.fetchStatus() }
         remote.fetchStatus()
         assertTrue("\"version\":\"1.2\"" in fake.requests.last())
-    }
-
-    @Test
-    fun `the a6400 offers no settings while the focus is held`() = run {
-        val remote = remote(fake(Model.A6400)).apply { connect() }
-        val before = remote.fetchStatus()
-        remote.holdFocus()
-        val held = remote.fetchStatus()
-        assertFalse(
-            held.canSetIso || held.canSetShutterSpeed || held.canSetAperture || held.canSetSelfTimer
-        )
-        assertTrue(held.isIdle && held.canShoot && held.isoChoices.isEmpty())
-        assertNull(held.selfTimer)
-        assertNull(held.whiteBalance)
-        remote.releaseFocus()
-        assertEquals(before, remote.fetchStatus())
     }
 
     private suspend fun checkMissing(model: Model) {

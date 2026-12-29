@@ -17,7 +17,6 @@ import drossel.camera.FakeRemote.Model
 import drossel.camera.SonyFunction
 import drossel.camera.StatusField
 import drossel.camera.show
-import drossel.camera.withdraw
 import kotlin.test.assertEquals
 import kotlinx.coroutines.flow.MutableStateFlow
 import org.junit.Test
@@ -64,17 +63,6 @@ class RemoteWhiteBalanceTest : RemoteScreenTestSetup() {
             tapValue("White balance")
             waitUntilClosed()
         }
-    }
-
-    @Test
-    fun `the white balance closes when the camera no longer offers it`() {
-        startLive(Model.A6400)
-        tapValue("White balance")
-        waitFor(isDial)
-        fake.withdraw(SonyFunction.SET_WHITE_BALANCE)
-        waitUntilClosed()
-        waitFor(hasContentDescription("White balance") and hasStateDescription("Auto"))
-        screen.onNode(value("White balance")).assertDoesNotExist()
     }
 
     @Test

@@ -41,11 +41,14 @@ let burstTimes: RemoteTimes = {
 /// A session with a fake camera.
 @MainActor
 final class LiveRemote {
+    private static let enoughWifiChecks = 3
+
     let fake: FakeRemote
     let session: RemoteSession
     private(set) var isLive = false
     /// Whether the Wi-Fi is up.
     var isAtCamera = true
+    private var wifiCheckCount = 0
     private var running: Task<Void, any Error>?
 
     /// `prepare` runs before the app connects. Returns once it shows the live view.
@@ -58,9 +61,15 @@ final class LiveRemote {
         session = RemoteSession(try await connector(to: fake)(), times)
         // Ends by itself if a test fails before `leave`.
         running = Task { [session, weak self] in
-            try await session.run(isAtCamera: { self?.isAtCamera ?? false }) { self?.isLive = true }
+            try await session.run(
+                isAtCamera: { self?.checkWifi() ?? false }, onLive: { self?.isLive = true })
         }
         try await waitUntil { isLive }
+    }
+
+    private func checkWifi() -> Bool {
+        wifiCheckCount += 1
+        return isAtCamera
     }
 
     var now: Remote { session.display.remote }
@@ -78,6 +87,18 @@ final class LiveRemote {
 
     func waitUntilCalled(_ function: String, times: Int = 1) async throws {
         try await waitUntil { fake.count(function) >= times }
+    }
+
+    /// Gives the app time for a wrong request.
+    func waitForMoreStatuses() async throws {
+        let statusCount = fake.count(CameraFunction.getStatus)
+        try await waitUntilCalled(CameraFunction.getStatus, times: statusCount + 2)
+    }
+
+    /// Also gives the app time, but works during a burst, when it doesn't ask for the status.
+    func waitForWifiChecks() async throws {
+        let enough = wifiCheckCount + Self.enoughWifiChecks
+        try await waitUntil { wifiCheckCount >= enough }
     }
 
     func reports(_ text: String) -> Bool {

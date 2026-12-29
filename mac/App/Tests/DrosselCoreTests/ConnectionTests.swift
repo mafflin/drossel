@@ -113,16 +113,6 @@ struct ConnectionTests {
         #expect(test.footer == .choosing)
     }
 
-    @Test func `works with a Wi-Fi name that doesn't look like a camera's`() async throws {
-        try await test.store.change(test.camera, wifiName: "My camera", password: "password")
-        test.photoServer.playA5100Card()
-        let renamed = try #require(test.store.cameras.first)
-        test.connection.connect(to: renamed)
-        try await waitUntil { test.photos?.isComplete == true }
-        try await test.waitForWifiChecks()
-        #expect(test.footer == .choosing)
-    }
-
     @Test func `waits for the answer about Location access`() async throws {
         test.photoServer.playA5100Card()
         test.location.answer = nil

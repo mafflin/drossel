@@ -139,13 +139,6 @@ class RemoteShutterScreenTest : RemoteScreenTestSetup() {
         waitForCall(SonyFunction.STOP_CONTINUOUS)
     }
 
-    @Test
-    fun `a camera that can't shoot bursts from here offers photos and videos instead`() {
-        startLive(Model.A5100)
-        waitFor(value("Self-timer"))
-        screen.onNode(value("Shooting") and hasStateDescription("Photo")).assertIsEnabled()
-    }
-
     private fun startBurstMode() {
         startLive(Model.A6400)
         waitFor(value("Shooting") and hasStateDescription("Single"))

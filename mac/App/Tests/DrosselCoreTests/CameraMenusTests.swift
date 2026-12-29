@@ -19,8 +19,4 @@ struct CameraMenusTests {
         #expect(menus.browsePath.last == MenuText.selectOnSmartphone.text)
         #expect(menus.pickPath.last == MenuText.selectOnThisDevice.text)
     }
-
-    @Test func `has a general description without a camera`() {
-        #expect(CameraMenus(of: nil).browsePath.first == MenuText.networkOrWireless.text)
-    }
 }

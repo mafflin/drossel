@@ -62,7 +62,7 @@ class RemoteShutterTest : RemoteTestSetup() {
     }
 
     @Test
-    fun `a long exposure is waited for, without taking another photo`() = run {
+    fun `waits for a long exposure, without taking another photo`() = run {
         val fake = fake(Model.A6400)
         val still = FakeRemote.error(FakeRemote.STILL_SHOOTING, "Still Capturing Not Finished")
         fake.answers[SonyFunction.TAKE_PHOTO] = {
@@ -131,7 +131,7 @@ class RemoteShutterTest : RemoteTestSetup() {
     }
 
     @Test
-    fun `failed focus and other refusals`() = run {
+    fun `says if the camera couldn't focus, declines or sends nonsense`() = run {
         val fake = fake(Model.A6400)
         val remote = remote(fake).apply { connect() }
         fake.answers[SonyFunction.TAKE_PHOTO] = {
@@ -161,7 +161,7 @@ class RemoteShutterTest : RemoteTestSetup() {
     }
 
     @Test
-    fun `gives up early on settings, but not on photos, and logs slow requests`() = run {
+    fun `waits longer for a photo than for a setting, and logs slow requests`() = run {
         val fake = fake(Model.A6400)
         val remote = impatientRemote(fake.descriptions).apply { connect() }
         for (method in listOf(SonyFunction.SET_ISO, SonyFunction.TAKE_PHOTO)) {

@@ -43,7 +43,7 @@ struct RemoteConnectTests {
         await #expect(performing: { try await connect(other, fake) }, throws: isInOtherMode)
     }
 
-    @Test func `asks again if a request is never answered`() async throws {
+    @Test func `connects soon even if a request is never answered`() async throws {
         let fake = FakeRemote(.a6400)
         fake.lose { function, attempt in
             let isLost = function == CameraFunction.getVersions && attempt == 1
@@ -66,7 +66,7 @@ struct RemoteConnectTests {
             performing: { try await connect(other, slow) }, throws: isUnreachable)
     }
 
-    @Test func `a camera that declines to start twice may be starting already`() async throws {
+    @Test func `goes on connecting if the camera declines to start twice`() async throws {
         let fake = FakeRemote(.a5100)
         fake.lose { function, attempt in
             function == CameraFunction.startShootingMode && attempt == 1

@@ -245,10 +245,20 @@ public class SonyCamera(
     /** Null if the camera refuses and [mayBeRefused]. */
     private suspend fun fetchPage(folder: String, start: Int, mayBeRefused: Boolean): String? =
         try {
-            oneAtATime.withLock { calls.fetchPage(folder, start) }
+            oneAtATime.withLock { fetchListing(folder, start) }
         } catch (e: CameraException.Refused) {
             if (mayBeRefused) null else throw e
         }
+
+    /** Tries twice, because one lost reply would throw away the list so far. */
+    private suspend fun fetchListing(folder: String, start: Int): String {
+        try {
+            return calls.fetchPage(folder, start)
+        } catch (_: CameraException.Unreachable) {
+            delay(retryDelay)
+        }
+        return calls.fetchPage(folder, start)
+    }
 
     public companion object {
         public val DEFAULT_ADDRESS: HttpUrl = cameraAddress(USUAL_PORT)

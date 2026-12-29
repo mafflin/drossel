@@ -48,13 +48,12 @@ struct RemoteSessionTests {
         await live.leave()
     }
 
-    @Test func `goes on if the camera can't list its white balances`() async throws {
+    @Test func `stays connected if the camera can't list its white balances`() async throws {
         let live = try await LiveRemote { fake in
             fake.answer(CameraFunction.getWhiteBalances) { _ in "broken" }
         }
         try await live.waitUntilCalled(CameraFunction.getWhiteBalances)
-        let statusCount = live.fake.count(CameraFunction.getStatus)
-        try await live.waitUntilCalled(CameraFunction.getStatus, times: statusCount + 2)
+        try await live.waitForMoreStatuses()
         #expect(live.now.canShoot)
         await live.leave()
     }
@@ -67,17 +66,11 @@ struct RemoteSessionTests {
         await live.waitForEnd()
     }
 
-    @Test func `says when the Wi-Fi is lost`() async throws {
-        let live = try await LiveRemote()
-        live.isAtCamera = false
-        try await waitUntil { live.now.isLost }
-        await live.waitForEnd()
-    }
-
     @Test func `does nothing after the end`() async throws {
         let live = try await LiveRemote()
         live.isAtCamera = false
         await live.waitForEnd()
+        #expect(live.now.isLost)
         let callCount = live.fake.calls.count
         live.session.takePhoto()
         live.session.change(.iso("400"))

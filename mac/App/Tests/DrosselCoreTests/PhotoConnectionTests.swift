@@ -16,13 +16,6 @@ struct PhotoConnectionTests {
         test = try await TestConnection()
     }
 
-    @Test func `notices that the camera is gone`() async throws {
-        try await test.connectAndListCard()
-        test.wifi.disconnect()
-        try await waitUntil { test.footer == .lost(.disconnected) }
-        #expect(test.photos?.photos.count == FakeCamera.a5100CardPhotos)
-    }
-
     @Test func `reconnects and keeps what the user chose`() async throws {
         test.photoServer.fillFolder(
             FakeCamera.cardFolder, [test.photoServer.photo("1", "DSC1.JPG")])

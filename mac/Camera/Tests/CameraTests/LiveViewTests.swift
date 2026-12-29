@@ -7,7 +7,7 @@ struct LiveViewTests {
     private let fake = FakeRemote(.a6400)
     private let pictures = Locked<[Data]>([])
 
-    @Test func `shows pictures and stops when it's cancelled`() async throws {
+    @Test func `live view shows pictures and stops when it's no longer needed`() async throws {
         let view = try await showLiveView()
         try await waitUntil { count > 2 }
         #expect(fake.count(CameraFunction.stopLiveView) == 0)
@@ -16,7 +16,7 @@ struct LiveViewTests {
         #expect(fake.count(CameraFunction.stopLiveView) == 1)
     }
 
-    @Test func `leaves out what isn't a picture`() async throws {
+    @Test func `live view leaves out what isn't a picture`() async throws {
         fake.behavior.use { behavior in
             behavior.liveView = { stream in
                 stream.packet(kind: 2, Data([9]), padding: 3)
@@ -32,7 +32,7 @@ struct LiveViewTests {
         view.cancel()
     }
 
-    @Test func `goes on after a broken stream`() async throws {
+    @Test func `live view goes on after a broken stream`() async throws {
         fake.behavior.use { behavior in
             behavior.liveView = { stream in stream.picture(FakeRemote.picture) }
         }
@@ -42,7 +42,7 @@ struct LiveViewTests {
         view.cancel()
     }
 
-    @Test func `ends when the camera is gone or sends nonsense`() async throws {
+    @Test func `live view ends when the camera is gone or sends nonsense`() async throws {
         fake.behavior.use { behavior in
             behavior.liveView = { stream in stream.bytes(Data(count: 200)) }
         }
@@ -54,7 +54,7 @@ struct LiveViewTests {
             performing: { try await remote.showLiveView { _ in } }, throws: isUnreachable)
     }
 
-    @Test func `never follows a link to elsewhere`() async throws {
+    @Test func `live view never follows a link to elsewhere`() async throws {
         fake.answer(CameraFunction.startLiveView) { _ in
             #"{"id":1,"result":["http://example.com/live"]}"#
         }

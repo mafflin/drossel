@@ -98,7 +98,7 @@ class RemoteVideoTest : RemoteTestSetup() {
     }
 
     @Test
-    fun `repeats a stop whose reply gets lost, but not a start`() = run {
+    fun `repeats the end of a video if its reply gets lost, but not the start`() = run {
         val fake = fake(Model.A6400)
         val remote = remote(fake, repeatTime = 10.seconds).apply { connect() }
         fake.video.turnDial(toVideo = true)

@@ -30,7 +30,7 @@ struct RemoteShutterTests {
         #expect(fake.count(CameraFunction.awaitPhoto) == 2)
     }
 
-    @Test func `a refusal after a lost reply may mean that the photo is done`() async throws {
+    @Test func `doesn't say that a long exposure failed if only its reply got lost`() async throws {
         fake.answer(CameraFunction.takePhoto) { _ in FakeRemote.error(FakeRemote.stillShooting) }
         fake.answer(CameraFunction.awaitPhoto) { _ in FakeRemote.error(FakeRemote.notAvailable) }
         fake.lose { function, attempt in function == CameraFunction.awaitPhoto && attempt == 1 }

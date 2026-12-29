@@ -19,25 +19,25 @@ struct FinderTests {
         )
     }
 
-    @Test func `finds all photos on the a5100`() async throws {
+    @Test func `finds the whole card of the a5100`() async throws {
         photoServer.playA5100Card()
         remoteServer.close()
         #expect(try await finder.find() == .allPhotos)
     }
 
-    @Test func `finds all photos on the a6400`() async throws {
+    @Test func `finds the whole card of the a6400`() async throws {
         photoServer.playA6400Card()
         remoteServer.close()
         #expect(try await finder.find() == .allPhotos)
     }
 
-    @Test func `finds picked photos`() async throws {
+    @Test func `finds photos picked on the a5100`() async throws {
         photoServer.playA5100()
         remoteServer.close()
         #expect(try await finder.find() == .pickedPhotos)
     }
 
-    @Test func `finds the remote control of the a5100`() async throws {
+    @Test func `finds the remote control of the a5100 at its other address`() async throws {
         photoServer.close()
         remoteServer.playA5100Remote()
         #expect(try await finder.find() == .remoteControl)

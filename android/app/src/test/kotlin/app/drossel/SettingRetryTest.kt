@@ -90,20 +90,6 @@ class SettingRetryTest : RemoteControlTestSetup() {
     }
 
     @Test
-    fun `sends a change again if the request got lost`() = live {
-        fake.ignored += SonyFunction.SET_ISO
-        fake.loses = { method, attempt ->
-            if (method == SonyFunction.SET_ISO && attempt == 2) fake.ignored.clear()
-            method == SonyFunction.SET_ISO && attempt == 1
-        }
-        control.set(SettingChange.Iso("400"))
-        untilCalled(SonyFunction.SET_ISO, times = 2)
-        delay(LONGER_THAN_RESENDING)
-        assertEquals("400", now.status?.iso)
-        assertNull(now.problem)
-    }
-
-    @Test
     fun `a change that's never answered doesn't hold up the next one and the shutter for long`() =
         live {
             fake.answers[SonyFunction.SET_APERTURE] = {

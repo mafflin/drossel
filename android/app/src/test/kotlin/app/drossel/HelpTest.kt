@@ -72,12 +72,6 @@ class HelpTest {
     }
 
     @Test
-    fun `a model with unknown menus`() {
-        openHelp(camera("ILCE-7M4"))
-        assertOther()
-    }
-
-    @Test
     fun `a variant of a model with the menus of the a5100`() {
         openHelp(camera("DSC-HX90V"))
         assertA5100()

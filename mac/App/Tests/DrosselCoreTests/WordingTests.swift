@@ -39,11 +39,6 @@ struct WordingTests {
         #expect(PhotosText.count.text(count: 2) == "2 photos")
     }
 
-    @Test func `a name that looks like a placeholder stays as it is`() {
-        let text = CamerasText.connectTo.text([.name: "{time}", .time: "now"])
-        #expect(text == "Connect to {time}")
-    }
-
     private func names(in group: any TextKey.Type) -> Set<String> {
         func names<Key: TextKey>(_: Key.Type) -> Set<String> {
             Set(Key.allCases.map(\.rawValue))

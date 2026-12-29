@@ -22,6 +22,8 @@ struct PhotoTriggerTests {
         live.session.takePhoto()
         live.session.takePhoto()
         try await waitUntil { live.now.outcome == .taken }
+        // A second photo would only start after the first one.
+        try await waitUntil { live.now.outcome == nil }
         #expect(live.fake.count(CameraFunction.takePhoto) == 1)
         await live.leave()
     }
@@ -76,11 +78,11 @@ struct PhotoTriggerTests {
         try await waitUntil { !live.now.isFocusHeld }
         live.session.takePhoto()
         try await waitUntil { live.now.outcome == .taken }
-        #expect(live.fake.count(CameraFunction.releaseFocus) == 0)
         await live.leave()
+        #expect(live.fake.count(CameraFunction.releaseFocus) == 0)
     }
 
-    @Test func `still lets go if the reply to holding the focus got lost`() async throws {
+    @Test func `still lets go of the focus if the reply to holding it got lost`() async throws {
         let live = try await LiveRemote { fake in
             fake.lose { function, _ in function == CameraFunction.holdFocus }
         }

@@ -6,11 +6,11 @@ import Testing
 
 @MainActor
 struct BurstTriggerTests {
-    @Test func `shoots until the shutter is let go`() async throws {
+    @Test func `shoots a burst until the shutter is let go`() async throws {
         let live = try await burstRemote()
         live.session.holdBurst()
         try await live.waitUntilCalled(CameraFunction.startBurst)
-        try await waitUntil { live.reports(CameraFunction.startBurst) }
+        try await live.waitForWifiChecks()
         #expect(live.fake.count(CameraFunction.stopBurst) == 0)
         live.session.releaseBurst()
         #expect(live.now.activity == .takingBurst(isHeld: false))
@@ -40,7 +40,7 @@ struct BurstTriggerTests {
         #expect(live.fake.count(CameraFunction.stopBurst) == 0)
     }
 
-    @Test func `asks the camera to stop until it accepts that`() async throws {
+    @Test func `asks the camera to stop a burst until it accepts that`() async throws {
         let live = try await burstRemote { fake in
             fake.answer(CameraFunction.stopBurst) { attempt in
                 attempt < 3 ? FakeRemote.error(FakeRemote.notAvailable) : FakeRemote.ok
@@ -54,7 +54,7 @@ struct BurstTriggerTests {
         await live.leave()
     }
 
-    @Test func `stops soon even if the reply to the start never comes`() async throws {
+    @Test func `a burst stops soon even if the reply to its start never comes`() async throws {
         let live = try await burstRemote(times: shortTimes) { fake in
             fake.lose { function, _ in
                 if function == CameraFunction.startBurst { Thread.sleep(forTimeInterval: hangTime) }
@@ -70,7 +70,7 @@ struct BurstTriggerTests {
         await live.leave()
     }
 
-    @Test func `goes on if only the reply to the start got lost`() async throws {
+    @Test func `a burst goes on if only the reply to its start got lost`() async throws {
         let live = try await burstRemote { fake in
             fake.lose { function, _ in function == CameraFunction.startBurst }
         }

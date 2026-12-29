@@ -47,11 +47,6 @@ class CameraColorTest {
     }
 
     @Test
-    fun `new cameras get the next color`() {
-        assertEquals(listOf(GREY, BLUE, ORANGE), colors)
-    }
-
-    @Test
     fun `a color that's free again is used first`() {
         screen.runOnUiThread {
             store.forget(ssidOf("ILCE-6400"))

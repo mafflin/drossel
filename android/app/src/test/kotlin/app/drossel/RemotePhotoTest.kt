@@ -50,6 +50,7 @@ class RemotePhotoTest : RemoteControlTestSetup() {
         control.takePhoto()
         control.holdFocus()
         until { state -> !state.isShooting }
+        untilMoreStatuses() // A second photo would only start after the first one.
         assertEquals(1, fake.calls.count { call -> call == SonyFunction.TAKE_PHOTO })
         assertFalse(SonyFunction.HOLD_FOCUS in fake.calls)
     }

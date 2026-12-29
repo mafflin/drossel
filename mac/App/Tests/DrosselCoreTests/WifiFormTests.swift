@@ -43,12 +43,15 @@ struct WifiFormTests {
     }
 
     @Test func `adds the chosen camera`() async {
-        let form = newForm()
+        let passwords = FakePasswords()
+        let store = emptyStore(passwords)
+        let form = WifiForm(store: store, wifi: wifi, location: location)
         form.choose(wifiName)
         form.password = " password \nsecond\nthird"
         #expect(form.canSave)
         #expect(await form.save())
         #expect(store.cameras.map(\.wifiName) == [wifiName])
+        #expect(passwords.all == [wifiName: "password"])
     }
 
     @Test(arguments: ["short", "pässword", String(repeating: "x", count: 64)])

@@ -69,10 +69,15 @@ abstract class ConnectTestSetup {
     protected fun openRemoteOnCamera() = app.photos.stopAnswering()
 
     /** Holds up the list of picked photos until the result is counted down. */
-    protected fun holdPickedPhotos(): CountDownLatch {
+    protected fun holdPickedPhotos() = holdFolder(FakeCamera.PICKED)
+
+    /** Holds up the list of the whole card until the result is counted down. */
+    protected fun holdWholeCard() = holdFolder(FakeCamera.WHOLE_CARD)
+
+    private fun holdFolder(folder: String): CountDownLatch {
         val mayGoOn = CountDownLatch(1)
-        val answer = app.photos.folders.getValue(FakeCamera.PICKED)
-        app.photos.folders[FakeCamera.PICKED] = { start, count ->
+        val answer = app.photos.folders.getValue(folder)
+        app.photos.folders[folder] = { start, count ->
             mayGoOn.await(HOLD_SECONDS, TimeUnit.SECONDS)
             answer(start, count)
         }

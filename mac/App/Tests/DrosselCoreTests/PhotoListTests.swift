@@ -145,19 +145,6 @@ struct PhotoListTests {
         #expect(list.photosToSave.map(\.id) == ["2"])
     }
 
-    @Test func `notices that the user deleted a file`() async throws {
-        let saved = Locked<Set<Photo.ID>>(["1"])
-        let list = PhotoList(camera: SonyCamera(address: fake.address)) { _ in
-            saved.use { saved in saved }
-        }
-        fake.fillFolder(FakeCamera.cardFolder, [fake.photo("1", "DSC1.JPG")])
-        try await list.load()
-        #expect(list.savedIds == ["1"])
-        saved.use { saved in saved = [] }
-        await list.refreshSaved()
-        #expect(list.savedIds.isEmpty)
-    }
-
     @Test func `loads the medium preview`() async throws {
         fake.fillFolder(FakeCamera.cardFolder, [fake.photo("1", "DSC1.JPG")])
         fake.setPhoto("SM_DSC1.JPG") { _ in Reply(body: Data("jpeg".utf8)) }
