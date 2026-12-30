@@ -207,6 +207,8 @@
     <string name="video">Video</string>
     <string name="last_photo">Last photo</string>
     <string name="loading_last_photo">Loading the last photo</string>
+    <string name="last_burst">Burst taken, no preview</string>
+    <string name="no_burst_preview">The camera doesn\'t provide previews of bursts</string>
     <string name="preview_note">Preview. To download the original, use Send to Smartphone on the camera.</string>
     <string name="self_timer">Self-timer</string>
     <string name="exposure_compensation">Exposure compensation</string>

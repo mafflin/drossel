@@ -15,6 +15,7 @@ public final class RemoteSession {
     private let camera: SonyRemote
     private let times: ConnectionTimes
     private let tasks = SessionTasks()
+    private let message: OutcomeMessage
     private let monitor: StatusMonitor
     private let settings: SettingSender
     private let lastPhoto: LastPhotoLoader
@@ -25,12 +26,12 @@ public final class RemoteSession {
 
     init(_ camera: SonyRemote, _ times: RemoteTimes) {
         let connection = RemoteConnection(camera: camera, display: display, tasks: tasks)
-        let message = OutcomeMessage(connection, times.messages)
         self.camera = camera
         self.times = times.connection
+        message = OutcomeMessage(connection, times.messages)
         monitor = StatusMonitor(connection)
         settings = SettingSender(connection, monitor, message, times.settings)
-        lastPhoto = LastPhotoLoader(connection, times.shooting)
+        lastPhoto = LastPhotoLoader(connection)
         photo = PhotoTrigger(connection, monitor, settings, message, lastPhoto, times.shooting)
         burst = BurstTrigger(connection, monitor, settings, message, lastPhoto, times.shooting)
         video = VideoTrigger(connection, monitor, settings, message, times.video)
@@ -46,6 +47,8 @@ public final class RemoteSession {
     /// Takes photos until `releaseBurst`, but at least one.
     func holdBurst() { burst.hold() }
     func releaseBurst() { burst.release() }
+    /// Says why there's only an icon after a burst.
+    func explainMissingPreview() { message.show(.noBurstPreview) }
 
     /// Switches between photos and videos.
     func switchVideoMode() { video.switchMode() }

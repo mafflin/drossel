@@ -5,16 +5,21 @@ import Observation
 @MainActor
 @Observable
 public final class LastPhotoViewer {
+    private let session: RemoteSession
     private let display: RemoteDisplay
     private var openedPreview: Data?
 
     public init(_ session: RemoteSession) {
+        self.session = session
         display = session.display
     }
 
-    /// Not while recording, so that nothing gets in the way of stopping.
-    public var canOpen: Bool {
-        loadedPreview != nil && !display.remote.isLocked && !display.remote.isRecording
+    public var canOpen: Bool { loadedPreview != nil && isCameraFree }
+
+    public var canExplainBurst: Bool { display.remote.lastPhoto == .burst && isCameraFree }
+
+    public func explainBurst() {
+        if canExplainBurst { session.explainMissingPreview() }
     }
 
     /// Only for the photo that was opened. The next one must not open by itself. A recording can
@@ -35,6 +40,9 @@ public final class LastPhotoViewer {
     public func close() {
         openedPreview = nil
     }
+
+    /// Not while recording, so that nothing gets in the way of stopping.
+    private var isCameraFree: Bool { !display.remote.isLocked && !display.remote.isRecording }
 
     private var loadedPreview: Data? {
         if case .loaded(let preview) = display.remote.lastPhoto { preview } else { nil }

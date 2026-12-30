@@ -87,6 +87,11 @@ class RemoteControl(
         session?.burst?.stop()
     }
 
+    /** Says why there's only an icon after a burst. */
+    fun explainMissingPreview() {
+        session?.explainMissingPreview()
+    }
+
     /** Switches between photos and videos. */
     fun switchVideoMode() {
         session?.video?.switchVideoMode()

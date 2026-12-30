@@ -41,7 +41,7 @@ class FakeRemote(private val model: Model) : AutoCloseable {
     val descriptions: List<HttpUrl> = listOf("$address$DESCRIPTION_PATH".toHttpUrl())
 
     /** Where the preview in [pictures] is. */
-    val previewAddress = "$address${model.previewPath}"
+    private val previewAddress = "$address${model.previewPath}"
 
     /** Null for a camera in Send to Smartphone mode. */
     @Volatile

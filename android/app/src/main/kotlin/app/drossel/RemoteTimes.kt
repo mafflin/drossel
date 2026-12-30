@@ -47,8 +47,6 @@ class ShootingTimes(
     /** A camera that isn't focusing by then doesn't need to, for example with manual focus. */
     val focusStartTime: Duration = 500.milliseconds,
     val savingTime: Duration = 30.seconds,
-    /** How long the camera may take to report the previews of a saved burst. */
-    val burstPreviewTime: Duration = 3.seconds,
 )
 
 class VideoTimes(

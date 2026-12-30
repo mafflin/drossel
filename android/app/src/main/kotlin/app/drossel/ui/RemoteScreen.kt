@@ -21,11 +21,16 @@ data class RemoteActions(
 
 class ShootingActions(
     val shoot: () -> Unit,
-    val startBurst: () -> Unit,
-    val stopBurst: () -> Unit,
+    val burst: BurstActions,
     val holdFocus: () -> Unit,
     val releaseFocus: () -> Unit,
     val setNextTimer: () -> Unit,
+)
+
+class BurstActions(
+    val start: () -> Unit,
+    val stop: () -> Unit,
+    val explainMissingPreview: () -> Unit,
 )
 
 class VideoActions(

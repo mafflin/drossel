@@ -23,7 +23,6 @@ struct RemoteStatusReply {
         static let functions = Field(entry: "availableApiList", name: "names")
         static let shootingKind = Field(entry: "shootMode", name: "currentShootMode")
         static let selfTimer = Field(entry: "selfTimer", name: "currentSelfTimer")
-        static let burstPhotos = Field(entry: "contShooting", name: "contShootingUrl")
 
         static let selfTimerChoices = selfTimer.sibling("selfTimerCandidates")
         static let burstChoices = burst.sibling("candidate")
@@ -56,9 +55,6 @@ struct RemoteStatusReply {
 
     /// In every entry.
     private static let typeField = "type"
-
-    /// In every photo of a burst.
-    private static let previewField = "postviewUrl"
 
     /// Sent if the lens doesn't report its aperture.
     private static let noAperture = "--"
@@ -107,9 +103,6 @@ struct RemoteStatusReply {
         let modes = Set(choices(.burstChoices))
         status.isBurst = current(.burst).map { mode in mode != SonyRemote.singleMode }
         status.hasBurst = modes.isSuperset(of: [SonyRemote.singleMode, SonyRemote.burstMode])
-        status.burstPreviews = value(.burstPhotos).items.compactMap { photo in
-            photo.text(Self.previewField).flatMap { address in URL(string: address) }
-        }
     }
 
     private func readExposure(to status: inout RemoteStatus) {

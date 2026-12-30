@@ -9,6 +9,8 @@ public enum Outcome: Sendable {
     case unsure
     case notChanged
     case burstTaken
+    /// Explains `LastPhoto.burst` after a click on it.
+    case noBurstPreview
     case videoSaved
     case notRecorded
     /// The camera hasn't stopped the video.

@@ -15,7 +15,7 @@ public struct RemoteMessage: Equatable, Sendable {
     public init?(_ remote: Remote, isPictureLate: Bool) {
         if remote.isLost { return nil }
         if let outcome = remote.outcome {
-            self.init(outcome.message, mood: outcome.isGood ? .good : .bad)
+            self.init(outcome.message, mood: outcome.mood)
             return
         }
         if let message = Self.progress(of: remote, isPictureLate: isPictureLate) {
@@ -52,6 +52,11 @@ public struct RemoteMessage: Equatable, Sendable {
 }
 
 extension Outcome {
+    fileprivate var mood: RemoteMessage.Mood {
+        if self == .noBurstPreview { return .neutral }
+        return isGood ? .good : .bad
+    }
+
     fileprivate var message: MessageText {
         switch self {
         case .taken: .taken
@@ -60,6 +65,7 @@ extension Outcome {
         case .unsure: .unsure
         case .notChanged: .notChanged
         case .burstTaken: .burstTaken
+        case .noBurstPreview: .noBurstPreview
         case .videoSaved: .videoSaved
         case .notRecorded: .notRecorded
         case .stillRecording: .stillRecording

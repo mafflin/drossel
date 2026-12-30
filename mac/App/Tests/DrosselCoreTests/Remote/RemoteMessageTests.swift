@@ -17,6 +17,12 @@ struct RemoteMessageTests {
         #expect(RemoteMessage(remote, isPictureLate: true)?.mood == .bad)
     }
 
+    @Test func `a missing preview of a burst is no problem`() {
+        var remote = Remote()
+        remote.outcome = .noBurstPreview
+        #expect(RemoteMessage(remote, isPictureLate: false)?.mood == .neutral)
+    }
+
     @Test func `a late picture is normal while a photo is taken`() {
         var remote = Remote()
         #expect(

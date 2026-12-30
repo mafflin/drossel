@@ -74,7 +74,6 @@ final class BurstTrigger {
     }
 
     private func shoot() async throws -> Outcome {
-        let olderPreviews = display.remote.status?.burstPreviews ?? []
         let hasPhotos: Bool
         do {
             hasPhotos = try await takePhotosUntilReleased()
@@ -83,7 +82,7 @@ final class BurstTrigger {
         }
         if !hasPhotos { return .declined }
 
-        lastPhoto.loadBurst(after: olderPreviews)
+        lastPhoto.showBurst()
         return .burstTaken
     }
 

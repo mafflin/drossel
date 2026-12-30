@@ -9,6 +9,10 @@ struct MiniatureTests {
         #expect(Miniature(nil, decoded: oldDecoded) == nil)
     }
 
+    @Test func `there's none after a burst`() {
+        #expect(Miniature(.burst, decoded: oldDecoded) == nil)
+    }
+
     @Test func `the first photo loads without a picture`() throws {
         let nothing: DecodedPreview<String>? = nil
 

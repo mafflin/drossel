@@ -113,6 +113,7 @@ private fun resultMessage(remote: Remote): Message? =
         Outcome.DECLINED -> Message(R.string.no_photo, Mood.BAD)
         Outcome.UNSURE -> Message(R.string.unsure_photo, Mood.BAD)
         Outcome.BURST_TAKEN -> Message(R.string.photos_taken, Mood.GOOD)
+        Outcome.NO_BURST_PREVIEW -> Message(R.string.no_burst_preview, Mood.NEUTRAL)
         Outcome.NOT_CHANGED -> Message(R.string.not_changed, Mood.BAD)
         Outcome.VIDEO_SAVED -> Message(R.string.video_saved, Mood.GOOD)
         Outcome.NOT_RECORDED -> Message(R.string.not_recorded, Mood.BAD)

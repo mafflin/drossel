@@ -4,7 +4,7 @@ public enum RemoteText: String, TextKey {
     case title, liveView, loadingSettings
     case takePhoto, recordVideo, stopRecording, shutterKey
     case releaseToShoot, releaseToCancel, releaseToStop, takingPhoto
-    case lastPhoto, loadingLastPhoto, previewNote
+    case lastPhoto, loadingLastPhoto, lastBurst, previewNote
     case continuousShooting, lostAdvice, lostRecordingAdvice, connectAgain
 }
 
@@ -14,7 +14,7 @@ public enum MessageText: String, TextKey {
 
     case recording, takingPhotos, waitingForPicture
     case focused, cannotFocus, focusing
-    case taken, noFocus, declined, unsure, notChanged, burstTaken
+    case taken, noFocus, declined, unsure, notChanged, burstTaken, noBurstPreview
     case videoSaved, notRecorded, stillRecording
     case switchingToVideo, switchingToPhoto, startingVideo, savingVideo
 }

@@ -23,7 +23,11 @@ struct LastPhotoButton: View {
 
     var body: some View {
         ZStack {
-            if let miniature { button(miniature) }
+            if lastPhoto == .burst {
+                BurstButton(viewer: viewer)
+            } else if let miniature {
+                button(miniature)
+            }
         }
         .frame(width: Self.size, height: Self.size)
         .background {
@@ -82,6 +86,26 @@ struct LastPhotoButton: View {
         }
         if Task.isCancelled { return }  // There's a newer photo.
         decoded = DecodedPreview(preview: preview, picture: jpeg?.image)
+    }
+}
+
+/// Stands for the photos of a burst, which have no preview. A click says so.
+private struct BurstButton: View {
+    let viewer: LastPhotoViewer
+
+    var body: some View {
+        Button(action: viewer.explainBurst) {
+            Color.clear
+                .overlay {
+                    Image(systemName: "photo.on.rectangle")
+                        .font(.title)
+                        .foregroundStyle(.secondary)
+                }
+                .background(.background.secondary)
+        }
+        .buttonStyle(MiniatureStyle(isBright: viewer.canExplainBurst))
+        .disabled(!viewer.canExplainBurst)
+        .accessibilityLabel(RemoteText.lastBurst.text)
     }
 }
 

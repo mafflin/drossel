@@ -17,6 +17,7 @@ import androidx.compose.ui.test.onNodeWithContentDescription
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
 import androidx.compose.ui.test.performSemanticsAction
+import app.drossel.ui.BurstActions
 import app.drossel.ui.DrosselRoot
 import app.drossel.ui.ProblemActions
 import app.drossel.ui.RemoteActions
@@ -174,7 +175,7 @@ abstract class RemoteScreenTestSetup {
     protected fun remoteActions(loadWhiteBalances: () -> Unit = {}) =
         RemoteActions(
             setWatched = {},
-            shooting = ShootingActions({}, {}, {}, {}, {}, {}),
+            shooting = ShootingActions({}, BurstActions({}, {}, {}), {}, {}, {}),
             video = VideoActions({}, {}, {}),
             change = {},
             loadWhiteBalances = loadWhiteBalances,

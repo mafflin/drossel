@@ -10,6 +10,7 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
+import app.drossel.LastPhoto
 import app.drossel.Remote
 import app.drossel.RemoteSetting
 import app.drossel.SettingChange
@@ -67,8 +68,11 @@ class LiveState(
         get() = input.isLastPhotoOpen
 
     /** Not while recording, so that nothing gets in the way of stopping. */
-    val canOpenLastPhoto: Boolean
-        get() = miniature?.loadedImage != null && !isLocked && !remote.isRecording
+    val canTapLastPhoto: Boolean
+        get() {
+            val hasAnswer = miniature?.loadedImage != null || remote.lastPhoto is LastPhoto.Burst
+            return hasAnswer && !isLocked && !remote.isRecording
+        }
 
     fun openLastPhoto() {
         input.isLastPhotoOpen = true

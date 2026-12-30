@@ -222,6 +222,7 @@ h1,h2{font-size:22px;line-height:28px;font-weight:400}
 #mini{position:relative;display:grid;place-items:center;width:56px;height:56px;padding:0;border:2px solid #333;border-radius:16px;background:#111;overflow:hidden}
 #mini img{position:absolute;width:100%;height:100%;object-fit:cover}#mini:disabled{opacity:.38}#mini.waiting{opacity:1}#mini.waiting img{opacity:.35}
 #mini .spin{position:relative;border-color:#fff4;border-top-color:#fff}
+#mini .i{display:none;color:#fffb}#mini.burst .i{display:block}
 /* The same photo, larger, in a bottom sheet. A swipe down, or a tap beside it, closes it. */
 #large{position:absolute;inset:0;z-index:5;overflow:hidden}
 #large .shade{position:absolute;inset:0;width:100%;background:#00000073;animation:appear .3s}
@@ -434,6 +435,7 @@ body:not(.on-mac) .only-mac,body.on-mac .only-phone,body.on-mac #phone{display:n
 /* The last photo is a round button above the shutter, and opens in a popover that grows with the window. Its space is always kept. */
 #mac #shoot{gap:26px}
 #mac #mini{width:80px;height:80px;border:0;border-radius:50%;background:var(--card2);box-shadow:0 0 0 1px var(--rim),0 2px 8px #0000001f}
+#mac #mini .i{width:28px;height:28px;color:var(--dim)}
 #mac #mini .spin{width:24px;height:24px;border-width:3px;border-color:var(--rim);border-top-color:var(--ink)}
 /* The panel's edge can be dragged. */
 #mac{--panel:340px}#edge{position:absolute;z-index:4;top:0;bottom:0;right:calc(var(--panel) - 4px);width:8px;cursor:col-resize;touch-action:none}
@@ -578,7 +580,7 @@ const SCENARIOS={
     rfocus:["Focus fails","no photo"],
     rno:["Camera declines","no photo"],
     runsure:["Shutter reply lost","maybe a photo"],
-    rmini:["Miniature doesn't load","after a photo or burst"],
+    rmini:["Miniature doesn't load","after a photo"],
     rdial:["Dial on video","a6400 only"],
     rnovideo:["Recording doesn't start","while in video mode"],
     rnostop:["Recording doesn't stop","once"],
@@ -1319,18 +1321,23 @@ function drawPhoto(){
 }
 /* A newer photo replaces one that is still loading. */
 async function loadPhoto(me,photo){
-  const loading=R.photoLoading={};rpaint();
+  const loading=R.photoLoading={};R.isBurstLast=false;rpaint();
   await wait(PHOTO_LOAD_TIMES[code(S.cam.ssid)]||PHOTO_LOAD_TIMES["ILCE-6400"]);
   if(me!=run||R.photoLoading!==loading)return;
   R.photoLoading=null;R.photo=strike("rmini")?null:photo;rpaint();
 }
+const NO_BURST_PREVIEW="The camera doesn't provide previews of bursts";
+/* The camera has no previews of a burst, so an icon stands for its photos. */
+function showBurstIcon(){R.photo=R.photoLoading=null;R.isBurstLast=true;rpaint()}
 function paintMini(isLocked){
   const button=$("#mini");if(!button)return;
   const image=$("img",button),isLoading=!!R.photoLoading,isNew=!!R.photo&&image.src!==R.photo;
-  button.style.visibility=R.photo||isLoading?"":"hidden";
-  button.disabled=isLocked||isLoading||!R.photo;
+  const isBurst=!!R.isBurstLast&&!isLoading;
+  button.style.visibility=R.photo||isLoading||isBurst?"":"hidden";
+  button.disabled=isLocked||isLoading||!(R.photo||isBurst);
   button.classList.toggle("waiting",isLoading);
-  button.setAttribute("aria-label",isLoading?"Loading the last photo":"Last photo");
+  button.classList.toggle("burst",isBurst);
+  button.setAttribute("aria-label",isLoading?"Loading the last photo":isBurst?"Burst taken, no preview":"Last photo");
   $(".spin",button).hidden=!isLoading;
   image.hidden=!R.photo;
   if(!isNew)return;
@@ -1386,12 +1393,12 @@ function remote(){
    <div id="view"><div id="pic"><canvas width="640" height="424" role="img" aria-label="Live view from ${esc(nameOf(S.cam))}"></canvas><div id="flash"></div><div id="count" hidden></div></div><div id="pill" role="status" hidden></div><div id="warn" role="alert" hidden></div></div>
    <div id="read"></div><div id="dial"></div>
    <div id="ctl"><div id="lost" role="alert" hidden></div>
-   <div id="shoot"><button id="mini"><img alt="" hidden><i class="spin" hidden></i></button><button id="shutter" aria-label="Take a photo"><b></b></button><button id="timer" class="side"></button></div><p id="hint"></p>${choiceSwitch()}</div></div>`;
+   <div id="shoot"><button id="mini"><img alt="" hidden><i class="spin" hidden></i>${ic("burst")}</button><button id="shutter" aria-label="Take a photo"><b></b></button><button id="timer" class="side"></button></div><p id="hint"></p>${choiceSwitch()}</div></div>`;
 }
 function wireLive(me){
   $("#pic canvas").onclick=()=>{R.drawer=null;rpaint()};
   if($("#timer"))$("#timer").onclick=setNextTimer;
-  if($("#mini"))$("#mini").onclick=()=>showLarge(true);
+  if($("#mini"))$("#mini").onclick=()=>R.isBurstLast?say(me,NO_BURST_PREVIEW,"",3500):showLarge(true);
   $$("[data-choice]").forEach(button=>button.onclick=()=>choose(button.dataset.choice,me));
   shutter(me);rpaint();
 }
@@ -1535,13 +1542,12 @@ function shutter(me){
 async function burst(me){
   const b=$("#shutter"),f=$("#flash");R.busy=R.bursting=true;R.blur=0;R.focus=["Taking photos…","busy"];rpaint();
   b.classList.remove("busy");b.classList.add("half");
-  let lastPhoto;
-  do{lastPhoto=drawPhoto();f.classList.remove("on");void f.offsetWidth;f.classList.add("on");await wait(250);if(me!=run)return}while(R.bursting&&!R.lost);
+  do{f.classList.remove("on");void f.offsetWidth;f.classList.add("on");await wait(250);if(me!=run)return}while(R.bursting&&!R.lost);
   b.classList.remove("half");R.bursting=false;
   if(R.lost){R.busy=false;return rpaint()}
   R.focus=null;rpaint();await wait(500);if(me!=run)return; /* Saving the last ones. */
   R.busy=false;const done=R.focus=["Photos taken","good"];
-  loadPhoto(me,lastPhoto);
+  showBurstIcon();
   setTimeout(()=>{if(me==run&&R.focus===done){R.focus=null;R.blur=1.6;rpaint()}},2000);
 }
 /* The camera on which a recording was running when the connection was lost. */
@@ -1584,7 +1590,7 @@ async function shoot(me,focused){
   const failed=strike("rno")?"The camera didn't take the photo":strike("runsure")?"Photo may not have been taken":null;
   if(failed){await wait(500);if(me!=run)return;R.busy=false;
     /* If a photo was taken after all, the one before would look like it. */
-    if(failed==="Photo may not have been taken")R.photo=R.photoLoading=null;
+    if(failed==="Photo may not have been taken"){R.photo=R.photoLoading=null;R.isBurstLast=false}
 R.focus=[failed,"bad"];rpaint();setTimeout(()=>{if(me==run&&!R.busy&&R.focus?.[1]=="bad"){R.focus=null;rpaint()}},3500);return}
   if(!focused){R.blur=0;await wait(500);if(me!=run)return}
   liveScene($("#pic canvas"),performance.now());
@@ -1797,7 +1803,7 @@ function macRemote(){
     `<div id="live"><div class="top"><span>Mode</span><div id="mode">${mode}</div></div>
     <div id="view"><div id="pic"><canvas width="640" height="424" role="img" aria-label="Live view from ${esc(nameOf(S.cam))}"></canvas><div id="flash"></div><div id="count" hidden></div></div><div id="pill" role="status" hidden></div><div id="warn" role="alert" hidden></div></div>
     <div id="read"></div><div id="dial"></div>
-    <div id="ctl"><div id="lost" role="alert" hidden></div><div id="shoot"><button id="mini" onmousedown="event.preventDefault()"><img alt="" hidden><i class="spin" hidden></i></button><button id="shutter" title="Space"><b></b></button></div><p id="hint"></p></div><div id="edge" onpointerdown="this.setPointerCapture(event.pointerId)" onpointermove="dragPanel(event)"></div></div>`;
+    <div id="ctl"><div id="lost" role="alert" hidden></div><div id="shoot"><button id="mini" onmousedown="event.preventDefault()"><img alt="" hidden><i class="spin" hidden></i>${ic("burst")}</button><button id="shutter" title="Space"><b></b></button></div><p id="hint"></p></div><div id="edge" onpointerdown="this.setPointerCapture(event.pointerId)" onpointermove="dragPanel(event)"></div></div>`;
 }
 const NARROWEST_PANEL=300,NARROWEST_VIEW=260;
 function dragPanel(event){

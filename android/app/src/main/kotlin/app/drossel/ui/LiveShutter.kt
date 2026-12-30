@@ -71,9 +71,9 @@ private fun LiveShutter(live: LiveState) {
             cancelHold = actions.releaseFocus,
             startBurst = {
                 live.dial.stop()
-                actions.startBurst()
+                actions.burst.start()
             },
-            stopBurst = actions.stopBurst,
+            stopBurst = actions.burst.stop,
         ),
     )
 }

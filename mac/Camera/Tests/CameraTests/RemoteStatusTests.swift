@@ -54,13 +54,6 @@ struct RemoteStatusTests {
         #expect(status.exposureCompensation?.steps == -15...15)
     }
 
-    @Test func `reads where the previews of a burst are`() async throws {
-        let remote = try await connect(fake)
-        let previews = ["1.JPG", "2.JPG"].map { name in fake.address.appending(path: name) }
-        fake.state.showBurst(previews: previews)
-        #expect(try await remote.status().burstPreviews == previews)
-    }
-
     @Test func `always sends the fields of a request in the same order`() async throws {
         _ = try await connect(fake)
         #expect(!fake.bodies.isEmpty)

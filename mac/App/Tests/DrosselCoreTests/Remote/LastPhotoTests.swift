@@ -99,40 +99,25 @@ struct LastPhotoTests {
         await live.leave()
     }
 
-    @Test func `shows the last photo of a burst`() async throws {
+    @Test func `a burst replaces the last photo`() async throws {
         let live = try await LiveRemote(times: burstTimes)
         try await live.takeAndLoad(oldPreview)
-        live.setPreview { newPreview }
 
         try await live.takeBurst()
-        // The first one can't be loaded.
-        let firstPreview = live.fake.address.appending(path: "first.JPG")
-        live.fake.state.showBurst(previews: [firstPreview, live.fake.previewUrl])
 
-        try await waitUntil { live.now.lastPhoto == .loaded(newPreview) }
+        #expect(live.now.lastPhoto == .burst)
         await live.leave()
     }
 
-    @Test func `shows nothing if the camera has no previews of a burst`() async throws {
+    @Test func `a new photo replaces a burst`() async throws {
         let live = try await LiveRemote(times: burstTimes)
-        try await live.takeAndLoad(oldPreview)
-
         try await live.takeBurst()
+        live.session.change(.burst(isOn: false))
+        try await waitUntil { live.now.status?.isBurst == false && live.now.canShoot }
 
-        try await waitUntil { live.now.lastPhoto == nil }
-        await live.leave()
-    }
+        try await live.takeAndLoad(newPreview)
 
-    @Test func `doesn't show a photo of an older burst`() async throws {
-        let live = try await LiveRemote(times: burstTimes)
-        try await live.takeAndLoad(oldPreview)
-        live.fake.state.showBurst(previews: [live.fake.previewUrl])
-        try await waitUntil { live.now.status?.burstPreviews.isEmpty == false }
-
-        try await live.takeBurst()
-
-        try await waitUntil { live.now.lastPhoto?.isLoading != true }
-        #expect(live.now.lastPhoto == nil)
+        #expect(live.now.lastPhoto == .loaded(newPreview))
         await live.leave()
     }
 

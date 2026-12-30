@@ -52,6 +52,20 @@ struct LastPhotoViewerTests {
         await live.leave()
     }
 
+    @Test func `explains for a moment why a burst has no preview`() async throws {
+        let live = try await LiveRemote(times: burstTimes)
+        let viewer = LastPhotoViewer(live.session)
+        try await live.takeBurst()
+        try await waitUntil { viewer.canExplainBurst }
+
+        viewer.explainBurst()
+
+        #expect(live.now.outcome == .noBurstPreview)
+        #expect(!viewer.isOpen)
+        try await waitUntil { live.now.outcome == nil }
+        await live.leave()
+    }
+
     @Test func `doesn't open while the camera is busy`() async throws {
         let live = try await LiveRemote()
         let viewer = LastPhotoViewer(live.session)

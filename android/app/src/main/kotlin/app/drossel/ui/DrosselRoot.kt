@@ -145,8 +145,12 @@ private fun RemotePlace(model: AppViewModel, remote: Remote) =
                 shooting =
                     ShootingActions(
                         shoot = model::takePhoto,
-                        startBurst = model::startBurst,
-                        stopBurst = model::stopBurst,
+                        burst =
+                            BurstActions(
+                                start = model::startBurst,
+                                stop = model::stopBurst,
+                                explainMissingPreview = model::explainMissingPreview,
+                            ),
                         holdFocus = model::holdFocus,
                         releaseFocus = model::releaseFocus,
                         setNextTimer = model::setNextTimer,

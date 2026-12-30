@@ -29,7 +29,7 @@ let shortTimes = RemoteTimes(
     shooting: ShootingTimes(
         focusStatusDelay: .milliseconds(20), checkDelay: .milliseconds(10),
         releaseCheckDelay: .milliseconds(5), shortestBurst: .milliseconds(400),
-        focusStartTime: .milliseconds(200), burstPreviewTime: .seconds(1)),
+        focusStartTime: .milliseconds(200)),
     messages: MessageTimes(successTime: .milliseconds(200), problemTime: .milliseconds(200)),
     video: VideoTimes(
         checkDelay: .milliseconds(10), switchTime: .milliseconds(400),

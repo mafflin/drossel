@@ -87,17 +87,6 @@ class RemoteStatusTest : RemoteTestSetup() {
     }
 
     @Test
-    fun `reads where the previews of a burst are`() = run {
-        val fake = fake(Model.A6400)
-        val remote = connectedRemote(fake)
-        val previews = listOf("${fake.address}/1.JPG", "${fake.address}/2.JPG")
-
-        fake.showBurst(previews)
-
-        assertEquals(previews, remote.fetchStatus().burstPreviews.map { url -> url.toString() })
-    }
-
-    @Test
     fun `lists the white balances that need nothing else`() = run {
         val fake = fake(Model.A6400)
         val remote = connectedRemote(fake)

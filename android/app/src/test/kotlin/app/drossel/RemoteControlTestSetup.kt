@@ -65,7 +65,6 @@ private val SHORT_TIMES =
                 checkDelay = 10.milliseconds,
                 shortestBurst = 400.milliseconds,
                 focusStartTime = 200.milliseconds,
-                burstPreviewTime = 1.seconds,
             ),
         video =
             VideoTimes(

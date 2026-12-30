@@ -16,9 +16,10 @@ public struct Miniature<Picture> {
     public let picture: Picture?
     public let isLoading: Bool
 
-    /// Nil without a photo, or if it's unreadable. `decoded` may still be of the photo before.
+    /// Nil without a photo, after a burst, or if the photo is unreadable. `decoded` may still be of
+    /// the photo before.
     public init?(_ lastPhoto: LastPhoto?, decoded: DecodedPreview<Picture>?) {
-        guard let lastPhoto else { return nil }
+        guard let lastPhoto, lastPhoto != .burst else { return nil }
         let isDecoded = decoded?.preview == lastPhoto.preview
         isLoading = lastPhoto.isLoading || !isDecoded
         picture = decoded?.picture

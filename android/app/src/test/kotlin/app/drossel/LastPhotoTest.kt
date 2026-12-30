@@ -2,11 +2,11 @@ package app.drossel
 
 import drossel.camera.FakeRemote
 import drossel.camera.SonyFunction
-import drossel.camera.showBurst
 import java.util.concurrent.CountDownLatch
 import java.util.concurrent.atomic.AtomicInteger
 import kotlin.test.Test
 import kotlin.test.assertContentEquals
+import kotlin.test.assertEquals
 import kotlin.test.assertIs
 import kotlin.test.assertNull
 
@@ -100,36 +100,33 @@ class LastPhotoTest : RemoteControlTestSetup() {
     }
 
     @Test
-    fun `shows the last photo of a burst`() = live {
+    fun `a burst replaces the last photo`() = live {
         takeAndLoad(OLD_PREVIEW)
-        fake.pictures.preview = { NEW_PREVIEW }
 
         takeBurst()
-        // The first one can't be loaded.
-        fake.showBurst(listOf("${fake.address}/first.JPG", fake.previewAddress))
 
-        untilLoaded(NEW_PREVIEW)
+        assertIs<LastPhoto.Burst>(now.lastPhoto)
     }
 
     @Test
-    fun `shows nothing if the camera has no previews of a burst`() = live {
-        takeAndLoad(OLD_PREVIEW)
-
+    fun `a new photo replaces a burst`() = live {
         takeBurst()
+        control.set(SettingChange.Burst(isBurst = false))
+        until { state -> state.status?.isBurst == false && state.canShoot }
 
-        until { state -> state.lastPhoto == null }
+        takeAndLoad(NEW_PREVIEW)
+
+        assertContentEquals(NEW_PREVIEW, now.lastPhoto?.preview)
     }
 
     @Test
-    fun `doesn't show a photo of an older burst`() = live {
-        takeAndLoad(OLD_PREVIEW)
-        fake.showBurst(listOf(fake.previewAddress))
-        until { state -> state.status?.burstPreviews.orEmpty().isNotEmpty() }
-
+    fun `explains for a moment why a burst has no preview`() = live {
         takeBurst()
 
-        val finished = until { state -> state.lastPhoto !is LastPhoto.Loading }
-        assertNull(finished.lastPhoto)
+        control.explainMissingPreview()
+
+        assertEquals(Outcome.NO_BURST_PREVIEW, now.result)
+        until { state -> state.result == null }
     }
 
     @Test

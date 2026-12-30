@@ -33,7 +33,6 @@ public final class FakeRemoteState: Sendable {
     private static let burstMode = "Continuous"
     private static let firstVersion = #""version":"1.0""#
     private static let missingEntry = "null"
-    private static let statusStart = #""result":["#
     private static let focused = "Focused"
     private static let focusing = "Focusing"
     private static let focusFailed = "Failed"
@@ -71,13 +70,6 @@ public final class FakeRemoteState: Sendable {
     public func leaveOut(_ type: String) {
         guard let entry = try? Regex(#"\{[^{}]*"type":\s*"\#(type)"[^{}]*\}"#) else { return }
         values.use { values in values.status.replace(entry, with: Self.missingEntry) }
-    }
-
-    /// Adds the photos of a burst to the status. Not recorded, but as Sony describes it.
-    public func showBurst(previews: [URL]) {
-        let photos = previews.map { url in #"{"postviewUrl":"\#(url)"}"# }.joined(separator: ",")
-        let entry = #"{"type":"contShooting","contShootingUrl":[\#(photos)]}"#
-        replace([Self.statusStart: Self.statusStart + entry + ","])
     }
 
     /// Like the dial of the a6400, or an accepted switch on the a5100.

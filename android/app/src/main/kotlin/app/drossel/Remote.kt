@@ -16,6 +16,8 @@ enum class Outcome {
     UNSURE,
     NOT_CHANGED,
     BURST_TAKEN,
+    /** Explains [LastPhoto.Burst] after a tap on it. */
+    NO_BURST_PREVIEW,
     VIDEO_SAVED,
     NOT_RECORDED,
     /** The camera hasn't stopped the video. */

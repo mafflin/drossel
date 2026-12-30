@@ -85,7 +85,6 @@ class BurstTrigger(
     }
 
     private suspend fun shoot(released: CompletableDeferred<Unit>): Outcome {
-        val olderPreviews = display.current?.status?.burstPreviews.orEmpty()
         val hasPhotos =
             try {
                 takePhotosUntil(released)
@@ -94,7 +93,7 @@ class BurstTrigger(
             }
         if (!hasPhotos) return Outcome.DECLINED
 
-        lastPhoto.loadBurst(olderPreviews)
+        lastPhoto.showBurst()
         return Outcome.BURST_TAKEN
     }
 

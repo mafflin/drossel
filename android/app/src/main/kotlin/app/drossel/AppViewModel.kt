@@ -100,6 +100,8 @@ class AppViewModel(
 
     fun stopBurst() = tasks.remoteControl.stopBurst()
 
+    fun explainMissingPreview() = tasks.remoteControl.explainMissingPreview()
+
     fun switchVideoMode() = tasks.remoteControl.switchVideoMode()
 
     fun startOrStopVideo() = tasks.remoteControl.startOrStopVideo()

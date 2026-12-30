@@ -113,6 +113,20 @@ class RemoteShutterScreenTest : RemoteScreenTestSetup() {
     }
 
     @Test
+    fun `tapping the icon after a burst says why there's no preview`() {
+        startBurstMode()
+        shutter.performTouchInput { down(center) }
+        waitForCall(SonyFunction.START_CONTINUOUS)
+        shutter.performTouchInput { up() }
+        val burstIcon = value("Burst taken, no preview") and isEnabled()
+        waitFor(burstIcon)
+
+        screen.onNode(burstIcon).performClick()
+
+        waitFor("The camera doesn't provide previews of bursts")
+    }
+
+    @Test
     fun `tapping the chosen half of the switch does nothing`() {
         startLive(Model.A6400)
         waitFor(chosen("Single"))

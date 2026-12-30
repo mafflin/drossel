@@ -24,7 +24,7 @@ data class Miniature(val image: ImageBitmap?, val isLoading: Boolean) {
 
 private class DecodedPreview(val preview: ByteArray, val image: ImageBitmap?)
 
-/** Null without a photo, or if it's unreadable. */
+/** Null without a photo, after a burst, or if the photo is unreadable. */
 @Composable
 fun rememberMiniature(lastPhoto: LastPhoto?): Miniature? {
     val preview = lastPhoto?.preview
@@ -36,7 +36,7 @@ fun rememberMiniature(lastPhoto: LastPhoto?): Miniature? {
 }
 
 private fun miniatureOf(lastPhoto: LastPhoto?, decoded: DecodedPreview?): Miniature? {
-    if (lastPhoto == null) return null
+    if (lastPhoto == null || lastPhoto is LastPhoto.Burst) return null
     val isDecoded = decoded?.preview === lastPhoto.preview
     val isLoading = lastPhoto is LastPhoto.Loading || !isDecoded
     val isUnreadable = !isLoading && decoded?.image == null
