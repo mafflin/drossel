@@ -79,7 +79,7 @@ class MediaStoreLibrary(context: Context, private val saved: SavedPhotos) : Phot
         photo: Photo,
         file: PhotoFile,
         write: suspend (open: () -> OutputStream) -> Unit,
-    ) =
+    ) {
         withContext(Dispatchers.IO) {
             val uri = create(file)
             var isComplete = false
@@ -92,6 +92,7 @@ class MediaStoreLibrary(context: Context, private val saved: SavedPhotos) : Phot
             }
             saved.add(camera, photo, uri)
         }
+    }
 
     /** Makes the photo visible to other apps. */
     private fun publish(uri: Uri) {

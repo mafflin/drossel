@@ -54,6 +54,13 @@ struct RemoteStatusTests {
         #expect(status.exposureCompensation?.steps == -15...15)
     }
 
+    @Test func `reads where the previews of a burst are`() async throws {
+        let remote = try await connect(fake)
+        let previews = ["1.JPG", "2.JPG"].map { name in fake.address.appending(path: name) }
+        fake.state.showBurst(previews: previews)
+        #expect(try await remote.status().burstPreviews == previews)
+    }
+
     @Test func `always sends the fields of a request in the same order`() async throws {
         _ = try await connect(fake)
         #expect(!fake.bodies.isEmpty)
@@ -74,7 +81,7 @@ struct RemoteStatusTests {
         try await remote.setExposureCompensation(-4)
         try await remote.setSelfTimer(5)
         try await remote.setWhiteBalance(.flash)
-        try await remote.setBurst(true)
+        try await remote.setBurst(isOn: true)
         let status = try await remote.status()
         #expect(status.shutterSpeed == "2\"")
         #expect(status.aperture == "8.0")
@@ -100,7 +107,7 @@ struct RemoteStatusTests {
 
     @Test func `starts and stops a recording`() async throws {
         let remote = try await connect(a5100)
-        try await remote.setVideoMode(true)
+        try await remote.setVideoMode(isOn: true)
         #expect(try await remote.status().isVideo)
         try await remote.startVideo()
         #expect(try await remote.status().isRecording)

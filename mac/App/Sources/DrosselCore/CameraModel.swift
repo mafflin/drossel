@@ -21,6 +21,16 @@ public enum CameraShape: String, CaseIterable, Sendable {
 
 /// `code` is the end of the Wi-Fi name, such as `DIRECT-xxE0:ILCE-5100`.
 public struct CameraModel: Hashable, Sendable {
+    private struct KnownShape {
+        let codes: Regex<Substring>
+        let shape: CameraShape
+
+        init(_ codes: Regex<Substring>, _ shape: CameraShape) {
+            self.codes = codes
+            self.shape = shape
+        }
+    }
+
     /// The position is the version, so the first one is never used.
     private static let numerals = ["", "I", "II", "III", "IV", "V", "VI", "VII", "VIII", "IX"]
 
@@ -44,33 +54,33 @@ public struct CameraModel: Hashable, Sendable {
     }
 
     private var interchangeableLensShape: CameraShape {
-        let shapes: [(code: Regex<Substring>, shape: CameraShape)] = [
-            (/ILCE-5[01]00/, .a5100),
-            (/ILCE-6[0134]00A?/, .a6400),
-            (/ILCE-6[56]00/, .a6600),
-            (/ILCE-(?:7M[23]|7RM[234]A?|7SM2|9|9M2)/, .fullSize),
-            (/ILCE-7[RS]?/, .fullSizeFirst),
-            (/ILCE-7C/, .a7c),
-            (/ILCA-(?:77|99)M2/, .aMount),
+        let shapes = [
+            KnownShape(/ILCE-5[01]00/, .a5100),
+            KnownShape(/ILCE-6[0134]00A?/, .a6400),
+            KnownShape(/ILCE-6[56]00/, .a6600),
+            KnownShape(/ILCE-(?:7M[23]|7RM[234]A?|7SM2|9|9M2)/, .fullSize),
+            KnownShape(/ILCE-7[RS]?/, .fullSizeFirst),
+            KnownShape(/ILCE-7C/, .a7c),
+            KnownShape(/ILCA-(?:77|99)M2/, .aMount),
         ]
         return shape(from: shapes)
     }
 
     private var fixedLensShape: CameraShape {
-        let shapes: [(code: Regex<Substring>, shape: CameraShape)] = [
-            (/DSC-RX100M[2-7]A?/, .pocket),
-            (/DSC-(?:HX[569]0V?|HX80|HX9[59]|WX220|WX3[05]0|WX500)/, .travel),
-            (/DSC-(?:RX10(?:M[234])?|HX400V?)/, .longZoom),
-            (/DSC-RX1RM2/, .rx1),
-            (/DSC-RX0(?:M2)?/, .rx0),
-            (/ZV-1A?/, .zv1),
-            (/ZV-E10/, .zvE10),
+        let shapes = [
+            KnownShape(/DSC-RX100M[2-7]A?/, .pocket),
+            KnownShape(/DSC-(?:HX[569]0V?|HX80|HX9[59]|WX220|WX3[05]0|WX500)/, .travel),
+            KnownShape(/DSC-(?:RX10(?:M[234])?|HX400V?)/, .longZoom),
+            KnownShape(/DSC-RX1RM2/, .rx1),
+            KnownShape(/DSC-RX0(?:M2)?/, .rx0),
+            KnownShape(/ZV-1A?/, .zv1),
+            KnownShape(/ZV-E10/, .zvE10),
         ]
         return shape(from: shapes)
     }
 
-    private func shape(from shapes: [(code: Regex<Substring>, shape: CameraShape)]) -> CameraShape {
-        shapes.first { known in code.wholeMatch(of: known.code) != nil }?.shape ?? .generic
+    private func shape(from shapes: [KnownShape]) -> CameraShape {
+        shapes.first { known in code.wholeMatch(of: known.codes) != nil }?.shape ?? .generic
     }
 
     /// `ILCE-7RM3` is the "Sony a7R III". Nil if it isn't a Sony code.

@@ -96,12 +96,7 @@ fun ValueDial(
     isCurrent: () -> Boolean,
 ) {
     val stop = stopSpacing(values.ruler, isVertical)
-    val strip = rememberDialStrip(state, values, stop)
-    NoticeTouches(strip)
-    ChooseWhenStopped(strip)
-    FollowCamera(strip, values.current)
-    ReportMiddle(strip)
-    StopOnRequest(strip, isCurrent)
+    val strip = rememberDialStrip(state, values, stop, isCurrent)
 
     BoxWithConstraints(
         Modifier.fillMaxSize()

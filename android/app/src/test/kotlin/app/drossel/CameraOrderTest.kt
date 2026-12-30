@@ -27,6 +27,9 @@ private const val SCROLL_TO_END_MS = 3_000L
 /** Long enough to notice if it scrolls. */
 private const val NO_SCROLL_MS = 2_000L
 
+/** A finger moves in small steps. */
+private const val DRAG_STEPS = 10
+
 /** The screen has room for all three cameras. */
 @RunWith(RobolectricTestRunner::class)
 @Config(qualifiers = PHONE)
@@ -59,12 +62,20 @@ class CameraOrderTest {
     }
 
     @Test
-    fun `a short drag, a swipe or a cancelled drag changes nothing`() {
-        card("a5100").drag(0.3f)
+    fun `a short drag changes nothing`() {
+        card("a5100").drag(cards = 0.3f)
         assertOrder("a5100", "a6400", "RX100 VII")
-        card("a5100").drag(1f, hold = 0)
+    }
+
+    @Test
+    fun `a swipe changes nothing`() {
+        card("a5100").drag(cards = 1f, hold = 0)
         assertOrder("a5100", "a6400", "RX100 VII")
-        card("a5100").drag(1f, cancel = true)
+    }
+
+    @Test
+    fun `a cancelled drag changes nothing`() {
+        card("a5100").drag(cards = 1f, cancel = true)
         assertOrder("a5100", "a6400", "RX100 VII")
     }
 
@@ -176,8 +187,8 @@ class CameraOrderTest {
                 card("a5100").fetchSemanticsNode().boundsInRoot.top
         performTouchInput { down(center) }
         screen.mainClock.advanceTimeBy(hold)
-        repeat(10) {
-            performTouchInput { moveBy(Offset(0f, slot * cards / 10)) }
+        repeat(DRAG_STEPS) {
+            performTouchInput { moveBy(Offset(0f, slot * cards / DRAG_STEPS)) }
             screen.mainClock.advanceTimeByFrame()
         }
         performTouchInput { if (cancel) cancel() else up() }

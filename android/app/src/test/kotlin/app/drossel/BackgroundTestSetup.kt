@@ -55,8 +55,7 @@ abstract class BackgroundTestSetup {
         get() = extras.getString(Notification.EXTRA_TEXT)
 
     protected fun newModel() =
-        ViewModelProvider(store, ViewModelProvider.AndroidViewModelFactory(app))[
-            AppViewModel::class.java]
+        ViewModelProvider(store, viewModelFactory(app))[AppViewModel::class.java]
 
     @Before
     fun fill() {

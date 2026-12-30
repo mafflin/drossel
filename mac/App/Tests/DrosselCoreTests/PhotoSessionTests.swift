@@ -41,9 +41,43 @@ final class PhotoSessionTests {
         #expect(try Data(contentsOf: folder.url.appending(path: "DSC1.JPG")) == photoBytes)
         #expect(session.list.photosToSave.isEmpty)
         #expect(session.marks.values.allSatisfy { mark in mark == .saved })
+    }
+
+    @Test func `offers a saved photo again once its file is deleted`() async throws {
+        session.save(to: folder)
+        try await waitUntil { session.footer == .saved }
         try FileManager.default.removeItem(at: folder.url.appending(path: "DSC2.JPG"))
+
         await session.list.refreshSaved()
+
         #expect(session.list.photosToSave.map(\.name) == ["DSC2.JPG"])
+    }
+
+    @Test func `can save as long as something isn't saved`() async throws {
+        #expect(session.canSave)
+
+        session.save(to: folder)
+        try await waitUntil { session.footer == .saved }
+        session.saving.dismiss()
+
+        #expect(!session.canSave)
+    }
+
+    @Test func `can only save newly selected photos while others are being saved`() async throws {
+        session.list.selection = [id("DSC1.JPG")]
+        try await startBlockedSaving()
+        #expect(!session.canSave)
+
+        session.list.selection = [id("DSC2.JPG")]
+
+        #expect(session.canSave)
+        await unblockAndFinish()
+    }
+
+    @Test func `can't save while the camera is gone`() {
+        session.lose(.disconnected)
+
+        #expect(!session.canSave)
     }
 
     @Test func `never replaces a file`() async throws {

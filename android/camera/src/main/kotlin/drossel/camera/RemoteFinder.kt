@@ -47,12 +47,13 @@ internal class RemoteFinder(
         }
 
     /** Null if the camera has nothing at [address]. */
-    private suspend fun fetchDescription(address: HttpUrl): String? =
-        try {
+    private suspend fun fetchDescription(address: HttpUrl): String? {
+        return try {
             calls.fetchText(address)
         } catch (_: SocketTimeoutException) {
             calls.fetchText(address) // A single request can get lost.
         }
+    }
 
     /** Null if it's not about the remote control. */
     private fun parseDescription(description: String, address: HttpUrl): FoundRemote? {

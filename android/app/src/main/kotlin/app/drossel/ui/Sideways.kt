@@ -23,6 +23,10 @@ private val SIDEWAYS_MAX_HEIGHT = 480.dp
 private val CENTERED_MAX_WIDTH = 600.dp
 private val LIST_MARGIN = 16.dp
 
+/** In the middle of a wide screen. Changes nothing on a phone held upright. */
+val CENTERED =
+    Modifier.fillMaxWidth().wrapContentWidth().widthIn(max = CENTERED_MAX_WIDTH).fillMaxWidth()
+
 /** Whether there's little height, but enough width to put things next to each other. */
 @Composable
 fun isSideways(): Boolean {
@@ -53,11 +57,7 @@ fun hasLittleHeight(): Boolean {
 val ScreenInsets: WindowInsets
     @Composable get() = WindowInsets.systemBars.union(WindowInsets.displayCutout)
 
-/** In the middle of a wide screen. Changes nothing on a phone held upright. */
-val Centered =
-    Modifier.fillMaxWidth().wrapContentWidth().widthIn(max = CENTERED_MAX_WIDTH).fillMaxWidth()
-
-/** Like [Centered] for a list, which can be scrolled from the sides too. */
+/** Like [CENTERED] for a list, which can be scrolled from the sides too. */
 @Composable
 fun listSideSpace(): Dp {
     if (isSideways()) return LIST_MARGIN

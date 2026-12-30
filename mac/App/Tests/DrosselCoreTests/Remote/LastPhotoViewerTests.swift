@@ -1,11 +1,7 @@
 import FakeCamera
-import Foundation
 import Testing
 
 @testable import DrosselCore
-
-private let oldPreview = Data("old".utf8)
-private let newPreview = Data("new".utf8)
 
 @MainActor
 struct LastPhotoViewerTests {

@@ -68,8 +68,8 @@ class RemoteVideoTest : RemoteControlTestSetup() {
         assertFalse(fake.video.isRecording)
         until { state -> state.canShoot }
         until { state -> state.recordingSince == null }
-        assertEquals(1, fake.calls.count { call -> call == SonyFunction.START_VIDEO })
-        assertEquals(1, fake.calls.count { call -> call == SonyFunction.STOP_VIDEO })
+        assertEquals(1, fake.count(SonyFunction.START_VIDEO))
+        assertEquals(1, fake.count(SonyFunction.STOP_VIDEO))
     }
 
     @Test
@@ -88,7 +88,7 @@ class RemoteVideoTest : RemoteControlTestSetup() {
         fake.loses = { method, _ -> method == SonyFunction.START_VIDEO }
         startRecording()
         assertNull(now.result)
-        assertEquals(1, fake.calls.count { call -> call == SonyFunction.START_VIDEO })
+        assertEquals(1, fake.count(SonyFunction.START_VIDEO))
     }
 
     @Test
@@ -98,7 +98,7 @@ class RemoteVideoTest : RemoteControlTestSetup() {
         fake.video.ignoredStops = 1
         control.startOrStopVideo()
         until { state -> state.result == Outcome.VIDEO_SAVED }
-        assertEquals(2, fake.calls.count { call -> call == SonyFunction.STOP_VIDEO })
+        assertEquals(2, fake.count(SonyFunction.STOP_VIDEO))
     }
 
     @Test
@@ -142,7 +142,7 @@ class RemoteVideoTest : RemoteControlTestSetup() {
         val start = assertNotNull(now.recordingSince)
         control.setWatched(isWatched = false)
         delay(LONGER_THAN_HIDING)
-        val statuses = fake.calls.count { call -> call == SonyFunction.GET_STATUS }
+        val statuses = fake.count(SonyFunction.GET_STATUS)
         control.setWatched(isWatched = true)
         untilCalled(SonyFunction.GET_STATUS, times = statuses + 2)
         assertTrue(fake.video.isRecording && now.isRecording)
@@ -170,8 +170,8 @@ class RemoteVideoTest : RemoteControlTestSetup() {
         control.stopVideo { stopped.complete(Unit) }
         withTimeout(TIMEOUT) { stopped.await() }
         assertFalse(fake.video.isRecording)
-        assertEquals(1, fake.calls.count { call -> call == SonyFunction.START_VIDEO })
-        assertEquals(1, fake.calls.count { call -> call == SonyFunction.STOP_VIDEO })
+        assertEquals(1, fake.count(SonyFunction.START_VIDEO))
+        assertEquals(1, fake.count(SonyFunction.STOP_VIDEO))
     }
 
     @Test
@@ -197,7 +197,8 @@ class RemoteVideoTest : RemoteControlTestSetup() {
         assertTrue(fake.video.isRecording)
 
         val job = launch { openRemote() }
-        until { state -> state.problem == null && state.isLive && state.isRecording }
+        until { state -> state.problem == null && state.isLive }
+        until { state -> state.isRecording }
         assertNull(now.recordingSince)
         control.startOrStopVideo()
         until { state -> state.result == Outcome.VIDEO_SAVED }

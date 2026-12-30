@@ -7,6 +7,8 @@ private let photoBytes = Data((0..<300_000).map { index in UInt8(truncatingIfNee
 private let photoSize = Int64(photoBytes.count)
 /// Before the connection drops.
 private let sentBytes = 100_000
+/// In seconds, so that another download would start meanwhile if it could.
+private let overlapTime = 0.05
 
 struct DownloadTests {
     private let fake = FakeCamera()
@@ -113,7 +115,7 @@ struct DownloadTests {
                 return count
             }
             most.use { most in most = max(most, count) }
-            Thread.sleep(forTimeInterval: 0.05)
+            Thread.sleep(forTimeInterval: overlapTime)
             active.use { count in count -= 1 }
             return Reply(body: photoBytes)
         }

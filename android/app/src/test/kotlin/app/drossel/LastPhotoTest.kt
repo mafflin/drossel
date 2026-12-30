@@ -2,17 +2,13 @@ package app.drossel
 
 import drossel.camera.FakeRemote
 import drossel.camera.SonyFunction
+import drossel.camera.showBurst
 import java.util.concurrent.CountDownLatch
-import java.util.concurrent.TimeUnit
 import java.util.concurrent.atomic.AtomicInteger
 import kotlin.test.Test
 import kotlin.test.assertContentEquals
 import kotlin.test.assertIs
 import kotlin.test.assertNull
-import kotlin.test.assertTrue
-
-/** So that a failed test ends. */
-private const val HOLD_SECONDS = 5L
 
 private val OLD_PREVIEW = byteArrayOf(1)
 private val NEW_PREVIEW = byteArrayOf(2)
@@ -104,17 +100,36 @@ class LastPhotoTest : RemoteControlTestSetup() {
     }
 
     @Test
-    fun `a burst clears the last photo`() = live {
+    fun `shows the last photo of a burst`() = live {
         takeAndLoad(OLD_PREVIEW)
-        control.set(SettingChange.Burst(isBurst = true))
-        until { state -> state.status?.isBurst == true }
+        fake.pictures.preview = { NEW_PREVIEW }
 
-        control.startBurst()
-        untilCalled(SonyFunction.START_CONTINUOUS)
-        control.stopBurst()
+        takeBurst()
+        // The first one can't be loaded.
+        fake.showBurst(listOf("${fake.address}/first.JPG", fake.previewAddress))
 
-        until { state -> state.result == Outcome.BURST_TAKEN }
-        assertNull(now.lastPhoto)
+        untilLoaded(NEW_PREVIEW)
+    }
+
+    @Test
+    fun `shows nothing if the camera has no previews of a burst`() = live {
+        takeAndLoad(OLD_PREVIEW)
+
+        takeBurst()
+
+        until { state -> state.lastPhoto == null }
+    }
+
+    @Test
+    fun `doesn't show a photo of an older burst`() = live {
+        takeAndLoad(OLD_PREVIEW)
+        fake.showBurst(listOf(fake.previewAddress))
+        until { state -> state.status?.burstPreviews.orEmpty().isNotEmpty() }
+
+        takeBurst()
+
+        val finished = until { state -> state.lastPhoto !is LastPhoto.Loading }
+        assertNull(finished.lastPhoto)
     }
 
     @Test
@@ -143,10 +158,18 @@ class LastPhotoTest : RemoteControlTestSetup() {
         until { state -> state.canShoot }
     }
 
+    /** Returns once the burst is saved. */
+    private suspend fun takeBurst() {
+        control.set(SettingChange.Burst(isBurst = true))
+        until { state -> state.status?.isBurst == true }
+        control.startBurst()
+        untilCalled(SonyFunction.START_CONTINUOUS)
+        control.stopBurst()
+        until { state -> state.result == Outcome.BURST_TAKEN }
+    }
+
     private suspend fun untilLoaded(preview: ByteArray) {
         val loaded = until { state -> state.lastPhoto is LastPhoto.Loaded }
         assertContentEquals(preview, loaded.lastPhoto?.preview)
     }
-
-    private fun CountDownLatch.awaitShortly() = assertTrue(await(HOLD_SECONDS, TimeUnit.SECONDS))
 }

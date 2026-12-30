@@ -95,6 +95,10 @@ abstract class RemoteScreenTestSetup {
 
     protected val model by lazy { screen.newViewModel() }
 
+    /** The values from the left, or sideways from the bottom. */
+    protected val inTheRow =
+        listOf("White balance", "Shutter", "Aperture", "Exposure compensation", "ISO")
+
     /** For a screen without a camera. */
     protected val noProblemActions = ProblemActions({}, {}, {}, {})
 
@@ -183,9 +187,7 @@ abstract class RemoteScreenTestSetup {
         fake.close()
     }
 
-    protected fun waitFor(what: SemanticsMatcher) = screen.waitFor {
-        screen.onAllNodes(what).fetchSemanticsNodes().isNotEmpty()
-    }
+    protected fun waitFor(what: SemanticsMatcher) = screen.waitFor(what)
 
     protected fun waitFor(text: String) = waitFor(hasText(text, substring = true))
 

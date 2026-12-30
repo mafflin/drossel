@@ -82,20 +82,36 @@ class CameraModelTest {
     }
 
     @Test
-    fun `other models fall back gracefully`() {
-        check("ILCE-7M4", "Sony a7 IV", null)
+    fun `newer models have a name, but no drawing`() {
+        check("ILCE-7M4", "Sony a7 IV", shape = null)
+    }
+
+    @Test
+    fun `a model is recognized in small letters and with spaces`() {
         check("ilce-5100 ", "Sony a5100", CameraShape.A5100)
-        check("Something", null, null)
+    }
+
+    @Test
+    fun `an unknown model has neither a name nor a drawing`() {
+        check("Something", name = null, shape = null)
+    }
+
+    @Test
+    fun `another Wi-Fi is shown with its own name`() {
         assertNull(CameraModel.fromSsid(OTHER_WIFI).displayName)
         assertEquals(OTHER_WIFI, SavedCamera(OTHER_WIFI, PASSWORD).name)
     }
 
     @Test
-    fun `only details Android accepts are valid`() {
+    fun `only passwords that Android accepts are valid`() {
         assertTrue(SavedCamera.isValidPassword("aB3dE6gH"))
         assertFalse(SavedCamera.isValidPassword("short"))
         assertFalse(SavedCamera.isValidPassword("pässword"))
         assertFalse(SavedCamera.isValidPassword("x".repeat(TOO_LONG_PASSWORD)))
+    }
+
+    @Test
+    fun `only Wi-Fi names that Android accepts are valid`() {
         assertTrue(SavedCamera.isValidSsid(A5100_SSID))
         assertFalse(SavedCamera.isValidSsid(""))
         assertFalse(SavedCamera.isValidSsid("x".repeat(TOO_LONG_SSID)))

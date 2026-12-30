@@ -10,7 +10,7 @@ import androidx.activity.viewModels
 import app.drossel.ui.DrosselRoot
 
 class MainActivity : ComponentActivity() {
-    private val model: AppViewModel by viewModels()
+    private val model: AppViewModel by viewModels { AppViewModel.Factory }
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)

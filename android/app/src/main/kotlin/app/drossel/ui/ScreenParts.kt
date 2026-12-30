@@ -37,7 +37,7 @@ import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
 
 private val CARD_CORNER = 20.dp
-val CardShape = RoundedCornerShape(CARD_CORNER)
+val CARD_SHAPE = RoundedCornerShape(CARD_CORNER)
 
 private val MAIN_BUTTON_HEIGHT = 56.dp
 
@@ -116,7 +116,8 @@ fun PhotoGrid(
     )
 
 /** Runs in the background, to not block drawing. */
-suspend fun decodePicture(jpeg: ByteArray): ImageBitmap? =
-    withContext(Dispatchers.Default) {
+suspend fun decodePicture(jpeg: ByteArray): ImageBitmap? {
+    return withContext(Dispatchers.Default) {
         BitmapFactory.decodeByteArray(jpeg, 0, jpeg.size)?.asImageBitmap()
     }
+}

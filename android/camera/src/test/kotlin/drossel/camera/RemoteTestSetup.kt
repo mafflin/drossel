@@ -48,6 +48,12 @@ abstract class RemoteTestSetup {
             log = { line -> log += line },
         )
 
+    protected suspend fun connectedRemote(
+        fake: FakeRemote,
+        timeout: Duration = 1.seconds,
+        repeatTime: Duration = 100.milliseconds,
+    ): SonyRemote = remote(fake, timeout, repeatTime).apply { connect() }
+
     protected fun impatientRemote(descriptions: List<HttpUrl>) =
         SonyRemote(
             descriptions = descriptions,

@@ -66,7 +66,7 @@ struct PhotoFooter: View {
         return FooterMessage(title: problem.title, text: text, isProblem: true) {
             if problem == .localNetworkIsBlocked { PrivacySettingsButton(page: .localNetwork) }
             disconnectButton
-            Button(SavingText.reconnect.text) { model.connection.reconnect() }.mainButton()
+            Button(SavingText.reconnect.text) { model.connection.connectAgain() }.mainButton()
         }
     }
 

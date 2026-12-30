@@ -75,7 +75,7 @@ fun CameraCard(
     val color = cameraColors(camera.color).card
     Card(
         modifier,
-        shape = CardShape,
+        shape = CARD_SHAPE,
         colors = CardDefaults.cardColors(color, MaterialTheme.colorScheme.onSurface),
     ) {
         if (isSideways()) {

@@ -8,9 +8,6 @@ import android.content.pm.PackageManager
 import android.net.wifi.ScanResult
 import androidx.activity.compose.LocalActivityResultRegistryOwner
 import androidx.activity.compose.setContent
-import androidx.activity.result.ActivityResultRegistry
-import androidx.activity.result.ActivityResultRegistryOwner
-import androidx.activity.result.contract.ActivityResultContract
 import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
@@ -19,7 +16,6 @@ import androidx.compose.ui.test.junit4.v2.createAndroidComposeRule
 import androidx.compose.ui.test.onNodeWithContentDescription
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
-import androidx.core.app.ActivityOptionsCompat
 import app.drossel.ui.DetailsScreen
 import app.drossel.ui.LocalIsLeaving
 import org.junit.Rule
@@ -32,25 +28,9 @@ abstract class ChooseCameraTestSetup {
     protected val manager
         get() = shadowOf(screen.activity.getSystemService(CompanionDeviceManager::class.java))
 
-    protected val saved = mutableListOf<Pair<String, String>>()
+    protected val saved = mutableListOf<SavedCamera>()
     protected var timesLeft = 0
     protected var isLeaving by mutableStateOf(false)
-
-    /** Stands in for Android's list, and answers right away. */
-    private inner class FakeList(val code: Int, val data: Intent?) :
-        ActivityResultRegistry(), ActivityResultRegistryOwner {
-        override val activityResultRegistry
-            get() = this
-
-        override fun <I, O> onLaunch(
-            requestCode: Int,
-            contract: ActivityResultContract<I, O>,
-            input: I,
-            options: ActivityOptionsCompat?,
-        ) {
-            dispatchResult(requestCode, code, data)
-        }
-    }
 
     protected val button
         get() = screen.onNodeWithText("Choose camera")
@@ -68,7 +48,7 @@ abstract class ChooseCameraTestSetup {
     ) {
         shadowOf(screen.activity.packageManager)
             .setSystemFeature(PackageManager.FEATURE_COMPANION_DEVICE_SETUP, hasList)
-        val list = FakeList(code, data)
+        val list = FakeResultRegistry(code, data)
         screen.runOnUiThread {
             screen.activity.setContent {
                 CompositionLocalProvider(
@@ -76,8 +56,8 @@ abstract class ChooseCameraTestSetup {
                     LocalIsLeaving provides isLeaving,
                 ) {
                     DetailsScreen(
-                        null,
-                        onSave = { ssid, password -> saved += ssid to password },
+                        camera = null,
+                        onSave = { ssid, password -> saved += SavedCamera(ssid, password) },
                         onBack = { timesLeft++ },
                     )
                 }
@@ -85,11 +65,11 @@ abstract class ChooseCameraTestSetup {
         }
     }
 
-    @Suppress("DEPRECATION")
+    @Suppress("DEPRECATION") // The replacement needs Android 13.
     protected fun choose(ssid: String) =
         Intent().putExtra(CompanionDeviceManager.EXTRA_DEVICE, ScanResult().apply { SSID = ssid })
 
-    @Suppress("DEPRECATION")
+    @Suppress("DEPRECATION") // The replacement needs Android 13.
     protected fun androidOpensList() = screen.runOnUiThread {
         val list =
             PendingIntent.getActivity(

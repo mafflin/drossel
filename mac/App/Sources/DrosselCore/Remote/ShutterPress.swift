@@ -66,10 +66,13 @@ public final class ShutterPress {
 
     /// For screen readers, which can't hold. The next click ends a burst.
     public func click() {
+        guard canClick else { return }
         if isBursting { return session.releaseBurst() }
-        guard position == .up, remote.canShoot else { return }
         if remote.shootsBursts { session.holdBurst() } else { shoot() }
     }
+
+    /// Whether `click` does something.
+    public var canClick: Bool { isBursting || (position == .up && remote.canShoot) }
 
     /// Below the shutter. Nil most of the time.
     public var hint: RemoteText? {

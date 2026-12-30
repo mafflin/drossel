@@ -7,6 +7,10 @@ import Foundation
 /// Longer than the app waits for an answer in these tests.
 let hangTime = 3.0
 
+/// Two last photos that can be told apart.
+let oldPreview = Data("old".utf8)
+let newPreview = Data("new".utf8)
+
 /// Timeouts are whole seconds because Linux rounds them down.
 func connector(to fake: FakeRemote) -> @Sendable () async throws -> SonyRemote {
     let timing = RemoteTiming(
@@ -25,7 +29,7 @@ let shortTimes = RemoteTimes(
     shooting: ShootingTimes(
         focusStatusDelay: .milliseconds(20), checkDelay: .milliseconds(10),
         releaseCheckDelay: .milliseconds(5), shortestBurst: .milliseconds(400),
-        focusStartTime: .milliseconds(200)),
+        focusStartTime: .milliseconds(200), burstPreviewTime: .seconds(1)),
     messages: MessageTimes(successTime: .milliseconds(200), problemTime: .milliseconds(200)),
     video: VideoTimes(
         checkDelay: .milliseconds(10), switchTime: .milliseconds(400),
@@ -98,6 +102,15 @@ final class LiveRemote {
         setPreview { preview }
         session.takePhoto()
         try await waitUntil { now.lastPhoto == .loaded(preview) && now.canShoot }
+    }
+
+    /// Returns once the burst is saved. Use `burstTimes`.
+    func takeBurst() async throws {
+        session.change(.burst(isOn: true))
+        try await waitUntil { reports(CameraFunction.startBurst) }
+        session.holdBurst()
+        session.releaseBurst()
+        try await waitUntil { now.outcome == .burstTaken }
     }
 
     /// Gives the app time for a wrong request.

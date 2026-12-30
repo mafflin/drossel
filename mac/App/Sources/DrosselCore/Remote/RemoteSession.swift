@@ -30,7 +30,7 @@ public final class RemoteSession {
         self.times = times.connection
         monitor = StatusMonitor(connection)
         settings = SettingSender(connection, monitor, message, times.settings)
-        lastPhoto = LastPhotoLoader(connection)
+        lastPhoto = LastPhotoLoader(connection, times.shooting)
         photo = PhotoTrigger(connection, monitor, settings, message, lastPhoto, times.shooting)
         burst = BurstTrigger(connection, monitor, settings, message, lastPhoto, times.shooting)
         video = VideoTrigger(connection, monitor, settings, message, times.video)

@@ -40,6 +40,9 @@ class FakeRemote(private val model: Model) : AutoCloseable {
     val address = "http://$LOCALHOST:${server.address.port}"
     val descriptions: List<HttpUrl> = listOf("$address$DESCRIPTION_PATH".toHttpUrl())
 
+    /** Where the preview in [pictures] is. */
+    val previewAddress = "$address${model.previewPath}"
+
     /** Null for a camera in Send to Smartphone mode. */
     @Volatile
     var description: String? =
@@ -68,6 +71,9 @@ class FakeRemote(private val model: Model) : AutoCloseable {
     @Volatile var loses: (String, Int) -> Boolean = { _, _ -> false }
 
     @Volatile private var asleep = false
+
+    /** How often the app has called the function named [method]. */
+    fun count(method: String): Int = calls.count { call -> call == method }
 
     /** From now on, drops every connection without a reply. */
     fun stopAnswering() {
@@ -113,29 +119,32 @@ class FakeRemote(private val model: Model) : AutoCloseable {
         val method = Regex("\"method\":\"(\\w+)\"").find(request)!!.groupValues[1]
         requests += request
         calls += method
-        val attempt = calls.count { call -> call == method }
-        val reply = answers[method]?.invoke(attempt) ?: usualAnswer(method, request)
+        val attempt = count(method)
+        val reply = answers[method]?.invoke(attempt) ?: act(method, request)
         if (reply == OK && method !in ignored) state.takeOver(method, request)
-        val isLost = loses(method, calls.count { call -> call == method })
+        val isLost = loses(method, count(method))
         if (!asleep && !isLost) exchange.send(reply.toByteArray())
     }
 
-    private fun usualAnswer(method: String, request: String): String {
-        video.answer(method, request)?.let { reply ->
-            return reply
-        }
+    /** Does what a real camera would do, and returns its reply. */
+    private fun act(method: String, request: String): String {
+        val videoReply = video.act(method, request)
+        if (videoReply != null) return videoReply
         state.act(method, request)
-        return when (method) {
+        return usualReply(method, request)
+    }
+
+    private fun usualReply(method: String, request: String): String =
+        when (method) {
             SonyFunction.GET_VERSIONS -> resource("${model.folder}/versions.json")
             SonyFunction.GET_AVAILABLE -> state.listFunctions()
             SonyFunction.GET_STATUS -> state.report(request)
             SonyFunction.GET_WHITE_BALANCES -> resource("${Model.A6400.folder}/white-balances.json")
             SonyFunction.START_LIVE_VIEW -> """{"id":1,"result":["$address$LIVE_VIEW_PATH"]}"""
             SonyFunction.TAKE_PHOTO,
-            SonyFunction.AWAIT_PHOTO -> """{"id":1,"result":[["$address${model.previewPath}"]]}"""
+            SonyFunction.AWAIT_PHOTO -> """{"id":1,"result":[["$previewAddress"]]}"""
             else -> OK
         }
-    }
 
     private fun HttpExchange.send(body: ByteArray?) {
         sendResponseHeaders(

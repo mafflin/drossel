@@ -5,7 +5,6 @@ import androidx.activity.compose.setContent
 import androidx.compose.ui.geometry.Rect
 import androidx.compose.ui.test.SemanticsNodeInteraction
 import androidx.compose.ui.test.assertIsDisplayed
-import androidx.compose.ui.test.hasText
 import androidx.compose.ui.test.junit4.v2.createAndroidComposeRule
 import androidx.compose.ui.test.onAllNodesWithText
 import androidx.compose.ui.test.onNodeWithContentDescription
@@ -86,7 +85,7 @@ class SidewaysTest {
         for (button in listOf("Choose camera", "Enter manually")) screen
             .onNodeWithText(button)
             .assertIsDisplayed()
-        tap("Enter manually")
+        screen.tap("Enter manually")
         val name = screen.onNodeWithText("Wi-Fi name (SSID)")
         val password = screen.onNodeWithText("Password")
         assertTrue(
@@ -97,27 +96,45 @@ class SidewaysTest {
     }
 
     @Test
-    fun `filter in the top bar, also while selecting, and save`() {
-        app.library.saved += "DSC1.JPG"
-        screen.runOnUiThread { model.browseAll(app.cameras.cameras.value.first()) }
-        waitFor("Save remaining 2")
-        val filter = screen.onNodeWithText("Not saved")
-        assertTrue(
-            filter.bounds.bottom <=
-                TOP_BAR_HEIGHT_DP * screen.density.density +
-                    screen.onNodeWithText("Sony a5100").bounds.top
-        )
-        filter.performClick()
+    fun `the filter is in the top bar`() {
+        browseWithOneSaved()
+
+        val topBarEnd =
+            TOP_BAR_HEIGHT_DP * screen.density.density +
+                screen.onNodeWithText("Sony a5100").bounds.top
+        assertTrue(screen.onNodeWithText("Not saved").bounds.bottom <= topBarEnd)
+    }
+
+    @Test
+    fun `the filter hides saved photos`() {
+        browseWithOneSaved()
+
+        screen.tap("Not saved")
+
         screen.onNodeWithContentDescription("DSC1.JPG, saved").assertDoesNotExist()
-        screen.onNodeWithContentDescription("DSC2.JPG").performClick()
+    }
+
+    @Test
+    fun `another filter clears the selection`() {
+        browseWithOneSaved()
+        screen.tap("Not saved")
+        screen.tapIcon("DSC2.JPG")
         screen.onNodeWithText("1 selected").assertIsDisplayed()
-        // Another filter clears the selection.
-        tap("All")
+
+        screen.tap("All")
+
         screen.onNodeWithText("0 selected").assertIsDisplayed()
         screen.onNodeWithContentDescription("DSC1.JPG, saved").assertExists()
-        screen.onNodeWithContentDescription("DSC2.JPG").performClick()
-        tap("Save 1")
-        waitFor("1 photo saved")
+    }
+
+    @Test
+    fun `save a selected photo`() {
+        browseWithOneSaved()
+
+        screen.tapIcon("DSC2.JPG")
+        screen.tap("Save 1")
+
+        screen.waitFor("1 photo saved")
         screen.onNodeWithText("Open gallery").assertIsDisplayed()
         screen.onNodeWithContentDescription("Close").assertIsDisplayed()
         assertEquals(setOf("DSC1.JPG", "DSC2.JPG"), app.library.saved.toSet())
@@ -143,7 +160,7 @@ class SidewaysTest {
     fun `a problem is next to the steps`() {
         app.wifi.works = false
         connectButton().performClick()
-        waitFor("Check password")
+        screen.waitFor("Check password")
         val step = screen.onNodeWithText("Find the camera").bounds
         for (button in listOf("Try again", "Check password")) {
             screen.onNodeWithText(button).assertIsDisplayed()
@@ -154,11 +171,11 @@ class SidewaysTest {
         }
     }
 
-    private fun waitFor(text: String) = screen.waitFor {
-        screen.onAllNodes(hasText(text)).fetchSemanticsNodes().isNotEmpty()
+    private fun browseWithOneSaved() {
+        app.library.saved += "DSC1.JPG"
+        screen.runOnUiThread { model.browseAll(app.cameras.cameras.value.first()) }
+        screen.waitFor("Save remaining 2")
     }
-
-    private fun tap(text: String) = screen.onNodeWithText(text).performClick()
 
     private fun connectButton() = screen.onAllNodesWithText("Connect")[0]
 }

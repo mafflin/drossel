@@ -28,8 +28,10 @@ Based on the [Kotlin conventions](https://kotlinlang.org/docs/coding-conventions
   The only exceptions:
   - a one-line exit in a loop: `if (isDone) return`
   - a one-line choice between two values: `if (enabled) 1f else DISABLED_ALPHA`
+  - a one-line cleanup in `finally`: `if (!isComplete) delete(file)`
 - No multi-line lambdas inside multi-line lambdas, except in composable layouts.
-- Use an expression body only for one short expression.
+- Use an expression body only for one short expression, one `when`, one layout or one test wrapper
+  such as `runBlocking`. Other logic gets a block body.
 
 ## Names
 
@@ -81,7 +83,8 @@ Based on the [Kotlin conventions](https://kotlinlang.org/docs/coding-conventions
 ## Tests
 
 - A test checks one behavior, in three blocks: prepare, act, check.
-- Repeated setup becomes a named helper. Wait for a condition, never for a fixed time.
+- Repeated setup becomes a named helper.
+- Wait for a condition, not for a fixed time, unless the test is about time passing.
 
 ## Comments and docs
 

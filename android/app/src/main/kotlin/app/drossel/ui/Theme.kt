@@ -38,7 +38,7 @@ private val DARK_SELECTION_TEXT = Color(0xFFE6E6E4)
 private val DARK_CHECK = Color(0xFFC8CAC8)
 private val DARK_ON_CHECK = Color(0xFF1F2020)
 
-private val Light =
+private val LIGHT =
     lightColorScheme(
         primary = Color(0xFF1F6488),
         onPrimary = Color.White,
@@ -68,7 +68,7 @@ private val Light =
         onErrorContainer = LIGHT_TEXT,
     )
 
-private val Dark =
+private val DARK =
     darkColorScheme(
         primary = Color(0xFF93CEEC),
         onPrimary = Color(0xFF00344A),
@@ -123,7 +123,7 @@ object RemoteColors {
 class CameraColors(val card: Color, val swatch: Color)
 
 // Except for grey, from Material's tonal palettes: tones 92 and 84, or 20 and 32 in dark mode.
-private val LightCameras =
+private val LIGHT_CAMERAS =
     mapOf(
         CameraColor.GREY to CameraColors(LIGHT_RAISED, LIGHT_HIGHEST),
         CameraColor.BLUE to CameraColors(Color(0xFFD8EBFA), Color(0xFFB1D6F2)),
@@ -133,7 +133,7 @@ private val LightCameras =
         CameraColor.YELLOW to CameraColors(Color(0xFFF6E7C1), Color(0xFFE5D192)),
     )
 
-private val DarkCameras =
+private val DARK_CAMERAS =
     mapOf(
         CameraColor.GREY to CameraColors(DARK_RAISED, DARK_HIGHEST),
         CameraColor.BLUE to CameraColors(Color(0xFF1E3340), Color(0xFF2A4F66)),
@@ -147,7 +147,7 @@ private val LocalIsDark = staticCompositionLocalOf { false }
 
 @Composable
 fun cameraColors(color: CameraColor): CameraColors {
-    val cameras = if (LocalIsDark.current) DarkCameras else LightCameras
+    val cameras = if (LocalIsDark.current) DARK_CAMERAS else LIGHT_CAMERAS
     return cameras.getValue(color)
 }
 
@@ -161,7 +161,7 @@ fun DrosselTheme(isDark: Boolean = isSystemInDarkTheme(), content: @Composable (
 /** Follows the phone's theme from Android 12 on. */
 @Composable
 private fun findColorScheme(isDark: Boolean): ColorScheme {
-    val ownColors = if (isDark) Dark else Light
+    val ownColors = if (isDark) DARK else LIGHT
     if (Build.VERSION.SDK_INT < Build.VERSION_CODES.S) return ownColors
 
     val context = LocalContext.current

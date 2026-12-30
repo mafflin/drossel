@@ -71,12 +71,10 @@ fun HomeScreen(
     actions: HomeActions,
 ) {
     val dialogs = rememberHomeDialogs(connected)
-    val list = rememberLazyListState()
-    val direction = remember { ScrollDirection() }
+    val scroll = rememberHomeScroll()
+    val list = scroll.list
     val drag = rememberCardDrag(list, cameras.map { camera -> camera.ssid }, actions.list.move)
-    val draggedOrder =
-        drag.order?.mapNotNull { ssid -> cameras.find { camera -> camera.ssid == ssid } }
-    val shown = draggedOrder ?: cameras
+    val shown = drag.order?.let { order -> inOrder(cameras, order) } ?: cameras
 
     Scaffold(
         topBar = {
@@ -87,14 +85,11 @@ fun HomeScreen(
             )
         },
         floatingActionButton = {
-            if (cameras.isNotEmpty()) {
-                val isWide = !direction.isDown || !list.canScrollBackward
-                AddButton(actions.list.add, isWide)
-            }
+            if (cameras.isNotEmpty()) AddButton(actions.list.add, isWide = !scroll.isPastTop)
         },
         contentWindowInsets = ScreenInsets,
     ) { insets ->
-        val modifier = Modifier.fillMaxSize().padding(insets).nestedScroll(direction)
+        val modifier = Modifier.fillMaxSize().padding(insets).nestedScroll(scroll.direction)
         CameraList(shown, list, drag, showMoveTip, actions, modifier) { index, camera, cardModifier
             ->
             CameraCard(
@@ -108,6 +103,11 @@ fun HomeScreen(
     }
     HomeDialogs(cameras, dialogs, actions)
 }
+
+private fun inOrder(cameras: List<SavedCamera>, ssids: List<String>): List<SavedCamera> =
+    ssids.mapNotNull { ssid ->
+        cameras.find { camera -> camera.ssid == ssid }
+    }
 
 @Composable
 private fun CameraList(
@@ -185,8 +185,20 @@ private fun Modifier.lifted(drag: CardDrag) =
         scaleX = LIFTED_SCALE
         scaleY = LIFTED_SCALE
         shadowElevation = LIFTED_SHADOW.toPx()
-        shape = CardShape
+        shape = CARD_SHAPE
     }
+
+private class HomeScroll(val list: LazyListState, val direction: ScrollDirection) {
+    /** Whether the user scrolled down, away from the first card. */
+    val isPastTop: Boolean
+        get() = direction.isDown && list.canScrollBackward
+}
+
+@Composable
+private fun rememberHomeScroll(): HomeScroll {
+    val list = rememberLazyListState()
+    return remember(list) { HomeScroll(list, ScrollDirection()) }
+}
 
 /** The list itself forgets its last direction once it stops. */
 private class ScrollDirection : NestedScrollConnection {

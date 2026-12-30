@@ -42,14 +42,16 @@ internal class LiveView(
     private val log: (String) -> Unit,
 ) {
     /** See [SonyRemote.liveView]. */
-    fun pictures(awaitTurn: suspend () -> Unit): Flow<ByteArray> = channelFlow {
-        try {
-            keepStreaming(awaitTurn)
-        } finally {
-            withContext(NonCancellable) { stop() }
+    fun pictures(awaitTurn: suspend () -> Unit): Flow<ByteArray> {
+        val pictures = channelFlow {
+            try {
+                keepStreaming(awaitTurn)
+            } finally {
+                withContext(NonCancellable) { stop() }
+            }
         }
+        return pictures.conflate()
     }
-        .conflate()
 
     private suspend fun ProducerScope<ByteArray>.keepStreaming(awaitTurn: suspend () -> Unit) {
         val failures = Failures()
@@ -64,16 +66,17 @@ internal class LiveView(
         }
     }
 
-    private suspend fun ProducerScope<ByteArray>.streamOnce(failures: Failures): CameraException =
-        stream { picture ->
+    private suspend fun ProducerScope<ByteArray>.streamOnce(failures: Failures): CameraException {
+        return stream { picture ->
             failures.reset()
             calls.countPicture()
             trySend(picture)
         }
+    }
 
     /** Returns why the pictures stopped. */
-    private suspend fun stream(onPicture: (ByteArray) -> Unit): CameraException =
-        try {
+    private suspend fun stream(onPicture: (ByteArray) -> Unit): CameraException {
+        return try {
             // During an exposure, this waits for its end.
             val result = calls.call(RemoteFunction.START_LIVE_VIEW)
             val address = (result.firstOrNull() as? JsonPrimitive)?.contentOrNull
@@ -87,13 +90,15 @@ internal class LiveView(
         } catch (e: CameraException) {
             e
         }
+    }
 
-    /** Best effort: the camera may be gone, or busy with a long exposure. */
     private suspend fun stop() {
         withTimeoutOrNull(STOP_TIMEOUT) {
             try {
                 calls.call(RemoteFunction.STOP_LIVE_VIEW)
-            } catch (_: CameraException) {}
+            } catch (_: CameraException) {
+                // The camera may be gone, or busy with a long exposure.
+            }
         }
     }
 

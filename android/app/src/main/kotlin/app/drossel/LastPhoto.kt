@@ -1,7 +1,9 @@
 package app.drossel
 
 import drossel.camera.CameraException
+import kotlin.time.TimeSource
 import kotlinx.coroutines.Job
+import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
 import okhttp3.HttpUrl
 
@@ -16,22 +18,25 @@ sealed interface LastPhoto {
 }
 
 /** Fills [Remote.lastPhoto]. */
-class LastPhotoLoader(private val connection: RemoteConnection) {
+class LastPhotoLoader(
+    private val connection: RemoteConnection,
+    private val times: ShootingTimes,
+) {
     private val display = connection.display
     private var loadJob: Job? = null
 
     /** Replaces a photo that's still loading. Without a [url], there's nothing to show. */
     fun load(url: HttpUrl?) {
         if (url == null) return clear()
-        loadJob?.cancel()
-        display.change { remote ->
-            remote.copy(lastPhoto = LastPhoto.Loading(remote.lastPhoto?.preview))
-        }
-        loadJob =
-            connection.scope.launch {
-                val loaded = fetch(url)
-                display.change { remote -> remote.copy(lastPhoto = loaded) }
-            }
+        startLoading { fetch(url) }
+    }
+
+    /**
+     * Shows the last photo of a burst. Without a preview that isn't in [olderPreviews], there's
+     * nothing to show.
+     */
+    fun loadBurst(olderPreviews: List<HttpUrl>) {
+        startLoading { awaitBurstPreview(olderPreviews)?.let { url -> fetch(url) } }
     }
 
     fun clear() {
@@ -39,11 +44,36 @@ class LastPhotoLoader(private val connection: RemoteConnection) {
         display.change { remote -> remote.copy(lastPhoto = null) }
     }
 
-    private suspend fun fetch(url: HttpUrl): LastPhoto? =
+    private fun startLoading(loadPhoto: suspend () -> LastPhoto?) {
+        loadJob?.cancel()
+        display.change { remote ->
+            remote.copy(lastPhoto = LastPhoto.Loading(remote.lastPhoto?.preview))
+        }
+        loadJob =
+            connection.scope.launch {
+                val loaded = loadPhoto()
+                display.change { remote -> remote.copy(lastPhoto = loaded) }
+            }
+    }
+
+    /** The camera may report them a bit later, or never. */
+    private suspend fun awaitBurstPreview(olderPreviews: List<HttpUrl>): HttpUrl? {
+        val start = TimeSource.Monotonic.markNow()
+        while (start.elapsedNow() < times.burstPreviewTime) {
+            val previews = display.current?.status?.burstPreviews.orEmpty()
+            val newest = previews.lastOrNull { url -> url !in olderPreviews }
+            if (newest != null) return newest
+            delay(times.checkDelay)
+        }
+        return null
+    }
+
+    private suspend fun fetch(url: HttpUrl): LastPhoto? {
         try {
-            LastPhoto.Loaded(connection.remote.fetchPreview(url))
+            return LastPhoto.Loaded(connection.remote.fetchPreview(url))
         } catch (_: CameraException) {
             // The photo is safe on the camera's card. An older one would look like it.
-            null
+            return null
         }
+    }
 }

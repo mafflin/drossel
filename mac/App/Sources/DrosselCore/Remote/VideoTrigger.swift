@@ -97,7 +97,7 @@ final class VideoTrigger {
 
     private func switchMode(toVideo wantsVideo: Bool) async throws -> Outcome? {
         let hasAccepted = try await sendAndCheckAccepted { [self] in
-            try await connection.camera.setVideoMode(wantsVideo)
+            try await connection.camera.setVideoMode(isOn: wantsVideo)
         }
         guard hasAccepted else { return .notChanged }
         let hasSwitched = try await waitForStatus(times.switchTime) { status in

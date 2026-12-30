@@ -57,7 +57,7 @@ fun LeaveButton(onLeave: () -> Unit) =
 fun BoxScope.Panel(color: Color, content: @Composable () -> Unit) =
     Surface(
         Modifier.align(Alignment.BottomCenter).fillMaxWidth().padding(10.dp).announced(),
-        shape = CardShape,
+        shape = CARD_SHAPE,
         color = color,
         contentColor = Color.White,
     ) {
@@ -69,7 +69,7 @@ fun BoxScope.Panel(color: Color, content: @Composable () -> Unit) =
 fun LostCard(mayHaveBeenRecording: Boolean, onRetry: () -> Unit) =
     Surface(
         Modifier.fillMaxWidth().announced(),
-        shape = CardShape,
+        shape = CARD_SHAPE,
         color = MaterialTheme.colorScheme.errorContainer,
         contentColor = Color.White,
     ) {

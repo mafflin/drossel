@@ -57,7 +57,7 @@ data class Remote(
     /** Only set for a moment. */
     val result: Outcome? = null,
     val showsBluetoothTip: Boolean = false,
-    /** Null if there's nothing to show, for example after a burst. */
+    /** Null if there's nothing to show, for example if the camera has no preview. */
     val lastPhoto: LastPhoto? = null,
 ) {
     val isLive: Boolean

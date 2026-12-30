@@ -42,8 +42,8 @@ fun StatusCard(
     val foreground = if (isProblem) scheme.onErrorContainer else scheme.onSurface
     val isWide = isSideways() && LocalHasWideCards.current
     Card(
-        if (isWide) Modifier.fillMaxWidth() else Centered,
-        shape = CardShape,
+        if (isWide) Modifier.fillMaxWidth() else CENTERED,
+        shape = CARD_SHAPE,
         colors = CardDefaults.cardColors(background, foreground),
     ) {
         if (isWide) {

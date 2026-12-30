@@ -44,10 +44,16 @@ private const val SHAPE_TOLERANCE = 0.02f
 /** The bars take 1/9 of the height. A bit more hides their blurry edges. */
 private const val CROP_BARS_SCALE = 1.14f
 
+private val CROP_BARS =
+    object : ContentScale {
+        override fun computeScaleFactor(srcSize: Size, dstSize: Size) =
+            ContentScale.Crop.computeScaleFactor(srcSize, dstSize) * CROP_BARS_SCALE
+    }
+
 @Composable
-fun PhotoTile(item: PhotoItem, image: ImageBitmap?, isSelected: Boolean = false) {
+fun PhotoTile(photoItem: PhotoItem, image: ImageBitmap?, isSelected: Boolean = false) {
     val colors = MaterialTheme.colorScheme
-    val label = describePhoto(item)
+    val label = describePhoto(photoItem)
     val shrink = animateFloatAsState(if (isSelected) 1f else 0f)
     val background by
         animateColorAsState(if (isSelected) colors.primaryContainer else colors.surfaceVariant)
@@ -57,14 +63,14 @@ fun PhotoTile(item: PhotoItem, image: ImageBitmap?, isSelected: Boolean = false)
         }
     ) {
         if (image != null) TileImage(image, shrink)
-        TileMark(item, Modifier.align(Alignment.BottomEnd).padding(TILE_MARK_DISTANCE))
+        TileMark(photoItem, Modifier.align(Alignment.BottomEnd).padding(TILE_MARK_DISTANCE))
     }
 }
 
 @Composable
-private fun describePhoto(item: PhotoItem): String {
-    val name = item.photo.name
-    return when (item.status) {
+private fun describePhoto(photoItem: PhotoItem): String {
+    val name = photoItem.photo.name
+    return when (photoItem.status) {
         PhotoStatus.NEW -> name
         PhotoStatus.WAITING -> stringResource(R.string.photo_waiting, name)
         PhotoStatus.SAVING -> stringResource(R.string.photo_saving, name)
@@ -86,15 +92,15 @@ private fun TileImage(image: ImageBitmap, shrink: State<Float>) =
             shape = RoundedCornerShape(SELECTED_CORNER * shrink.value)
             clip = shrink.value > 0f
         },
-        contentScale = if (image.hasBars()) CropBars else ContentScale.Crop,
+        contentScale = if (image.hasBars()) CROP_BARS else ContentScale.Crop,
     )
 
 @Composable
-private fun TileMark(item: PhotoItem, modifier: Modifier) {
+private fun TileMark(photoItem: PhotoItem, modifier: Modifier) {
     val colors = MaterialTheme.colorScheme
     val size = TILE_MARK_SIZE
     when {
-        item.isSaved ->
+        photoItem.isSaved ->
             Mark(
                 R.drawable.ic_check,
                 background = colors.tertiary,
@@ -102,7 +108,7 @@ private fun TileMark(item: PhotoItem, modifier: Modifier) {
                 size,
                 modifier,
             )
-        item.status == PhotoStatus.FAILED ->
+        photoItem.status == PhotoStatus.FAILED ->
             Mark(
                 R.drawable.ic_error,
                 background = colors.error,
@@ -110,7 +116,7 @@ private fun TileMark(item: PhotoItem, modifier: Modifier) {
                 size,
                 modifier,
             )
-        item.status == PhotoStatus.SAVING ->
+        photoItem.status == PhotoStatus.SAVING ->
             CircularProgressIndicator(modifier.size(size), strokeWidth = SPINNER_STROKE)
     }
 }
@@ -120,9 +126,3 @@ private fun ImageBitmap.hasBars(): Boolean {
     val shape = maxOf(width, height) / minOf(width, height).toFloat()
     return abs(shape - BARRED_SHAPE) < SHAPE_TOLERANCE
 }
-
-private val CropBars =
-    object : ContentScale {
-        override fun computeScaleFactor(srcSize: Size, dstSize: Size) =
-            ContentScale.Crop.computeScaleFactor(srcSize, dstSize) * CROP_BARS_SCALE
-    }

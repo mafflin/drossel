@@ -30,7 +30,7 @@ class RemoteShutterScreenTest : RemoteScreenTestSetup() {
         shutter.assertIsEnabled()
         shutter.performClick()
         waitFor("Photo taken")
-        assertEquals(1, fake.calls.count { call -> call == SonyFunction.TAKE_PHOTO })
+        assertEquals(1, fake.count(SonyFunction.TAKE_PHOTO))
         screen.waitFor { screen.onAllNodes(hasText("Photo taken")).fetchSemanticsNodes().isEmpty() }
         shutter.assertIsEnabled()
 
@@ -122,7 +122,7 @@ class RemoteShutterScreenTest : RemoteScreenTestSetup() {
 
         waitFor(chosen("Burst"))
         waitForCall(SonyFunction.SET_CONTINUOUS)
-        assertEquals(1, fake.calls.count { call -> call == SonyFunction.SET_CONTINUOUS })
+        assertEquals(1, fake.count(SonyFunction.SET_CONTINUOUS))
     }
 
     @Test

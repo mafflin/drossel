@@ -21,5 +21,6 @@ if [ -z "$identity" ]; then
     identity="-"
 fi
 # Without a timestamp, it also works offline.
-codesign --force --sign "$identity" --timestamp=none --entitlements "$name.entitlements" "$app"
+codesign --force --sign "$identity" --timestamp=none --options runtime \
+    --entitlements "$name.entitlements" "$app"
 open "$app"

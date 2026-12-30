@@ -1,11 +1,7 @@
 package app.drossel
 
 import androidx.activity.compose.setContent
-import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.getValue
-import androidx.compose.runtime.mutableStateOf
-import androidx.compose.runtime.saveable.LocalSaveableStateRegistry
-import androidx.compose.runtime.saveable.SaveableStateRegistry
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.semantics.SemanticsActions
 import androidx.compose.ui.test.assertIsDisplayed
@@ -178,7 +174,7 @@ class RemoteVideoScreenTest : RemoteScreenTestSetup() {
             .onNodeWithContentDescription("Record a video")
             .performSemanticsAction(SemanticsActions.OnClick)
         waitFor(hasContentDescription("Stop recording"))
-        assertEquals(1, fake.calls.count { call -> call == SonyFunction.START_VIDEO })
+        assertEquals(1, fake.count(SonyFunction.START_VIDEO))
     }
 
     @Test
@@ -198,26 +194,21 @@ class RemoteVideoScreenTest : RemoteScreenTestSetup() {
         startVideoMode()
         startRecording()
         val remote = checkNotNull(model.remote.value)
-        var saved by mutableStateOf(SaveableStateRegistry(null) { true })
-        var isShown by mutableStateOf(true)
+        val restorable = RestorableScreen()
         screen.runOnUiThread {
             screen.activity.setContent {
-                CompositionLocalProvider(LocalSaveableStateRegistry provides saved) {
-                    if (isShown) {
-                        RemoteScreen(remote, model.livePicture, noProblemActions, remoteActions())
-                    }
+                restorable.Restorable {
+                    RemoteScreen(remote, model.livePicture, noProblemActions, remoteActions())
                 }
             }
         }
         waitFor(hasContentDescription("Leave"))
         screen.onNodeWithContentDescription("Leave").performClick()
         waitFor("Stop recording?")
-        val values = saved.performSave()
-        isShown = false
+        restorable.close()
         screen.waitForIdle()
         screen.onNodeWithText("Stop recording?").assertDoesNotExist()
-        saved = SaveableStateRegistry(values) { true }
-        isShown = true
+        restorable.reopen()
         waitFor("Stop recording?")
     }
 

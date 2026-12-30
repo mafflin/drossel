@@ -110,14 +110,12 @@ class TransferNotificationTest : BackgroundTestSetup() {
             shadowOf(assertNotNull(shown(TransferService.PROGRESS)).actions.single().actionIntent)
                 .savedIntent
         val opened = Robolectric.buildActivity(MainActivity::class.java, cancel).create()
-        assertTrue(ViewModelProvider(opened.get())[AppViewModel::class.java].isAskedToStop.value)
+        assertTrue(modelOf(opened.get()).isAskedToStop.value)
         opened.destroy()
 
         val again = Intent(cancel).addFlags(Intent.FLAG_ACTIVITY_LAUNCHED_FROM_HISTORY)
         val fromRecents = Robolectric.buildActivity(MainActivity::class.java, again).create()
-        assertFalse(
-            ViewModelProvider(fromRecents.get())[AppViewModel::class.java].isAskedToStop.value
-        )
+        assertFalse(modelOf(fromRecents.get()).isAskedToStop.value)
         fromRecents.destroy()
     }
 
@@ -133,9 +131,13 @@ class TransferNotificationTest : BackgroundTestSetup() {
             shadowOf(screen.activity).lastRequestedPermission.requestedPermissions,
             Manifest.permission.POST_NOTIFICATIONS,
         )
-        assertFalse(model.shouldAskToNotify())
+        assertTrue(model.wasAskedToNotify)
         // Nobody has answered yet, and the transfer doesn't wait for it.
         app.mayGoOn.complete(Unit)
         screen.waitFor { app.library.saved.size == 1 }
     }
+
+    /** The one that [activity] uses. */
+    private fun modelOf(activity: MainActivity): AppViewModel =
+        ViewModelProvider(activity, AppViewModel.Factory)[AppViewModel::class.java]
 }

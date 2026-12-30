@@ -2,10 +2,7 @@ package app.drossel
 
 import androidx.activity.compose.setContent
 import androidx.compose.ui.test.hasContentDescription
-import androidx.compose.ui.test.hasText
 import androidx.compose.ui.test.junit4.v2.createAndroidComposeRule
-import androidx.compose.ui.test.onNodeWithText
-import androidx.compose.ui.test.performClick
 import app.drossel.ui.DrosselRoot
 import drossel.camera.FakeCamera
 import drossel.camera.FakeCamera.Reply
@@ -15,7 +12,6 @@ import drossel.camera.SonyCamera
 import drossel.camera.SonyRemote
 import java.net.HttpURLConnection.HTTP_OK
 import java.util.concurrent.CountDownLatch
-import java.util.concurrent.TimeUnit
 import kotlin.time.Duration.Companion.seconds
 import org.junit.After
 import org.junit.Before
@@ -78,7 +74,7 @@ abstract class ConnectTestSetup {
         val mayGoOn = CountDownLatch(1)
         val answer = app.photos.folders.getValue(folder)
         app.photos.folders[folder] = { start, count ->
-            mayGoOn.await(HOLD_SECONDS, TimeUnit.SECONDS)
+            mayGoOn.awaitShortly()
             answer(start, count)
         }
         return mayGoOn
@@ -87,29 +83,20 @@ abstract class ConnectTestSetup {
     /** Holds up finding the remote control until the result is counted down. */
     protected fun holdRemote(): CountDownLatch {
         val mayGoOn = CountDownLatch(1)
-        app.remote.beforeDescription = { mayGoOn.await(HOLD_SECONDS, TimeUnit.SECONDS) }
+        app.remote.beforeDescription = { mayGoOn.awaitShortly() }
         return mayGoOn
     }
 
-    protected fun waitFor(text: String) = screen.waitFor {
-        screen.onAllNodes(hasText(text)).fetchSemanticsNodes().isNotEmpty()
-    }
+    protected fun waitForLiveView() = screen.waitFor(hasContentDescription("Live view"))
 
-    protected fun waitForLiveView() = screen.waitFor {
-        screen.onAllNodes(hasContentDescription("Live view")).fetchSemanticsNodes().isNotEmpty()
-    }
+    protected fun waitFor(text: String) = screen.waitFor(text)
 
-    protected fun tap(text: String) = screen.onNodeWithText(text).performClick()
+    protected fun tap(text: String) = screen.tap(text)
 
     private fun fillFolder(folder: String, vararg names: String) {
         app.photos.folder(folder, names.map { name -> app.photos.photo(name, name) })
         for (name in names) app.photos.photos["ORG_$name"] = {
             Reply(HTTP_OK, ByteArray(PHOTO_BYTES))
         }
-    }
-
-    protected companion object {
-        /** So that a failed test ends. */
-        private const val HOLD_SECONDS = 10L
     }
 }

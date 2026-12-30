@@ -60,17 +60,16 @@ class CameraStore(context: Context) {
     val knowsMoving: StateFlow<Boolean> = _knowsMoving.asStateFlow()
 
     /** Updates a camera with the same Wi-Fi name. */
-    fun save(camera: SavedCamera) = change { cameras ->
-        if (cameras.any { stored -> stored.ssid == camera.ssid }) {
-            cameras.map { stored -> if (stored.ssid == camera.ssid) camera else stored }
-        } else {
-            cameras + camera
-        }
+    fun save(camera: SavedCamera) {
+        val isStored = cameras.value.any { stored -> stored.ssid == camera.ssid }
+        if (isStored) changeOne(camera.ssid) { camera } else change { cameras -> cameras + camera }
     }
 
-    fun move(ssid: String, index: Int) = change { cameras ->
-        val [moved, others] = cameras.partition { camera -> camera.ssid == ssid }
-        others.toMutableList().apply { addAll(index.coerceIn(0, size), moved) }
+    fun move(ssid: String, index: Int) {
+        change { cameras ->
+            val [moved, others] = cameras.partition { camera -> camera.ssid == ssid }
+            others.toMutableList().apply { addAll(index.coerceIn(0, size), moved) }
+        }
     }
 
     fun rename(ssid: String, name: String) = changeOne(ssid) { camera -> camera.renamed(name) }
@@ -83,15 +82,17 @@ class CameraStore(context: Context) {
         _knowsMoving.value = true
     }
 
-    fun forget(ssid: String) = change { cameras ->
-        cameras.filterNot { camera -> camera.ssid == ssid }
+    fun forget(ssid: String) {
+        change { cameras -> cameras.filterNot { camera -> camera.ssid == ssid } }
     }
 
     fun markUsed(ssid: String) =
         changeOne(ssid) { camera -> camera.copy(lastUsed = System.currentTimeMillis()) }
 
-    private fun changeOne(ssid: String, edit: (SavedCamera) -> SavedCamera) = change { cameras ->
-        cameras.map { camera -> if (camera.ssid == ssid) edit(camera) else camera }
+    private fun changeOne(ssid: String, edit: (SavedCamera) -> SavedCamera) {
+        change { cameras ->
+            cameras.map { camera -> if (camera.ssid == ssid) edit(camera) else camera }
+        }
     }
 
     private fun change(edit: (List<SavedCamera>) -> List<SavedCamera>) {

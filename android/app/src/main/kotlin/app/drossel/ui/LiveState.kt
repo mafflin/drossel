@@ -102,7 +102,7 @@ class LiveState(
     /** [usual] is for a double tap, and null if there is no usual value. */
     fun tap(setting: RemoteSetting, usual: SettingChange?) {
         // Waiting for a second tap would slow down the first.
-        val isSecond = input.lastTap.isSecond(setting)
+        val isSecond = input.lastTap.recordTap(setting)
         if (isSecond && usual != null) {
             reset(setting, usual)
         } else {
@@ -182,8 +182,15 @@ private fun rememberCanFocus(remote: Remote): Boolean {
 @Composable
 fun KeepDialUpToDate(live: LiveState) {
     val open = live.open
-    val whiteBalances = live.remote.whiteBalances
     LaunchedEffect(open == null) { if (open == null) live.forgetOpened() }
+    KeepWhiteBalancesUpToDate(live)
+    BackHandler(enabled = open != null && !LocalIsLeaving.current) { live.show(setting = null) }
+}
+
+@Composable
+private fun KeepWhiteBalancesUpToDate(live: LiveState) {
+    val open = live.open
+    val whiteBalances = live.remote.whiteBalances
     LaunchedEffect(whiteBalances) {
         val hasNone = whiteBalances?.isEmpty() == true
         if (hasNone && open == RemoteSetting.WHITE_BALANCE) live.forgetOpened()
@@ -192,7 +199,6 @@ fun KeepDialUpToDate(live: LiveState) {
     LaunchedEffect(open) {
         if (open == RemoteSetting.WHITE_BALANCE) live.actions.loadWhiteBalances()
     }
-    BackHandler(enabled = open != null && !LocalIsLeaving.current) { live.show(setting = null) }
 }
 
 class OpenDial(

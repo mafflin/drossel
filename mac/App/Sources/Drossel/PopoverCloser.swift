@@ -58,16 +58,19 @@ final class PopoverCloserView: NSView {
 
     /// Nil if nothing else should get the event.
     private func passOn(_ event: NSEvent) -> NSEvent? {
-        if event.type == .keyDown {
-            guard event.keyCode == Self.escapeKey else { return event }
-            close()
-            return nil
+        if event.type != .keyDown {
+            closeAfterClickElsewhere(event)
+            return event
         }
-        if !isOnButton(event) && !isInPopover(event) {
-            // Only after the click has arrived, so that the shutter still knows about the popover.
-            Task { close() }
-        }
-        return event
+        guard event.keyCode == Self.escapeKey else { return event }
+        close()
+        return nil
+    }
+
+    private func closeAfterClickElsewhere(_ click: NSEvent) {
+        if isOnButton(click) || isInPopover(click) { return }
+        // Only after the click has arrived, so that the shutter still knows about the popover.
+        Task { close() }
     }
 
     /// The button closes the popover by itself.

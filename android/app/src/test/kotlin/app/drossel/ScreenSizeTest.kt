@@ -11,7 +11,6 @@ import drossel.camera.FakeRemote
 import drossel.camera.FakeRemote.Model
 import drossel.camera.SonyFunction
 import java.util.concurrent.CountDownLatch
-import java.util.concurrent.TimeUnit
 import kotlin.test.assertEquals
 import kotlin.test.assertTrue
 import org.junit.Test
@@ -22,14 +21,8 @@ private const val WIDEST_CONTENT_DP = 600f
 /** Of the picture's height. */
 private const val SMALLEST_COUNTDOWN = 0.3f
 
-/** So that a failed test ends. */
-private const val HOLD_SECONDS = 10L
-
 /** The smallest phones and tablets. */
 class ScreenSizeTest : RemoteScreenTestSetup() {
-    private val inTheRow =
-        listOf("White balance", "Shutter", "Aperture", "Exposure compensation", "ISO")
-
     private val screenWidth
         get() = screen.onRoot().fetchSemanticsNode().size.width
 
@@ -71,7 +64,7 @@ class ScreenSizeTest : RemoteScreenTestSetup() {
         startLive(Model.A6400)
         val canShoot = CountDownLatch(1)
         fake.answers[SonyFunction.TAKE_PHOTO] = {
-            canShoot.await(HOLD_SECONDS, TimeUnit.SECONDS)
+            canShoot.awaitShortly()
             FakeRemote.OK
         }
         tapValue("Self-timer")

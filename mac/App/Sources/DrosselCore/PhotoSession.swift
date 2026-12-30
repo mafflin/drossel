@@ -84,6 +84,19 @@ public final class PhotoSession {
         return list.photosToSave.filter { photo in !transfer.isUnfinished(photo) }
     }
 
+    /// Whether `save` has something to do.
+    public var canSave: Bool {
+        switch footer {
+        case .choosing: list.isComplete && !list.photosToSave.isEmpty
+        case .saving: !photosToAdd.isEmpty
+        default: false
+        }
+    }
+
+    var isLost: Bool {
+        if case .lost = footer { true } else { false }
+    }
+
     /// Whether disconnecting closes Send to Smartphone, although the user may not expect it.
     public var mustAskToDisconnect: Bool { closesCamera && !list.isPickedOnly }
 

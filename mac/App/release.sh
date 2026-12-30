@@ -23,7 +23,7 @@ case "$chips" in
 esac
 
 # Without a certificate. A free one doesn't avoid the warning, and shows its owner's email address.
-codesign --force --sign - --entitlements "$name.entitlements" "$app"
+codesign --force --sign - --options runtime --entitlements "$name.entitlements" "$app"
 codesign --verify --strict "$app"
 
 ditto -c -k --keepParent "$app" "$result"

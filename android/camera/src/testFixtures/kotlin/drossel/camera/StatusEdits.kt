@@ -6,6 +6,8 @@ private const val TEXT = """"(?:[^"\\]|\\.)*""""
 /** A text or a number. */
 internal const val STATUS_VALUE = """$TEXT|-?\d+"""
 
+private const val STATUS_START = "\"result\":["
+
 private val ALL_CHOICES = Regex("""("\w+Candidates":\s*)\[[^]]*]""")
 
 /** This status with another [text] in a [StatusField]. */
@@ -24,8 +26,9 @@ internal fun String.without(entry: String): String =
 internal fun String.withoutChoices(): String =
     replace(ALL_CHOICES) { match -> match.groupValues[1] + "[]" }
 
-/** This status with [new] in place of the function [old]. */
-internal fun String.withFunction(old: String, new: String): String = replace("\"$old\"", "\"$new\"")
+/** This status with the function [replacement] in place of [replaced]. */
+internal fun String.withFunction(replaced: String, replacement: String): String =
+    replace("\"$replaced\"", "\"$replacement\"")
 
 /** From now on, the camera has this [text] in a [StatusField]. */
 fun FakeRemote.show(field: String, text: String) {
@@ -48,6 +51,13 @@ fun FakeRemote.offer(entry: String, choices: List<String>) {
         state.status.replace(Regex("""("${entry}Candidates":\s*)\[[^]]*]""")) { match ->
             "${match.groupValues[1]}[$texts]"
         }
+}
+
+/** Adds the photos of a burst to the status. Not recorded, but as Sony describes it. */
+fun FakeRemote.showBurst(previews: List<String>) {
+    val photos = previews.joinToString(",") { address -> """{"postviewUrl":"$address"}""" }
+    val entry = """{"type":"contShooting","contShootingUrl":[$photos]}"""
+    state.status = state.status.replace(STATUS_START, "$STATUS_START$entry,")
 }
 
 /** Like a camera whose dial or menu is set to continuous shooting. */

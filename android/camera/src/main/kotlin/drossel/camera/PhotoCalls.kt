@@ -32,14 +32,16 @@ private val XML = "text/xml; charset=utf-8".toMediaType()
 /** Sends the requests of [SonyCamera], except for downloads. */
 internal class PhotoCalls(private val client: OkHttpClient, private val address: HttpUrl) {
     /** Null if the camera has nothing readable at [path]. */
-    suspend fun fetchDescription(path: String): Element? =
-        try {
-            parseXml(fetch(Request.Builder().url(resolve(path)).build(), path), path)
+    suspend fun fetchDescription(path: String): Element? {
+        val request = Request.Builder().url(resolve(path)).build()
+        return try {
+            parseXml(fetch(request, path), path)
         } catch (_: CameraException.Refused) {
             null // Not every model has every description.
         } catch (_: CameraException.BadReply) {
             null
         }
+    }
 
     suspend fun fetchPage(folder: String, start: Int): String {
         val arguments =
@@ -58,21 +60,21 @@ internal class PhotoCalls(private val client: OkHttpClient, private val address:
     }
 
     /** Returns false if the camera refuses. */
-    suspend fun push(action: String, arguments: String = ""): Boolean =
-        try {
-            fetch(
-                soap(
-                    path = PUSH_CONTROL,
-                    service = PUSH_SERVICE,
-                    action = action,
-                    arguments = arguments,
-                ),
-                action,
+    suspend fun push(action: String, arguments: String = ""): Boolean {
+        val request =
+            soap(
+                path = PUSH_CONTROL,
+                service = PUSH_SERVICE,
+                action = action,
+                arguments = arguments,
             )
-            true
+        try {
+            fetch(request, action)
+            return true
         } catch (_: CameraException.Refused) {
-            false
+            return false
         }
+    }
 
     private fun resolve(path: String): HttpUrl =
         checkNotNull(address.resolve(path)) { "Not a path: $path" }
@@ -89,15 +91,16 @@ internal class PhotoCalls(private val client: OkHttpClient, private val address:
             .build()
     }
 
-    private suspend fun fetch(request: Request, what: String): String =
+    private suspend fun fetch(request: Request, what: String): String {
         try {
-            client.fetch(request) { response ->
+            return client.fetch(request) { response ->
                 response.requireOk(what)
                 response.body.string()
             }
         } catch (e: IOException) {
             throw CameraException.Unreachable(e)
         }
+    }
 
     private fun escape(text: String): String =
         text.replace("&", "&amp;").replace("<", "&lt;").replace(">", "&gt;")

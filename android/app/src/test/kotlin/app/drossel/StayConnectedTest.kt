@@ -31,37 +31,60 @@ class StayConnectedTest : BrowseScreenTestSetup() {
     @Test
     fun `going home stays connected`() {
         browseAll()
-        screen.back()
-        waitFor("Connected")
+
+        goHome()
         tap("Show photos")
+
         waitFor("Save all 3")
         assertEquals(1, app.wifi.joins)
-        screen.back()
-        waitFor("Connected")
+    }
+
+    @Test
+    fun `a lost camera isn't shown as connected`() {
+        browseAll()
+        goHome()
+
         app.wifi.lose()
+
         screen.waitForIdle()
         screen.onNodeWithText("Connected").assertDoesNotExist()
     }
 
     @Test
-    fun `disconnect from the camera on its card`() {
-        screen.runOnUiThread { app.cameras.save(SavedCamera("DIRECT-xxE1:ILCE-6400", PASSWORD)) }
+    fun `only the card of a connected camera offers to disconnect`() {
+        screen.runOnUiThread { app.cameras.save(SavedCamera(A6400_SSID, PASSWORD)) }
         screen.onNodeWithContentDescription("Disconnect").assertDoesNotExist()
+
         screen.runOnUiThread {
-            model.browseAll(app.cameras.cameras.value.first { camera -> "5100" in camera.ssid })
+            model.browseAll(app.cameras.cameras.value.first { camera -> camera.ssid == A5100_SSID })
         }
         waitFor("Save all 3")
-        screen.back()
-        waitFor("Connected")
+        goHome()
 
-        // Fails if the other camera's card has one too.
+        // Fails if there's more than one.
+        screen.onNodeWithContentDescription("Disconnect").assertIsDisplayed()
+    }
+
+    @Test
+    fun `cancelling the question about disconnecting stays connected`() {
+        browseAll()
+        goHome()
+
         tapIcon("Disconnect")
         tap("Cancel")
+
         screen.onNodeWithText("Connected").assertIsDisplayed()
         assertFalse(app.fake.hasEndedTransfer)
+    }
+
+    @Test
+    fun `disconnect from the camera on its card`() {
+        browseAll()
+        goHome()
 
         tapIcon("Disconnect")
         confirmDisconnect()
+
         waitUntilDisconnected()
         screen.onNodeWithText("Connected").assertDoesNotExist()
         assertTrue(app.fake.hasEndedTransfer)
@@ -71,10 +94,9 @@ class StayConnectedTest : BrowseScreenTestSetup() {
     @Test
     fun `a camera that disconnects slowly doesn't get in the way`() {
         val mayEnd = CountDownLatch(1)
-        app.fake.beforeEnd = { mayEnd.await() }
+        app.fake.beforeEnd = { mayEnd.awaitShortly() }
         browseAll()
-        screen.back()
-        waitFor("Connected")
+        goHome()
         tapIcon("Disconnect")
         confirmDisconnect()
         waitFor("Disconnecting…")
@@ -96,8 +118,7 @@ class StayConnectedTest : BrowseScreenTestSetup() {
     @Test
     fun `losing the camera closes the question about disconnecting`() {
         browseAll()
-        screen.back()
-        waitFor("Connected")
+        goHome()
         tapIcon("Disconnect")
         screen
             .onNodeWithText("This closes Send to Smartphone", substring = true)
@@ -118,5 +139,10 @@ class StayConnectedTest : BrowseScreenTestSetup() {
         screen.back()
         waitFor("Connected")
         assertEquals(Screen.Home, model.screen.value)
+    }
+
+    private fun goHome() {
+        screen.back()
+        waitFor("Connected")
     }
 }

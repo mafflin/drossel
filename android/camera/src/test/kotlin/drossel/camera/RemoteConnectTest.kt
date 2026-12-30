@@ -8,6 +8,7 @@ import kotlin.test.assertTrue
 import kotlin.time.Duration.Companion.milliseconds
 import kotlin.time.Duration.Companion.seconds
 import kotlin.time.measureTime
+import okhttp3.HttpUrl
 
 private const val SLOW_DESCRIPTION_MS = 1_000L
 
@@ -26,32 +27,51 @@ class RemoteConnectTest : RemoteTestSetup() {
             }
         }
         remote(fake).connect()
-        assertEquals(4, fake.calls.count { call -> call == SonyFunction.GET_AVAILABLE })
+        assertEquals(4, fake.count(SonyFunction.GET_AVAILABLE))
     }
 
     @Test
-    fun `tells a camera in another mode from one that's gone`() = run {
+    fun `a camera without a description is in another mode`() = run {
         val fake = fake(Model.A5100)
         fake.description = null
+
         assertFailsWith<CameraException.NotInRemoteMode> { remote(fake).connect() }
-        fake.description = resource("$A6400_CARD/$DEVICE_DESCRIPTION") // Send to Smartphone.
+    }
+
+    @Test
+    fun `a camera with Send to Smartphone open is in another mode`() = run {
+        val fake = fake(Model.A5100)
+        fake.description = resource("$A6400_CARD/$DEVICE_DESCRIPTION")
+
         assertFailsWith<CameraException.NotInRemoteMode> { remote(fake).connect() }
+    }
+
+    @Test
+    fun `a camera that's gone is unreachable`() = run {
+        val fake = fake(Model.A5100)
         fake.stopAnswering()
+
         assertFailsWith<CameraException.Unreachable> { remote(fake).connect() }
     }
 
     @Test
-    fun `finds the camera at the second address, and never leaves it`() = run {
+    fun `finds the camera at the second address`() = run {
         val other = fake(Model.A6400).apply { description = null }
         val fake = fake(Model.A5100)
-        fun remote() =
-            SonyRemote(
-                descriptions = other.descriptions + fake.descriptions,
-                timing = RemoteTiming(retryDelay = 1.milliseconds),
-            )
-        assertEquals("ILCE-5100", remote().connect().model)
+
+        val identity = remoteAt(other.descriptions + fake.descriptions).connect()
+
+        assertEquals("ILCE-5100", identity.model)
+    }
+
+    @Test
+    fun `never follows a description to another host`() = run {
+        val other = fake(Model.A6400).apply { description = null }
+        val fake = fake(Model.A5100)
         fake.description = fake.description!!.replace(LOCALHOST, "example.com")
-        assertFailsWith<CameraException.NotInRemoteMode> { remote().connect() }
+        val remote = remoteAt(other.descriptions + fake.descriptions)
+
+        assertFailsWith<CameraException.NotInRemoteMode> { remote.connect() }
     }
 
     @Test
@@ -90,7 +110,7 @@ class RemoteConnectTest : RemoteTestSetup() {
             val remote = impatientRemote(fake.descriptions)
             val time = measureTime { remote.connect() }
             assertTrue(time < LONGEST_CONNECTING, "$time")
-            assertEquals(neededStarts, fake.starts())
+            assertEquals(neededStarts, fake.count(SonyFunction.START_SHOOTING_MODE))
         }
     }
 
@@ -109,12 +129,22 @@ class RemoteConnectTest : RemoteTestSetup() {
             )
         }
         remote(fake).connect()
-        assertTrue(fake.calls.count { call -> call == SonyFunction.START_SHOOTING_MODE } > 1)
-        // Without a lost reply, it's a real refusal.
-        val other = fake(Model.A5100)
-        other.answers[SonyFunction.START_SHOOTING_MODE] = { FakeRemote.DECLINED }
-        assertFailsWith<CameraException.Declined> { remote(other).connect() }
+        assertTrue(fake.count(SonyFunction.START_SHOOTING_MODE) > 1)
     }
+
+    @Test
+    fun `fails if the camera declines to start without a lost reply`() = run {
+        val fake = fake(Model.A5100)
+        fake.answers[SonyFunction.START_SHOOTING_MODE] = { FakeRemote.DECLINED }
+
+        assertFailsWith<CameraException.Declined> { remote(fake).connect() }
+    }
+
+    private fun remoteAt(descriptions: List<HttpUrl>) =
+        SonyRemote(
+            descriptions = descriptions,
+            timing = RemoteTiming(retryDelay = 1.milliseconds),
+        )
 
     private fun hangOnce(fake: FakeRemote, silent: String) {
         var isFirst = true
@@ -137,12 +167,9 @@ class RemoteConnectTest : RemoteTestSetup() {
             FakeRemote.OK
         }
         fake.answers[SonyFunction.GET_AVAILABLE] = {
-            val name = if (fake.starts() >= neededStarts) "functions" else "functions-before"
+            val isStarted = fake.count(SonyFunction.START_SHOOTING_MODE) >= neededStarts
+            val name = if (isStarted) "functions" else "functions-before"
             resource("${Model.A5100.folder}/$name.json")
         }
-    }
-
-    private fun FakeRemote.starts() = calls.count { call ->
-        call == SonyFunction.START_SHOOTING_MODE
     }
 }

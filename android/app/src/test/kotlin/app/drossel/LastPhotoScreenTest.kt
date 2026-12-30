@@ -12,14 +12,10 @@ import androidx.compose.ui.test.performClick
 import drossel.camera.FakeRemote
 import drossel.camera.FakeRemote.Model
 import java.util.concurrent.CountDownLatch
-import java.util.concurrent.TimeUnit
 import kotlin.test.assertEquals
 import kotlin.test.assertTrue
 import org.junit.Test
 import org.robolectric.annotation.Config
-
-/** So that a failed test ends. */
-private const val HOLD_SECONDS = 10L
 
 /** One step above Android's default. */
 private const val SLIGHTLY_LARGER_TEXT = 1.15f
@@ -45,7 +41,7 @@ class LastPhotoScreenTest : RemoteScreenTestSetup() {
         startLive(Model.A6400)
         val canLoad = CountDownLatch(1)
         fake.pictures.preview = {
-            canLoad.await(HOLD_SECONDS, TimeUnit.SECONDS)
+            canLoad.awaitShortly()
             FakeRemote.picture
         }
 

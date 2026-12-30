@@ -64,6 +64,9 @@ class DownloadTest {
         }
     }
 
+    /** In bytes. */
+    private data class Progress(val received: Long, val total: Long?)
+
     private val attempts = mutableListOf<Attempt>()
     private val open = {
         val attempt = Attempt()
@@ -80,14 +83,15 @@ class DownloadTest {
     @Test
     fun `downloads every byte and reports progress`() = runBlocking {
         fake.photos[PHOTO] = { Reply(HTTP_OK, bytes) }
-        val progress = mutableListOf<Pair<Long, Long?>>()
-        assertEquals(
-            SIZE,
-            camera.download(file, open) { received, total -> progress += received to total },
-        )
+        val steps = mutableListOf<Progress>()
+
+        val size =
+            camera.download(file, open) { received, total -> steps += Progress(received, total) }
+
+        assertEquals(SIZE, size)
         assertContentEquals(bytes, attempts.single().toByteArray())
-        assertEquals(SIZE to SIZE, progress.last())
-        assertEquals(progress.sortedBy { [received, _] -> received }, progress)
+        assertEquals(Progress(received = SIZE, total = SIZE), steps.last())
+        assertEquals(steps.sortedBy { step -> step.received }, steps)
     }
 
     @Test

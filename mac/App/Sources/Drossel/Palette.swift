@@ -46,10 +46,3 @@ extension NSColor {
         self.init(srgbRed: channels[0], green: channels[1], blue: channels[2], alpha: 1)
     }
 }
-
-extension View {
-    /// The one button on a screen that most people want.
-    func mainButton() -> some View {
-        buttonStyle(.borderedProminent)
-    }
-}

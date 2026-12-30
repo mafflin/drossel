@@ -108,7 +108,12 @@ final class ShutterInputView: NSView {
         super.flagsChanged(with: event)
     }
 
+    override func isAccessibilityEnabled() -> Bool {
+        lastPhoto.isOpen || shutter.canClick
+    }
+
     override func accessibilityPerformPress() -> Bool {
+        guard isAccessibilityEnabled() else { return false }
         if lastPhoto.isOpen { lastPhoto.close() } else { shutter.click() }
         return true
     }

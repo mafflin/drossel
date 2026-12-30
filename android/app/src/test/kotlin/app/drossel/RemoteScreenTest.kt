@@ -7,6 +7,7 @@ import androidx.compose.ui.test.hasContentDescription
 import androidx.compose.ui.test.hasText
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
+import androidx.lifecycle.SavedStateHandle
 import app.drossel.ui.RemoteScreen
 import drossel.camera.FakeRemote.Model
 import drossel.camera.SonyFunction
@@ -45,7 +46,10 @@ class RemoteScreenTest : RemoteScreenTestSetup() {
     @Test
     fun `reopening the app before the old screen has closed shows the live view`() {
         startLive(Model.A6400)
-        screen.runOnUiThread { assertEquals(Screen.Remote, AppViewModel(app).screen.value) }
+        screen.runOnUiThread {
+            val reopened = app.newViewModel(SavedScreen(SavedStateHandle()))
+            assertEquals(Screen.Remote, reopened.screen.value)
+        }
     }
 
     @Test

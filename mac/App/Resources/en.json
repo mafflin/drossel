@@ -14,6 +14,13 @@
     "keepAwakeReason": "Using the camera"
   },
 
+  "commands": {
+    "camera": "Camera",
+    "savePhotos": "Save photos",
+    "biggerPhotos": "Bigger photos",
+    "smallerPhotos": "Smaller photos"
+  },
+
   "cameras": {
     "firstCameraTitle": "Add your first camera",
     "firstCameraText": "Save its photos to your Mac, or control it from here.",

@@ -39,7 +39,7 @@ class RemoteControlTest : RemoteControlTestSetup() {
     fun `connects and shows what the camera sees`() {
         var used = 0
         runBlocking {
-            control.setWatched(true)
+            control.setWatched(isWatched = true)
             val job = launch { openRemote() { used++ } }
             until { state -> state.isLive }
             assertNotNull(now.status)
@@ -83,7 +83,7 @@ class RemoteControlTest : RemoteControlTestSetup() {
             assertTrue(now.canShoot)
             until { state -> !state.isLoadingSettings }
             assertEquals("AUTO", now.status?.iso)
-            assertEquals(3, fake.calls.count { call -> call == SonyFunction.GET_STATUS })
+            assertEquals(3, fake.count(SonyFunction.GET_STATUS))
             val line = log.single()
             assertTrue("3 replies. Late: [fNumber, isoSpeedRate, whiteBalance]" in line, line)
         }
@@ -95,7 +95,7 @@ class RemoteControlTest : RemoteControlTestSetup() {
         live {
             assertTrue(now.isLoadingSettings)
             until { state -> !state.isLoadingSettings }
-            assertEquals(10, fake.calls.count { call -> call == SonyFunction.GET_STATUS })
+            assertEquals(10, fake.count(SonyFunction.GET_STATUS))
             assertTrue("missing: [whiteBalance]" in log.single(), "$log")
         }
     }
@@ -121,7 +121,7 @@ class RemoteControlTest : RemoteControlTestSetup() {
             assertTrue(now.canShoot)
             until { state -> !state.showsBluetoothTip }
             loseReplies(2)
-            delay(SEVERAL_STATUSES)
+            untilMoreStatuses()
             watching.cancelAndJoin()
         }
         assertEquals(listOf(false, true, false), tips.toList())
@@ -132,7 +132,7 @@ class RemoteControlTest : RemoteControlTestSetup() {
         loseReplies(1)
         delay(FAR_APART)
         loseReplies(1)
-        delay(SEVERAL_STATUSES)
+        untilMoreStatuses()
         assertFalse(now.showsBluetoothTip)
         assertEquals(emptyList(), log.toList())
     }
@@ -141,7 +141,7 @@ class RemoteControlTest : RemoteControlTestSetup() {
     fun `doesn't suggest turning off Bluetooth if it's off`() = live {
         hasBluetooth = false
         loseReplies(2)
-        delay(SEVERAL_STATUSES)
+        untilMoreStatuses()
         assertFalse(now.showsBluetoothTip)
         assertEquals("The connection is slow, Bluetooth is off", log.first())
     }
@@ -156,7 +156,7 @@ class RemoteControlTest : RemoteControlTestSetup() {
 
     @Test
     fun `gives up on a camera that stays away, and logs why`() = runBlocking {
-        control.setWatched(true)
+        control.setWatched(isWatched = true)
         val job = launch { openRemote() }
         until { state -> state.isLive }
         fake.stopAnswering()
@@ -174,7 +174,7 @@ class RemoteControlTest : RemoteControlTestSetup() {
         fake.answers[SonyFunction.STOP_LIVE_VIEW] = hang
         fake.answers[SonyFunction.RELEASE_FOCUS] = hang
         runBlocking {
-            control.setWatched(true)
+            control.setWatched(isWatched = true)
             val job = launch { openRemote() }
             until { state -> state.isLive }
             control.holdFocus()
@@ -186,8 +186,8 @@ class RemoteControlTest : RemoteControlTestSetup() {
 
     @Test
     fun `an old screen that closes late doesn't stop the live view`() = live {
-        control.setWatched(true) // The new one,
-        control.setWatched(false) // and then the old one.
+        control.setWatched(isWatched = true) // The new one,
+        control.setWatched(isWatched = false) // and then the old one.
         delay(LONGER_THAN_HIDING)
         assertFalse(SonyFunction.STOP_LIVE_VIEW in fake.calls)
     }
@@ -203,7 +203,7 @@ class RemoteControlTest : RemoteControlTestSetup() {
 
     @Test
     fun `says when the Wi-Fi is lost`() = runBlocking {
-        control.setWatched(true)
+        control.setWatched(isWatched = true)
         val job = launch { openRemote() }
         until { state -> state.isLive }
         assertEquals(1, fast)
@@ -218,7 +218,7 @@ class RemoteControlTest : RemoteControlTestSetup() {
 
     @Test
     fun `says when the camera stops answering while taking a photo`() = runBlocking {
-        control.setWatched(true)
+        control.setWatched(isWatched = true)
         val job = launch { openRemote() }
         until { state -> state.isLive }
         fake.stopAnswering()
@@ -233,26 +233,26 @@ class RemoteControlTest : RemoteControlTestSetup() {
     fun `stops the live view while nobody is watching`() = live {
         control.holdFocus()
         untilCalled(SonyFunction.HOLD_FOCUS)
-        control.setWatched(false)
+        control.setWatched(isWatched = false)
         untilCalled(SonyFunction.STOP_LIVE_VIEW)
         assertTrue(SonyFunction.RELEASE_FOCUS in fake.calls)
-        control.setWatched(true)
+        control.setWatched(isWatched = true)
         untilCalled(SonyFunction.START_LIVE_VIEW, times = 2)
         assertNull(now.problem)
     }
 
     @Test
     fun `rotating the phone doesn't interrupt the live view`() = live {
-        control.setWatched(false)
+        control.setWatched(isWatched = false)
         delay(ROTATION_TIME)
-        control.setWatched(true)
+        control.setWatched(isWatched = true)
         delay(LONGER_THAN_HIDING)
-        assertEquals(1, fake.calls.count { call -> call == SonyFunction.START_LIVE_VIEW })
+        assertEquals(1, fake.count(SonyFunction.START_LIVE_VIEW))
         assertFalse(SonyFunction.STOP_LIVE_VIEW in fake.calls)
     }
 
     private fun failToOpen(): Remote = runBlocking {
-        control.setWatched(true)
+        control.setWatched(isWatched = true)
         withTimeout(TIMEOUT) { openRemote() }
         assertEquals(0, wifi.open)
         now
@@ -261,7 +261,7 @@ class RemoteControlTest : RemoteControlTestSetup() {
     /** Loses the next replies to status requests, and waits until the camera answers again. */
     private suspend fun loseReplies(count: Int) {
         val lost = AtomicInteger()
-        val before = fake.calls.count { call -> call == SonyFunction.GET_STATUS }
+        val before = fake.count(SonyFunction.GET_STATUS)
         fake.loses = { method, _ ->
             method == SonyFunction.GET_STATUS && lost.getAndIncrement() < count
         }

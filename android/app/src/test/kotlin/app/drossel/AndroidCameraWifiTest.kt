@@ -4,6 +4,7 @@ import android.net.ConnectivityManager
 import android.net.NetworkRequest
 import android.net.wifi.WifiManager
 import kotlin.test.assertEquals
+import kotlin.test.assertFalse
 import kotlin.test.assertNotNull
 import kotlin.test.assertNull
 import kotlin.test.assertTrue
@@ -34,20 +35,33 @@ class AndroidCameraWifiTest {
         get() = shadowOf(connectivity).networkCallbacks
 
     private val camera = SavedCamera(A5100_SSID, PASSWORD)
+    private val network = ShadowNetwork.newInstance(NETWORK_ID)
 
     @Test
-    fun `connects, notices a lost connection and releases it`() {
-        val network = ShadowNetwork.newInstance(NETWORK_ID)
-        val link = assertNotNull(join { callback -> callback.onAvailable(network) })
-        assertTrue(link.isUp)
-        var lost = 0
-        link.onLost { lost++ }
+    fun `is up once it's connected`() {
+        assertTrue(connect().isUp)
+    }
+
+    @Test
+    fun `notices a lost connection`() {
+        val link = connect()
+        var timesLost = 0
+        link.onLost { timesLost++ }
+
         callbacks.single().onLost(network)
-        assertEquals(1, lost)
-        assertEquals(false, link.isUp)
-        link.close()
+
+        assertEquals(1, timesLost)
+        assertFalse(link.isUp)
+    }
+
+    @Test
+    fun `closing a lost connection releases the Wi-Fi, also twice`() {
+        val link = connect()
+        callbacks.single().onLost(network)
+
+        repeat(2) { link.close() }
+
         assertTrue(callbacks.isEmpty())
-        link.close()
     }
 
     @Test
@@ -56,7 +70,7 @@ class AndroidCameraWifiTest {
             async(start = CoroutineStart.UNDISPATCHED) {
                 AndroidCameraWifi(connectivity).join(camera)
             }
-        callbacks.single().onAvailable(ShadowNetwork.newInstance(NETWORK_ID))
+        callbacks.single().onAvailable(network)
         // The link is on its way, but hasn't arrived yet.
         link.cancelAndJoin()
         assertTrue(callbacks.isEmpty())
@@ -78,6 +92,8 @@ class AndroidCameraWifiTest {
     fun `Android refuses the request`() = runBlocking {
         assertNull(AndroidCameraWifi(connectivity).join(camera))
     }
+
+    private fun connect() = assertNotNull(join { callback -> callback.onAvailable(network) })
 
     /** Joins, with [answer] standing in for Android's reply. */
     private fun join(answer: (ConnectivityManager.NetworkCallback) -> Unit): CameraLink? =

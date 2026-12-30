@@ -22,18 +22,16 @@ internal class RemoteShutter(private val calls: RemoteCalls, private val timing:
             val reply = calls.withoutOthers { shoot() }
             return previewUrl(reply)
         } catch (e: CameraException.Declined) {
-            if (e.code == SHOOTING_FAILED) throw CameraException.NoPhotoTaken()
-            throw e
+            throw if (e.code == SHOOTING_FAILED) CameraException.NoPhotoTaken() else e
         }
     }
 
     private suspend fun shoot(): JsonArray {
-        try {
-            return calls.callPatiently(RemoteFunction.TAKE_PHOTO)
+        return try {
+            calls.callPatiently(RemoteFunction.TAKE_PHOTO)
         } catch (e: CameraException.Declined) {
-            if (e.code != STILL_SHOOTING) throw e
+            if (e.code == STILL_SHOOTING) awaitPhoto() else throw e
         }
-        return awaitPhoto()
     }
 
     /**

@@ -27,7 +27,7 @@ class PreviewTest : RemoteTestSetup() {
         val notFinished =
             FakeRemote.error(FakeRemote.STILL_SHOOTING, "Still Capturing Not Finished")
         fake.answers[SonyFunction.TAKE_PHOTO] = { notFinished }
-        val remote = remote(fake).apply { connect() }
+        val remote = connectedRemote(fake)
 
         val url = assertNotNull(remote.takePhoto())
 
@@ -38,7 +38,7 @@ class PreviewTest : RemoteTestSetup() {
     fun `takes a photo without a preview`() = run {
         val fake = fake(Model.A6400)
         fake.answers[SonyFunction.TAKE_PHOTO] = { FakeRemote.NO_PHOTO }
-        val remote = remote(fake).apply { connect() }
+        val remote = connectedRemote(fake)
 
         val url = remote.takePhoto()
 
@@ -49,7 +49,7 @@ class PreviewTest : RemoteTestSetup() {
     fun `fails if the camera doesn't have the preview any more`() = run {
         val fake = fake(Model.A6400)
         fake.pictures.preview = { null }
-        val remote = remote(fake).apply { connect() }
+        val remote = connectedRemote(fake)
         val url = assertNotNull(remote.takePhoto())
 
         val problem = assertFailsWith<CameraException.Refused> { remote.fetchPreview(url) }
@@ -60,7 +60,7 @@ class PreviewTest : RemoteTestSetup() {
     @Test
     fun `fails if the camera is gone`() = run {
         val fake = fake(Model.A6400)
-        val remote = remote(fake).apply { connect() }
+        val remote = connectedRemote(fake)
         val url = assertNotNull(remote.takePhoto())
         fake.stopAnswering()
 
@@ -68,7 +68,7 @@ class PreviewTest : RemoteTestSetup() {
     }
 
     private suspend fun checkPreview(model: Model) {
-        val remote = remote(fake(model)).apply { connect() }
+        val remote = connectedRemote(fake(model))
 
         val url = assertNotNull(remote.takePhoto())
 

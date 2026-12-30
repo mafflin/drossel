@@ -59,7 +59,7 @@ fun BrowseScreen(
     // After connecting again, the camera has new IDs.
     val selected =
         remember(choice.ids, browse.items) {
-            browse.items.filter { item -> item.photo.id in choice.ids }
+            browse.items.filter { photoItem -> photoItem.photo.id in choice.ids }
         }
 
     AnswerStopRequest(isAskedToStop, onStopQuestionShown) {
@@ -160,7 +160,7 @@ private fun ListedPhotos(
 @Composable
 private fun rememberFiltered(photos: List<PhotoItem>, showsOnlyNew: Boolean) =
     remember(photos, showsOnlyNew) {
-        if (showsOnlyNew) photos.filterNot { item -> item.isSaved } else photos
+        if (showsOnlyNew) photos.filterNot { photoItem -> photoItem.isSaved } else photos
     }
 
 @Composable

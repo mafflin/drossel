@@ -37,20 +37,25 @@ struct RemoteFinder {
 
     /// Nil if the camera has nothing there, or nothing about the remote control.
     private func findRemote(at address: URL) async throws -> FoundRemote? {
+        guard let description = try await fetchDescription(address),
+            let link = description.text(of: remoteAddressField),
+            let url = cameraUrl(link, hosts: descriptions.map { other in other.host() })
+        else { return nil }
+        return FoundRemote(
+            address: url.appending(path: Self.servicePath), model: findModel(description))
+    }
+
+    /// Nil if the camera has nothing readable there.
+    private func fetchDescription(_ address: URL) async throws -> XmlElement? {
         do {
-            let text = try await fetchDescription(address)
-            let description = try parseXml(text, subject: address.lastPathComponent)
-            guard let link = description.text(of: remoteAddressField),
-                let url = cameraUrl(link, hosts: descriptions.map { other in other.host() })
-            else { return nil }
-            return FoundRemote(
-                address: url.appending(path: Self.servicePath), model: findModel(description))
+            let text = try await fetchText(address)
+            return try parseXml(text, subject: address.lastPathComponent)
         } catch CameraError.refused, CameraError.badReply {
             return nil
         }
     }
 
-    private func fetchDescription(_ address: URL) async throws -> String {
+    private func fetchText(_ address: URL) async throws -> String {
         let request = RemoteCalls.request(address)
         let subject = address.lastPathComponent
         do {

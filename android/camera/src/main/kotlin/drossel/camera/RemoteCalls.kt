@@ -69,14 +69,14 @@ internal class RemoteCalls(
     /** Only for requests that may arrive twice. Others get their turn between tries. */
     suspend fun repeat(
         method: String,
-        vararg params: JsonElement,
+        vararg arguments: JsonElement,
         version: String = FIRST_VERSION,
     ): JsonArray {
         val failures = Failures()
         while (true) {
             val problem =
                 try {
-                    return callQuickly(method, *params, version = version)
+                    return callQuickly(method, *arguments, version = version)
                 } catch (e: CameraException) {
                     e
                 }
@@ -90,26 +90,29 @@ internal class RemoteCalls(
 
     suspend fun callQuickly(
         method: String,
-        vararg params: JsonElement,
+        vararg arguments: JsonElement,
         version: String = FIRST_VERSION,
-    ): JsonArray = oneAtATime.withLock { send(method, params.toList(), version, quickClient) }
+    ): JsonArray = oneAtATime.withLock { send(method, arguments.toList(), version, quickClient) }
 
-    suspend fun call(method: String): JsonArray = oneAtATime.withLock {
-        send(method, params = emptyList(), FIRST_VERSION, client)
+    suspend fun call(method: String): JsonArray {
+        return oneAtATime.withLock {
+            send(method, arguments = emptyList(), FIRST_VERSION, client)
+        }
     }
 
     /** For starting videos and switching to them, which takes longer than other settings. */
-    suspend fun callForVideo(method: String, vararg params: JsonElement): JsonArray =
-        oneAtATime.withLock {
-            send(method, params.toList(), FIRST_VERSION, videoClient)
+    suspend fun callForVideo(method: String, vararg arguments: JsonElement): JsonArray {
+        return oneAtATime.withLock {
+            send(method, arguments.toList(), FIRST_VERSION, videoClient)
         }
+    }
 
     /** Holds up all other requests during [shoot], which may only use [callPatiently]. */
     suspend fun <T> withoutOthers(shoot: suspend () -> T): T = oneAtATime.withLock { shoot() }
 
     /** Waits as long as an exposure may take. Only within [withoutOthers]. */
     suspend fun callPatiently(method: String): JsonArray =
-        send(method, params = emptyList(), FIRST_VERSION, patientClient)
+        send(method, arguments = emptyList(), FIRST_VERSION, patientClient)
 
     /** Null if the camera has nothing at [url]. */
     suspend fun fetchText(url: HttpUrl): String? =
@@ -122,36 +125,52 @@ internal class RemoteCalls(
 
     private suspend fun send(
         method: String,
-        params: List<JsonElement>,
+        arguments: List<JsonElement>,
         version: String,
         client: OkHttpClient,
     ): JsonArray {
-        val start = TimeSource.Monotonic.markNow()
-        val picturesBefore = pictures.get()
-        val describeWait = {
-            val milliseconds = start.elapsedNow().inWholeMilliseconds
-            "$milliseconds ms, ${pictures.get() - picturesBefore} pictures meanwhile"
-        }
+        val wait = Wait()
         try {
-            val result = post(method, params, version, client)
-            if (start.elapsedNow() >= SLOW) log("$method took ${describeWait()}")
+            val result = post(method, arguments, version, client)
+            logIfSlow(method, wait)
             return result
         } catch (e: CameraException) {
-            log("$method failed after ${describeWait()}: ${e.reason}")
-            if (e is CameraException.Unreachable) _unanswered.tryEmit(Unit)
+            log("$method failed after ${wait.describe()}: ${e.reason}")
+            reportIfUnanswered(e)
             throw e
+        }
+    }
+
+    private fun logIfSlow(method: String, wait: Wait) {
+        if (wait.isSlow()) log("$method took ${wait.describe()}")
+    }
+
+    private fun reportIfUnanswered(problem: CameraException) {
+        if (problem is CameraException.Unreachable) _unanswered.tryEmit(Unit)
+    }
+
+    /** For a request that starts now. */
+    private inner class Wait {
+        private val start = TimeSource.Monotonic.markNow()
+        private val picturesBefore = pictures.get()
+
+        fun isSlow(): Boolean = start.elapsedNow() >= SLOW
+
+        fun describe(): String {
+            val milliseconds = start.elapsedNow().inWholeMilliseconds
+            return "$milliseconds ms, ${pictures.get() - picturesBefore} pictures meanwhile"
         }
     }
 
     private suspend fun post(
         method: String,
-        params: List<JsonElement>,
+        arguments: List<JsonElement>,
         version: String,
         client: OkHttpClient,
     ): JsonArray {
         val body = buildJsonObject {
             put(METHOD_FIELD, method)
-            put(PARAMETERS_FIELD, JsonArray(params))
+            put(PARAMETERS_FIELD, JsonArray(arguments))
             put(ID_FIELD, REQUEST_ID)
             put(VERSION_FIELD, version)
         }

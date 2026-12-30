@@ -43,7 +43,7 @@ private val APP_NAME_SIZE = 26.sp
 private val ADD_FIRST_HEIGHT = 48.dp
 
 /** The font only has the letters of the app's name. Its license is in `assets/licenses`. */
-private val NameStyle =
+private val NAME_STYLE =
     TextStyle(fontFamily = FontFamily(Font(R.font.chewy)), fontSize = APP_NAME_SIZE)
 
 @Composable
@@ -63,7 +63,11 @@ fun AppMark() =
                 )
             }
         }
-        Text(stringResource(R.string.app_name), Modifier.semantics { heading() }, style = NameStyle)
+        Text(
+            stringResource(R.string.app_name),
+            Modifier.semantics { heading() },
+            style = NAME_STYLE,
+        )
     }
 
 /** Its text is only there when it [isWide], and not for screen readers. */

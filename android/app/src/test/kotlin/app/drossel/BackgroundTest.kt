@@ -28,8 +28,7 @@ class BackgroundTest : BackgroundTestSetup() {
         leaveApp()
         shadowOf(Looper.getMainLooper()).idle()
         assertTrue(app.wifi.links.single().isUp)
-        app.mayGoOn.complete(Unit)
-        screen.waitFor { !app.work.isTransferring.value }
+        finishTransfer()
         assertEquals(3, app.library.saved.size)
         assertFalse(app.wifi.links.single().isUp)
         screen.waitFor { shown(TransferService.RESULT) != null }
@@ -42,8 +41,7 @@ class BackgroundTest : BackgroundTestSetup() {
     fun `reopening shows the result, and saving more connects again`() {
         startSaving("1")
         leaveApp()
-        app.mayGoOn.complete(Unit)
-        screen.waitFor { !app.work.isTransferring.value }
+        finishTransfer()
 
         store = ViewModelStore()
         val model = newModel()
@@ -65,8 +63,7 @@ class BackgroundTest : BackgroundTestSetup() {
         store = ViewModelStore()
         val model = newModel()
         assertEquals(Screen.Browse, model.screen.value)
-        app.mayGoOn.complete(Unit)
-        screen.waitFor { !app.work.isTransferring.value }
+        finishTransfer()
         assertTrue(app.wifi.links.single().isUp)
     }
 
@@ -82,26 +79,38 @@ class BackgroundTest : BackgroundTestSetup() {
     }
 
     @Test
-    fun `an old screen that closes late changes nothing`() {
+    fun `an old screen that closes late doesn't end a transfer`() {
         startSaving("1")
-        val old = store
-        store = ViewModelStore()
-        val model = newModel()
-        screen.runOnUiThread { old.clear() }
-        app.mayGoOn.complete(Unit)
-        screen.waitFor { !app.work.isTransferring.value }
-        assertTrue(app.wifi.links.single().isUp)
+        val earlierScreen = openNewScreen()
 
-        // The same without a transfer.
-        val current = store
-        store = ViewModelStore()
-        newModel()
-        screen.runOnUiThread { current.clear() }
-        shadowOf(Looper.getMainLooper()).idle()
-        assertNotNull(model.browse.value)
+        screen.runOnUiThread { earlierScreen.clear() }
+
+        finishTransfer()
         assertTrue(app.wifi.links.single().isUp)
+    }
+
+    @Test
+    fun `an old screen that closes late doesn't leave the camera`() {
+        startSaving("1")
+        finishTransfer()
+        val earlierScreen = openNewScreen()
+
+        screen.runOnUiThread { earlierScreen.clear() }
+
+        shadowOf(Looper.getMainLooper()).idle()
+        assertNotNull(newModel().browse.value)
+        assertTrue(app.wifi.links.single().isUp)
+    }
+
+    @Test
+    fun `closing the last screen leaves the camera`() {
+        startSaving("1")
+        finishTransfer()
+        val earlierScreen = openNewScreen()
+        screen.runOnUiThread { earlierScreen.clear() }
 
         screen.runOnUiThread { store.clear() }
+
         screen.waitFor { app.browsePhotos.state.value == null }
         assertFalse(app.wifi.links.single().isUp)
     }
@@ -118,8 +127,7 @@ class BackgroundTest : BackgroundTestSetup() {
     @Test
     fun `disconnecting is only offered while connected`() {
         val before = startSaving("1")
-        app.mayGoOn.complete(Unit)
-        screen.waitFor { !app.work.isTransferring.value }
+        finishTransfer()
         screen.runOnUiThread { screen.activity.setContent { DrosselRoot(before) } }
         screen.onNodeWithContentDescription("Disconnect").assertIsEnabled()
 
@@ -132,8 +140,7 @@ class BackgroundTest : BackgroundTestSetup() {
     fun `two transfers in a row`() {
         val model = startSaving("1")
         startService()
-        app.mayGoOn.complete(Unit)
-        screen.waitFor { !app.work.isTransferring.value }
+        finishTransfer()
         app.mayGoOn = CompletableDeferred()
         screen.runOnUiThread { model.save(setOf("2")) }
         service.startCommand(0, 2)
@@ -160,9 +167,21 @@ class BackgroundTest : BackgroundTestSetup() {
     @Test
     fun `a service that starts late stops again`() {
         startSaving("1")
-        app.mayGoOn.complete(Unit)
-        screen.waitFor { !app.work.isTransferring.value }
+        finishTransfer()
         startService()
         screen.waitFor { shadowOf(service.get()).isStoppedBySelf }
+    }
+
+    private fun finishTransfer() {
+        app.mayGoOn.complete(Unit)
+        screen.waitFor { !app.work.isTransferring.value }
+    }
+
+    /** Returns what the earlier screen keeps until it closes. */
+    private fun openNewScreen(): ViewModelStore {
+        val earlierStore = store
+        store = ViewModelStore()
+        newModel()
+        return earlierStore
     }
 }

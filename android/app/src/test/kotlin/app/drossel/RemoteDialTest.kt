@@ -45,21 +45,39 @@ class RemoteDialTest : RemoteScreenTestSetup() {
     }
 
     @Test
-    fun `change aperture, shutter speed and ISO`() {
+    fun `change aperture and shutter speed, one dial after the other`() {
         startLive(Model.A6400)
+
         tapValue("Aperture")
         turnTo(2)
         waitForSetting(SonyFunction.SET_APERTURE, "\"5.6\"")
+
         tapValue("Shutter")
         turnTo(35)
         waitForSetting(SonyFunction.SET_SHUTTER_SPEED, "\"1/100\"")
+    }
+
+    @Test
+    fun `change the ISO, and back to Auto`() {
+        startLive(Model.A6400)
+
         tapValue("ISO")
         turnTo(3)
         waitForSetting(SonyFunction.SET_ISO, "\"160\"")
+
         turnTo(0)
         waitForSetting(SonyFunction.SET_ISO, "\"AUTO\"")
-        SystemClock.sleep(NO_DOUBLE_TAP_MS)
+    }
+
+    @Test
+    fun `another tap on the value closes its dial`() {
+        startLive(Model.A6400)
         tapValue("ISO")
+        waitFor(isDial)
+        SystemClock.sleep(NO_DOUBLE_TAP_MS)
+
+        tapValue("ISO")
+
         waitUntilClosed()
     }
 
@@ -75,7 +93,7 @@ class RemoteDialTest : RemoteScreenTestSetup() {
         waitUntilClosed()
         SystemClock.sleep(NO_DOUBLE_TAP_MS)
 
-        val before = fake.calls.count { call -> call == SonyFunction.SET_ISO }
+        val before = fake.count(SonyFunction.SET_ISO)
         fake.loses = { method, attempt ->
             method == SonyFunction.SET_ISO && attempt == before + 1
         }
@@ -89,7 +107,7 @@ class RemoteDialTest : RemoteScreenTestSetup() {
     @Test
     fun `screen readers have an action for the usual value`() {
         startLive(Model.A6400)
-        for ([name, label] in listOf("ISO" to "Auto", "Exposure compensation" to "Reset")) {
+        for ([name, label] in mapOf("ISO" to "Auto", "Exposure compensation" to "Reset")) {
             waitFor(value(name))
             val actions =
                 screen
@@ -110,8 +128,8 @@ class RemoteDialTest : RemoteScreenTestSetup() {
             repeat(FINGER_STEPS) { moveBy(FINGER_STEP) }
         }
         fake.offer(StatusEntry.ISO, choices = emptyList())
-        val seen = fake.calls.count { call -> call == SonyFunction.GET_STATUS }
-        screen.waitFor { fake.calls.count { call -> call == SonyFunction.GET_STATUS } > seen + 2 }
+        val seen = fake.count(SonyFunction.GET_STATUS)
+        screen.waitFor { fake.count(SonyFunction.GET_STATUS) > seen + 2 }
         screen.waitForIdle()
         dial.performTouchInput { up() }
         waitForCall(SonyFunction.SET_ISO)

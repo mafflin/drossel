@@ -1,7 +1,5 @@
 package drossel.camera
 
-import java.time.LocalDateTime
-import kotlin.test.AfterTest
 import kotlin.test.Test
 import kotlin.test.assertEquals
 import kotlin.test.assertFailsWith
@@ -9,87 +7,11 @@ import kotlin.test.assertFalse
 import kotlin.test.assertNull
 import kotlin.test.assertTrue
 import kotlin.time.Duration.Companion.milliseconds
-import kotlin.time.Duration.Companion.seconds
-import kotlinx.coroutines.flow.take
 import kotlinx.coroutines.flow.toList
 import kotlinx.coroutines.runBlocking
 
-class ListingTest {
-    private val fake = FakeCamera()
-    private val camera = SonyCamera(address = fake.address, timeout = 2.seconds)
-
-    @AfterTest fun stop() = fake.close()
-
-    // Recorded from a real a5100
-
-    @Test
-    fun `a5100 picked photo offers the original`() = runBlocking {
-        fake.playA5100()
-        val photo = camera.fetchPickedPhotos().single()
-        assertEquals("DSC00029.JPG", photo.name)
-        assertEquals(LocalDateTime.of(2025, 1, 10, 10, 2), photo.takenAt)
-        assertTrue(photo.isPicked)
-        assertFalse(photo.isOriginalWithheld)
-        assertEquals(
-            listOf(PhotoFile.Kind.THUMBNAIL, PhotoFile.Kind.SMALL, PhotoFile.Kind.LARGE),
-            photo.previews.map { preview -> preview.kind },
-        )
-        val original = photo.original!!
-        assertEquals(PhotoFile.Kind.ORIGINAL, original.kind)
-        assertEquals(4_456_448, original.size)
-        assertEquals("DSC00029.JPG", original.saveName)
-        // The camera needs this odd query back exactly as it sent it.
-        assertTrue(
-            original.url.toString().endsWith("%3aimage%2fjpeg%3a%2a%214456448%21%21%21%21"),
-            original.url.toString(),
-        )
-    }
-
-    @Test
-    fun `a5100 photo in both lists appears once and counts as picked`() = runBlocking {
-        fake.playA5100()
-        assertTrue(camera.allPhotos().toList().flatten().single().isPicked)
-    }
-
-    @Test
-    fun `a5100 card is listed from the newest day, without its videos`() = runBlocking {
-        fake.playA5100Card()
-        assertEquals("ILCE-5100", camera.connect().model)
-        assertEquals(emptyList(), camera.fetchPickedPhotos())
-        val photos = camera.allPhotos().toList().flatten()
-        assertEquals(29, photos.size)
-        assertTrue(photos.none { photo -> photo.isPicked || photo.isOriginalWithheld })
-        val days = photos.map { photo -> photo.takenAt!!.dayOfMonth }.distinct()
-        assertEquals(listOf(10, 9, 8, 7, 6, 5), days)
-    }
-
-    @Test
-    fun `a6400 card is listed from the newest day, with originals`() = runBlocking {
-        fake.playA6400Card()
-        assertEquals("ILCE-6400", camera.connect().model)
-        assertEquals(emptyList(), camera.fetchPickedPhotos())
-        val pages = camera.allPhotos().take(3).toList()
-        assertEquals(
-            listOf(21, 20, 19),
-            pages.map { page ->
-                page.map { photo -> photo.takenAt!!.dayOfMonth }.distinct().single()
-            },
-        )
-        assertEquals(listOf(5, 6, 4), pages.map { page -> page.size })
-        assertTrue(pages.flatten().all { photo -> photo.original?.size != null })
-    }
-
-    @Test
-    fun `day that can't be read is an error, not a shorter card`() {
-        fake.playA6400Card()
-        assertFailsWith<CameraException.Refused> { runBlocking { camera.allPhotos().toList() } }
-        // Also if there are picked photos.
-        fake.folder(FakeCamera.PICKED, listOf(fake.photo("1", "DSC1.JPG")))
-        assertFailsWith<CameraException.Refused> { runBlocking { camera.allPhotos().toList() } }
-    }
-
-    // Made up, until real recordings replace them
-
+/** With made-up replies, until recorded ones replace them. */
+class ListingTest : ListingTestSetup() {
     @Test
     fun `model is found in the a6400's own description file`() = runBlocking {
         fake.files["/$PUSH_DESCRIPTION"] =
@@ -115,24 +37,29 @@ class ListingTest {
         fake.folder(FakeCamera.WHOLE_CARD, listOf(fake.photo("1", "DSC1.JPG")))
         assertEquals(emptyList(), camera.fetchPickedPhotos())
         assertEquals(1, fake.soapBodies.size)
-        val photos = camera.allPhotos().toList().flatten()
+        val photos = everyPhoto()
         assertEquals(listOf(false), photos.map { photo -> photo.isPicked })
     }
 
     @Test
-    fun `whole card is an error only if nothing at all is offered`() {
-        assertFailsWith<CameraException.Refused> { runBlocking { camera.allPhotos().toList() } }
+    fun `whole card is an error if nothing at all is offered`() {
+        assertFailsWith<CameraException.Refused> { runBlocking { everyPhoto() } }
+    }
+
+    @Test
+    fun `whole card is no error if only picked photos are offered`() = runBlocking {
         fake.folder(FakeCamera.PICKED, listOf(fake.photo("1", "DSC1.JPG")))
-        assertEquals(1, runBlocking { camera.allPhotos().toList() }.flatten().size)
+
+        assertEquals(1, everyPhoto().size)
     }
 
     @Test
     fun `one lost reply doesn't lose the list`() = runBlocking {
-        val camera = SonyCamera(address = fake.address, retryDelay = 1.milliseconds)
+        val quickCamera = SonyCamera(address = fake.address, retryDelay = 1.milliseconds)
         fake.folder(FakeCamera.PICKED, listOf(fake.photo("1", "DSC1.JPG")))
         fake.loseNextListing()
 
-        val photos = camera.fetchPickedPhotos()
+        val photos = quickCamera.fetchPickedPhotos()
 
         assertEquals(1, photos.size)
         assertEquals(2, fake.soapBodies.size)
@@ -151,7 +78,7 @@ class ListingTest {
             cap = 7,
         )
         fake.folder("day2", (1..60).map { number -> fake.photo("b$number", "DSC9$number.JPG") })
-        val photos = camera.allPhotos().toList().flatten()
+        val photos = everyPhoto()
         assertEquals(180, photos.size)
         assertEquals(180, photos.distinctBy { photo -> photo.id }.size)
     }
@@ -167,7 +94,7 @@ class ListingTest {
                 fake.photo("1", "DSC1.JPG"),
             ),
         )
-        assertEquals(1, camera.allPhotos().toList().flatten().size)
+        assertEquals(1, everyPhoto().size)
     }
 
     @Test
@@ -263,7 +190,12 @@ class ListingTest {
             fake.soapActions.toList(),
         )
         assertTrue("<ErrCode>0</ErrCode>" in fake.soapBodies[1])
+    }
+
+    @Test
+    fun `transfer doesn't start if the camera refuses it`() = runBlocking {
         fake.acceptsPush = false
+
         assertFalse(camera.startTransfer())
     }
 }

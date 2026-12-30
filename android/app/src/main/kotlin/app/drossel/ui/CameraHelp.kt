@@ -171,12 +171,7 @@ private fun ModelChips(
     onChoose: (CameraModel) -> Unit,
 ) {
     if (cameras.size < 2) return
-    val chosenChip = remember { BringIntoViewRequester() }
-    LaunchedEffect(chosen) {
-        // The chips have no position before the first frame.
-        withFrameNanos {}
-        chosenChip.bringIntoView()
-    }
+    val chosenChip = rememberVisibleChip(chosen)
     Row(
         modifier.horizontalScroll(rememberScrollState()).padding(horizontal = SIDE_SPACE),
         horizontalArrangement = Arrangement.spacedBy(8.dp),
@@ -188,6 +183,18 @@ private fun ModelChips(
             ModelChip(camera, isChosen, chipModifier) { onChoose(camera.model) }
         }
     }
+}
+
+/** For the chip of the [chosen] model. Scrolls to it. */
+@Composable
+private fun rememberVisibleChip(chosen: CameraModel?): BringIntoViewRequester {
+    val chip = remember { BringIntoViewRequester() }
+    LaunchedEffect(chosen) {
+        // The chips have no position before the first frame.
+        withFrameNanos {}
+        chip.bringIntoView()
+    }
+    return chip
 }
 
 @Composable

@@ -25,6 +25,7 @@ import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Scaffold
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.MutableState
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.saveable.rememberSaveable
@@ -59,22 +60,7 @@ fun SettingsScreen(
     onUseDefault: () -> Unit,
     onBack: () -> Unit,
 ) {
-    var problem by rememberSaveable { mutableStateOf<FolderProblem?>(null) }
-    val picker =
-        rememberLauncherForActivityResult(OpenDocumentTree()) { uri ->
-            // Null if the user closed the picker.
-            if (uri != null) problem = if (onChoose(uri)) null else FolderProblem.REFUSED
-        }
-
-    val openPicker = {
-        problem = null
-        if (!picker.tryToOpen()) problem = FolderProblem.NO_PICKER
-    }
-    val useDefault = {
-        problem = null
-        onUseDefault()
-    }
-
+    val choice = rememberFolderChoice(onChoose, onUseDefault)
     val scroll = rememberScrollState()
     Scaffold(
         topBar = {
@@ -88,11 +74,11 @@ fun SettingsScreen(
                 .padding(insets)
                 .verticalScroll(scroll)
                 .padding(16.dp)
-                .then(Centered),
+                .then(CENTERED),
             verticalArrangement = Arrangement.spacedBy(12.dp),
         ) {
-            FolderSettings(folder, openPicker, useDefault)
-            problem?.let { folderProblem -> ProblemText(stringResource(folderProblem.message)) }
+            FolderSettings(folder, choice::openPicker, choice::useDefault)
+            choice.problem?.let { problem -> ProblemText(stringResource(problem.message)) }
             FolderNote()
             PrivacyPolicy()
         }
@@ -108,14 +94,50 @@ private fun FolderNote() =
         color = MaterialTheme.colorScheme.onSurfaceVariant,
     )
 
-/** Returns false if the phone has no picker. */
-private fun ManagedActivityResultLauncher<Uri?, Uri?>.tryToOpen(): Boolean =
-    try {
-        launch(null)
-        true
-    } catch (_: ActivityNotFoundException) {
-        false
+/** Lets the user choose a folder, and says why that failed. */
+private class FolderChoice(
+    problem: MutableState<FolderProblem?>,
+    private val picker: ManagedActivityResultLauncher<Uri?, Uri?>,
+    private val onUseDefault: () -> Unit,
+) {
+    var problem by problem
+        private set
+
+    fun openPicker() {
+        // Before opening, because the answer may bring a new one.
+        problem = null
+        if (!tryToOpen()) problem = FolderProblem.NO_PICKER
     }
+
+    fun useDefault() {
+        problem = null
+        onUseDefault()
+    }
+
+    /** Returns false if the phone has no picker. */
+    private fun tryToOpen(): Boolean {
+        try {
+            picker.launch(null)
+            return true
+        } catch (_: ActivityNotFoundException) {
+            return false
+        }
+    }
+}
+
+@Composable
+private fun rememberFolderChoice(
+    onChoose: (Uri) -> Boolean,
+    onUseDefault: () -> Unit,
+): FolderChoice {
+    val problem = rememberSaveable { mutableStateOf<FolderProblem?>(null) }
+    val picker =
+        rememberLauncherForActivityResult(OpenDocumentTree()) { uri ->
+            // Null if the user closed the picker.
+            if (uri != null) problem.value = if (onChoose(uri)) null else FolderProblem.REFUSED
+        }
+    return FolderChoice(problem, picker, onUseDefault)
+}
 
 @Composable
 private fun FolderSettings(
@@ -173,7 +195,7 @@ private fun ProblemText(text: String) =
 @Composable
 private fun Group(rows: @Composable ColumnScope.() -> Unit) =
     Column(
-        Modifier.fillMaxWidth().clip(CardShape),
+        Modifier.fillMaxWidth().clip(CARD_SHAPE),
         verticalArrangement = Arrangement.spacedBy(2.dp),
         content = rows,
     )

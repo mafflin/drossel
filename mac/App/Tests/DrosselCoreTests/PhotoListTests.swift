@@ -122,26 +122,42 @@ struct PhotoListTests {
     }
 
     @Test func `can hide saved photos`() async throws {
-        let list = PhotoList(camera: SonyCamera(address: fake.address)) { _ in ["1"] }
-        fake.fillFolder(
-            FakeCamera.cardFolder, [fake.photo("1", "DSC1.JPG"), fake.photo("2", "DSC2.JPG")])
-        try await list.load()
-        list.selection = ["1", "2"]
+        let list = try await listWithFirstSaved(["DSC1.JPG", "DSC2.JPG"])
+
         list.filter = .notSaved
+
         #expect(list.shownPhotos.map(\.id) == ["2"])
+    }
+
+    @Test func `hiding saved photos clears the selection`() async throws {
+        let list = try await listWithFirstSaved(["DSC1.JPG", "DSC2.JPG"])
+        list.selection = ["1", "2"]
+
+        list.filter = .notSaved
+
         #expect(list.selection.isEmpty)
+    }
+
+    @Test func `says if everything is saved while saved photos are hidden`() async throws {
+        let list = try await listWithFirstSaved(["DSC1.JPG", "DSC2.JPG"])
+        list.filter = .notSaved
+
         list.markSaved(try #require(list.shownPhotos.first))
+
         #expect(list.emptyReason == .everythingIsSaved)
     }
 
-    @Test func `saves the selected photos, or all without a selection`() async throws {
-        let list = PhotoList(camera: SonyCamera(address: fake.address)) { _ in ["1"] }
-        let names = ["DSC1.JPG", "DSC2.JPG", "DSC3.JPG"]
-        fake.fillFolder(
-            FakeCamera.cardFolder, zip(1..., names).map { id, name in fake.photo("\(id)", name) })
-        try await list.load()
+    @Test func `saves all photos without a selection`() async throws {
+        let list = try await listWithFirstSaved(["DSC1.JPG", "DSC2.JPG", "DSC3.JPG"])
+
         #expect(Set(list.photosToSave.map(\.id)) == ["2", "3"])
+    }
+
+    @Test func `saves only the selected photos`() async throws {
+        let list = try await listWithFirstSaved(["DSC1.JPG", "DSC2.JPG", "DSC3.JPG"])
+
         list.selection = ["1", "2"]
+
         #expect(list.photosToSave.map(\.id) == ["2"])
     }
 
@@ -159,6 +175,15 @@ struct PhotoListTests {
         let photo = try #require(list.photos.first)
         #expect(await list.preview(of: photo) == nil)
         #expect(fake.photoRequests == ["SM_DSC1.JPG"])
+    }
+
+    /// The photos get the IDs 1, 2 and so on.
+    private func listWithFirstSaved(_ names: [String]) async throws -> PhotoList {
+        let list = PhotoList(camera: SonyCamera(address: fake.address)) { _ in ["1"] }
+        fake.fillFolder(
+            FakeCamera.cardFolder, zip(1..., names).map { id, name in fake.photo("\(id)", name) })
+        try await list.load()
+        return list
     }
 
     private func pickedList() -> PhotoList {

@@ -26,16 +26,15 @@ fun Context.buildProgressNotice(
     browse: Browse?,
 ): TransferNotice {
     val camera = (connection?.camera ?: fetch?.camera ?: browse?.camera)?.name.orEmpty()
+    val connecting = TransferNotice(getString(R.string.connecting), camera)
     return when {
-        fetch != null && fetch.step == Step.SAVE -> saving(fetch.progress, camera)
-        fetch == null && browse?.transfer != null && !browse.isReconnecting ->
-            saving(
-                browse.progress,
-                browse.transfer.timeLeft?.let { duration -> describeTimeLeft(duration) } ?: camera,
-            )
-        fetch == null && browse?.isReconnecting == true ->
-            TransferNotice(getString(R.string.reconnecting), camera)
-        else -> TransferNotice(getString(R.string.connecting), camera)
+        fetch != null -> if (fetch.step == Step.SAVE) saving(fetch.progress, camera) else connecting
+        browse?.transfer == null -> connecting
+        browse.isReconnecting -> TransferNotice(getString(R.string.reconnecting), camera)
+        else -> {
+            val timeLeft = browse.transfer.timeLeft?.let { left -> describeTimeLeft(left) }
+            saving(browse.progress, timeLeft ?: camera)
+        }
     }
 }
 

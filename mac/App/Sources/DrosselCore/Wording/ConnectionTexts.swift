@@ -7,6 +7,13 @@ public enum CommonText: String, TextKey {
     case openSystemSettings, keepAwakeReason
 }
 
+/// Only in the menu bar.
+public enum CommandText: String, TextKey {
+    public static let group = "commands"
+
+    case camera, savePhotos, biggerPhotos, smallerPhotos
+}
+
 public enum CamerasText: String, TextKey {
     public static let group = "cameras"
 

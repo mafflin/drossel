@@ -28,7 +28,7 @@ class RemoteSession(
     private val message = OutcomeMessage(connection, times.messages)
     private val tip = BluetoothTip(connection, times.messages, isBluetoothOn)
     private val monitor = StatusMonitor(connection, tip)
-    private val lastPhoto = LastPhotoLoader(connection)
+    private val lastPhoto = LastPhotoLoader(connection, times.shooting)
 
     val settings = SettingSender(connection, monitor, message, times.settings)
     val photo = PhotoTrigger(connection, monitor, settings, message, lastPhoto, times.shooting)

@@ -68,7 +68,7 @@ class RemoteDialSwipeTest : RemoteScreenTestSetup() {
         dial.performTouchInput { swipeLeft() }
         waitForCall(SonyFunction.SET_SHUTTER_SPEED)
         screen.waitForIdle()
-        assertEquals(1, fake.calls.count { call -> call == SonyFunction.SET_SHUTTER_SPEED })
+        assertEquals(1, fake.count(SonyFunction.SET_SHUTTER_SPEED))
         val chosen = model.remote.value?.status?.run { shutterSpeedChoices.indexOf(shutterSpeed) }
         assertTrue(chosen != null && chosen > START_PLACE, "$chosen")
     }
@@ -142,7 +142,7 @@ class RemoteDialSwipeTest : RemoteScreenTestSetup() {
             moveTo(center)
             scroll(WHEEL_NOTCHES)
         }
-        screen.waitFor { fake.calls.count { call -> call == SonyFunction.SET_SHUTTER_SPEED } > 1 }
+        screen.waitFor { fake.count(SonyFunction.SET_SHUTTER_SPEED) > 1 }
     }
 
     @Test

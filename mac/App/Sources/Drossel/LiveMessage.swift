@@ -33,7 +33,7 @@ struct LiveMessage: View {
     private var recordingTime: some View {
         TimelineView(.periodic(from: .now, by: Self.tick)) { _ in
             let time = display.remote.recordingTime()
-            MessagePill(text: time ?? MessageText.recording.text) { BlinkingDot() }
+            MessagePill(text: time ?? MessageText.recording.text) { RecordingDot() }
         }
         .accessibilityLabel(MessageText.recording.text)
     }
@@ -69,17 +69,25 @@ private struct Dot: View {
     }
 }
 
-private struct BlinkingDot: View {
+/// Blinks, unless the Mac is set to reduce motion.
+private struct RecordingDot: View {
+    @Environment(\.accessibilityReduceMotion) private var reduceMotion
+
     private static let opacities = [1, 0.2]
     private static let blinkTime = 0.7
 
     var body: some View {
-        Dot(color: Palette.recording)
-            .phaseAnimator(Self.opacities) { dot, opacity in
-                dot.opacity(opacity)
-            } animation: { _ in
-                .linear(duration: Self.blinkTime)
-            }
+        if reduceMotion { dot } else { blinkingDot }
+    }
+
+    private var dot: Dot { Dot(color: Palette.recording) }
+
+    private var blinkingDot: some View {
+        dot.phaseAnimator(Self.opacities) { dot, opacity in
+            dot.opacity(opacity)
+        } animation: { _ in
+            .linear(duration: Self.blinkTime)
+        }
     }
 }
 

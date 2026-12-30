@@ -1,13 +1,6 @@
 import DrosselCore
 import SwiftUI
 
-/// The smallest width of a photo in the grid. Kept for the next start.
-enum PhotoSize {
-    static let key = "photoSize"
-    static let usual = 150.0
-    static let range = 100.0...280.0
-}
-
 struct PhotoFilterPicker: View {
     @Bindable var photos: PhotoList
 

@@ -83,17 +83,18 @@ class AndroidCameraWifi(
     private val log: (String) -> Unit = {},
 ) : CameraWifi {
 
-    override suspend fun join(camera: SavedCamera): CameraLink? =
-        suspendCancellableCoroutine { continuation ->
+    override suspend fun join(camera: SavedCamera): CameraLink? {
+        return suspendCancellableCoroutine { continuation ->
             val callback = JoinCallback(continuation)
             continuation.invokeOnCancellation { release(callback) }
             try {
                 connectivity.requestNetwork(requestFor(camera), callback, TIMEOUT_MS)
             } catch (_: RuntimeException) {
                 // For example with too many open requests.
-                if (continuation.isActive) continuation.resume(null)
+                callback.onUnavailable()
             }
         }
+    }
 
     private fun requestFor(camera: SavedCamera): NetworkRequest {
         val wifi =

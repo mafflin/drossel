@@ -1,9 +1,6 @@
 import DrosselCore
 import SwiftUI
 
-/// Around the content of a screen without photos.
-let screenMargin: CGFloat = 24
-
 private let iconSize = CGSize(width: 150, height: 130)
 private let partGap: CGFloat = 12
 /// Longer lines are hard to read.

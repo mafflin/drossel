@@ -4,6 +4,9 @@ import Foundation
 import Testing
 
 struct RemoteShutterTests {
+    /// In seconds. The app waits 1 s for a setting, and 2 s for a photo.
+    private static let longerThanForSettings = 1.5
+
     private let fake = FakeRemote(.a6400)
 
     @Test func `waits for a long exposure, without taking another photo`() async throws {
@@ -38,7 +41,7 @@ struct RemoteShutterTests {
         await #expect(performing: { try await remote.takePhoto() }, throws: isUnreachable)
     }
 
-    @Test func `says if the camera couldn't focus or declines`() async throws {
+    @Test func `says if the camera couldn't focus`() async throws {
         let remote = try await connect(fake)
         fake.answer(CameraFunction.takePhoto) { _ in FakeRemote.error(FakeRemote.shootingFailed) }
         await #expect {
@@ -46,13 +49,18 @@ struct RemoteShutterTests {
         } throws: { error in
             if case CameraError.noPhotoTaken = error { true } else { false }
         }
+    }
+
+    @Test func `says if the camera declines to take a photo`() async throws {
+        let remote = try await connect(fake)
         fake.answer(CameraFunction.takePhoto) { _ in FakeRemote.error(FakeRemote.notAvailable) }
+
         await #expect(performing: { try await remote.takePhoto() }, throws: isDeclined)
     }
 
     @Test func `waits longer for a photo than for a setting`() async throws {
         let slow: FakeRemote.Answer = { _ in
-            Thread.sleep(forTimeInterval: 1.5)
+            Thread.sleep(forTimeInterval: Self.longerThanForSettings)
             return FakeRemote.ok
         }
         fake.answer(CameraFunction.takePhoto, slow)

@@ -1,3 +1,5 @@
+import Foundation
+
 /// What the camera reports. Values are nil if it leaves them out.
 public struct RemoteStatus: Hashable, Sendable {
     public static let autoIso = "AUTO"
@@ -23,6 +25,8 @@ public struct RemoteStatus: Hashable, Sendable {
     public internal(set) var isBurst: Bool?
     /// Whether the camera supports both single photos and bursts.
     public internal(set) var hasBurst = false
+    /// For `SonyRemote.fetchPreview`, the newest photo last. May still be those of an older burst.
+    public internal(set) var burstPreviews: [URL] = []
 
     public var exposureCompensation: ExposureCompensation?
     /// For example `4.5`. Depends on the lens.

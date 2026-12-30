@@ -30,6 +30,9 @@ final class AppModel {
 
     var canAddCamera: Bool { connection.camera == nil && wifiForm == nil }
 
+    /// Whether the window's buttons are covered, so that the menu bar's must wait too.
+    var hasSheet: Bool { wifiForm != nil || isHelpOpen }
+
     func addCamera() {
         wifiForm = WifiForm(store: store, wifi: wifi, location: location)
     }

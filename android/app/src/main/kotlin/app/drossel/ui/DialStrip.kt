@@ -87,16 +87,29 @@ class DialStrip(
     }
 }
 
+/** [isCurrent] says whether [values] are still the right ones when the dial goes away. */
 @Composable
-fun rememberDialStrip(state: DialState, values: DialValues, stop: Dp): DialStrip {
+fun rememberDialStrip(
+    state: DialState,
+    values: DialValues,
+    stop: Dp,
+    isCurrent: () -> Boolean,
+): DialStrip {
     val list = rememberLazyListState(values.current.coerceAtLeast(0))
     val latestValues = rememberUpdatedState(values)
     val latestStopPx = rememberUpdatedState(with(LocalDensity.current) { stop.toPx() })
-    return remember(state, list) { DialStrip(state, list, latestValues, latestStopPx) }
+    val strip = remember(state, list) { DialStrip(state, list, latestValues, latestStopPx) }
+    NoticeTouches(strip)
+    ChooseWhenStopped(strip)
+    FollowCamera(strip, values.current)
+    ReportMiddle(strip)
+    StopOnRequest(strip)
+    StopWhenClosed(strip, isCurrent)
+    return strip
 }
 
 @Composable
-fun NoticeTouches(strip: DialStrip) {
+private fun NoticeTouches(strip: DialStrip) {
     val list = strip.list
     LaunchedEffect(strip) {
         list.interactionSource.interactions.filterIsInstance<DragInteraction.Start>().collect {
@@ -111,7 +124,7 @@ fun NoticeTouches(strip: DialStrip) {
 }
 
 @Composable
-fun ChooseWhenStopped(strip: DialStrip) {
+private fun ChooseWhenStopped(strip: DialStrip) {
     val dial = strip.dial
     LaunchedEffect(strip, dial.isMoving) {
         if (!dial.isMoving) return@LaunchedEffect
@@ -129,7 +142,7 @@ private suspend fun chooseAfterPause(strip: DialStrip) {
 
 /** For example if it declined the new value. */
 @Composable
-fun FollowCamera(strip: DialStrip, current: Int) {
+private fun FollowCamera(strip: DialStrip, current: Int) {
     val isMoving = strip.dial.isMoving
     LaunchedEffect(strip, current, isMoving) {
         if (isMoving || current < 0) return@LaunchedEffect
@@ -143,7 +156,7 @@ fun FollowCamera(strip: DialStrip, current: Int) {
 
 /** Ticks for each value that passes the mark, and shows it. */
 @Composable
-fun ReportMiddle(strip: DialStrip) {
+private fun ReportMiddle(strip: DialStrip) {
     val dial = strip.dial
     val haptics = LocalHapticFeedback.current
     LaunchedEffect(strip) {
@@ -158,6 +171,13 @@ fun ReportMiddle(strip: DialStrip) {
     }
 }
 
+@Composable
+private fun StopOnRequest(strip: DialStrip) {
+    val dial = strip.dial
+    val scope = rememberCoroutineScope()
+    SideEffect { dial.onStop = { if (dial.isMoving) stop(strip, scope) } }
+}
+
 private fun stop(strip: DialStrip, scope: CoroutineScope) {
     strip.choose(strip.middle)
     strip.dial.isMoving = false
@@ -165,11 +185,9 @@ private fun stop(strip: DialStrip, scope: CoroutineScope) {
 }
 
 @Composable
-fun StopOnRequest(strip: DialStrip, isCurrent: () -> Boolean) {
+private fun StopWhenClosed(strip: DialStrip, isCurrent: () -> Boolean) {
     val dial = strip.dial
-    val scope = rememberCoroutineScope()
     val stillCurrent by rememberUpdatedState(isCurrent)
-    SideEffect { dial.onStop = { if (dial.isMoving) stop(strip, scope) } }
     DisposableEffect(strip) {
         onDispose {
             // For example when the phone is rotated right after turning the dial.

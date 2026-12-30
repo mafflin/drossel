@@ -27,6 +27,10 @@ class CameraSession(
     val isUp: Boolean
         get() = link?.isUp == true
 
+    /** Data arrives more often than the screen needs to change. */
+    private val isTimeToReport: Boolean
+        get() = reported.elapsedNow() >= REPORT_INTERVAL
+
     private val currentLink: CameraLink
         get() = checkNotNull(link) { "Not connected" }
 
@@ -61,7 +65,10 @@ class CameraSession(
         val file = photo.original ?: return false
         val camera = camera
         val reportSometimes: (Long, Long?) -> Unit = { received, total ->
-            if (isTimeToReport()) onProgress(received, total)
+            if (isTimeToReport) {
+                reported = TimeSource.Monotonic.markNow()
+                onProgress(received, total)
+            }
         }
         return try {
             library.save(from, photo, file) { open ->
@@ -103,13 +110,6 @@ class CameraSession(
     fun disconnect() {
         link?.close()
         link = null
-    }
-
-    /** Data arrives more often than the screen needs to change. */
-    private fun isTimeToReport(): Boolean {
-        if (reported.elapsedNow() < REPORT_INTERVAL) return false
-        reported = TimeSource.Monotonic.markNow()
-        return true
     }
 
     private companion object {

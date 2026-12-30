@@ -4,9 +4,6 @@ import Testing
 
 @testable import DrosselCore
 
-private let oldPreview = Data("old".utf8)
-private let newPreview = Data("new".utf8)
-
 @MainActor
 struct LastPhotoTests {
     @Test func `the shutter is free while the last photo loads`() async throws {
@@ -102,16 +99,39 @@ struct LastPhotoTests {
         await live.leave()
     }
 
-    @Test func `a burst clears the last photo`() async throws {
+    @Test func `shows the last photo of a burst`() async throws {
         let live = try await LiveRemote(times: burstTimes)
         try await live.takeAndLoad(oldPreview)
-        live.session.change(.burst(isOn: true))
-        try await waitUntil { live.reports(CameraFunction.startBurst) }
+        live.setPreview { newPreview }
 
-        live.session.holdBurst()
-        live.session.releaseBurst()
+        try await live.takeBurst()
+        // The first one can't be loaded.
+        let firstPreview = live.fake.address.appending(path: "first.JPG")
+        live.fake.state.showBurst(previews: [firstPreview, live.fake.previewUrl])
 
-        try await waitUntil { live.now.outcome == .burstTaken }
+        try await waitUntil { live.now.lastPhoto == .loaded(newPreview) }
+        await live.leave()
+    }
+
+    @Test func `shows nothing if the camera has no previews of a burst`() async throws {
+        let live = try await LiveRemote(times: burstTimes)
+        try await live.takeAndLoad(oldPreview)
+
+        try await live.takeBurst()
+
+        try await waitUntil { live.now.lastPhoto == nil }
+        await live.leave()
+    }
+
+    @Test func `doesn't show a photo of an older burst`() async throws {
+        let live = try await LiveRemote(times: burstTimes)
+        try await live.takeAndLoad(oldPreview)
+        live.fake.state.showBurst(previews: [live.fake.previewUrl])
+        try await waitUntil { live.now.status?.burstPreviews.isEmpty == false }
+
+        try await live.takeBurst()
+
+        try await waitUntil { live.now.lastPhoto?.isLoading != true }
         #expect(live.now.lastPhoto == nil)
         await live.leave()
     }

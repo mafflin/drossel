@@ -84,14 +84,16 @@ struct ConnectionTests {
 
     @Test func `recognizes the camera by its answer if macOS hides the Wi-Fi's name`() async throws
     {
-        test.location.answer = false
-        test.photoServer.playA5100Card()
-        test.connect()
-        try await waitUntil { test.connection.state == askingUserToJoin(canUseLocation: false) }
-        test.wifi.connect(to: nil)
-        try await waitUntil { test.photos?.isComplete == true }
+        try await joinHiddenWifi()
+
         #expect(test.wifi.calls.isEmpty)
+    }
+
+    @Test func `notices another address if macOS hides the Wi-Fi's name`() async throws {
+        try await joinHiddenWifi()
+
         test.wifi.connect(to: nil, address: "192.168.1.5")
+
         try await waitUntil { test.footer == .lost(.disconnected) }
     }
 
@@ -166,6 +168,16 @@ struct ConnectionTests {
         let unknown = try #require(try await cameraWithoutPassword())
         test.connection.connect(to: unknown)
         try await waitUntil { test.connection.state == .failed(.noPassword) }
+    }
+
+    /// Without Location access, the user joins, and the app lists the photos.
+    private func joinHiddenWifi() async throws {
+        test.location.answer = false
+        test.photoServer.playA5100Card()
+        test.connect()
+        try await waitUntil { test.connection.state == askingUserToJoin(canUseLocation: false) }
+        test.wifi.connect(to: nil)
+        try await waitUntil { test.photos?.isComplete == true }
     }
 
     /// Saved in another store, whose passwords this connection doesn't have.

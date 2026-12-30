@@ -39,6 +39,8 @@ struct ShootingTimes: Sendable {
     /// A camera that isn't focusing by then doesn't need to, for example with manual focus.
     var focusStartTime: Duration = .milliseconds(500)
     var savingTime: Duration = .seconds(30)
+    /// How long the camera may take to report the previews of a saved burst.
+    var burstPreviewTime: Duration = .seconds(3)
 }
 
 struct VideoTimes: Sendable {

@@ -39,7 +39,7 @@ class RemotePhotoTest : RemoteControlTestSetup() {
         until { state -> !state.isShooting }
         assertEquals(Outcome.TAKEN, now.result)
         until { state -> state.result == null }
-        assertEquals(1, fake.calls.count { call -> call == SonyFunction.TAKE_PHOTO })
+        assertEquals(1, fake.count(SonyFunction.TAKE_PHOTO))
         assertFalse(SonyFunction.HOLD_FOCUS in fake.calls)
     }
 
@@ -51,7 +51,7 @@ class RemotePhotoTest : RemoteControlTestSetup() {
         control.holdFocus()
         until { state -> !state.isShooting }
         untilMoreStatuses() // A second photo would only start after the first one.
-        assertEquals(1, fake.calls.count { call -> call == SonyFunction.TAKE_PHOTO })
+        assertEquals(1, fake.count(SonyFunction.TAKE_PHOTO))
         assertFalse(SonyFunction.HOLD_FOCUS in fake.calls)
     }
 
@@ -129,7 +129,7 @@ class RemotePhotoTest : RemoteControlTestSetup() {
         until { state -> state.result == null }
         assertTrue(now.canShoot)
         assertNull(now.problem)
-        assertEquals(1, fake.calls.count { call -> call == SonyFunction.TAKE_PHOTO })
+        assertEquals(1, fake.count(SonyFunction.TAKE_PHOTO))
     }
 
     @Test
@@ -152,7 +152,7 @@ class RemotePhotoTest : RemoteControlTestSetup() {
         fake.loses = { method, _ -> method == SonyFunction.HOLD_FOCUS }
         control.holdFocus()
         untilCalled(SonyFunction.HOLD_FOCUS)
-        delay(SEVERAL_STATUSES)
+        untilMoreStatuses()
         control.releaseFocus()
         untilCalled(SonyFunction.RELEASE_FOCUS)
         assertNull(now.problem)
@@ -181,7 +181,7 @@ class RemotePhotoTest : RemoteControlTestSetup() {
         until { state -> !state.isShooting }
         assertEquals(before.copy(focus = Focus.FOCUSED), now.status)
         untilCalled(SonyFunction.RELEASE_FOCUS)
-        delay(SEVERAL_STATUSES)
+        untilMoreStatuses()
         assertEquals(before.copy(focus = Focus.FOCUSED), now.status)
     }
 
@@ -195,7 +195,7 @@ class RemotePhotoTest : RemoteControlTestSetup() {
         until { state -> state.status?.selfTimer == 2 }
         control.holdFocus()
         untilCalled(SonyFunction.HOLD_FOCUS)
-        delay(SEVERAL_STATUSES)
+        untilMoreStatuses()
         control.takePhoto()
         until { state -> state.countdown == 2 }
         until { state -> !state.isShooting }

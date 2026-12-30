@@ -31,8 +31,8 @@ class FakeVideo(private val state: FakeRemoteState, private val model: Model) {
         replaceOnA5100(START, STOP)
     }
 
-    /** Null for other functions. */
-    internal fun answer(method: String, request: String): String? =
+    /** The reply. Null for functions that have nothing to do with videos. */
+    internal fun act(method: String, request: String): String? =
         when (method) {
             SonyFunction.SET_SHOOTING_KIND -> switch(isVideo = "\"movie\"" in request)
             SonyFunction.START_VIDEO -> start()

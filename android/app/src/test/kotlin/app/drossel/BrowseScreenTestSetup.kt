@@ -5,8 +5,6 @@ import androidx.compose.ui.test.SemanticsMatcher
 import androidx.compose.ui.test.hasClickAction
 import androidx.compose.ui.test.hasText
 import androidx.compose.ui.test.junit4.v2.createAndroidComposeRule
-import androidx.compose.ui.test.onNodeWithContentDescription
-import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
 import app.drossel.ui.DrosselRoot
 import drossel.camera.FakeCamera
@@ -53,10 +51,6 @@ abstract class BrowseScreenTestSetup {
         app.fake.close()
     }
 
-    protected fun waitFor(what: SemanticsMatcher) = screen.waitFor {
-        screen.onAllNodes(what).fetchSemanticsNodes().isNotEmpty()
-    }
-
     /** The question has the same title as its button. */
     protected fun confirmDisconnect() =
         screen.onNode(hasText("Disconnect") and hasClickAction()).performClick()
@@ -64,11 +58,13 @@ abstract class BrowseScreenTestSetup {
     /** Until the camera has answered and the app has left its Wi-Fi. */
     protected fun waitUntilDisconnected() = screen.waitFor { app.browsePhotos.state.value == null }
 
-    protected fun waitFor(text: String) = waitFor(hasText(text))
+    protected fun waitFor(what: SemanticsMatcher) = screen.waitFor(what)
 
-    protected fun tap(text: String) = screen.onNodeWithText(text).performClick()
+    protected fun waitFor(text: String) = screen.waitFor(text)
 
-    protected fun tapIcon(name: String) = screen.onNodeWithContentDescription(name).performClick()
+    protected fun tap(text: String) = screen.tap(text)
+
+    protected fun tapIcon(name: String) = screen.tapIcon(name)
 
     protected fun browseAll() {
         tap("Connect")

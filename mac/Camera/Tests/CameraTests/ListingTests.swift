@@ -154,7 +154,11 @@ struct ListingTests {
             fake.soapActions == ["\"\(service)#X_TransferStart\"", "\"\(service)#X_TransferEnd\""]
         )
         #expect(fake.soapBodies[1].contains("<ErrCode>0</ErrCode>"))
+    }
+
+    @Test func `says if the camera refuses to start a transfer`() async throws {
         fake.refusePush()
+
         #expect(try await !camera.startTransfer())
     }
 

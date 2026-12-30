@@ -133,17 +133,19 @@ private fun FetchedPhotos(fetch: Fetch, grid: LazyGridState, card: @Composable (
         item(span = { GridItemSpan(maxLineSpan) }) {
             Box(Modifier.padding(horizontal = 12.dp, vertical = 8.dp).announced()) { card() }
         }
-        items(fetch.items, key = { item -> item.photo.id }) { item -> FetchedPhoto(item) }
+        items(fetch.items, key = { photoItem -> photoItem.photo.id }) { photoItem ->
+            FetchedPhoto(photoItem)
+        }
     }
 }
 
 @Composable
-private fun FetchedPhoto(item: PhotoItem) {
+private fun FetchedPhoto(photoItem: PhotoItem) {
     val image by
-        produceState<ImageBitmap?>(null, item.thumbnail) {
-            value = item.thumbnail?.let { thumbnail -> decodePicture(thumbnail.jpeg) }
+        produceState<ImageBitmap?>(initialValue = null, photoItem.thumbnail) {
+            value = photoItem.thumbnail?.let { thumbnail -> decodePicture(thumbnail.jpeg) }
         }
-    PhotoTile(item, image)
+    PhotoTile(photoItem, image)
 }
 
 @Composable

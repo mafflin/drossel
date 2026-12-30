@@ -44,12 +44,12 @@ data class Browse(
 
     private val inTransfer: List<PhotoItem> by lazy {
         val ids = transfer?.ids.orEmpty().toSet()
-        if (ids.isEmpty()) emptyList() else items.filter { item -> item.photo.id in ids }
+        if (ids.isEmpty()) emptyList() else items.filter { photoItem -> photoItem.photo.id in ids }
     }
 
     val progress: SavingProgress
         get() {
-            val current = items.firstOrNull { item -> item.status == PhotoStatus.SAVING }
+            val current = items.firstOrNull { photoItem -> photoItem.status == PhotoStatus.SAVING }
             return SavingProgress(
                 finished = count(PhotoStatus.SAVED) + count(PhotoStatus.FAILED),
                 wanted = transfer?.ids?.size ?: 0,
@@ -59,22 +59,36 @@ data class Browse(
         }
 
     /** Only counts the current transfer. */
-    fun count(status: PhotoStatus): Int = inTransfer.count { item -> item.status == status }
+    fun count(status: PhotoStatus): Int = inTransfer.count { photoItem ->
+        photoItem.status == status
+    }
 
     /** Null once there's nothing left to save. */
     fun nextWaiting(): Photo? {
         val waiting =
             items
-                .filter { item -> item.status == PhotoStatus.WAITING }
-                .associateBy { item -> item.photo.id }
+                .filter { photoItem -> photoItem.status == PhotoStatus.WAITING }
+                .associateBy { photoItem -> photoItem.photo.id }
         return transfer?.ids?.firstNotNullOfOrNull { id -> waiting[id]?.photo }
     }
 
     fun withStatus(ids: Set<String>, status: PhotoStatus): Browse {
-        val newItems = items.map { item ->
-            if (item.photo.id in ids) item.copy(status = status) else item
+        val newItems = items.map { photoItem ->
+            if (photoItem.photo.id in ids) photoItem.copy(status = status) else photoItem
         }
         return copy(items = newItems)
+    }
+
+    /** Adds the photos that can be saved to the transfer, or to a new one if it has ended. */
+    fun withAdded(ids: Set<String>): Browse {
+        val newItems = items.filter { photoItem -> photoItem.photo.id in ids && photoItem.canSave }
+        if (newItems.isEmpty()) return this
+        val newIds = newItems.map { photoItem -> photoItem.photo.id }
+        val unfinished = transfer?.takeIf { current -> current.isRunning || problem != null }
+        val extended = unfinished ?: Transfer(emptyList())
+        val allIds = (extended.ids + newIds).distinct()
+        return copy(transfer = extended.copy(ids = allIds))
+            .withStatus(newIds.toSet(), PhotoStatus.WAITING)
     }
 
     /** Continues the transfer with [listed] photos, whose IDs have changed. */
@@ -82,15 +96,15 @@ data class Browse(
         val interruptedIds = transfer?.ids.orEmpty().toSet()
         val interruptedStatuses =
             items
-                .filter { item -> item.photo.id in interruptedIds }
-                .associate { item -> item.photo.key to item.status }
-        val resumedItems = listed.map { item ->
-            item.resumedAfter(interruptedStatuses[item.photo.key])
+                .filter { photoItem -> photoItem.photo.id in interruptedIds }
+                .associate { photoItem -> photoItem.photo.key to photoItem.status }
+        val resumedItems = listed.map { photoItem ->
+            photoItem.resumedAfter(interruptedStatuses[photoItem.photo.key])
         }
         val newIds =
             resumedItems
-                .filter { item -> item.photo.key in interruptedStatuses }
-                .map { item -> item.photo.id }
+                .filter { photoItem -> photoItem.photo.key in interruptedStatuses }
+                .map { photoItem -> photoItem.photo.id }
         // Empty with another card.
         val resumedTransfer = if (newIds.isEmpty()) null else Transfer(newIds)
         return Browse(camera, Step.DONE, items = resumedItems, transfer = resumedTransfer)

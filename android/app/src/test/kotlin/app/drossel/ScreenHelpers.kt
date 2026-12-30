@@ -2,8 +2,16 @@ package app.drossel
 
 import android.os.Looper
 import androidx.activity.BackEventCompat
+import androidx.compose.ui.test.SemanticsMatcher
+import androidx.compose.ui.test.hasText
 import androidx.compose.ui.test.junit4.AndroidComposeTestRule
+import androidx.compose.ui.test.onNodeWithContentDescription
+import androidx.compose.ui.test.onNodeWithText
+import androidx.compose.ui.test.performClick
+import androidx.lifecycle.SavedStateHandle
 import androidx.lifecycle.ViewModelProvider
+import androidx.lifecycle.viewmodel.initializer
+import androidx.lifecycle.viewmodel.viewModelFactory
 import java.time.Duration
 import org.robolectric.Shadows.shadowOf
 
@@ -18,10 +26,14 @@ const val CARD_HOLD_MS = 1_000L
 
 typealias MainScreen = AndroidComposeTestRule<*, MainActivity>
 
-/** Android's default factory keeps the app of the first test that used it. */
 fun MainScreen.newViewModel(): AppViewModel {
-    val factory = ViewModelProvider.AndroidViewModelFactory(activity.application)
+    val factory = viewModelFactory(activity.application as DrosselApp)
     return ViewModelProvider(activity, factory)["test", AppViewModel::class.java]
+}
+
+/** With nothing saved from before. Unlike the app's own factory, it needs no activity. */
+fun viewModelFactory(app: DrosselApp) = viewModelFactory {
+    initializer { app.newViewModel(SavedScreen(SavedStateHandle())) }
 }
 
 /** The simulated main thread and its clock, which delays depend on, only run when told to. */
@@ -30,6 +42,16 @@ fun MainScreen.waitFor(condition: () -> Boolean) =
         shadowOf(Looper.getMainLooper()).idleFor(CLOCK_STEP)
         condition()
     }
+
+fun MainScreen.waitFor(what: SemanticsMatcher) = waitFor {
+    onAllNodes(what).fetchSemanticsNodes().isNotEmpty()
+}
+
+fun MainScreen.waitFor(text: String) = waitFor(hasText(text))
+
+fun MainScreen.tap(text: String) = onNodeWithText(text).performClick()
+
+fun MainScreen.tapIcon(name: String) = onNodeWithContentDescription(name).performClick()
 
 /** Also lets go after [swipeBack]. */
 fun MainScreen.back() = runOnUiThread { activity.onBackPressedDispatcher.onBackPressed() }

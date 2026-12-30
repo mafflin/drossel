@@ -12,6 +12,7 @@ import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.ProduceStateScope
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.produceState
 import androidx.compose.runtime.remember
@@ -28,6 +29,9 @@ import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.semantics.stateDescription
 import androidx.compose.ui.text.font.FontWeight
+import androidx.lifecycle.Lifecycle
+import androidx.lifecycle.compose.LocalLifecycleOwner
+import androidx.lifecycle.repeatOnLifecycle
 import app.drossel.R
 import app.drossel.Remote
 import kotlinx.coroutines.flow.StateFlow
@@ -76,14 +80,20 @@ private fun Countdown(seconds: Int) =
         Text("$seconds", fontSize = size, fontWeight = FontWeight.Light)
     }
 
-/** Skips pictures if the phone can't keep up. Null until the first one. */
+/** Null until the first picture. Rests while the app isn't visible. */
 @Composable
 private fun latestImage(pictures: StateFlow<ByteArray?>): ImageBitmap? {
+    val lifecycle = LocalLifecycleOwner.current.lifecycle
     val image by
-        produceState<ImageBitmap?>(null, pictures) {
-            pictures.filterNotNull().collect { picture -> value = decodePicture(picture) ?: value }
+        produceState<ImageBitmap?>(initialValue = null, pictures, lifecycle) {
+            lifecycle.repeatOnLifecycle(Lifecycle.State.STARTED) { showLatest(pictures) }
         }
     return image
+}
+
+/** Skips pictures if the phone can't keep up. */
+private suspend fun ProduceStateScope<ImageBitmap?>.showLatest(pictures: StateFlow<ByteArray?>) {
+    pictures.filterNotNull().collect { picture -> value = decodePicture(picture) ?: value }
 }
 
 /** Black while [isExposing]. */

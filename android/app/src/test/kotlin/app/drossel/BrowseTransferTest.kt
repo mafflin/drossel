@@ -19,18 +19,37 @@ private const val SLOW_DOWNLOAD_MS = 300L
 
 class BrowseTransferTest : BrowsePhotosTestSetup() {
     @Test
-    fun `saves only what was chosen and leaves the camera connected`() {
+    fun `saves only what was chosen`() {
         card(3)
         open()
+
         save("DSC1", "DSC3")
+
         assertEquals(listOf("DSC3.JPG", "DSC1.JPG"), library.saved)
         assertEquals(PhotoStatus.NEW, statuses()["DSC2"])
         assertEquals(2, state.count(PhotoStatus.SAVED))
         assertFalse(state.isSaving)
+    }
+
+    @Test
+    fun `the camera stays connected after saving`() {
+        card(3)
+        open()
+
+        save("DSC1", "DSC3")
+
         assertTrue(browse.isOpen(camera))
         assertFalse(fake.soapActions.any { action -> "X_Transfer" in action })
-        // A second transfer counts from the start.
+    }
+
+    @Test
+    fun `a second transfer counts from the start, without what's already saved`() {
+        card(3)
+        open()
+        save("DSC1", "DSC3")
+
         save("DSC2", "DSC3")
+
         assertEquals(listOf("DSC3.JPG", "DSC1.JPG", "DSC2.JPG"), library.saved)
         assertEquals(1, state.transfer!!.ids.size)
     }

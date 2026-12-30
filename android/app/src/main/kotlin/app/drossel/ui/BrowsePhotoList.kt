@@ -13,6 +13,7 @@ import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.lazy.grid.LazyGridScope
 import androidx.compose.foundation.lazy.grid.LazyGridState
 import androidx.compose.foundation.lazy.grid.items
 import androidx.compose.foundation.rememberScrollState
@@ -109,32 +110,40 @@ fun Photos(
     grid: LazyGridState,
     padding: PaddingValues,
 ) {
-    val days = remember(photos) { photos.groupBy { item -> item.photo.takenAt?.toLocalDate() } }
+    val days =
+        remember(photos) { photos.groupBy { photoItem -> photoItem.photo.takenAt?.toLocalDate() } }
     PhotoGrid(Modifier.fillMaxSize(), grid, padding) {
-        for ([day, items] in days) {
-            stickyHeader(key = "$DAY_KEY_PREFIX$day") {
-                val ids = remember(items) { items.ids() }
-                val isDayChosen = choice.isSelecting && choice.ids.containsAll(ids)
-                DayHeader(
-                    dayName(day),
-                    isDayChosen,
-                    onToggle = { choice.set(ids, areSelected = !isDayChosen) },
-                )
-            }
-            items(items, key = { item -> item.photo.id }) { item ->
-                val selection = findSelection(choice, item)
-                val isUnselected = selection != TileSelection.SELECTED
-                val toggle = { choice.set(setOf(item.photo.id), areSelected = isUnselected) }
-                BrowseTile(item, selection, thumbnails, toggle)
-            }
-        }
+        for ([day, dayPhotos] in days) daySection(day, dayPhotos, choice, thumbnails)
     }
 }
 
-private fun findSelection(choice: PhotoChoice, item: PhotoItem) =
+private fun LazyGridScope.daySection(
+    day: LocalDate?,
+    photos: List<PhotoItem>,
+    choice: PhotoChoice,
+    thumbnails: Thumbnails,
+) {
+    stickyHeader(key = "$DAY_KEY_PREFIX$day") {
+        val ids = remember(photos) { photos.ids() }
+        val isDayChosen = choice.isSelecting && choice.ids.containsAll(ids)
+        DayHeader(
+            dayName(day),
+            isDayChosen,
+            onToggle = { choice.set(ids, areSelected = !isDayChosen) },
+        )
+    }
+    items(photos, key = { photoItem -> photoItem.photo.id }) { photoItem ->
+        val selection = findSelection(choice, photoItem)
+        val isUnselected = selection != TileSelection.SELECTED
+        val toggle = { choice.set(setOf(photoItem.photo.id), areSelected = isUnselected) }
+        BrowseTile(photoItem, selection, thumbnails, toggle)
+    }
+}
+
+private fun findSelection(choice: PhotoChoice, photoItem: PhotoItem) =
     when {
         !choice.isSelecting -> TileSelection.OFF
-        item.photo.id in choice.ids -> TileSelection.SELECTED
+        photoItem.photo.id in choice.ids -> TileSelection.SELECTED
         else -> TileSelection.UNSELECTED
     }
 
@@ -180,7 +189,7 @@ private fun dayName(day: LocalDate?): String {
 
 @Composable
 private fun BrowseTile(
-    item: PhotoItem,
+    photoItem: PhotoItem,
     selection: TileSelection,
     thumbnails: Thumbnails,
     onClick: () -> Unit,
@@ -188,8 +197,8 @@ private fun BrowseTile(
     val isSelecting = selection != TileSelection.OFF
     val isSelected = selection == TileSelection.SELECTED
     val image by
-        produceState(thumbnails.findRecent(item.photo), item.photo.id) {
-            if (value == null) value = thumbnails.get(item.photo)
+        produceState(thumbnails.findRecent(photoItem.photo), photoItem.photo.id) {
+            if (value == null) value = thumbnails.get(photoItem.photo)
         }
     val bitmap = image
     Box(
@@ -200,11 +209,11 @@ private fun BrowseTile(
         }
     ) {
         PhotoTile(
-            item,
+            photoItem,
             remember(bitmap) { bitmap?.asImageBitmap() },
             isSelected = isSelected,
         )
-        if (item.status == PhotoStatus.WAITING) {
+        if (photoItem.status == PhotoStatus.WAITING) {
             WaitingMark(Modifier.align(Alignment.BottomEnd).padding(TILE_MARK_DISTANCE))
         }
         if (isSelecting) {

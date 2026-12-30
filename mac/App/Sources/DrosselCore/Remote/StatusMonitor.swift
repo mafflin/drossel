@@ -46,7 +46,7 @@ final class StatusMonitor {
     func refresh() async throws -> RemoteStatus? {
         let countBefore = localChanges.count
         let status = try await fetchStatus()
-        checkLoaded(status)
+        finishLoadingIfComplete(status)
         guard let status, countBefore == localChanges.count else { return status }
         if mayHoldFocus && !status.isContinuous {
             showFocus(of: status)
@@ -108,7 +108,7 @@ final class StatusMonitor {
         show()
     }
 
-    private func checkLoaded(_ status: RemoteStatus?) {
+    private func finishLoadingIfComplete(_ status: RemoteStatus?) {
         // With a held focus, some values are always missing.
         guard connection.display.remote.isLoadingSettings, !mayHoldFocus else { return }
         if loading.add(status) { connection.display.remote.isLoadingSettings = false }

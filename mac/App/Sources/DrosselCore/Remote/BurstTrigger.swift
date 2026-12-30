@@ -74,6 +74,7 @@ final class BurstTrigger {
     }
 
     private func shoot() async throws -> Outcome {
+        let olderPreviews = display.remote.status?.burstPreviews ?? []
         let hasPhotos: Bool
         do {
             hasPhotos = try await takePhotosUntilReleased()
@@ -82,8 +83,7 @@ final class BurstTrigger {
         }
         if !hasPhotos { return .declined }
 
-        // An older photo would look like one of the burst, which has no preview.
-        lastPhoto.clear()
+        lastPhoto.loadBurst(after: olderPreviews)
         return .burstTaken
     }
 

@@ -32,7 +32,7 @@ class ChosenFolderLibrary(
         photo: Photo,
         file: PhotoFile,
         write: suspend (open: () -> OutputStream) -> Unit,
-    ) =
+    ) {
         withContext(Dispatchers.IO) {
             val uri = create(file)
             // If the app is killed now, the file is deleted later.
@@ -46,15 +46,17 @@ class ChosenFolderLibrary(
             }
             saved.add(camera, photo, uri)
         }
+    }
 
-    private fun create(file: PhotoFile) =
+    private fun create(file: PhotoFile): Uri {
         try {
-            storage {
+            return storage {
                 DocumentsContract.createDocument(resolver, directory, file.mimeType, file.saveName)
             } ?: throw refusedToCreate(file)
         } catch (e: IOException) {
             throw CameraException.CannotSave(e)
         }
+    }
 }
 
 /** [tree] is from Android's folder picker. */
@@ -62,15 +64,21 @@ private fun directoryOf(tree: Uri) =
     DocumentsContract.buildDocumentUriUsingTree(tree, DocumentsContract.getTreeDocumentId(tree))
 
 /** False if the folder is missing or the app lost access to it. */
-internal fun ContentResolver.canSaveTo(tree: Uri): Boolean =
+internal fun ContentResolver.canSaveTo(tree: Uri): Boolean {
     try {
         val isAllowed = persistedUriPermissions.any { permission ->
             permission.uri == tree && permission.isWritePermission
         }
-        isAllowed &&
-            query(directoryOf(tree), arrayOf(Document.COLUMN_FLAGS), null, null, null)?.use { row ->
-                row.moveToFirst() && row.getInt(0) and Document.FLAG_DIR_SUPPORTS_CREATE != 0
-            } ?: false
+        return isAllowed && canCreateFilesIn(directoryOf(tree))
     } catch (_: RuntimeException) {
-        false // Android has many ways to say that a folder is gone.
+        return false // Android has many ways to say that a folder is gone.
     }
+}
+
+private fun ContentResolver.canCreateFilesIn(directory: Uri): Boolean {
+    val columns = arrayOf(Document.COLUMN_FLAGS)
+    val rows = query(directory, columns, null, null, null) ?: return false
+    return rows.use { row ->
+        row.moveToFirst() && row.getInt(0) and Document.FLAG_DIR_SUPPORTS_CREATE != 0
+    }
+}

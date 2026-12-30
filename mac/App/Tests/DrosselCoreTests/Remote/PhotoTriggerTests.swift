@@ -5,6 +5,9 @@ import Testing
 
 @testable import DrosselCore
 
+/// In seconds, so that the self-timer counts down once.
+private let longerThanOneCount = 1.3
+
 @MainActor
 struct PhotoTriggerTests {
     @Test func `takes a photo and says so for a moment`() async throws {
@@ -121,7 +124,7 @@ struct PhotoTriggerTests {
     @Test func `counts down with the self-timer`() async throws {
         let live = try await LiveRemote { fake in
             fake.answer(CameraFunction.takePhoto) { _ in
-                Thread.sleep(forTimeInterval: 1.3)
+                Thread.sleep(forTimeInterval: longerThanOneCount)
                 return FakeRemote.ok
             }
         }

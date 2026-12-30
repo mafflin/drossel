@@ -38,7 +38,7 @@ class StatusMonitor(private val connection: RemoteConnection, private val tip: B
     suspend fun refresh(): RemoteStatus? {
         val countBefore = changeCount
         val status = fetchStatus()
-        checkLoaded(status)
+        finishLoadingIfComplete(status)
         if (status == null) return null
         tip.onAnswer()
         if (countBefore != changeCount) return status
@@ -52,12 +52,13 @@ class StatusMonitor(private val connection: RemoteConnection, private val tip: B
     }
 
     /** Asks the camera without showing the answer. Null if it's busy. */
-    suspend fun fetchStatus(): RemoteStatus? =
+    suspend fun fetchStatus(): RemoteStatus? {
         try {
-            connection.remote.fetchStatus()
+            return connection.remote.fetchStatus()
         } catch (_: CameraException.Declined) {
-            null // Probably busy. Otherwise the live view fails too.
+            return null // Probably busy. Otherwise the live view fails too.
         }
+    }
 
     /** A status that was requested before this is outdated. */
     fun onLocalChange() {
@@ -115,7 +116,7 @@ class StatusMonitor(private val connection: RemoteConnection, private val tip: B
         var late: List<String>? = null
     }
 
-    private fun checkLoaded(status: RemoteStatus?) {
+    private fun finishLoadingIfComplete(status: RemoteStatus?) {
         val loading = loading ?: return
         if (mayHoldFocus) return // Some are always missing then.
         loading.replies++

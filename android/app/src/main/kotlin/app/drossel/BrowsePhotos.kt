@@ -37,12 +37,9 @@ class BrowsePhotos(
                 browse.camera.ssid == camera.ssid && browse.step == Step.DONE
             } == true
 
-    fun rename(ssid: String, name: String) = change { browse ->
-        if (browse.camera.ssid == ssid) {
-            browse.copy(camera = browse.camera.renamed(name))
-        } else {
-            browse
-        }
+    fun rename(ssid: String, name: String) {
+        if (_state.value?.camera?.ssid != ssid) return
+        change { browse -> browse.copy(camera = browse.camera.renamed(name)) }
     }
 
     /**
@@ -68,23 +65,16 @@ class BrowsePhotos(
     }
 
     /** Call [transfer] afterwards, unless it's running. */
-    fun add(ids: Set<String>) = change { browse ->
-        val newItems = browse.items.filter { item -> item.photo.id in ids && item.canSave }
-        if (newItems.isEmpty()) return@change browse
-        val newIds = newItems.map { item -> item.photo.id }
-        val current =
-            browse.transfer?.takeIf { transfer -> transfer.isRunning || browse.problem != null }
-        val transfer = current ?: Transfer(emptyList())
-        val allIds = (transfer.ids + newIds).distinct()
-        browse
-            .copy(transfer = transfer.copy(ids = allIds))
-            .withStatus(newIds.toSet(), PhotoStatus.WAITING)
+    fun add(ids: Set<String>) {
+        change { browse -> browse.withAdded(ids) }
     }
 
     /** Call [transfer] afterwards. */
-    fun retryFailed() = change { browse ->
-        val failedIds = browse.items.filter { item -> item.status == PhotoStatus.FAILED }.ids()
-        browse.copy(problem = null).withStatus(failedIds, PhotoStatus.WAITING)
+    fun retryFailed() {
+        change { browse ->
+            val failed = browse.items.filter { photoItem -> photoItem.status == PhotoStatus.FAILED }
+            browse.copy(problem = null).withStatus(failed.ids(), PhotoStatus.WAITING)
+        }
     }
 
     /** Includes photos that are added meanwhile. */
@@ -96,22 +86,18 @@ class BrowsePhotos(
             browse.copy(problem = null, transfer = browse.transfer?.copy(isRunning = true))
         }
         try {
-            if (!library.isAvailable()) return stop(Problem.FOLDER)
-            val clock = TransferClock()
-            while (true) {
-                val photo = _state.value?.nextWaiting() ?: break
-                save(camera, photo, clock)
-            }
-            if (_state.value?.count(PhotoStatus.FAILED) != 0) return stop(Problem.SOME_FAILED)
-            change { browse -> browse.copy(transfer = browse.transfer?.copy(isRunning = false)) }
+            saveWaiting(camera)
         } catch (e: CameraException) {
             stop(session.findProblem(e, whileConnected = true))
         }
     }
 
     /** Cancel [transfer] first. */
-    fun cancelTransfer() = change { browse ->
-        browse.copy(problem = null, transfer = null, items = browse.items.map(::withoutTransfer))
+    fun cancelTransfer() {
+        change { browse ->
+            val newItems = browse.items.map(::withoutTransfer)
+            browse.copy(problem = null, transfer = null, items = newItems)
+        }
     }
 
     /** A JPEG, or null if the camera has none. */
@@ -129,11 +115,7 @@ class BrowsePhotos(
     /** Also closes Send to Smartphone on the camera. */
     suspend fun finish() {
         change { browse -> browse.copy(isFinishing = true) }
-        try {
-            if (session.isUp) session.camera.finishTransfer()
-        } catch (_: CameraException) {
-            // It may switch off its Wi-Fi before answering.
-        }
+        if (session.isUp) finishOnCamera()
         close()
     }
 
@@ -186,11 +168,30 @@ class BrowsePhotos(
         if (photos.areSmallCopies()) throw SmallCopies()
     }
 
-    private fun withoutTransfer(item: PhotoItem) =
-        if (item.status in UNSAVED) item.copy(status = PhotoStatus.NEW) else item
+    private fun withoutTransfer(photoItem: PhotoItem) =
+        if (photoItem.status in UNSAVED) photoItem.copy(status = PhotoStatus.NEW) else photoItem
 
     private suspend fun findStatus(camera: SavedCamera, photo: Photo) =
         if (library.isSaved(camera, photo)) PhotoStatus.ALREADY_SAVED else PhotoStatus.NEW
+
+    private suspend fun finishOnCamera() {
+        try {
+            session.camera.finishTransfer()
+        } catch (_: CameraException) {
+            // It may switch off its Wi-Fi before answering.
+        }
+    }
+
+    private suspend fun saveWaiting(camera: SavedCamera) {
+        if (!library.isAvailable()) return stop(Problem.FOLDER)
+        val clock = TransferClock()
+        while (true) {
+            val photo = _state.value?.nextWaiting() ?: break
+            save(camera, photo, clock)
+        }
+        if (_state.value?.count(PhotoStatus.FAILED) != 0) return stop(Problem.SOME_FAILED)
+        change { browse -> browse.copy(transfer = browse.transfer?.copy(isRunning = false)) }
+    }
 
     private suspend fun save(camera: SavedCamera, photo: Photo, clock: TransferClock) {
         val id = setOf(photo.id)
@@ -205,9 +206,11 @@ class BrowsePhotos(
         change { browse -> browse.withStatus(id, status) }
     }
 
-    private fun showProgress(received: Long, clock: TransferClock) = change { browse ->
-        val timeLeft = clock.estimateTimeLeft(browse, received)
-        browse.copy(transfer = browse.transfer?.copy(received = received, timeLeft = timeLeft))
+    private fun showProgress(received: Long, clock: TransferClock) {
+        change { browse ->
+            val timeLeft = clock.estimateTimeLeft(browse, received)
+            browse.copy(transfer = browse.transfer?.copy(received = received, timeLeft = timeLeft))
+        }
     }
 
     private fun stop(problem: Problem) {
@@ -228,8 +231,10 @@ class BrowsePhotos(
         val UNSAVED = setOf(PhotoStatus.WAITING, PhotoStatus.SAVING, PhotoStatus.FAILED)
 
         val NEWEST_FIRST =
-            compareByDescending<PhotoItem> { item -> item.photo.takenAt ?: LocalDateTime.MIN }
-                .thenByDescending { item -> item.photo.name }
+            compareByDescending<PhotoItem> { photoItem ->
+                    photoItem.photo.takenAt ?: LocalDateTime.MIN
+                }
+                .thenByDescending { photoItem -> photoItem.photo.name }
 
         /** Photos needed to tell a card with only small copies from a single odd photo. */
         const val ENOUGH_TO_JUDGE = 10

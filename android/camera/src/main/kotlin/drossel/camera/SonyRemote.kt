@@ -37,16 +37,17 @@ public class SonyRemote(
     public val unanswered: SharedFlow<Unit> = calls.unanswered
 
     /** Whether the camera is in remote control mode. Needs no [connect]. */
-    internal suspend fun isOpen(): Boolean =
+    internal suspend fun isOpen(): Boolean {
         try {
             finder.find()
-            true
+            return true
         } catch (_: CameraException.NotInRemoteMode) {
-            false
+            return false
         }
+    }
 
     /** Throws [CameraException.NotInRemoteMode] if the camera is in another mode. */
-    public suspend fun connect(): CameraInfo {
+    public suspend fun connect(): CameraIdentity {
         val found = finder.find()
         calls.useAddress(found.address)
         // The a5100 only has the first version.
@@ -55,7 +56,7 @@ public class SonyRemote(
             STATUS_VERSIONS.firstOrNull { version -> version in versions }
                 ?: RemoteCalls.FIRST_VERSION
         waitUntilReady()
-        return CameraInfo(found.model)
+        return CameraIdentity(found.model)
     }
 
     public suspend fun fetchStatus(): RemoteStatus {
@@ -65,11 +66,7 @@ public class SonyRemote(
         try {
             return parseStatus(calls.repeat(RemoteFunction.GET_STATUS, now, version = version))
         } catch (e: CameraException.Declined) {
-            // Not every function has every version that the camera lists.
-            val isUnknown = e.code == NO_SUCH_FUNCTION || e.code == NO_SUCH_VERSION
-            if (!isUnknown || version == RemoteCalls.FIRST_VERSION) throw e
-            val older = STATUS_VERSIONS.getOrNull(STATUS_VERSIONS.indexOf(version) + 1)
-            statusVersion = older ?: RemoteCalls.FIRST_VERSION
+            useOlderStatus(version, e)
             return fetchStatus()
         }
     }
@@ -101,15 +98,16 @@ public class SonyRemote(
     public suspend fun takePhoto(): HttpUrl? = shutter.takePhoto()
 
     /** A JPEG of about 2 megapixels. Doesn't hold up other requests. */
-    public suspend fun fetchPreview(url: HttpUrl): ByteArray =
+    public suspend fun fetchPreview(url: HttpUrl): ByteArray {
         try {
-            calls.fetch(url) { response ->
+            return calls.fetch(url) { response ->
                 response.requireOk(PREVIEW)
                 response.body.bytes()
             }
         } catch (e: IOException) {
             throw CameraException.Unreachable(e)
         }
+    }
 
     public suspend fun setBurst(isBurst: Boolean) {
         val mode = JsonPrimitive(if (isBurst) BURST else SINGLE)
@@ -191,6 +189,17 @@ public class SonyRemote(
         }
     }
 
+    /**
+     * Not every function has every version that the camera lists. Throws the [refusal] if it's
+     * about something else, or if there is no older version.
+     */
+    private fun useOlderStatus(refusedVersion: String, refusal: CameraException.Declined) {
+        val isUnknown = refusal.code == NO_SUCH_FUNCTION || refusal.code == NO_SUCH_VERSION
+        if (!isUnknown || refusedVersion == RemoteCalls.FIRST_VERSION) throw refusal
+        val older = STATUS_VERSIONS.getOrNull(STATUS_VERSIONS.indexOf(refusedVersion) + 1)
+        statusVersion = older ?: RemoteCalls.FIRST_VERSION
+    }
+
     private enum class ShootingMode {
         OFF,
         /** The reply got lost. */
@@ -200,14 +209,14 @@ public class SonyRemote(
 
     private suspend fun startShootingMode(current: ShootingMode): ShootingMode {
         if (current == ShootingMode.STARTED) return current
-        try {
+        return try {
             calls.callQuickly(RemoteFunction.START_SHOOTING_MODE)
-            return ShootingMode.STARTED
+            ShootingMode.STARTED
         } catch (_: CameraException.Unreachable) {
-            return ShootingMode.UNSURE
+            ShootingMode.UNSURE
         } catch (e: CameraException.Declined) {
-            if (current == ShootingMode.UNSURE) return current // It may be starting already.
-            throw e
+            // After a lost reply, it may be starting already.
+            if (current == ShootingMode.UNSURE) current else throw e
         }
     }
 

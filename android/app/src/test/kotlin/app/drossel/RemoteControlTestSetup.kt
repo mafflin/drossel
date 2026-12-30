@@ -32,7 +32,6 @@ const val SLOW_ANSWER_MS = 200L
 
 /** Enough for something that happens right away. */
 val SHORTLY = 50.milliseconds
-val SEVERAL_STATUSES = 100.milliseconds
 
 /** Longer than it takes the app to count as hidden. */
 val LONGER_THAN_HIDING = 200.milliseconds
@@ -40,8 +39,8 @@ val LONGER_THAN_HIDING = 200.milliseconds
 /** By then, the app would have sent a setting again. */
 val LONGER_THAN_RESENDING = 300.milliseconds
 
-/** After the camera has taken over a setting, until the app knows. */
-private val UNTIL_NOTICED = 150.milliseconds
+/** Some of them may get lost. */
+const val MANY_STATUSES = 5
 private val POLL_DELAY = 5.milliseconds
 
 private val SHORT_TIMES =
@@ -66,6 +65,7 @@ private val SHORT_TIMES =
                 checkDelay = 10.milliseconds,
                 shortestBurst = 400.milliseconds,
                 focusStartTime = 200.milliseconds,
+                burstPreviewTime = 1.seconds,
             ),
         video =
             VideoTimes(
@@ -143,13 +143,13 @@ abstract class RemoteControlTestSetup {
 
     protected suspend fun untilCalled(method: String, times: Int = 1) =
         withTimeout(TIMEOUT) {
-            while (fake.calls.count { call -> call == method } < times) delay(POLL_DELAY)
+            while (fake.count(method) < times) delay(POLL_DELAY)
         }
 
     /** Gives the app time for a wrong request. */
-    protected suspend fun untilMoreStatuses() {
-        val statusCount = fake.calls.count { call -> call == SonyFunction.GET_STATUS }
-        untilCalled(SonyFunction.GET_STATUS, times = statusCount + 2)
+    protected suspend fun untilMoreStatuses(count: Int = 2) {
+        val statusCount = fake.count(SonyFunction.GET_STATUS)
+        untilCalled(SonyFunction.GET_STATUS, times = statusCount + count)
     }
 
     protected fun answerSlowly(method: String) {
@@ -161,7 +161,7 @@ abstract class RemoteControlTestSetup {
 
     /** Runs [block] in the live view, and leaves afterwards. */
     protected fun live(block: suspend () -> Unit) = runBlocking {
-        control.setWatched(true)
+        control.setWatched(isWatched = true)
         val job = launch { openRemote() }
         until { state -> state.isLive }
         block()
@@ -175,7 +175,7 @@ abstract class RemoteControlTestSetup {
         withTimeout(TIMEOUT) {
             while (!fake.shows(StatusField.EXPOSURE_COMPENSATION, step)) delay(POLL_DELAY)
         }
-        delay(UNTIL_NOTICED)
+        untilMoreStatuses()
         assertEquals(step, this.step)
         assertNull(now.result)
     }

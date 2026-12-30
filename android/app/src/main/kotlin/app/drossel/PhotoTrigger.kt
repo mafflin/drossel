@@ -81,21 +81,22 @@ class PhotoTrigger(
         }
     }
 
-    private suspend fun shoot(): Outcome =
+    private suspend fun shoot(): Outcome {
         try {
             val previewUrl = shootWithCountdown()
             lastPhoto.load(previewUrl)
-            Outcome.TAKEN
+            return Outcome.TAKEN
         } catch (_: CameraException.NoPhotoTaken) {
-            Outcome.NO_FOCUS
+            return Outcome.NO_FOCUS
         } catch (_: CameraException.Declined) {
-            Outcome.DECLINED
+            return Outcome.DECLINED
         } catch (_: CameraException) {
             // Never send it again, because that could take another photo.
             // If this one was taken, the photo before would look like it.
             lastPhoto.clear()
-            Outcome.UNSURE
+            return Outcome.UNSURE
         }
+    }
 
     /** Returns where the photo's preview is. */
     private suspend fun shootWithCountdown(): HttpUrl? {

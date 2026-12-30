@@ -25,11 +25,11 @@ public actor SonyRemote {
     private static let noColorTemperature = -1
     private static let whiteBalanceField = "whiteBalanceMode"
 
-    public nonisolated let camera: CameraInfo
+    public nonisolated let camera: CameraIdentity
     private let calls: RemoteCalls
     private var statusVersion = RemoteCalls.firstVersion
 
-    private init(camera: CameraInfo, calls: RemoteCalls) {
+    private init(camera: CameraIdentity, calls: RemoteCalls) {
         self.camera = camera
         self.calls = calls
     }
@@ -41,7 +41,7 @@ public actor SonyRemote {
         let clients = RemoteClients(timing)
         let found = try await RemoteFinder(descriptions: descriptions, client: clients.quick).find()
         let calls = RemoteCalls(address: found.address, clients: clients, timing: timing)
-        let remote = SonyRemote(camera: CameraInfo(model: found.model), calls: calls)
+        let remote = SonyRemote(camera: CameraIdentity(model: found.model), calls: calls)
         try await remote.chooseStatusVersion()
         try await RemoteStart(calls: calls).waitUntilReady()
         return remote
@@ -96,7 +96,7 @@ public actor SonyRemote {
         try await calls.fetchFile(url, subject: Self.previewSubject)
     }
 
-    public func setBurst(_ isBurst: Bool) async throws {
+    public func setBurst(isOn isBurst: Bool) async throws {
         let mode = isBurst ? Self.burstMode : Self.singleMode
         try await calls.callQuickly(.setBurst, [.object([Self.burstModeField: .text(mode)])])
     }
@@ -111,7 +111,7 @@ public actor SonyRemote {
     }
 
     /// The status follows after a few seconds.
-    public func setVideoMode(_ isVideo: Bool) async throws {
+    public func setVideoMode(isOn isVideo: Bool) async throws {
         let kind = isVideo ? Self.videoKind : Self.photoKind
         try await calls.callForVideo(.setShootingKind, [.text(kind)])
     }

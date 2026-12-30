@@ -39,14 +39,16 @@ class SavedPhotos(context: Context) {
         }
     }
 
-    fun add(camera: SavedCamera, photo: Photo, uri: Uri) = preferences.edit {
-        putString(key(camera, photo), uri.toString())
-        putStringSet(UNFINISHED, unfinished - uri.toString())
+    fun add(camera: SavedCamera, photo: Photo, uri: Uri) {
+        preferences.edit {
+            putString(key(camera, photo), uri.toString())
+            putStringSet(UNFINISHED, unfinished - uri.toString())
+        }
     }
 
     /** Remembers a file in a chosen folder until it's complete. */
-    fun addUnfinished(uri: Uri) = preferences.edit {
-        putStringSet(UNFINISHED, unfinished + uri.toString())
+    fun addUnfinished(uri: Uri) {
+        preferences.edit { putStringSet(UNFINISHED, unfinished + uri.toString()) }
     }
 
     /** Files on a missing SD card are remembered for next time. */
@@ -68,36 +70,39 @@ class SavedPhotos(context: Context) {
         } ?: false
     }
 
-    private fun isInFolder(uri: Uri): Boolean =
+    private fun isInFolder(uri: Uri): Boolean {
         try {
             val columns = arrayOf(DocumentsContract.Document.COLUMN_DOCUMENT_ID)
-            resolver.query(uri, columns, null, null, null)?.use { row -> row.moveToFirst() }
-                ?: false
+            val rows = resolver.query(uri, columns, null, null, null) ?: return false
+            return rows.use { row -> row.moveToFirst() }
         } catch (_: IllegalArgumentException) {
-            false // How Android reports a missing file.
+            return false // How Android reports a missing file.
         }
+    }
 
     /** Returns false if the file may only be out of reach. */
-    private fun delete(uri: Uri): Boolean =
+    private fun delete(uri: Uri): Boolean {
         try {
-            DocumentsContract.deleteDocument(resolver, uri)
+            return DocumentsContract.deleteDocument(resolver, uri)
         } catch (_: IOException) {
-            isMissing(uri)
+            return isMissing(uri)
         } catch (_: RuntimeException) {
-            isMissing(uri)
+            return isMissing(uri)
         }
+    }
 
-    private fun isMissing(uri: Uri): Boolean =
+    private fun isMissing(uri: Uri): Boolean {
         try {
             val folder =
                 DocumentsContract.buildTreeDocumentUri(
                     uri.authority,
                     DocumentsContract.getTreeDocumentId(uri),
                 )
-            resolver.canSaveTo(folder) && !isInFolder(uri)
+            return resolver.canSaveTo(folder) && !isInFolder(uri)
         } catch (_: RuntimeException) {
-            false
+            return false
         }
+    }
 
     /** The camera's own IDs change every session. */
     private fun key(camera: SavedCamera, photo: Photo) = "${camera.ssid}$KEY_SEPARATOR${photo.key}"
@@ -115,12 +120,13 @@ val Photo.key: String
     get() = "$name$KEY_SEPARATOR$takenAt"
 
 /** Android reports storage problems with many, mostly undocumented runtime exceptions. */
-internal inline fun <T> storage(block: () -> T): T =
+internal inline fun <T> storage(block: () -> T): T {
     try {
-        block()
+        return block()
     } catch (expected: RuntimeException) {
         throw CameraException.CannotSave(IOException(expected))
     }
+}
 
 internal fun ContentResolver.openEmptied(uri: Uri): OutputStream =
     storage { openOutputStream(uri, WRITE_EMPTIED) } ?: throw IOException("Can't open $uri")

@@ -1,6 +1,5 @@
 package app.drossel.ui
 
-import android.os.SystemClock
 import androidx.annotation.DrawableRes
 import androidx.annotation.StringRes
 import androidx.compose.foundation.clickable
@@ -50,8 +49,6 @@ import drossel.camera.RemoteStatus
 private const val WIDE_VALUE = "1/8000"
 private val VALUE_GAP = 4.dp
 val READING_MIN_HEIGHT = 52.dp
-
-private const val DOUBLE_TAP_MS = 350L
 
 private val ICON_SIZE = 24.dp
 private val SIGN_SIZE = 14.dp
@@ -273,17 +270,3 @@ private fun shortName(mode: ExposureMode): Int =
         ExposureMode.INTELLIGENT_AUTO -> R.string.auto
         ExposureMode.SUPERIOR_AUTO -> R.string.mode_superior_auto
     }
-
-/** Recognises double taps. */
-class LastTap {
-    private var setting: RemoteSetting? = null
-    private var time = 0L
-
-    fun isSecond(tapped: RemoteSetting): Boolean {
-        val now = SystemClock.uptimeMillis()
-        val isSecond = tapped == setting && now - time < DOUBLE_TAP_MS
-        setting = tapped
-        time = now
-        return isSecond
-    }
-}

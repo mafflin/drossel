@@ -104,20 +104,22 @@ fun rememberCameraPicker(onPicked: (ssid: String) -> Unit, onNotFound: () -> Uni
         }
     if (manager == null) return null
     val picker = remember(manager, launcher) { CameraPicker(manager, launcher) { notFound() } }
-    StopLooking(picker)
+    GiveUpAfterTimeout(picker)
+    ForgetWhenLeaving(picker)
     return picker
 }
 
-/** After a while, or when leaving the screen. */
 @Composable
-private fun StopLooking(picker: CameraPicker) {
+private fun GiveUpAfterTimeout(picker: CameraPicker) =
     LaunchedEffect(picker, picker.isLooking) {
-        if (picker.isLooking) {
-            delay(TIMEOUT)
-            picker.giveUp()
-        }
+        if (!picker.isLooking) return@LaunchedEffect
+        delay(TIMEOUT)
+        picker.giveUp()
     }
-    // The list must not open while the screen fades out.
+
+/** The list must not open while the screen fades out. */
+@Composable
+private fun ForgetWhenLeaving(picker: CameraPicker) {
     val isLeaving = LocalIsLeaving.current
     LaunchedEffect(picker, isLeaving) { if (isLeaving) picker.forget() }
     DisposableEffect(picker) { onDispose { picker.forget() } }
@@ -144,14 +146,15 @@ private fun pickedSsid(result: Intent?): String? =
         ?.takeIf(String::isNotBlank)
 
 /** Removes the permanent link that Android creates to a picked device. */
-private fun CompanionDeviceManager.dropAssociations() =
+private fun CompanionDeviceManager.dropAssociations() {
     try {
         disassociateAll()
     } catch (_: RuntimeException) {
         // Harmless if it stays.
     }
+}
 
-@Suppress("DEPRECATION")
+@Suppress("DEPRECATION") // The replacements need Android 13.
 private fun CompanionDeviceManager.disassociateAll() {
     if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) {
         for (association in myAssociations) disassociate(association.id)

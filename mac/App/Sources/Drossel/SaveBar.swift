@@ -13,7 +13,7 @@ struct SaveBar: View {
         Text(verbatim: selectionText).foregroundStyle(.secondary)
         Button(buttonText) { model.save(session) }
             .mainButton()
-            .disabled(!photos.isComplete || photos.photosToSave.isEmpty)
+            .disabled(!session.canSave)
     }
 
     private var photos: PhotoList { session.list }

@@ -1,11 +1,7 @@
 package app.drossel
 
 import androidx.activity.compose.setContent
-import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.getValue
-import androidx.compose.runtime.mutableStateOf
-import androidx.compose.runtime.saveable.LocalSaveableStateRegistry
-import androidx.compose.runtime.saveable.SaveableStateRegistry
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.test.hasContentDescription
 import androidx.compose.ui.test.hasStateDescription
@@ -26,7 +22,7 @@ class RemoteWhiteBalanceTest : RemoteScreenTestSetup() {
     fun `white balance, aperture, shutter speed and ISO are only text if the camera can't change them`() {
         startLive(Model.A5100)
         val shown =
-            listOf(
+            mapOf(
                 "White balance" to "Auto",
                 "Shutter" to "1/30",
                 "Aperture" to "F2",
@@ -58,7 +54,7 @@ class RemoteWhiteBalanceTest : RemoteScreenTestSetup() {
             tapValue("White balance")
             waitFor(isDial)
             screen.waitFor {
-                fake.calls.count { call -> call == SonyFunction.GET_WHITE_BALANCES } == times
+                fake.count(SonyFunction.GET_WHITE_BALANCES) == times
             }
             tapValue("White balance")
             waitUntilClosed()
@@ -86,25 +82,20 @@ class RemoteWhiteBalanceTest : RemoteScreenTestSetup() {
         val remote = checkNotNull(model.remote.value).copy(whiteBalances = null)
         var loads = 0
         val actions = remoteActions(loadWhiteBalances = { loads++ })
-        var saved by mutableStateOf(SaveableStateRegistry(null) { true })
-        var isShown by mutableStateOf(true)
+        val restorable = RestorableScreen()
         screen.runOnUiThread {
             screen.activity.setContent {
-                CompositionLocalProvider(LocalSaveableStateRegistry provides saved) {
-                    if (isShown) {
-                        RemoteScreen(remote, MutableStateFlow(null), noProblemActions, actions)
-                    }
+                restorable.Restorable {
+                    RemoteScreen(remote, MutableStateFlow(null), noProblemActions, actions)
                 }
             }
         }
         tapValue("White balance")
         screen.waitForIdle()
         assertEquals(1, loads)
-        val values = saved.performSave()
-        isShown = false
+        restorable.close()
         screen.waitForIdle()
-        saved = SaveableStateRegistry(values) { true }
-        isShown = true
+        restorable.reopen()
         screen.waitForIdle()
         assertEquals(2, loads)
     }

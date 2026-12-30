@@ -20,8 +20,8 @@ class TransferClock {
         if (done < ENOUGH_BYTES || elapsed < ENOUGH_TIME) return null
         val unfinishedBytes =
             browse.items
-                .filter { item -> item.status in UNFINISHED }
-                .sumOf { item -> item.photo.original?.size ?: 0L }
+                .filter { photoItem -> photoItem.status in UNFINISHED }
+                .sumOf { photoItem -> photoItem.photo.original?.size ?: 0L }
         val left = unfinishedBytes - received
         return elapsed * (left.coerceAtLeast(0).toDouble() / done)
     }

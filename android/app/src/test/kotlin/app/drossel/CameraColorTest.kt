@@ -37,6 +37,9 @@ class CameraColorTest {
     private val colors
         get() = store.cameras.value.map { camera -> camera.color }
 
+    private val preferences
+        get() = screen.activity.getSharedPreferences(SAVED_CAMERAS, Context.MODE_PRIVATE)
+
     private val model by lazy { screen.newViewModel() }
 
     @Before
@@ -66,7 +69,7 @@ class CameraColorTest {
         openColors()
         screen.onNodeWithText("Grey").assertIsSelected()
         screen.onNodeWithText("Teal").assertIsNotSelected()
-        tap("Teal")
+        screen.tap("Teal")
         screen.onNodeWithText("Card color").assertDoesNotExist()
         assertEquals(listOf(TEAL, BLUE, ORANGE), colors)
         assertEquals(store.cameras.value, CameraStore(screen.activity).cameras.value)
@@ -77,7 +80,7 @@ class CameraColorTest {
     @Test
     fun `cancelling changes nothing`() {
         openColors()
-        tap("Cancel")
+        screen.tap("Cancel")
         screen.onNodeWithText("Card color").assertDoesNotExist()
         assertEquals(listOf(GREY, BLUE, ORANGE), colors)
     }
@@ -96,53 +99,93 @@ class CameraColorTest {
     }
 
     @Test
-    fun `a camera keeps its color and when it was last used`() {
+    fun `a camera keeps its color and when it was last used if its details change`() {
+        // As after a problem, which still knows the camera by its earlier color.
+        val outdated = store.cameras.value.first()
+        useAndColor(outdated.ssid)
+
         screen.runOnUiThread {
-            // As after a problem, which still knows the camera by its old color.
-            val old = store.cameras.value.first()
-            model.setCameraColor(old.ssid, PURPLE)
-            model.renameCamera(old.ssid, CUSTOM_NAME)
-            store.markUsed(old.ssid)
-            model.saveCamera(old, old.ssid, OTHER_PASSWORD)
-            model.saveCamera(old, ssidOf("ILCE-5000"), OTHER_PASSWORD)
-            // Adding a camera again only updates it.
-            add("ILCE-5000")
-            model.moveCamera(ssidOf("ILCE-5000"), 2)
+            model.saveCamera(outdated, outdated.ssid, OTHER_PASSWORD)
+            model.saveCamera(outdated, ssidOf("ILCE-5000"), OTHER_PASSWORD)
         }
+
+        assertEquals(listOf(PURPLE, BLUE, ORANGE), colors)
+        assertNotNull(store.cameras.value.first().lastUsed)
+    }
+
+    @Test
+    fun `a camera keeps its color and when it was last used if it's added again`() {
+        useAndColor(ssidOf("ILCE-5100"))
+
+        screen.runOnUiThread { add("ILCE-5100") }
+
+        assertEquals(listOf(PURPLE, BLUE, ORANGE), colors)
+        assertNotNull(store.cameras.value.first().lastUsed)
+    }
+
+    @Test
+    fun `a camera keeps its color and when it was last used if it's moved`() {
+        useAndColor(ssidOf("ILCE-5100"))
+
+        screen.runOnUiThread { model.moveCamera(ssidOf("ILCE-5100"), index = 2) }
+
         assertEquals(listOf(BLUE, ORANGE, PURPLE), colors)
         assertNotNull(store.cameras.value.last().lastUsed)
     }
 
     @Test
-    fun `cameras saved before colors existed get one for good`() {
-        val saved =
-            listOf("ILCE-5100", "ILCE-6400").joinToString(prefix = "[", postfix = "]") { code ->
-                """{"ssid":"${ssidOf(code)}","password":"$PASSWORD"}"""
-            }
-        val preferences = screen.activity.getSharedPreferences(SAVED_CAMERAS, Context.MODE_PRIVATE)
-        preferences.edit(commit = true) { putString(SAVED_CAMERAS, saved) }
-        val old = CameraStore(screen.activity)
-        assertEquals(listOf(GREY, BLUE), old.cameras.value.map { camera -> camera.color })
-        // Stored right away, not only with the next change.
+    fun `cameras saved before colors existed get one`() {
+        saveWithoutColors("ILCE-5100", "ILCE-6400")
+
+        assertEquals(listOf(GREY, BLUE), storedColors())
+    }
+
+    @Test
+    fun `the colors of cameras from before are stored right away`() {
+        saveWithoutColors("ILCE-5100", "ILCE-6400")
+
+        CameraStore(screen.activity)
+
         val stored = JSONArray(preferences.getString(SAVED_CAMERAS, null))
         assertEquals(
             listOf("GREY", "BLUE"),
             List(stored.length()) { index -> stored.getJSONObject(index).getString("color") },
         )
-        old.move(ssidOf("ILCE-6400"), 0)
-        assertEquals(
-            listOf(BLUE, GREY),
-            CameraStore(screen.activity).cameras.value.map { camera -> camera.color },
-        )
     }
 
-    private fun add(code: String) = model.saveCamera(null, ssidOf(code), PASSWORD)
+    @Test
+    fun `cameras from before keep their color when they're moved`() {
+        saveWithoutColors("ILCE-5100", "ILCE-6400")
 
-    private fun tap(text: String) = screen.onNodeWithText(text).performClick()
+        CameraStore(screen.activity).move(ssidOf("ILCE-6400"), index = 0)
+
+        assertEquals(listOf(BLUE, GREY), storedColors())
+    }
+
+    /** The camera also gets a name, which must not get in the way. */
+    private fun useAndColor(ssid: String) = screen.runOnUiThread {
+        model.setCameraColor(ssid, PURPLE)
+        model.renameCamera(ssid, CUSTOM_NAME)
+        store.markUsed(ssid)
+    }
+
+    private fun saveWithoutColors(vararg codes: String) {
+        val cameras =
+            codes.joinToString(prefix = "[", postfix = "]") { code ->
+                """{"ssid":"${ssidOf(code)}","password":"$PASSWORD"}"""
+            }
+        preferences.edit(commit = true) { putString(SAVED_CAMERAS, cameras) }
+    }
+
+    /** As the app finds them when it starts. */
+    private fun storedColors() =
+        CameraStore(screen.activity).cameras.value.map { camera -> camera.color }
+
+    private fun add(code: String) = model.saveCamera(replaced = null, ssidOf(code), PASSWORD)
 
     private fun openColors() {
         screen.onNodeWithContentDescription("More options for Sony a5100").performClick()
-        tap("Color")
+        screen.tap("Color")
     }
 
     private fun top(color: CameraColor) =

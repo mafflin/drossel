@@ -51,7 +51,7 @@ fun TransferBar(
     val transfer = browse.transfer
     if (transfer == null && browse.problem == null) return
     Box(
-        Modifier.padding(horizontal = 12.dp, vertical = 8.dp).shadow(SHADOW, CardShape).announced()
+        Modifier.padding(horizontal = 12.dp, vertical = 8.dp).shadow(SHADOW, CARD_SHAPE).announced()
     ) {
         when {
             browse.problem != null ->
@@ -147,14 +147,14 @@ fun SaveBar(
     selected: List<PhotoItem>?,
     onSave: (Set<String>) -> Unit,
 ) {
-    val savable = (selected ?: shown).filter { item -> item.canSave }
+    val savable = (selected ?: shown).filter { photoItem -> photoItem.canSave }
     if (!canOfferSaving(browse)) return
     if (selected == null && !canOfferSavingAll(browse, savable)) return
     val label =
         if (selected == null) {
-            saveAllLabel(browse, savable.size, shown.size)
+            saveAllLabel(browse, savable = savable.size, shown = shown.size)
         } else {
-            saveSelectedLabel(browse, savable.size, selected.size)
+            saveSelectedLabel(browse, savable = savable.size, selected = selected.size)
         }
     Column(
         Modifier.padding(start = 16.dp, top = 8.dp, end = 16.dp, bottom = 16.dp),

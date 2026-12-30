@@ -81,7 +81,7 @@ public enum SettingChange: Hashable, Sendable {
         case .exposure(let step): try await camera.setExposureCompensation(step)
         case .iso(let value): try await camera.setIso(value)
         case .selfTimer(let seconds): try await camera.setSelfTimer(seconds)
-        case .burst(let isBurst): try await camera.setBurst(isBurst)
+        case .burst(let isBurst): try await camera.setBurst(isOn: isBurst)
         }
     }
 }

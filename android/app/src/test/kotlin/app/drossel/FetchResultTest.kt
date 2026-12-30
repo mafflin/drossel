@@ -59,7 +59,7 @@ class FetchResultTest {
         val items =
             List(40) { index ->
                 PhotoItem(
-                    Photo("$index", "DSC$index.JPG", null, true, null, emptyList()),
+                    pickedPhoto(index),
                     PhotoStatus.WAITING,
                 )
             }
@@ -77,9 +77,19 @@ class FetchResultTest {
         screen.onNodeWithText("Cancel").assertIsDisplayed()
     }
 
+    private fun pickedPhoto(index: Int) =
+        Photo(
+            id = "$index",
+            name = "DSC$index.JPG",
+            takenAt = null,
+            isPicked = true,
+            original = null,
+            previews = emptyList(),
+        )
+
     private fun show(vararg statuses: PhotoStatus, skippedRaw: Int = 0, skippedSmall: Int = 0) {
         val items = statuses.mapIndexed { index, status ->
-            PhotoItem(Photo("$index", "DSC$index.JPG", null, true, null, emptyList()), status)
+            PhotoItem(pickedPhoto(index), status)
         }
         val fetch =
             Fetch(

@@ -3,7 +3,6 @@ package app.drossel
 import drossel.camera.CameraException
 import drossel.camera.Photo
 import kotlin.time.Duration
-import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.coroutineScope
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
@@ -49,7 +48,7 @@ data class Fetch(
                 size = total.takeIf { count(PhotoStatus.SAVING) > 0 },
             )
 
-    fun count(status: PhotoStatus): Int = items.count { item -> item.status == status }
+    fun count(status: PhotoStatus): Int = items.count { photoItem -> photoItem.status == status }
 }
 
 /** Saves the photos picked on the camera. */
@@ -75,8 +74,8 @@ class PickedPhotos(
                 ?.takeIf { fetch -> fetch.camera.ssid == camera.ssid }
                 ?.items
                 .orEmpty()
-                .filter { item -> item.status == PhotoStatus.SAVED }
-                .mapTo(HashSet()) { item -> item.photo.key }
+                .filter { photoItem -> photoItem.status == PhotoStatus.SAVED }
+                .mapTo(HashSet()) { photoItem -> photoItem.photo.key }
         // Keep the old items until there's a new list, for a second retry.
         _state.update { oldFetch ->
             val oldItems = oldFetch?.items?.takeIf { savedEarlier.isNotEmpty() }
@@ -148,11 +147,11 @@ class PickedPhotos(
     }
 
     private suspend fun saveWaiting(camera: SavedCamera, items: List<PhotoItem>) {
-        val waiting = items.filter { item -> item.status == PhotoStatus.WAITING }
+        val waiting = items.filter { photoItem -> photoItem.status == PhotoStatus.WAITING }
         if (waiting.isNotEmpty()) session.camera.startTransfer()
         coroutineScope {
-            loadThumbnails(items.map(PhotoItem::photo))
-            for (item in waiting) save(camera, item.photo)
+            launch { loadThumbnails(items.map(PhotoItem::photo)) }
+            for (photoItem in waiting) save(camera, photoItem.photo)
         }
     }
 
@@ -177,13 +176,13 @@ class PickedPhotos(
     }
 
     /** Takes turns with the downloads. */
-    private fun CoroutineScope.loadThumbnails(photos: List<Photo>) = launch {
+    private suspend fun loadThumbnails(photos: List<Photo>) {
         for (photo in photos) {
             try {
                 val thumbnail = Thumbnail(session.loadThumbnail(photo) ?: continue)
-                changeItem(photo) { item -> item.copy(thumbnail = thumbnail) }
+                changeItem(photo) { photoItem -> photoItem.copy(thumbnail = thumbnail) }
             } catch (_: CameraException) {
-                return@launch // Real problems show up in the downloads.
+                return // Real problems show up in the downloads.
             }
         }
     }
@@ -194,12 +193,16 @@ class PickedPhotos(
     }
 
     private fun setStatus(photo: Photo, status: PhotoStatus) =
-        changeItem(photo) { item -> item.copy(status = status) }
+        changeItem(photo) { photoItem -> photoItem.copy(status = status) }
 
-    private fun changeItem(photo: Photo, edit: (PhotoItem) -> PhotoItem) = change { fetch ->
-        fetch.copy(
-            items = fetch.items.map { item -> if (item.photo.id == photo.id) edit(item) else item }
-        )
+    private fun changeItem(photo: Photo, edit: (PhotoItem) -> PhotoItem) {
+        change { fetch ->
+            val newItems =
+                fetch.items.map { photoItem ->
+                    if (photoItem.photo.id == photo.id) edit(photoItem) else photoItem
+                }
+            fetch.copy(items = newItems)
+        }
     }
 
     private fun change(edit: (Fetch) -> Fetch) = _state.update { fetch -> fetch?.let(edit) }

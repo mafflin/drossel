@@ -3,8 +3,6 @@ package drossel.camera
 import kotlin.time.Duration
 import kotlin.time.Duration.Companion.milliseconds
 import kotlin.time.Duration.Companion.seconds
-import kotlin.time.TimeMark
-import kotlin.time.TimeSource
 
 /** How long [SonyRemote] waits for the camera. */
 public class RemoteTiming(
@@ -26,29 +24,5 @@ public class RemoteTiming(
 
     private companion object {
         val VIDEO_TIMEOUT = 5.seconds
-    }
-}
-
-/** Counts failures in a row. */
-internal class Failures {
-    var count = 0
-        private set
-
-    private var start: TimeMark? = null
-
-    fun add() {
-        count++
-        start = start ?: TimeSource.Monotonic.markNow()
-    }
-
-    fun reset() {
-        count = 0
-        start = null
-    }
-
-    /** Whether the first one was at least [time] ago. */
-    fun haveLasted(time: Duration): Boolean {
-        val sinceFirst = start?.elapsedNow() ?: return false
-        return sinceFirst >= time
     }
 }

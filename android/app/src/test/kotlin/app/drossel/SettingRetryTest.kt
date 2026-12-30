@@ -61,8 +61,9 @@ class SettingRetryTest : RemoteControlTestSetup() {
             // Neither the request for 640 nor some of the replies arrive.
             fake.ignored += SonyFunction.SET_ISO
             fake.loses = { method, attempt ->
-                method == SonyFunction.SET_ISO && attempt == 1 ||
-                    method == SonyFunction.GET_STATUS && attempt % 2 == 0
+                val isFirstChange = method == SonyFunction.SET_ISO && attempt == 1
+                val isEverySecondStatus = method == SonyFunction.GET_STATUS && attempt % 2 == 0
+                isFirstChange || isEverySecondStatus
             }
             control.set(SettingChange.Iso("640"))
             untilCalled(SonyFunction.SET_ISO)
@@ -70,7 +71,7 @@ class SettingRetryTest : RemoteControlTestSetup() {
             control.set(SettingChange.Iso("AUTO"))
             untilCalled(SonyFunction.SET_ISO, times = 2)
             until { fake.shows(StatusField.ISO, "AUTO") }
-            delay(SEVERAL_STATUSES * 2)
+            untilMoreStatuses(MANY_STATUSES)
             assertEquals("AUTO", now.status?.iso)
             assertNull(now.problem)
             assertNull(now.result)
@@ -141,7 +142,7 @@ class SettingRetryTest : RemoteControlTestSetup() {
         fake.state.leaveOut(StatusEntry.EXPOSURE_COMPENSATION)
         until { state -> state.result == Outcome.NOT_CHANGED }
         assertEquals(0, step)
-        delay(SEVERAL_STATUSES)
+        untilMoreStatuses()
         assertEquals(0, step)
     }
 
@@ -185,7 +186,7 @@ class SettingRetryTest : RemoteControlTestSetup() {
             fake.ignored += SonyFunction.SET_EXPOSURE_COMPENSATION
             control.set(SettingChange.Exposure(6))
             until { state -> state.result == Outcome.NOT_CHANGED }
-            delay(SEVERAL_STATUSES * 2)
+            untilMoreStatuses(MANY_STATUSES)
         }
         assertEquals(listOf<Int?>(0, 6, 0), shown)
     }

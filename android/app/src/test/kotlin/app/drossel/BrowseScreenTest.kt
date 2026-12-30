@@ -15,14 +15,10 @@ import drossel.camera.FakeCamera
 import drossel.camera.FakeCamera.Reply
 import java.net.HttpURLConnection.HTTP_INTERNAL_ERROR
 import java.util.concurrent.CountDownLatch
-import java.util.concurrent.TimeUnit
 import kotlin.test.assertEquals
 import kotlin.test.assertTrue
 import org.junit.Test
 import org.robolectric.annotation.Config
-
-/** Ends the wait if a test fails. Shorter than the app waits for an answer. */
-private const val HOLD_SECONDS = 4L
 
 /** Longer than a test takes. */
 private const val STUCK_MS = 8_000L
@@ -282,7 +278,7 @@ class BrowseScreenTest : BrowseScreenTestSetup() {
         val mayGoOn = CountDownLatch(1)
         val listing = app.fake.folders.getValue(FakeCamera.WHOLE_CARD)
         app.fake.folders[FakeCamera.WHOLE_CARD] = { start, count ->
-            if (start > 0) mayGoOn.await(HOLD_SECONDS, TimeUnit.SECONDS)
+            if (start > 0) mayGoOn.awaitShortly()
             listing(start, minOf(count, 1))
         }
         return mayGoOn

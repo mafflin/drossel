@@ -135,10 +135,12 @@ private fun tallestHint(width: Dp): Dp {
 /** Empty most of the time. */
 @Composable
 private fun Hint(remote: Remote, press: Press, modifier: Modifier = Modifier) {
+    // Bursts and the countdown speak for themselves.
+    val needsNoHint = remote.shootsBursts || remote.countdown != null
     val text =
         when {
             remote.isBursting -> R.string.hint_stop
-            remote.isShooting && (remote.shootsBursts || remote.countdown != null) -> null
+            remote.isShooting && needsNoHint -> null
             remote.isShooting -> R.string.taking_photo
             remote.isBlocked -> null
             press == Press.AWAY -> R.string.hint_cancel

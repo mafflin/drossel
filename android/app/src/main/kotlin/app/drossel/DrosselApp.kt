@@ -48,6 +48,12 @@ open class DrosselApp : Application() {
     val isVisible
         get() = visibleScreens > 0
 
+    fun newViewModel(savedScreen: SavedScreen): AppViewModel {
+        val stores = AppStores(cameras, folders, NotificationQuestion(this))
+        val tasks = CameraTasks(connector, pickedPhotos, browsePhotos, remoteControl)
+        return AppViewModel(stores, tasks, work, opener, savedScreen)
+    }
+
     /** Needs no permission, unlike asking for connected devices. */
     protected fun isBluetoothOn(): Boolean =
         Settings.Global.getInt(contentResolver, Settings.Global.BLUETOOTH_ON, 0) != 0

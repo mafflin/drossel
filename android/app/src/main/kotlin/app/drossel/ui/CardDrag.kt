@@ -100,7 +100,7 @@ class CardDrag(
 
     /** The dragged card's distance from its place in the list. */
     val offset: Float
-        get() = item(dragged)?.let { card -> top - card.offset } ?: 0f
+        get() = findCard(dragged)?.let { card -> top - card.offset } ?: 0f
 
     /**
      * How far the card is over the edge: negative at the top, positive at the bottom. A card that
@@ -108,7 +108,7 @@ class CardDrag(
      */
     val overhang: Float
         get() {
-            val card = item(dragged)?.takeIf { isHeld } ?: return 0f
+            val card = findCard(dragged)?.takeIf { isHeld } ?: return 0f
             val layout = list.layoutInfo
             val moved = top - start
             return if (moved < 0) {
@@ -135,8 +135,8 @@ class CardDrag(
         }
     }
 
-    private fun item(key: String?) =
-        list.layoutInfo.visibleItemsInfo.firstOrNull { item -> item.key == key }
+    private fun findCard(key: String?) =
+        list.layoutInfo.visibleItemsInfo.firstOrNull { card -> card.key == key }
 
     private suspend fun AwaitPointerEventScope.dragAfterLongPress() {
         val down = awaitFirstDown()
@@ -160,8 +160,8 @@ class CardDrag(
         val currentKeys = keys()
         val place = y + list.layoutInfo.viewportStartOffset
         val card =
-            list.layoutInfo.visibleItemsInfo.firstOrNull { item ->
-                place >= item.offset && place < item.offset + item.size
+            list.layoutInfo.visibleItemsInfo.firstOrNull { card ->
+                place >= card.offset && place < card.offset + card.size
             }
         if (dragged != null || currentKeys.size < 2) return false
         if (card == null || card.key !in currentKeys) return false
@@ -178,7 +178,7 @@ class CardDrag(
     private fun reorder() {
         val key = dragged ?: return
         val currentOrder = order ?: return
-        val middle = top + (item(key)?.size ?: return) / 2f
+        val middle = top + (findCard(key)?.size ?: return) / 2f
         val from = currentOrder.indexOf(key)
         val higher =
             currentOrder.indices.firstOrNull { index ->
@@ -195,7 +195,7 @@ class CardDrag(
     }
 
     private fun middleOf(key: String, ifHidden: Float) =
-        item(key)?.let { card -> card.offset + card.size / 2f } ?: ifHidden
+        findCard(key)?.let { card -> card.offset + card.size / 2f } ?: ifHidden
 
     private fun drop(isDropped: Boolean) {
         val key = dragged ?: return
@@ -204,7 +204,7 @@ class CardDrag(
         if (isDropped && index != keys().indexOf(key)) onMove(key, index)
         if (!isDropped) order = null
         scope.launch {
-            animate(offset, 0f) { rest, _ -> top = (item(key)?.offset ?: 0) + rest }
+            animate(offset, 0f) { rest, _ -> top = (findCard(key)?.offset ?: 0) + rest }
             dragged = null
             order = null
         }

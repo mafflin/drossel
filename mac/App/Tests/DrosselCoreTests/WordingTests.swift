@@ -4,9 +4,10 @@ import Testing
 @testable import DrosselCore
 
 private let groups: [any TextKey.Type] = [
-    CommonText.self, CamerasText.self, CameraColor.self, WifiFormText.self, ConnectionText.self,
-    ProblemText.self, PhotosText.self, SavingText.self, QuestionText.self, RemoteText.self,
-    MessageText.self, SettingText.self, ShootingRow.Kind.self, HelpText.self, MenuText.self,
+    CommonText.self, CommandText.self, CamerasText.self, CameraColor.self, WifiFormText.self,
+    ConnectionText.self, ProblemText.self, PhotosText.self, SavingText.self, QuestionText.self,
+    RemoteText.self, MessageText.self, SettingText.self, ShootingRow.Kind.self, HelpText.self,
+    MenuText.self,
 ]
 
 /// These would otherwise only show up on the screen.

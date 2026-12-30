@@ -54,7 +54,7 @@ public struct Remote: Equatable, Sendable {
     public internal(set) var whiteBalances: [WhiteBalance]?
     /// Only set for a moment.
     public internal(set) var outcome: Outcome?
-    /// Nil if there's nothing to show, for example after a burst.
+    /// Nil if there's nothing to show, for example if the camera has no preview.
     public internal(set) var lastPhoto: LastPhoto?
 }
 

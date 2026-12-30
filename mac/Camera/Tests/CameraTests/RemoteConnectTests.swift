@@ -22,25 +22,36 @@ struct RemoteConnectTests {
         #expect(fake.count(CameraFunction.getAvailable) == 4)
     }
 
-    @Test func `tells a camera in another mode from one that's gone`() async throws {
+    @Test(arguments: [nil, "<root/>"])
+    func `says if the camera is in another mode`(description: String?) async {
         let fake = FakeRemote(.a5100)
-        fake.behavior.use { behavior in behavior.description = nil }
+        fake.behavior.use { behavior in behavior.description = description }
+
         await #expect(performing: { try await connect(fake) }, throws: isInOtherMode)
-        fake.behavior.use { behavior in behavior.description = "<root/>" }
-        await #expect(performing: { try await connect(fake) }, throws: isInOtherMode)
+    }
+
+    @Test func `says if the camera is gone`() async {
+        let fake = FakeRemote(.a5100)
         fake.fallAsleep()
+
         await #expect(performing: { try await connect(fake) }, throws: isUnreachable)
     }
 
-    @Test func `finds the camera at the second address, and never leaves it`() async throws {
-        let other = FakeRemote(.a6400)
-        other.behavior.use { behavior in behavior.description = nil }
+    @Test func `finds the camera at the second address`() async throws {
+        let remote = try await connect(remoteWithoutDescription(), FakeRemote(.a5100))
+
+        #expect(remote.camera.model == "ILCE-5100")
+    }
+
+    @Test func `never follows a link to another host`() async {
         let fake = FakeRemote(.a5100)
-        #expect(try await connect(other, fake).camera.model == "ILCE-5100")
         fake.behavior.use { behavior in
             behavior.description?.replace("127.0.0.1", with: "example.com")
         }
-        await #expect(performing: { try await connect(other, fake) }, throws: isInOtherMode)
+
+        await #expect(
+            performing: { try await connect(remoteWithoutDescription(), fake) },
+            throws: isInOtherMode)
     }
 
     @Test func `connects soon even if a request is never answered`() async throws {
@@ -56,14 +67,13 @@ struct RemoteConnectTests {
     }
 
     @Test func `a camera that's slow to describe itself isn't in the wrong mode`() async throws {
-        let other = FakeRemote(.a6400)
-        other.behavior.use { behavior in behavior.description = nil }
         let slow = FakeRemote(.a5100)
         slow.behavior.use { behavior in
             behavior.beforeDescription = { Thread.sleep(forTimeInterval: hangTime) }
         }
         await #expect(
-            performing: { try await connect(other, slow) }, throws: isUnreachable)
+            performing: { try await connect(remoteWithoutDescription(), slow) },
+            throws: isUnreachable)
     }
 
     @Test func `goes on connecting if the camera declines to start twice`() async throws {
@@ -81,11 +91,20 @@ struct RemoteConnectTests {
         }
         _ = try await connect(fake)
         #expect(fake.count(CameraFunction.startShootingMode) > 1)
-        // Without a lost reply, it's a real refusal.
-        let other = FakeRemote(.a5100)
-        other.answer(CameraFunction.startShootingMode) { _ in
+    }
+
+    @Test func `gives up if the camera declines to start and no reply got lost`() async {
+        let fake = FakeRemote(.a5100)
+        fake.answer(CameraFunction.startShootingMode) { _ in
             FakeRemote.error(FakeRemote.notAvailable)
         }
-        await #expect(performing: { try await connect(other) }, throws: isDeclined)
+
+        await #expect(performing: { try await connect(fake) }, throws: isDeclined)
+    }
+
+    private func remoteWithoutDescription() -> FakeRemote {
+        let fake = FakeRemote(.a6400)
+        fake.behavior.use { behavior in behavior.description = nil }
+        return fake
     }
 }

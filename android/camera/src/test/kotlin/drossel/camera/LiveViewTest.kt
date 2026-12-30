@@ -39,20 +39,26 @@ private const val FOCUS_FRAME_PACKET = 2
 
 class LiveViewTest : RemoteTestSetup() {
     @Test
-    fun `live view shows pictures and stops when it's no longer needed`() = run {
+    fun `live view shows only the pictures`() = run {
         val fake = fake(Model.A5100)
         fake.pictures.liveView = {
             packet(FOCUS_FRAME_PACKET, ByteArray(size = 16), padding = 3)
             packet(PICTURE_PACKET, FakeRemote.picture, padding = 5)
-            while (true) {
-                picture(FakeRemote.picture)
-                Thread.sleep(PICTURE_INTERVAL_MS)
-            }
+            sendPictures()
         }
-        val remote = remote(fake).apply { connect() }
-        for (picture in remote.liveView().take(3).toList()) {
-            assertContentEquals(FakeRemote.picture, picture)
-        }
+
+        val pictures = connectedRemote(fake).liveView().take(3).toList()
+
+        for (picture in pictures) assertContentEquals(FakeRemote.picture, picture)
+    }
+
+    @Test
+    fun `live view stops when it's no longer needed`() = run {
+        val fake = fake(Model.A5100)
+        fake.pictures.liveView = { sendPictures() }
+
+        connectedRemote(fake).liveView().first()
+
         assertEquals(SonyFunction.STOP_LIVE_VIEW, fake.calls.last())
     }
 
@@ -66,16 +72,13 @@ class LiveViewTest : RemoteTestSetup() {
             Thread.sleep(STREAM_STAYS_OPEN_MS)
         }
         val seen = mutableListOf<Int>()
-        remote(fake, timeout = 5.seconds)
-            .apply { connect() }
-            .liveView()
-            .first { picture ->
-                sent.await()
-                delay(SLOW_COLLECTOR_DELAY)
-                val number = picture[0].toInt()
-                seen += number
-                number == LAST_PICTURE
-            }
+        connectedRemote(fake, timeout = 5.seconds).liveView().first { picture ->
+            sent.await()
+            delay(SLOW_COLLECTOR_DELAY)
+            val number = picture[0].toInt()
+            seen += number
+            number == LAST_PICTURE
+        }
         assertTrue(seen.size <= 3, "Saw $seen")
     }
 
@@ -89,12 +92,7 @@ class LiveViewTest : RemoteTestSetup() {
             if (round == 1) Thread.sleep(LONGER_THAN_TIMEOUT_MS)
         }
         val seen =
-            remote(fake)
-                .apply { connect() }
-                .liveView()
-                .take(4)
-                .toList()
-                .map { picture -> picture[0].toInt() }
+            connectedRemote(fake).liveView().take(4).toList().map { picture -> picture[0].toInt() }
         assertEquals(listOf(1, 2, 3, 4), seen)
     }
 
@@ -103,7 +101,7 @@ class LiveViewTest : RemoteTestSetup() {
         val fake = fake(Model.A6400)
         var round = 0
         fake.pictures.liveView = { if (++round > 6) picture(numbered(round)) }
-        val remote = remote(fake, repeatTime = 10.seconds).apply { connect() }
+        val remote = connectedRemote(fake, repeatTime = 10.seconds)
         assertEquals(7, remote.liveView().first()[0].toInt())
     }
 
@@ -117,7 +115,7 @@ class LiveViewTest : RemoteTestSetup() {
             Thread.sleep(LONGER_THAN_TIMEOUT_MS)
             FakeRemote.NO_PHOTO
         }
-        val remote = remote(fake).apply { connect() }
+        val remote = connectedRemote(fake)
         runBlocking(Dispatchers.Default) {
             val photo = async { remote.takePhoto() }
             exposing.await()
@@ -126,24 +124,28 @@ class LiveViewTest : RemoteTestSetup() {
             photo.await()
             assertTrue(log.any { line -> "actTakePicture took" in line }, "$log")
         }
-        assertEquals(1, fake.calls.count { call -> call == SonyFunction.START_LIVE_VIEW })
+        assertEquals(1, fake.count(SonyFunction.START_LIVE_VIEW))
     }
 
     @Test
-    fun `live view ends when the camera is gone or sends nonsense`() = run {
+    fun `live view ends when the camera is gone`() = run {
         val fake = fake(Model.A5100)
-        val remote = remote(fake).apply { connect() }
+        val remote = connectedRemote(fake)
         fake.pictures.liveView = {
             picture(numbered(1))
             fake.stopAnswering()
         }
-        assertFailsWith<CameraException.Unreachable> { remote.liveView().collect() }
 
-        val confused = fake(Model.A5100)
-        confused.pictures.liveView = { bytes(ByteArray(200)) }
-        assertFailsWith<CameraException.BadReply> {
-            remote(confused).apply { connect() }.liveView().collect()
-        }
+        assertFailsWith<CameraException.Unreachable> { remote.liveView().collect() }
+    }
+
+    @Test
+    fun `live view ends when the camera sends nonsense`() = run {
+        val fake = fake(Model.A5100)
+        fake.pictures.liveView = { bytes(ByteArray(size = 200)) }
+        val remote = connectedRemote(fake)
+
+        assertFailsWith<CameraException.BadReply> { remote.liveView().collect() }
     }
 
     @Test
@@ -154,12 +156,20 @@ class LiveViewTest : RemoteTestSetup() {
             stalled.complete(Unit)
             Thread.sleep(STALL_MS)
         }
-        val remote = remote(fake, timeout = 15.seconds).apply { connect() }
+        val remote = connectedRemote(fake, timeout = 15.seconds)
         runBlocking(Dispatchers.Default) {
             val job = launch { remote.liveView().collect() }
             stalled.await()
             withTimeout(LONGEST_LEAVING) { job.cancelAndJoin() }
         }
         assertEquals(SonyFunction.STOP_LIVE_VIEW, fake.calls.last())
+    }
+
+    /** Until the app hangs up. */
+    private fun FakeLiveView.sendPictures() {
+        while (true) {
+            picture(FakeRemote.picture)
+            Thread.sleep(PICTURE_INTERVAL_MS)
+        }
     }
 }

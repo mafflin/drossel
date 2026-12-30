@@ -1,4 +1,5 @@
 import AppKit
+import DrosselCore
 
 /// As many equal columns as fit, with each day's header staying at the top.
 @MainActor

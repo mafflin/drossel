@@ -14,14 +14,14 @@ struct ConnectionView: View {
 
     /// In one place, because otherwise macOS decides about the order.
     @ToolbarContentBuilder private var tools: some ToolbarContent {
-        if let photos = shownPhotos {
+        if let photos = model.connection.shownPhotos {
             ToolbarItem { PhotoFilterPicker(photos: photos) }
             ToolbarItem { PhotoSizeSlider() }
             // Otherwise, the button to leave would share their piece of glass.
             if #available(macOS 26, *) { ToolbarSpacer(.fixed) }
         }
         ToolbarItem {
-            if isConnected { disconnectButton } else { cancelButton }
+            if model.connection.isConnected { disconnectButton } else { cancelButton }
         }
     }
 
@@ -37,19 +37,6 @@ struct ConnectionView: View {
             .help(CommonText.cancel.text)
     }
 
-    /// Nil without photos.
-    private var shownPhotos: PhotoList? {
-        guard case .photos(let session) = model.connection.state else { return nil }
-        return session.list.photos.isEmpty ? nil : session.list
-    }
-
-    private var isConnected: Bool {
-        switch model.connection.state {
-        case .photos, .remoteControl: true
-        default: false
-        }
-    }
-
     @ViewBuilder private var content: some View {
         switch model.connection.state {
         case .askingForLocation: locationQuestion
@@ -62,7 +49,7 @@ struct ConnectionView: View {
         case .photos(let session): PhotosView(session: session, model: model)
         case .startingLiveView: ProgressMessage(camera: camera, title: .startingLiveView)
         case .remoteControl(let session):
-            RemoteView(session: session) { model.connection.connect(to: camera) }
+            RemoteView(session: session) { model.connection.connectAgain() }
         case .failed(let problem): ProblemView(camera: camera, problem: problem, model: model)
         }
     }

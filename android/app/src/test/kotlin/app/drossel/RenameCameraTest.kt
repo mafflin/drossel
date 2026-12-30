@@ -73,12 +73,12 @@ class RenameCameraTest {
 
     @Test
     fun `new Wi-Fi details keep the name`() {
-        // As after a problem, which still knows the camera by its old name.
-        val old = camera
+        // As after a problem, which still knows the camera by its earlier name.
+        val outdated = camera
         rename(CUSTOM_NAME)
-        screen.runOnUiThread { model.saveCamera(old, ssid, OTHER_PASSWORD) }
+        screen.runOnUiThread { model.saveCamera(outdated, ssid, OTHER_PASSWORD) }
         assertEquals(CUSTOM_NAME, camera.name)
-        screen.runOnUiThread { model.saveCamera(old, OTHER_A5100_SSID, OTHER_PASSWORD) }
+        screen.runOnUiThread { model.saveCamera(outdated, OTHER_A5100_SSID, OTHER_PASSWORD) }
         assertEquals(CUSTOM_NAME, camera.name)
     }
 
@@ -98,23 +98,21 @@ class RenameCameraTest {
     @Test
     fun `forget is in the menu`() {
         openMenu()
-        tap("Forget")
+        screen.tap("Forget")
         screen.onNodeWithText("Forget Sony a5100?").assertIsDisplayed()
-        tap("Forget")
+        screen.tap("Forget")
         screen.waitForIdle()
         assertEquals(emptyList(), store.cameras.value)
     }
-
-    private fun tap(text: String) = screen.onNodeWithText(text).performClick()
 
     private fun openMenu() =
         screen.onNodeWithContentDescription("More options for ${camera.name}").performClick()
 
     private fun rename(name: String, button: String = "Save") {
         openMenu()
-        tap("Rename")
+        screen.tap("Rename")
         screen.onNode(hasSetTextAction()).performTextReplacement(name)
-        tap(button)
+        screen.tap(button)
         screen.waitForIdle()
     }
 }

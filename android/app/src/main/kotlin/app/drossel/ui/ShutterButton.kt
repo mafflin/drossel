@@ -105,10 +105,7 @@ class ShutterActions(
 
 @Composable
 fun ShutterButton(press: Press, state: ShutterState, actions: ShutterActions) {
-    // Holding the focus changes these, which must not end the gesture.
-    val latestState = rememberUpdatedState(state)
-    val latestActions = rememberUpdatedState(actions)
-    val finger = remember { ShutterFinger(latestState, latestActions) }
+    val finger = rememberShutterFinger(state, actions)
     val label = stringResource(state.look.label)
     val stopLabel = stringResource(R.string.stop_burst)
     val isVisible = state.isEnabled || state.isBusy || state.isBursting
@@ -190,6 +187,14 @@ private fun discScale(isBusy: Boolean): Float {
         }
     }
     return scale.value
+}
+
+@Composable
+private fun rememberShutterFinger(state: ShutterState, actions: ShutterActions): ShutterFinger {
+    // Holding the focus changes these, which must not end the gesture.
+    val latestState = rememberUpdatedState(state)
+    val latestActions = rememberUpdatedState(actions)
+    return remember { ShutterFinger(latestState, latestActions) }
 }
 
 /** Turns touches and clicks into actions. */

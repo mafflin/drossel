@@ -1,5 +1,7 @@
 package drossel.camera
 
+import okhttp3.HttpUrl
+
 /** Values are null if the camera doesn't report them. */
 public data class RemoteStatus(
     /** Sony's names of the functions that work right now. */
@@ -25,6 +27,8 @@ public data class RemoteStatus(
     val isBurst: Boolean?,
     /** Whether the camera supports both single photos and bursts. */
     val hasBurst: Boolean,
+    /** For [SonyRemote.fetchPreview], the newest last. May still be those of an older burst. */
+    val burstPreviews: List<HttpUrl>,
     /** Whether the camera is set to videos instead of photos. */
     val isVideo: Boolean,
     val isRecording: Boolean,

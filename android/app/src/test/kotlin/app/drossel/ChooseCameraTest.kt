@@ -41,7 +41,7 @@ class ChooseCameraTest : ChooseCameraTestSetup() {
         name.assertDoesNotExist()
         screen.onNodeWithText("Password").assertIsFocused().performTextInput(PASSWORD)
         screen.onNodeWithText("Save").performScrollTo().performClick()
-        assertEquals(listOf(A5100_SSID to PASSWORD), saved)
+        assertEquals(listOf(SavedCamera(A5100_SSID, PASSWORD)), saved)
     }
 
     @Test
@@ -55,7 +55,7 @@ class ChooseCameraTest : ChooseCameraTestSetup() {
         name.performScrollTo().performTextInput(TYPED_SSID)
         screen.onNodeWithText("Password").performScrollTo().performTextInput(PASSWORD)
         screen.onNodeWithText("Save").performScrollTo().performClick()
-        assertEquals(TYPED_SSID, saved.single().first)
+        assertEquals(TYPED_SSID, saved.single().ssid)
     }
 
     @Test

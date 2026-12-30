@@ -23,8 +23,11 @@ class CameraOpener(
     var choice = PhotoChoice()
         private set
 
-    /** For an app that was just opened. Something may still be running from before. */
-    fun startOver() {
+    /**
+     * For an app that was just opened. Shows what's still running from before, or otherwise
+     * [lastScreen].
+     */
+    fun startOver(lastScreen: Screen) {
         choice = PhotoChoice()
         _screen.value =
             when {
@@ -32,7 +35,7 @@ class CameraOpener(
                 browsePhotos.state.value?.transfer != null -> Screen.Browse
                 // Android may open the app again before it closes the old screen.
                 remoteControl.state.value != null -> Screen.Remote
-                else -> Screen.Home
+                else -> lastScreen
             }
     }
 
@@ -59,9 +62,11 @@ class CameraOpener(
     }
 
     /** For when nothing useful is picked on the camera. */
-    fun browseAll(camera: SavedCamera) = work.start {
-        close()
-        listPhotos(camera)
+    fun browseAll(camera: SavedCamera) {
+        work.start {
+            close()
+            listPhotos(camera)
+        }
     }
 
     fun retryBrowse() {

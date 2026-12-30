@@ -82,6 +82,10 @@ public final class FakeRemote: Sendable {
 
     public var address: URL { server.address }
     public var description: URL { address.appending(path: Self.descriptionPath) }
+    /// Where `Behavior.preview` is.
+    public var previewUrl: URL {
+        URL(string: state.model.previewPath, relativeTo: address)!.absoluteURL
+    }
 
     /// Names of the called functions.
     public var calls: [String] { requests.use { requests in requests.functions } }

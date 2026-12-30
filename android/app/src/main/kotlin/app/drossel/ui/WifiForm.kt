@@ -33,7 +33,7 @@ import app.drossel.SavedCamera
 
 private const val EXAMPLE_SSID = "DIRECT-xxE0:ILCE-5100"
 
-private val SsidKeyboard =
+private val SSID_KEYBOARD =
     KeyboardOptions(
         capitalization = KeyboardCapitalization.None,
         autoCorrectEnabled = false,
@@ -42,8 +42,8 @@ private val SsidKeyboard =
     )
 
 /** Keeps the keyboard from remembering the password. */
-private val PasswordKeyboard =
-    SsidKeyboard.copy(keyboardType = KeyboardType.Password, imeAction = ImeAction.Done)
+private val PASSWORD_KEYBOARD =
+    SSID_KEYBOARD.copy(keyboardType = KeyboardType.Password, imeAction = ImeAction.Done)
 
 /** [onSsid] is null if the name is known. */
 @Composable
@@ -61,7 +61,7 @@ fun WifiForm(
     LaunchedEffect(Unit) { if (onSsid == null) passwordField.requestFocus() }
 
     // Sideways, the fields are next to each other and need the whole width.
-    val width = if (isSideways()) Modifier else Centered
+    val width = if (isSideways()) Modifier else CENTERED
     Column(
         Modifier.fillMaxSize().imePadding().verticalScroll(scroll).padding(16.dp).then(width),
         verticalArrangement = Arrangement.SpaceBetween,
@@ -137,7 +137,7 @@ private fun SsidInput(ssid: String, onSsid: (String) -> Unit, modifier: Modifier
         label = { Text(stringResource(R.string.wifi_name)) },
         placeholder = { Text(EXAMPLE_SSID) },
         singleLine = true,
-        keyboardOptions = SsidKeyboard,
+        keyboardOptions = SSID_KEYBOARD,
     )
 
 /** Shows the password, because it's hard to type blindly and on the camera's screen anyway. */
@@ -150,7 +150,7 @@ private fun PasswordInput(password: String, onPassword: (String) -> Unit, modifi
         label = { Text(stringResource(R.string.wifi_password)) },
         supportingText = { Text(stringResource(R.string.wifi_password_hint)) },
         singleLine = true,
-        keyboardOptions = PasswordKeyboard,
+        keyboardOptions = PASSWORD_KEYBOARD,
     )
 
 /** Next to each other if the phone is held sideways. */

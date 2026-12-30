@@ -545,6 +545,10 @@ const SCENARIOS={
   "":{none:["Nothing","normal run"]},
   "Connecting":{
     nofind:["No camera found","after Choose camera"],
+    nokeep:["Password not saved","after adding a camera"],
+    nopassword:["Password not readable","macOS blocks the Keychain"],
+    wifioff:["Wi-Fi off","on the Mac"],
+    nowifi:["Camera's Wi-Fi not found","another name, or it's off"],
     password:["Wi-Fi join fails","wrong password"],
     noaddress:["No address","joined, but unusable"],
     asleep:["Camera asleep","found Wi-Fi, no answer"],
@@ -553,6 +557,7 @@ const SCENARIOS={
   "Photos":{
     garbled:["Unreadable reply","instead of the photo list"],
     lost:["Wi-Fi lost","during a transfer"],
+    remoteopen:["Remote control open","after Reconnect"],
     fail:["One photo fails","during a transfer"],
     folder:["Folder gone","before connecting"],
     full:["Storage full","during a transfer"],
@@ -573,7 +578,7 @@ const SCENARIOS={
     rfocus:["Focus fails","no photo"],
     rno:["Camera declines","no photo"],
     runsure:["Shutter reply lost","maybe a photo"],
-    rmini:["Miniature doesn't load","after taking a photo"],
+    rmini:["Miniature doesn't load","after a photo or burst"],
     rdial:["Dial on video","a6400 only"],
     rnovideo:["Recording doesn't start","while in video mode"],
     rnostop:["Recording doesn't stop","once"],
@@ -1530,12 +1535,13 @@ function shutter(me){
 async function burst(me){
   const b=$("#shutter"),f=$("#flash");R.busy=R.bursting=true;R.blur=0;R.focus=["Taking photos…","busy"];rpaint();
   b.classList.remove("busy");b.classList.add("half");
-  do{f.classList.remove("on");void f.offsetWidth;f.classList.add("on");await wait(250);if(me!=run)return}while(R.bursting&&!R.lost);
+  let lastPhoto;
+  do{lastPhoto=drawPhoto();f.classList.remove("on");void f.offsetWidth;f.classList.add("on");await wait(250);if(me!=run)return}while(R.bursting&&!R.lost);
   b.classList.remove("half");R.bursting=false;
   if(R.lost){R.busy=false;return rpaint()}
   R.focus=null;rpaint();await wait(500);if(me!=run)return; /* Saving the last ones. */
   R.busy=false;const done=R.focus=["Photos taken","good"];
-  R.photo=R.photoLoading=null;rpaint(); /* After a burst, the camera sends no photo to show. */
+  loadPhoto(me,lastPhoto);
   setTimeout(()=>{if(me==run&&R.focus===done){R.focus=null;R.blur=1.6;rpaint()}},2000);
 }
 /* The camera on which a recording was running when the connection was lost. */
@@ -1695,9 +1701,9 @@ reset(false);
 /* Uses the phone's cameras, placeholder photos and remote control. The rest of its state is here. */
 const MAC_FOLDERS=["Pictures/Drossel"];
 const OTHER_FOLDER="Other…";
-const MAC_SCENARIOS=["none","nofind","password","noaddress","asleep","nolocation","nonetwork","garbled","lost","fail","full","nofolder","empty","big","nopick","onlyraw","small",
-  "rlive","rfocus","rno","runsure","rmini","rdial","rnovideo","rnostop","rload","rset","rpause","rcont","rlost"];
-const MAC_ONLY_SCENARIOS=["noaddress","nolocation","nonetwork","nofolder"];
+const MAC_SCENARIOS=["none","nofind","nokeep","nopassword","wifioff","nowifi","password","noaddress","asleep","nolocation","nonetwork","garbled","lost","remoteopen","fail","full","nofolder","empty","big","nopick","onlyraw","small",
+  "rlive","rmode","rfocus","rno","runsure","rmini","rdial","rnovideo","rnostop","rload","rset","rpause","rcont","rlost"];
+const MAC_ONLY_SCENARIOS=["nokeep","nopassword","wifioff","nowifi","remoteopen","noaddress","nolocation","nonetwork","nofolder"];
 const PHOTOS_PER_STEP=60;
 let M;
 function macReset(first){
@@ -1710,7 +1716,7 @@ function macReset(first){
 }
 const macShown=()=>M.photos.slice(0,M.loaded).filter(photo=>M.filter==="all"||!photo.saved);
 const macUnsaved=()=>macShown().filter(photo=>!photo.saved);
-const isSaving=()=>["running","joining","lost","full","nofolder"].includes(M.transfer?.state);
+const isSaving=()=>["running","joining","lost","remoteopen","full","nofolder"].includes(M.transfer?.state);
 let macToastTimer;
 function macToast(text){
   const box=$("#mactoast");box.textContent=text;box.classList.add("on");
@@ -1861,6 +1867,7 @@ function transferFooter(){
   if(state==="running")return `<div class="grow"><span>Saving ${Math.min(saved+failed+1,total)} of ${total}</span> <span class="dim">· ${eta(left)}</span><div class="prog"><i style="width:${percent}%"></i></div></div>${photosToAdd().length?macButton("save",`Save ${photosToAdd().length} more`):""}${macButton("stop","Cancel")}`;
   if(state==="joining")return message("Reconnecting…",savedText,macButton("stop","Cancel"));
   if(state==="lost")return message("Camera disconnected",`${savedText} Reopen Send to Smartphone on the camera${M.isPicked?" and pick the photos again":""}.`,macButton("stop","Cancel")+macButton("rejoin","Reconnect","main"));
+  if(state==="remoteopen")return message("The remote control is open",`${savedText} Open Send to Smartphone on the camera, then try again.`,macButton("stop","Cancel")+macButton("rejoin","Reconnect","main"));
   if(state==="full")return message("Couldn't save to your Mac",`${savedText} Check the free space and permissions of ${esc(M.folder)}, or choose another folder.`,folderMenu()+macButton("stop","Cancel")+macButton("resume","Try again","main"));
   if(state==="nofolder")return message("The folder is missing",`${savedText} Connect the drive with ${esc(M.folder)}, or choose another folder.`,folderMenu()+macButton("stop","Cancel")+macButton("resume","Try again","main"));
   if(failed)return message("Some photos didn't arrive",`${savedText} The camera is still ready to send.`,macButton("dismiss","Close")+macButton("resume","Try again","main"));
@@ -1871,7 +1878,7 @@ function paintFooter(){
   footer.hidden=!M.photos.length;
   footer.innerHTML=transfer?transferFooter():saveFooter();
   const hasFailed=transfer?.state==="ended"&&transferStats().failed>0;
-  footer.classList.toggle("bad",["lost","full","nofolder"].includes(transfer?.state)||hasFailed);
+  footer.classList.toggle("bad",["lost","remoteopen","full","nofolder"].includes(transfer?.state)||hasFailed);
 }
 function selectShots(ids){M.selected=new Set(ids);paintShots();if(!M.transfer||M.transfer.state==="running")paintFooter()}
 function clickShot(id,event){
@@ -2004,6 +2011,7 @@ async function macConnect(camera,isByHand=false){
   S.cam=camera;S.screen="home";
   Object.assign(M,{screen:"connecting",status:"Joining the camera's Wi-Fi…",error:null,menu:null,linked:false,transfer:null,filter:"all",selected:new Set(),anchor:null});
   const fail=(title,text,more)=>{M.linked=false;M.screen="connecting";M.error={title,text,...more};macRender()};
+  if(strike("nopassword"))return fail("Couldn't read the Wi-Fi password","Allow Drossel to use your Keychain, or enter the password again.",{isPassword:true});
   if(strike("nolocation"))M.canUseLocation=false;
   if(M.canUseLocation===null&&!isByHand){
     M.screen="asklocation";macRender();
@@ -2014,6 +2022,8 @@ async function macConnect(camera,isByHand=false){
   if(!M.canUseLocation||isByHand){M.screen="joinbyhand";macRender();await wait(5000)}
   else{macRender();await wait(1100)}
   if(!isCurrent())return;
+  if(strike("wifioff"))return fail("Wi-Fi is off","Turn on your Mac's Wi-Fi, then try again.");
+  if(strike("nowifi"))return fail("Couldn't find the camera's Wi-Fi","Check that Send to Smartphone or the remote control is open, and that the Wi-Fi name matches the one on the camera's screen.",{isPassword:true,canJoinByHand:true});
   if(strike("password"))return fail("Couldn't join the camera's Wi-Fi","Check that Send to Smartphone or the remote control is open, and that the password matches the one on the camera's screen.",{isPassword:true,canJoinByHand:true,reason:"The operation timed out. (-3905)"});
   if(strike("noaddress"))return fail("The camera didn't give your Mac an address","Disconnect other devices from the camera, such as your phone. Then close and reopen Send to Smartphone or the remote control on the camera.",{canJoinByHand:true});
   Object.assign(M,{screen:"connecting",linked:true,status:"Finding the camera…"});macRender();
@@ -2027,11 +2037,12 @@ async function macConnect(camera,isByHand=false){
   if(strike("asleep"))return fail("The camera isn't answering",`It may have gone to sleep. ${REOPEN}`);
   const opened=$("[name=opened]:checked").value;
   if(opened==="remote")return openRemote(me,fail);
-  if(strike("garbled"))return fail("Couldn't read the photo list","The camera sent something unexpected. Close and reopen Send to Smartphone, then try again.");
+  if(strike("garbled"))return fail("Couldn't read the camera's reply","The camera sent something unexpected. Close and reopen Send to Smartphone, then try again.");
   if(strike("small"))return fail("The camera is set to send small copies","Drossel only saves full-size photos. In the camera's Send to Smartphone settings, set the image size to Original, then try again.");
   openPhotos(isCurrent,opened==="pick");
 }
 function openRemote(me,fail){
+  if(strike("rmode"))return fail("The camera is in another mode","Close Send to Smartphone on the camera and open its remote control, then try again.");
   if(strike("rlive"))return fail("Couldn't start live view","The camera sent something unexpected. Close and reopen its remote control, then try again.");
   used(S.cam);S.screen=M.screen="remote";M.setting=null;
   macRender();live(me);
@@ -2083,6 +2094,7 @@ function addSheet(sheet){
     <div class="buttons">${manualButton()}${macButton("closesheet","Cancel")}</div>`;
   const wifi=sheet.step==="manual"?field("ssid","Wi-Fi name",sheet.ssid,"DIRECT-xxE0:ILCE-5100"):`<div>${row(sheet.ssid)}</div>`;
   return `${title}${rows(wifi+field("pw","Password",sheet.pw),"At least 8 characters, shown on the camera's screen.")}
+    ${sheet.hasFailed?`<p class="mhint" role="alert" style="color:var(--bad)">Couldn't save the password in your Keychain.</p>`:""}
     ${sheetButtons("Cancel",sheet.camera?"Save":"Add",isValid(sheet))}`;
 }
 function helpSheet(sheet){
@@ -2107,6 +2119,7 @@ function submitSheet(sheet){
   if(sheet.kind==="rename"){const name=$("[name=name]").value.trim();sheet.camera.name=name===model(sheet.camera)?"":name}
   if(sheet.kind==="add"){
     if(!isValid(sheet))return;
+    if(strike("nokeep")){sheet.hasFailed=true;return paintSheet()}
     const ssid=sheet.ssid.trim(),pw=sheet.pw.trim(),camera=sheet.camera||S.cams.find(camera=>camera.ssid===ssid);
     if(camera)Object.assign(camera,{ssid,pw});
     else S.cams.push({id:Math.max(0,...S.cams.map(camera=>camera.id))+1,ssid,pw,last:"Not used yet",color:nextColor()});
@@ -2175,6 +2188,7 @@ const MAC_ACTIONS={
   async rejoin(){
     const transfer=M.transfer;transfer.state="joining";macRender();
     await wait(1600);if(M.transfer!==transfer||transfer.state!=="joining")return;
+    if(strike("remoteopen")){transfer.state="remoteopen";return macRender()}
     retryFailed();transfer.state="running";M.linked=true;macRender()},
   resume(){retryFailed();M.transfer.state="running";macRender()},
   dismiss(){M.transfer=null;macRender()},

@@ -23,6 +23,7 @@ struct DrosselApp: App {
                     .keyboardShortcut(Self.addCameraKey)
                     .disabled(!delegate.model.canAddCamera)
             }
+            ConnectionCommands(model: delegate.model)
             CommandGroup(replacing: .help) {
                 Button(CommonText.appHelp.text) { delegate.model.isHelpOpen = true }
                     .keyboardShortcut(Self.helpKey)

@@ -63,32 +63,48 @@ fun RenameDialog(camera: SavedCamera, onRename: (String) -> Unit, onDismiss: () 
         rememberSaveable(stateSaver = TextFieldValue.Saver) {
             mutableStateOf(TextFieldValue(camera.name, TextRange(0, camera.name.length)))
         }
-    val field = remember { FocusRequester() }
     AlertDialog(
         onDismissRequest = onDismiss,
         title = { Text(stringResource(R.string.rename_title)) },
         text = {
-            LaunchedEffect(Unit) { field.requestFocus() }
-            OutlinedTextField(
-                value = name,
-                onValueChange = { newName ->
+            NameField(
+                name,
+                camera.defaultName,
+                onChange = { newName ->
                     // Also runs when selecting text, and a default name may be longer.
                     val isEdited = newName.text != name.text
                     name = if (isEdited) shortened(newName) else newName
                 },
-                modifier = Modifier.fillMaxWidth().focusRequester(field),
-                label = { Text(stringResource(R.string.camera_name)) },
-                placeholder = { Text(camera.defaultName) },
-                singleLine = true,
-                keyboardOptions =
-                    KeyboardOptions(KeyboardCapitalization.Sentences, imeAction = ImeAction.Done),
-                keyboardActions = KeyboardActions(onDone = { onRename(name.text) }),
+                onDone = { onRename(name.text) },
             )
         },
         confirmButton = {
             TextButton({ onRename(name.text) }) { Text(stringResource(R.string.save)) }
         },
         dismissButton = { TextButton(onDismiss) { Text(stringResource(R.string.cancel)) } },
+    )
+}
+
+/** Opens the keyboard right away. */
+@Composable
+private fun NameField(
+    name: TextFieldValue,
+    defaultName: String,
+    onChange: (TextFieldValue) -> Unit,
+    onDone: () -> Unit,
+) {
+    val focus = remember { FocusRequester() }
+    LaunchedEffect(Unit) { focus.requestFocus() }
+    OutlinedTextField(
+        value = name,
+        onValueChange = onChange,
+        modifier = Modifier.fillMaxWidth().focusRequester(focus),
+        label = { Text(stringResource(R.string.camera_name)) },
+        placeholder = { Text(defaultName) },
+        singleLine = true,
+        keyboardOptions =
+            KeyboardOptions(KeyboardCapitalization.Sentences, imeAction = ImeAction.Done),
+        keyboardActions = KeyboardActions(onDone = { onDone() }),
     )
 }
 

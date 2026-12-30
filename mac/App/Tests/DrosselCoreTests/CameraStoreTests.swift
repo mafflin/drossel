@@ -68,14 +68,30 @@ struct CameraStoreTests {
         #expect(passwords.all.count == 1)
     }
 
-    @Test func `the user can change the order`() async throws {
-        try await store.add(wifiName: "DIRECT-zzE2:ILCE-7M3", password: "password3")
-        let ids = store.cameras.map(\.id)
+    @Test func `the user can move a camera to the end and back`() async throws {
+        let ids = try await addThirdCamera()
+
         store.move(ids[0], toPlaceOf: ids[2])
         #expect(store.cameras.map(\.id) == [ids[1], ids[2], ids[0]])
         store.move(ids[0], toPlaceOf: ids[1])
+
         #expect(store.cameras.map(\.id) == ids)
+    }
+
+    @Test func `keeps the order for the next start`() async throws {
+        let ids = try await addThirdCamera()
+
+        store.move(ids[0], toPlaceOf: ids[2])
+
+        let reopened = CameraStore(defaults: defaults, passwords: passwords)
+        #expect(reopened.cameras.map(\.id) == [ids[1], ids[2], ids[0]])
+    }
+
+    @Test func `moving an unknown camera changes nothing`() async throws {
+        let ids = try await addThirdCamera()
+
         store.move("unknown", toPlaceOf: ids[1])
+
         let reopened = CameraStore(defaults: defaults, passwords: passwords)
         #expect(reopened.cameras.map(\.id) == ids)
     }
@@ -88,6 +104,12 @@ struct CameraStoreTests {
     @Test func `names have at most 30 characters`() throws {
         store.rename(try first, to: String(repeating: "👩‍🚀", count: 31))
         #expect(try first.name == String(repeating: "👩‍🚀", count: 30))
+    }
+
+    /// Returns the IDs of all cameras, in their order.
+    private func addThirdCamera() async throws -> [SavedCamera.ID] {
+        try await store.add(wifiName: "DIRECT-zzE2:ILCE-7M3", password: "password3")
+        return store.cameras.map(\.id)
     }
 
     private var first: SavedCamera {

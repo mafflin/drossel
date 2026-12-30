@@ -62,8 +62,11 @@ data class PhotoItem(
 }
 
 /** For when saving stops. The current photo has to wait again. */
-fun List<PhotoItem>.withoutSaving(): List<PhotoItem> = map { item ->
-    if (item.status == PhotoStatus.SAVING) item.copy(status = PhotoStatus.WAITING) else item
+fun List<PhotoItem>.withoutSaving(): List<PhotoItem> {
+    return map { photoItem ->
+        val isSaving = photoItem.status == PhotoStatus.SAVING
+        if (isSaving) photoItem.copy(status = PhotoStatus.WAITING) else photoItem
+    }
 }
 
 class SavingProgress(
@@ -98,4 +101,4 @@ class SavingProgress(
         }
 }
 
-fun List<PhotoItem>.ids(): Set<String> = mapTo(HashSet()) { item -> item.photo.id }
+fun List<PhotoItem>.ids(): Set<String> = mapTo(HashSet()) { photoItem -> photoItem.photo.id }

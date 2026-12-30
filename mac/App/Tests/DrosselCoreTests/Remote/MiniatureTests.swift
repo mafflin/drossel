@@ -1,10 +1,6 @@
-import Foundation
 import Testing
 
 @testable import DrosselCore
-
-private let oldPreview = Data("old".utf8)
-private let newPreview = Data("new".utf8)
 
 struct MiniatureTests {
     private let oldDecoded = DecodedPreview(preview: oldPreview, picture: "old picture")

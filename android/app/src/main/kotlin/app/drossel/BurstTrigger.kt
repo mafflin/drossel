@@ -52,8 +52,7 @@ class BurstTrigger(
         connection.scope.launch {
             try {
                 settings.awaitSent()
-                // Otherwise switching to bursts has failed, which was already shown.
-                if (display.current?.shootsBursts == true) message.show(shoot(released))
+                shootIfSwitched(released)
             } finally {
                 shutterReleased = null
                 display.change { shown -> shown.copy(isShooting = false, isBursting = false) }
@@ -72,7 +71,7 @@ class BurstTrigger(
      */
     suspend fun tellToStop() {
         var declined = 0
-        while (!acceptsStop()) {
+        while (!requestStop()) {
             declined++
             if (declined >= ENOUGH_DECLINED && monitor.fetchStatus()?.isIdle == true) break
             delay(times.checkDelay)
@@ -80,7 +79,13 @@ class BurstTrigger(
         needsStop.value = false
     }
 
+    /** Does nothing if switching to bursts has failed, which was already shown. */
+    private suspend fun shootIfSwitched(released: CompletableDeferred<Unit>) {
+        if (display.current?.shootsBursts == true) message.show(shoot(released))
+    }
+
     private suspend fun shoot(released: CompletableDeferred<Unit>): Outcome {
+        val olderPreviews = display.current?.status?.burstPreviews.orEmpty()
         val hasPhotos =
             try {
                 takePhotosUntil(released)
@@ -89,8 +94,7 @@ class BurstTrigger(
             }
         if (!hasPhotos) return Outcome.DECLINED
 
-        // An older photo would look like one of the burst, which has no preview.
-        lastPhoto.clear()
+        lastPhoto.loadBurst(olderPreviews)
         return Outcome.BURST_TAKEN
     }
 
@@ -146,16 +150,17 @@ class BurstTrigger(
     }
 
     /** Returns false if the reply got lost. The burst may have started anyway. */
-    private suspend fun requestStart(): Boolean =
+    private suspend fun requestStart(): Boolean {
         try {
             connection.remote.startBurst()
-            true
+            return true
         } catch (e: CameraException.Declined) {
             needsStop.value = false
             throw e
         } catch (_: CameraException) {
-            false
+            return false
         }
+    }
 
     private suspend fun awaitShot() {
         val start = TimeSource.Monotonic.markNow()
@@ -190,13 +195,15 @@ class BurstTrigger(
         return hasPhotos
     }
 
-    private suspend fun acceptsStop(): Boolean =
+    /** Returns false if the camera declines. */
+    private suspend fun requestStop(): Boolean {
         try {
             connection.remote.stopBurst()
-            true
+            return true
         } catch (_: CameraException.Declined) {
-            false
+            return false
         }
+    }
 
     private companion object {
         /** Declined stops before an idle camera counts as stopped. */

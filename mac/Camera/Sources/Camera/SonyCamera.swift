@@ -4,15 +4,6 @@ import Foundation
     import FoundationNetworking  // Only for running the tests on Linux.
 #endif
 
-public struct CameraInfo: Hashable, Sendable {
-    /// For example `ILCE-5100`. Nil if the camera doesn't say.
-    public let model: String?
-
-    public init(model: String?) {
-        self.model = model
-    }
-}
-
 /// A Sony camera in Send to Smartphone mode.
 ///
 /// The Mac must already be on the camera's Wi-Fi.
@@ -45,12 +36,12 @@ public final class SonyCamera: Sendable {
         client = HttpClient(timeout: timeout)
     }
 
-    public func connect() async throws -> CameraInfo {
+    public func connect() async throws -> CameraIdentity {
         for path in Self.descriptions {
             let model = try await fetchDescription(path).flatMap(findModel)
-            if let model { return CameraInfo(model: model) }
+            if let model { return CameraIdentity(model: model) }
         }
-        return CameraInfo(model: nil)
+        return CameraIdentity(model: nil)
     }
 
     /// Nil if the camera doesn't describe itself at this address.

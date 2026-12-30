@@ -17,7 +17,6 @@ import drossel.camera.FakeRemote.Model
 import drossel.camera.SonyFunction
 import drossel.camera.StatusEntry
 import java.util.concurrent.CountDownLatch
-import java.util.concurrent.TimeUnit
 import kotlin.test.assertEquals
 import kotlin.test.assertFalse
 import kotlin.test.assertTrue
@@ -27,14 +26,7 @@ import org.robolectric.annotation.Config
 /** Half of 360 dp, which both the small phone and the phone on its side have. */
 private const val SCREEN_MIDDLE_DP = 180f
 
-/** So that a failed test ends. */
-private const val HOLD_SECONDS = 10L
-
 class RemoteLayoutTest : RemoteScreenTestSetup() {
-    /** From the left, or sideways from the bottom. */
-    private val inTheRow =
-        listOf("White balance", "Shutter", "Aperture", "Exposure compensation", "ISO")
-
     private val shutterPlace
         get() = place("Take a photo")
 
@@ -63,8 +55,9 @@ class RemoteLayoutTest : RemoteScreenTestSetup() {
     @Config(qualifiers = LONG_PHONE_SIDEWAYS)
     fun `messages are on the picture if there's no room above it`() {
         val [message, picture] = takePhotoAndCompare()
+        assertTrue(message.height > 0, "$message")
         assertTrue(
-            message.height > 0 && message.top >= picture.top && message.bottom < picture.bottom,
+            message.top >= picture.top && message.bottom < picture.bottom,
             "$message $picture",
         )
     }
@@ -79,22 +72,50 @@ class RemoteLayoutTest : RemoteScreenTestSetup() {
         }
         tapValue("ISO")
         dial.assertIsFullyVisible()
-        // Like upright, but from left to right: the picture, the values, the dial, the shutter.
+    }
+
+    @Test
+    @Config(qualifiers = PHONE_SIDEWAYS)
+    fun `the parts are next to each other in landscape, in the same order as upright`() {
+        startLive(Model.A6400)
+        tapValue("ISO")
+
         val columns = listOf(place("Live view"), place(value("ISO")), place(isDial), shutterPlace)
-        for ([left, right] in columns.zipWithNext()) assertTrue(
-            left.right <= right.left,
-            "$columns",
-        )
+        for ([left, right] in columns.zipWithNext()) {
+            assertTrue(left.right <= right.left, "$columns")
+        }
+    }
+
+    @Test
+    @Config(qualifiers = PHONE_SIDEWAYS)
+    fun `the values are above each other in landscape`() {
+        startLive(Model.A6400)
+
         val values = inTheRow.map { name -> place(value(name)) }
-        for ([lower, upper] in values.zipWithNext()) assertTrue(
-            upper.bottom <= lower.top,
-            "$values",
-        )
+        for ([lower, upper] in values.zipWithNext()) {
+            assertTrue(upper.bottom <= lower.top, "$values")
+        }
+    }
+
+    @Test
+    @Config(qualifiers = PHONE_SIDEWAYS)
+    fun `the shutter is in the middle in landscape, with its switches around it`() {
+        startLive(Model.A6400)
+
         assertTrue(place("Self-timer").bottom <= shutterPlace.top)
         assertTrue(shutterPlace.right <= place("Single").left)
         assertTrue(place("Burst").bottom <= place("Single").top)
-        assertEquals(SCREEN_MIDDLE_DP, shutterPlace.center.y / screen.density.density, 4f)
+        val middle = shutterPlace.center.y / screen.density.density
+        assertEquals(SCREEN_MIDDLE_DP, middle, absoluteTolerance = 4f)
+    }
+
+    @Test
+    @Config(qualifiers = PHONE_SIDEWAYS)
+    fun `offers to connect again in landscape`() {
+        startLive(Model.A6400)
+
         screen.runOnUiThread { app.wifi.lose() }
+
         waitFor("Connect again")
         screen.onNodeWithText("Connect again").assertIsDisplayed()
     }
@@ -162,7 +183,7 @@ class RemoteLayoutTest : RemoteScreenTestSetup() {
         val partial = fake.state.status
         val isReady = CountDownLatch(1)
         fake.answers[SonyFunction.GET_STATUS] = { attempt ->
-            if (attempt > 1) isReady.await(HOLD_SECONDS, TimeUnit.SECONDS)
+            if (attempt > 1) isReady.awaitShortly()
             if (attempt > 1) whole else partial
         }
         screen.onNodeWithText("Connect").performClick()

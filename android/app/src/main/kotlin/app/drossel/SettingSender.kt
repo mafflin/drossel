@@ -65,12 +65,6 @@ class SettingSender(
         }
     }
 
-    /** Whether the shutter has waited long enough. */
-    private fun isUrgent(): Boolean {
-        val waited = urgentSince?.elapsedNow() ?: return false
-        return waited >= times.resendTime
-    }
-
     private enum class Reply {
         ACCEPTED,
         DECLINED,
@@ -128,17 +122,24 @@ class SettingSender(
         val answered = TimeSource.Monotonic.markNow()
         do {
             if (!monitor.isNewest(pending)) return true
-            if (isConfirmed(pending)) return true
+            if (confirmIfReported(pending)) return true
             delay(times.checkDelay)
         } while (answered.elapsedNow() < times.resendTime && !isUrgent())
         return false
     }
 
-    private suspend fun isConfirmed(pending: PendingChange): Boolean {
+    /** Returns whether the camera's status has the change. */
+    private suspend fun confirmIfReported(pending: PendingChange): Boolean {
         val status = monitor.fetchStatus() ?: return false
-        val isConfirmed = pending.change.isIn(status) && monitor.isNewest(pending)
-        if (isConfirmed) monitor.confirm(pending, status)
-        return isConfirmed
+        val isReported = pending.change.isIn(status) && monitor.isNewest(pending)
+        if (isReported) monitor.confirm(pending, status)
+        return isReported
+    }
+
+    /** Whether the shutter has waited long enough. */
+    private fun isUrgent(): Boolean {
+        val waited = urgentSince?.elapsedNow() ?: return false
+        return waited >= times.resendTime
     }
 
     private suspend fun giveUp(pending: PendingChange) {
@@ -159,14 +160,15 @@ class SettingSender(
         return null
     }
 
-    private suspend fun requestWhiteBalances(): List<WhiteBalance> =
+    private suspend fun requestWhiteBalances(): List<WhiteBalance> {
         try {
-            connection.remote.fetchWhiteBalances()
+            return connection.remote.fetchWhiteBalances()
         } catch (e: CameraException.Unreachable) {
             throw e
         } catch (_: CameraException) {
-            emptyList() // Probably busy. Everything else works without them.
+            return emptyList() // Probably busy. Everything else works without them.
         }
+    }
 
     private fun Remote.withWhiteBalances(choices: List<WhiteBalance>?) =
         copy(whiteBalances = choices ?: whiteBalances.orEmpty())

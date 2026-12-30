@@ -6,6 +6,8 @@ import kotlinx.serialization.json.JsonObject
 import kotlinx.serialization.json.JsonPrimitive
 import kotlinx.serialization.json.contentOrNull
 import kotlinx.serialization.json.intOrNull
+import okhttp3.HttpUrl
+import okhttp3.HttpUrl.Companion.toHttpUrlOrNull
 
 /** The field with an entry's type. */
 private const val TYPE = "type"
@@ -22,6 +24,11 @@ private const val RECORDING = "MovieRecording"
 internal const val SINGLE = "Single"
 internal const val BURST = "Continuous"
 private const val CONTINUOUS_MODE_CHOICES = "candidate"
+
+/** The photos of a burst. */
+private const val BURST_PHOTOS = "contShooting"
+private const val BURST_PHOTO_LIST = "contShootingUrl"
+private const val BURST_PREVIEW = "postviewUrl"
 
 private const val EXPOSURE_MODE = "exposureMode"
 private const val F_NUMBER = "fNumber"
@@ -98,6 +105,7 @@ internal fun parseStatus(result: JsonArray): RemoteStatus {
         isBurst = continuousMode?.text(CONTINUOUS_MODE)?.let { mode -> mode != SINGLE },
         hasBurst =
             continuousMode?.get(CONTINUOUS_MODE_CHOICES).texts().containsAll(listOf(SINGLE, BURST)),
+        burstPreviews = parseBurstPreviews(entries[BURST_PHOTOS]),
         isVideo = entries[SHOOTING_KIND]?.text(CURRENT_SHOOTING_KIND) == VIDEO,
         isRecording = activity == RECORDING,
         recordingTime = entries[RECORDING_TIME]?.number(RECORDING_TIME),
@@ -112,6 +120,13 @@ internal fun parseWhiteBalances(result: JsonArray): List<WhiteBalance> {
     val choices = result.getOrNull(WHITE_BALANCE_CHOICES_PLACE) as? JsonArray
     return choices.orEmpty().mapNotNull { entry ->
         (entry as? JsonObject)?.text(WHITE_BALANCE_NAME)?.let(WhiteBalance::of)
+    }
+}
+
+private fun parseBurstPreviews(entry: JsonObject?): List<HttpUrl> {
+    val photos = entry?.get(BURST_PHOTO_LIST) as? JsonArray
+    return photos.orEmpty().mapNotNull { photo ->
+        (photo as? JsonObject)?.text(BURST_PREVIEW)?.toHttpUrlOrNull()
     }
 }
 

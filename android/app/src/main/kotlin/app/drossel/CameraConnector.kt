@@ -43,7 +43,7 @@ class CameraConnector(
         }
         link = newLink
         _state.update { connection -> connection?.copy(step = Step.FIND) }
-        return find(newLink)
+        return findOrStop(newLink)
     }
 
     /** From now on, someone else has to close the found camera's link. */
@@ -58,7 +58,8 @@ class CameraConnector(
         _state.value = null
     }
 
-    private suspend fun find(link: CameraLink): FoundCamera? {
+    /** Shows a problem and disconnects if the camera doesn't answer as expected. */
+    private suspend fun findOrStop(link: CameraLink): FoundCamera? {
         val finder = CameraFinder(link.camera, link.remote)
         try {
             val mode = link.untilItAnswers(patience, retryDelay, finder::findMode)
