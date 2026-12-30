@@ -50,7 +50,7 @@ import app.drossel.R
 
 private val PRESS_KEYS = setOf(Key.Enter, Key.Spacebar, Key.DirectionCenter)
 
-private val SHUTTER_SIZE = 84.dp
+val SHUTTER_SIZE = 84.dp
 private val DISC_SIZE = 73.dp
 private val PRESSED_DISC_SIZE = 64.dp
 

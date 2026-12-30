@@ -5,12 +5,11 @@ import SwiftUI
 /// Lets the user hold the shutter with the mouse or the space bar. SwiftUI's buttons can't be
 /// held, and wouldn't notice when the app loses the keyboard.
 struct ShutterInput: NSViewRepresentable {
-    let shutter: ShutterPress
-    let inspector: RemoteInspector
+    let controls: RemoteControls
     let label: String
 
     func makeNSView(context: Context) -> ShutterInputView {
-        ShutterInputView(shutter, inspector)
+        ShutterInputView(controls)
     }
 
     func updateNSView(_ view: ShutterInputView, context: Context) {
@@ -18,7 +17,7 @@ struct ShutterInput: NSViewRepresentable {
     }
 }
 
-/// Also gets the arrow keys for the settings.
+/// Also gets the arrow keys for the settings. While the last photo is open, it only closes that.
 final class ShutterInputView: NSView {
     private enum Key {
         static let space: UInt16 = 49
@@ -33,10 +32,12 @@ final class ShutterInputView: NSView {
 
     private let shutter: ShutterPress
     private let inspector: RemoteInspector
+    private let lastPhoto: LastPhotoViewer
 
-    init(_ shutter: ShutterPress, _ inspector: RemoteInspector) {
-        self.shutter = shutter
-        self.inspector = inspector
+    init(_ controls: RemoteControls) {
+        shutter = controls.shutter
+        inspector = controls.inspector
+        lastPhoto = controls.lastPhoto
         super.init(frame: .zero)
         setAccessibilityElement(true)
         setAccessibilityRole(.button)
@@ -70,6 +71,7 @@ final class ShutterInputView: NSView {
 
     override func mouseDown(with event: NSEvent) {
         window?.makeFirstResponder(self)
+        if lastPhoto.isOpen { return lastPhoto.close() }
         shutter.press()
     }
 
@@ -85,6 +87,7 @@ final class ShutterInputView: NSView {
 
     override func keyDown(with event: NSEvent) {
         switch event.keyCode {
+        case _ where lastPhoto.isOpen: break
         case Key.space where event.isARepeat: break
         case Key.space: shutter.press()
         case Key.up: inspector.moveSelection(by: -1)
@@ -106,7 +109,7 @@ final class ShutterInputView: NSView {
     }
 
     override func accessibilityPerformPress() -> Bool {
-        shutter.click()
+        if lastPhoto.isOpen { lastPhoto.close() } else { shutter.click() }
         return true
     }
 

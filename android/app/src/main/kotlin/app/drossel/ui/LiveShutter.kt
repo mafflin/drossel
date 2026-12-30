@@ -1,10 +1,12 @@
 package app.drossel.ui
 
 import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.width
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
@@ -20,18 +22,29 @@ import androidx.compose.ui.unit.dp
 import app.drossel.R
 import app.drossel.Remote
 
-val HINT_WIDTH = 108.dp
+/** Of the shutter's column in landscape. */
+private val HINT_WIDTH = 108.dp
 
+/** Around and between the shutter and its two neighbours. */
+private const val GAP_COUNT = 4
+
+/** Between the shutter and its neighbours in landscape, if the text is too large for more. */
+private val MIN_GAP = 28.dp
+
+/** Needs the whole width, so that all gaps in the row are equal, also at the screen's edges. */
 @Composable
 fun ShutterRow(live: LiveState) {
     Row(verticalAlignment = Alignment.CenterVertically) {
-        Box(Modifier.weight(1f), contentAlignment = Alignment.Center) { ShootingTile(live) }
+        Box(Modifier.weight(1f), contentAlignment = Alignment.Center) { LastPhotoTile(live) }
         LiveShutter(live)
         Box(Modifier.weight(1f), contentAlignment = Alignment.Center) {
             if (!live.remote.showsVideo) TimerTile(live)
         }
     }
     Hint(live.remote, live.press, Modifier.padding(top = 12.dp))
+    Box(Modifier.fillMaxWidth().padding(top = 12.dp), contentAlignment = Alignment.Center) {
+        ShootingSwitch(live, isVertical = false)
+    }
 }
 
 @Composable
@@ -72,16 +85,29 @@ private fun lookOf(remote: Remote): ShutterLook =
         else -> ShutterLook.PHOTO
     }
 
+/** With the switch at the same edge of the phone as below [ShutterRow]. */
 @Composable
-fun ShutterColumn(live: LiveState) {
-    val tileHeight = tileSize()
-    val hintHeight = tallestHint(HINT_WIDTH)
-    Box(Modifier.padding(top = hintHeight, bottom = 28.dp).height(tileHeight)) {
-        if (!live.remote.showsVideo) TimerTile(live)
+fun SidewaysShutter(live: LiveState, height: Dp) =
+    Row(verticalAlignment = Alignment.CenterVertically) {
+        ShutterColumn(live, height)
+        ShootingSwitch(live, isVertical = true)
     }
-    LiveShutter(live)
-    Box(Modifier.padding(top = 28.dp).height(tileHeight)) { ShootingTile(live) }
-    Box(Modifier.height(hintHeight)) { Hint(live.remote, live.press) }
+
+/** With equal gaps like [ShutterRow], unless large text needs more [height]. */
+@Composable
+private fun ShutterColumn(live: LiveState, height: Dp) {
+    val tileHeight = tileSize()
+    val equalGap = (height - SHUTTER_SIZE - tileHeight * 2) / GAP_COUNT
+    val gap = maxOf(equalGap, MIN_GAP)
+    val edgeGap = maxOf(gap, tallestHint(HINT_WIDTH))
+    Column(Modifier.width(HINT_WIDTH), horizontalAlignment = Alignment.CenterHorizontally) {
+        Box(Modifier.padding(top = edgeGap, bottom = gap).height(tileHeight)) {
+            if (!live.remote.showsVideo) TimerTile(live)
+        }
+        LiveShutter(live)
+        Box(Modifier.padding(top = gap).height(tileHeight)) { LastPhotoTile(live) }
+        Box(Modifier.height(edgeGap)) { Hint(live.remote, live.press) }
+    }
 }
 
 /** Always reserved, so that the shutter doesn't move under the finger. */

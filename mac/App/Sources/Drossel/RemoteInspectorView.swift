@@ -80,8 +80,6 @@ private struct SettingRow: View {
     let row: RemoteInspector.Row
     let inspector: RemoteInspector
 
-    /// Longer names are cut off.
-    private static let menuWidth: CGFloat = 140
     private static let doubleClick = 2
 
     var body: some View {
@@ -120,13 +118,12 @@ private struct SettingRow: View {
         }
     }
 
-    /// As wide as its text, so the arrow is next to it. Only a long text is cut off.
+    /// As wide as its text, so the arrow is next to it. Only cut off if the panel is too narrow.
     private var fittedMenu: some View {
         ViewThatFits(in: .horizontal) {
             choiceMenu.fixedSize()
             choiceMenu
         }
-        .frame(maxWidth: Self.menuWidth, alignment: .trailing)
     }
 
     /// Not only a picker, because the camera's own value may not be among the choices.

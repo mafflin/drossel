@@ -17,6 +17,7 @@ public final class RemoteSession {
     private let tasks = SessionTasks()
     private let monitor: StatusMonitor
     private let settings: SettingSender
+    private let lastPhoto: LastPhotoLoader
     private let photo: PhotoTrigger
     private let burst: BurstTrigger
     private let video: VideoTrigger
@@ -29,8 +30,9 @@ public final class RemoteSession {
         self.times = times.connection
         monitor = StatusMonitor(connection)
         settings = SettingSender(connection, monitor, message, times.settings)
-        photo = PhotoTrigger(connection, monitor, settings, message, times.shooting)
-        burst = BurstTrigger(connection, monitor, settings, message, times.shooting)
+        lastPhoto = LastPhotoLoader(connection)
+        photo = PhotoTrigger(connection, monitor, settings, message, lastPhoto, times.shooting)
+        burst = BurstTrigger(connection, monitor, settings, message, lastPhoto, times.shooting)
         video = VideoTrigger(connection, monitor, settings, message, times.video)
         whiteBalances = WhiteBalances(
             connection, retryDelay: times.connection.whiteBalanceDelay)
@@ -124,6 +126,7 @@ public final class RemoteSession {
         display.remote.stage = .lost(mayBeRecording: display.remote.mayBeRecording)
         display.remote.activity = .none
         display.remote.outcome = nil
+        lastPhoto.clear()
     }
 
     /// Ends what the camera would otherwise go on doing. A video goes on, unless it was told to

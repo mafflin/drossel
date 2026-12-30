@@ -7,7 +7,8 @@ struct LivePicture: View {
 
     private static let aspectRatio: CGFloat = 640 / 424
     private static let lostOpacity = 0.35
-    private static let countdownSize: CGFloat = 110
+    /// Of the picture's height, to be read from afar.
+    private static let countdownShare: CGFloat = 0.4
     private static let countdownShadow: CGFloat = 10
     /// Between the picture's edge and what's on top of it.
     private static let edgeDistance: CGFloat = 10
@@ -42,10 +43,13 @@ struct LivePicture: View {
 
     @ViewBuilder private var countdown: some View {
         if let seconds = remote.countdown {
-            Text(verbatim: "\(seconds)")
-                .font(.system(size: Self.countdownSize, weight: .light))
-                .foregroundStyle(.white)
-                .shadow(radius: Self.countdownShadow)
+            GeometryReader { picture in
+                Text(verbatim: "\(seconds)")
+                    .font(.system(size: picture.size.height * Self.countdownShare, weight: .light))
+                    .foregroundStyle(.white)
+                    .shadow(radius: Self.countdownShadow)
+                    .frame(maxWidth: .infinity, maxHeight: .infinity)
+            }
         }
     }
 
@@ -60,21 +64,35 @@ struct LivePicture: View {
 private struct LatestImage: View {
     let display: RemoteDisplay
 
-    @State private var image: NSImage?
+    @State private var image: CGImage?
+    @State private var isDecoding = false
 
     var body: some View {
         ZStack {
             Color.black
             if let image {
-                Image(nsImage: image)
+                Image(image, scale: 1, label: Text(verbatim: RemoteText.liveView.text))
                     .resizable()
-                    .accessibilityLabel(RemoteText.liveView.text)
             }
         }
         .onChange(of: display.picture, initial: true) {
-            // A broken picture is skipped.
-            if let newImage = display.picture.flatMap(NSImage.init(data:)) { image = newImage }
+            Task { await showNewest() }
         }
+    }
+
+    /// Off the main thread, so that animations stay smooth. If pictures come faster than they can
+    /// be decoded, some are left out.
+    private func showNewest() async {
+        if isDecoding { return }
+        isDecoding = true
+        var lastDecoded: Data?
+        while let newest = display.picture, newest != lastDecoded {
+            let jpeg = try? await offMainThread { DecodedJpeg(newest) }
+            // A broken picture is skipped.
+            if let jpeg { image = jpeg.image }
+            lastDecoded = newest
+        }
+        isDecoding = false
     }
 }
 

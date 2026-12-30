@@ -40,12 +40,13 @@ fun StatusCard(
     val scheme = MaterialTheme.colorScheme
     val background = if (isProblem) scheme.errorContainer else scheme.surfaceContainer
     val foreground = if (isProblem) scheme.onErrorContainer else scheme.onSurface
+    val isWide = isSideways() && LocalHasWideCards.current
     Card(
-        Modifier.fillMaxWidth(),
+        if (isWide) Modifier.fillMaxWidth() else Centered,
         shape = CardShape,
         colors = CardDefaults.cardColors(background, foreground),
     ) {
-        if (isSideways() && LocalHasWideCards.current) {
+        if (isWide) {
             WideStatus(title, onClose, buttons, content)
         } else {
             NarrowStatus(title, onClose, buttons, content)

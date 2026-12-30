@@ -108,6 +108,14 @@ object RemoteColors {
 
     /** Behind the shutter and the buttons next to it. */
     val control = Color(0xFF333333)
+
+    /** For the last photo's sheet, and the text on it. */
+    val sheet = Color(0xFF1D2022)
+    val onSheet = Color(0xFFC4C7CA)
+
+    /** For the chosen half of a switch, and the icon on it. */
+    val chosen = Color(0xFFC2CBD0)
+    val onChosen = Color(0xFF263238)
     val recordButton = Color(0xFFD93025)
 }
 

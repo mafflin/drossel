@@ -76,7 +76,6 @@ fun SettingsScreen(
     }
 
     val scroll = rememberScrollState()
-    val width = if (isSideways()) Centered else Modifier
     Scaffold(
         topBar = {
             val title = stringResource(R.string.settings)
@@ -89,7 +88,7 @@ fun SettingsScreen(
                 .padding(insets)
                 .verticalScroll(scroll)
                 .padding(16.dp)
-                .then(width),
+                .then(Centered),
             verticalArrangement = Arrangement.spacedBy(12.dp),
         ) {
             FolderSettings(folder, openPicker, useDefault)

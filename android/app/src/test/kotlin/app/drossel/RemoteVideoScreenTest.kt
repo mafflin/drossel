@@ -10,7 +10,6 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.semantics.SemanticsActions
 import androidx.compose.ui.test.assertIsDisplayed
 import androidx.compose.ui.test.assertIsEnabled
-import androidx.compose.ui.test.assertIsNotEnabled
 import androidx.compose.ui.test.hasContentDescription
 import androidx.compose.ui.test.hasStateDescription
 import androidx.compose.ui.test.onNodeWithContentDescription
@@ -30,16 +29,13 @@ import kotlin.test.assertTrue
 import org.junit.Test
 
 class RemoteVideoScreenTest : RemoteScreenTestSetup() {
-    private val photoButton = value("Shooting") and hasStateDescription("Photo")
-    private val videoButton = value("Shooting") and hasStateDescription("Video")
-
     @Test
     fun `says that it's switching`() {
         startLive(Model.A5100)
-        waitFor(photoButton)
+        waitFor(chosen("Photo"))
         fake.video.isSlow = true // Otherwise it may be done before the test looks.
 
-        tapValue("Shooting")
+        tapValue("Video")
 
         waitFor("Switching to video…")
     }
@@ -49,8 +45,8 @@ class RemoteVideoScreenTest : RemoteScreenTestSetup() {
         startVideoMode()
         screen.onNodeWithContentDescription("Record a video").assertIsEnabled()
         screen.onNodeWithContentDescription("Self-timer").assertDoesNotExist()
-        tapValue("Shooting")
-        waitFor(photoButton)
+        tapValue("Photo")
+        waitFor(chosen("Photo"))
         waitFor(value("Self-timer"))
         shutter.assertExists()
     }
@@ -71,24 +67,24 @@ class RemoteVideoScreenTest : RemoteScreenTestSetup() {
     @Test
     fun `can't switch to photos while recording`() {
         startVideoMode()
-        screen.onNode(videoButton).assertIsEnabled()
+        screen.onNode(value("Photo")).assertIsEnabled()
         startRecording()
-        screen.onNode(videoButton).assertIsNotEnabled()
+        screen.onNode(value("Photo")).assertDoesNotExist()
         screen.onNode(value("Exposure compensation")).assertIsEnabled()
     }
 
     @Test
     fun `the a6400 shows video instead of bursts while its dial is on it`() {
         startLive(Model.A6400)
-        waitFor(value("Shooting") and hasStateDescription("Single"))
+        waitFor(chosen("Single"))
         fake.video.turnDial(toVideo = true)
-        waitFor(hasContentDescription("Shooting") and hasStateDescription("Video"))
         // Only the camera can change it.
-        screen.waitFor { screen.onAllNodes(videoButton).fetchSemanticsNodes().isEmpty() }
+        waitFor(hasContentDescription("Shooting") and hasStateDescription("Video"))
         screen.onNodeWithContentDescription("Shooting").assertIsDisplayed()
+        screen.onNode(value("Video")).assertDoesNotExist()
         screen.onNodeWithContentDescription("Self-timer").assertDoesNotExist()
         fake.video.turnDial(toVideo = false)
-        waitFor(value("Shooting") and hasStateDescription("Single"))
+        waitFor(chosen("Single"))
     }
 
     @Test
@@ -230,7 +226,7 @@ class RemoteVideoScreenTest : RemoteScreenTestSetup() {
         start(Model.A6400)
         fake.video.turnDial(toVideo = true)
         fake.video.startOnCamera()
-        fake.liveView = { Thread.sleep(HANG_MS) }
+        fake.pictures.liveView = { Thread.sleep(HANG_MS) }
         screen.onNodeWithText("Connect").performClick()
         screen.waitFor { model.remote.value?.isRecording == true }
         assertEquals(false, model.remote.value?.isLive)
@@ -266,9 +262,9 @@ class RemoteVideoScreenTest : RemoteScreenTestSetup() {
 
     private fun startVideoMode() {
         startLive(Model.A5100)
-        waitFor(photoButton)
-        tapValue("Shooting")
-        waitFor(videoButton)
+        waitFor(chosen("Photo"))
+        tapValue("Video")
+        waitFor(chosen("Video"))
         waitUntilReady()
     }
 

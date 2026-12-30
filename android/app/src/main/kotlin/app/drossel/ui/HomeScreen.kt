@@ -119,12 +119,13 @@ private fun CameraList(
     modifier: Modifier,
     card: @Composable (index: Int, camera: SavedCamera, modifier: Modifier) -> Unit,
 ) {
+    val sideSpace = listSideSpace()
     val bottomSpace = if (cameras.isEmpty()) 16.dp else ADD_SPACE
     LazyColumn(
         modifier.then(drag.gestures),
         list,
         contentPadding =
-            PaddingValues(start = 16.dp, top = 16.dp, end = 16.dp, bottom = bottomSpace),
+            PaddingValues(start = sideSpace, top = 16.dp, end = sideSpace, bottom = bottomSpace),
         verticalArrangement = Arrangement.spacedBy(12.dp),
         userScrollEnabled = drag.dragged == null,
     ) {

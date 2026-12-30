@@ -21,8 +21,9 @@ import kotlinx.coroutines.delay
 private val GAP = 2.seconds
 
 /** What stays the same when the camera sends news. */
-class LiveInput(opened: MutableState<RemoteSetting?>) {
+class LiveInput(opened: MutableState<RemoteSetting?>, isLastPhotoOpen: MutableState<Boolean>) {
     var opened by opened
+    var isLastPhotoOpen by isLastPhotoOpen
     var press by mutableStateOf(Press.NONE)
     val dial = DialState()
     val lastTap = LastTap()
@@ -34,6 +35,7 @@ class LiveState(
     val actions: RemoteActions,
     val changeable: Set<RemoteSetting>,
     val canFocus: Boolean,
+    val miniature: Miniature?,
     private val input: LiveInput,
 ) {
     val dial = input.dial
@@ -60,6 +62,21 @@ class LiveState(
             val canStayOpen = opened in changeable || isLocked
             return if (canStayOpen) opened else null
         }
+
+    val isLastPhotoOpen: Boolean
+        get() = input.isLastPhotoOpen
+
+    /** Not while recording, so that nothing gets in the way of stopping. */
+    val canOpenLastPhoto: Boolean
+        get() = miniature?.loadedImage != null && !isLocked && !remote.isRecording
+
+    fun openLastPhoto() {
+        input.isLastPhotoOpen = true
+    }
+
+    fun closeLastPhoto() {
+        input.isLastPhotoOpen = false
+    }
 
     fun canChange(setting: RemoteSetting): Boolean {
         val isStuck =
@@ -116,8 +133,16 @@ class LiveState(
 @Composable
 fun rememberLiveState(remote: Remote, actions: RemoteActions): LiveState {
     val opened = rememberSaveable { mutableStateOf<RemoteSetting?>(null) }
-    val input = remember(opened) { LiveInput(opened) }
-    return LiveState(remote, actions, rememberChangeable(remote), rememberCanFocus(remote), input)
+    val isLastPhotoOpen = rememberSaveable { mutableStateOf(false) }
+    val input = remember(opened, isLastPhotoOpen) { LiveInput(opened, isLastPhotoOpen) }
+    return LiveState(
+        remote,
+        actions,
+        rememberChangeable(remote),
+        rememberCanFocus(remote),
+        rememberMiniature(remote.lastPhoto),
+        input,
+    )
 }
 
 /** A busy camera offers less, which isn't worth a redraw. */

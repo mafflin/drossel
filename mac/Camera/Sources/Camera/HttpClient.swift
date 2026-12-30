@@ -45,7 +45,12 @@ final class HttpClient: Sendable {
 
     /// `subject` names the request in errors.
     func fetchText(_ request: URLRequest, subject: String) async throws -> String {
-        let reader = TextReader(subject: subject)
+        String(decoding: try await fetchBytes(request, subject: subject), as: UTF8.self)
+    }
+
+    /// `subject` names the request in errors.
+    func fetchBytes(_ request: URLRequest, subject: String) async throws -> Data {
+        let reader = WholeReplyReader(subject: subject)
         do {
             try await send(request, to: reader)
         } catch let error as URLError where error.code == .notConnectedToInternet {
@@ -53,7 +58,7 @@ final class HttpClient: Sendable {
         } catch let error as URLError {
             throw CameraError.unreachable(cause: error)
         }
-        return reader.text
+        return reader.bytes
     }
 
     private func run(_ task: URLSessionDataTask, _ reader: any ReplyReader) async throws {

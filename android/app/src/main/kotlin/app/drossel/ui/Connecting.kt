@@ -46,7 +46,7 @@ fun Connecting(
         return
     }
     Column(
-        scrollModifier.then(if (isSideways()) Centered else Modifier),
+        scrollModifier.then(Centered),
         verticalArrangement = Arrangement.spacedBy(20.dp),
     ) {
         if (hasSteps) StepList(step, listLabel, hasFailedStep)

@@ -56,7 +56,7 @@ fun FindCamera(
         }
     } else {
         // The empty part centers the intro above the buttons.
-        Column(screen, verticalArrangement = Arrangement.SpaceBetween) {
+        Column(screen.then(Centered), verticalArrangement = Arrangement.SpaceBetween) {
             Spacer(Modifier)
             FindIntro(isSideways, Modifier.fillMaxWidth())
             FindButtons(

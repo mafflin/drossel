@@ -8,17 +8,19 @@ final class PhotoTrigger {
     private let monitor: StatusMonitor
     private let settings: SettingSender
     private let message: OutcomeMessage
+    private let lastPhoto: LastPhotoLoader
     private let times: ShootingTimes
 
     init(
         _ connection: RemoteConnection, _ monitor: StatusMonitor, _ settings: SettingSender,
-        _ message: OutcomeMessage, _ times: ShootingTimes
+        _ message: OutcomeMessage, _ lastPhoto: LastPhotoLoader, _ times: ShootingTimes
     ) {
         self.connection = connection
         display = connection.display
         self.monitor = monitor
         self.settings = settings
         self.message = message
+        self.lastPhoto = lastPhoto
         self.times = times
     }
 
@@ -95,14 +97,17 @@ final class PhotoTrigger {
         let countdown = connection.tasks.start { [self] in try await countDown() }
         defer { countdown.cancel() }
         do {
-            try await connection.camera.takePhoto()
+            let previewUrl = try await connection.camera.takePhoto()
+            lastPhoto.load(previewUrl)
             return .taken
         } catch CameraError.noPhotoTaken {
             return .noFocus
         } catch let error as CameraError where error.isDeclined {
             return .declined
         } catch is CameraError {
-            // Never send it again after a lost reply, because that could take another photo.
+            // Never send it again after a lost reply, because that could take another photo. If this
+            // one was taken, the photo before would look like it.
+            lastPhoto.clear()
             return .unsure
         }
     }

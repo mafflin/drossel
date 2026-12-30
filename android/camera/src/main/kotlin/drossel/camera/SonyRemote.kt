@@ -1,5 +1,6 @@
 package drossel.camera
 
+import java.io.IOException
 import kotlin.time.TimeSource
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.Flow
@@ -94,10 +95,21 @@ public class SonyRemote(
     /**
      * Returns once the photo is on the camera's card, including the self-timer. The camera may
      * still take it if this fails or is cancelled.
+     *
+     * The result is for [fetchPreview], or null if the camera has no preview.
      */
-    public suspend fun takePhoto() {
-        shutter.takePhoto()
-    }
+    public suspend fun takePhoto(): HttpUrl? = shutter.takePhoto()
+
+    /** A JPEG of about 2 megapixels. Doesn't hold up other requests. */
+    public suspend fun fetchPreview(url: HttpUrl): ByteArray =
+        try {
+            calls.fetch(url) { response ->
+                response.requireOk(PREVIEW)
+                response.body.bytes()
+            }
+        } catch (e: IOException) {
+            throw CameraException.Unreachable(e)
+        }
 
     public suspend fun setBurst(isBurst: Boolean) {
         val mode = JsonPrimitive(if (isBurst) BURST else SINGLE)
@@ -209,6 +221,9 @@ public class SonyRemote(
 
         /** 1.1 added the focus, 1.2 bursts. */
         private val STATUS_VERSIONS = listOf("1.2", "1.1")
+
+        /** For error messages. */
+        private const val PREVIEW = "the preview"
 
         private const val NO_COLOR_TEMPERATURE = -1
         private const val NO_SUCH_FUNCTION = 12

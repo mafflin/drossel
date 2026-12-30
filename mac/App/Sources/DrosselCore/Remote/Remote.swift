@@ -54,6 +54,8 @@ public struct Remote: Equatable, Sendable {
     public internal(set) var whiteBalances: [WhiteBalance]?
     /// Only set for a moment.
     public internal(set) var outcome: Outcome?
+    /// Nil if there's nothing to show, for example after a burst.
+    public internal(set) var lastPhoto: LastPhoto?
 }
 
 extension Remote {
@@ -72,6 +74,9 @@ extension Remote {
         case .takingPhoto, .takingBurst, .video: true
         }
     }
+
+    /// Whether settings and the last photo have to wait.
+    var isLocked: Bool { isBusy || isFocusHeld || isLost }
 
     /// Seconds left on the self-timer.
     public var countdown: Int? {

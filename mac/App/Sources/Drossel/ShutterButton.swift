@@ -6,7 +6,8 @@ struct ShutterButton: View {
     let remote: Remote
     let position: ShutterPress.Position
 
-    private static let size: CGFloat = 72
+    /// The miniature above it and the gap between them follow it.
+    static let size: CGFloat = 72
     private static let pressedScale: CGFloat = 1.07
     private static let disabledOpacity = 0.38
 
@@ -71,6 +72,8 @@ private struct ShutterDisc: View {
             .frame(width: size, height: size)
             .animation(.bouncy, value: size)
             .animation(.easeOut(duration: Self.colorTime), value: color)
+            // Keeps its place while the disc shrinks. Otherwise the pulse would repeat that move.
+            .frame(width: ShutterButton.size, height: ShutterButton.size)
             .scaleEffect(isPulsing ? Self.waitingScale : 1)
             .animation(pulse, value: isPulsing)
     }

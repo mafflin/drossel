@@ -56,7 +56,7 @@ public final class FakeRemoteState: Sendable {
     private static let stopped = #"{"id":1,"result":[""]}"#
 
     public let values: Locked<Values>
-    private let model: FakeRemote.Model
+    let model: FakeRemote.Model
 
     init(_ model: FakeRemote.Model) {
         self.model = model

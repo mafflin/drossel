@@ -7,43 +7,56 @@ import kotlin.time.TimeMark
 import kotlin.time.TimeSource
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.withTimeoutOrNull
+import kotlinx.serialization.json.JsonArray
+import okhttp3.HttpUrl
+import okhttp3.HttpUrl.Companion.toHttpUrlOrNull
 
 /** Takes single photos, and never a second one by accident. */
 internal class RemoteShutter(private val calls: RemoteCalls, private val timing: RemoteTiming) {
-    /** Returns once the photo is on the camera's card. */
-    suspend fun takePhoto() {
+    /**
+     * Returns once the photo is on the camera's card. The result is where its preview is, or null
+     * if the camera has none.
+     */
+    suspend fun takePhoto(): HttpUrl? {
         try {
-            calls.withoutOthers { shoot() }
+            val reply = calls.withoutOthers { shoot() }
+            return previewUrl(reply)
         } catch (e: CameraException.Declined) {
             if (e.code == SHOOTING_FAILED) throw CameraException.NoPhotoTaken()
             throw e
         }
     }
 
-    private suspend fun shoot() {
+    private suspend fun shoot(): JsonArray {
         try {
-            calls.callPatiently(RemoteFunction.TAKE_PHOTO)
-            return
+            return calls.callPatiently(RemoteFunction.TAKE_PHOTO)
         } catch (e: CameraException.Declined) {
             if (e.code != STILL_SHOOTING) throw e
         }
-        awaitPhoto()
+        return awaitPhoto()
     }
 
     /**
      * Unlike taking a photo, this can be repeated. After a lost reply, a refusal may also mean that
      * the photo is done.
      */
-    private suspend fun awaitPhoto() {
+    private suspend fun awaitPhoto(): JsonArray {
         var firstLoss: Loss? = null
         while (true) {
             delay(timing.retryDelay)
             val sent = TimeSource.Monotonic.markNow()
             val answer = askForPhoto(firstLoss)
-            if (answer.isDone) return
-            firstLoss = if (answer.problem == null) null else firstLoss ?: Loss(sent)
-            if (answer.problem != null && isHopeless(firstLoss)) throw answer.problem
+            if (answer is PhotoAnswer.Done) return answer.reply
+            firstLoss =
+                if (answer is PhotoAnswer.Lost) keepTrying(answer, firstLoss, sent) else null
         }
+    }
+
+    /** Fails if there have been no answers for too long. */
+    private fun keepTrying(answer: PhotoAnswer.Lost, firstLoss: Loss?, sent: TimeMark): Loss {
+        val loss = firstLoss ?: Loss(sent)
+        if (isHopeless(loss)) throw answer.problem
+        return loss
     }
 
     /** A request without an answer. */
@@ -51,14 +64,17 @@ internal class RemoteShutter(private val calls: RemoteCalls, private val timing:
         val failed = TimeSource.Monotonic.markNow()
     }
 
-    private fun isHopeless(firstLoss: Loss?): Boolean {
-        if (firstLoss == null) return false
-        return firstLoss.sent.elapsedNow() >= timing.shootingTimeout ||
+    private fun isHopeless(firstLoss: Loss): Boolean =
+        firstLoss.sent.elapsedNow() >= timing.shootingTimeout ||
             firstLoss.failed.elapsedNow() >= timing.repeatTime
-    }
 
-    /** Without a [problem], the camera has answered, but may not be done. */
-    private class PhotoAnswer(val isDone: Boolean, val problem: CameraException? = null)
+    private sealed interface PhotoAnswer {
+        class Done(val reply: JsonArray) : PhotoAnswer
+
+        data object StillShooting : PhotoAnswer
+
+        class Lost(val problem: CameraException) : PhotoAnswer
+    }
 
     private suspend fun askForPhoto(firstLoss: Loss?): PhotoAnswer {
         val sinceFirstLoss = firstLoss?.sent?.elapsedNow() ?: Duration.ZERO
@@ -67,16 +83,26 @@ internal class RemoteShutter(private val calls: RemoteCalls, private val timing:
                 withTimeoutOrNull(timing.shootingTimeout - sinceFirstLoss) {
                     calls.callPatiently(RemoteFunction.AWAIT_PHOTO)
                 }
-            if (reply != null) return PhotoAnswer(isDone = true)
-            val timeout = SocketTimeoutException("No photo in time")
-            return PhotoAnswer(isDone = false, CameraException.Unreachable(timeout))
+            return if (reply == null) PhotoAnswer.Lost(timeout()) else PhotoAnswer.Done(reply)
         } catch (e: CameraException.Declined) {
-            if (e.code == STILL_SHOOTING) return PhotoAnswer(isDone = false)
-            if (firstLoss == null) throw e
-            throw CameraException.Unreachable(IOException("Lost the reply", e))
+            return answerFor(e, firstLoss)
         } catch (e: CameraException) {
-            return PhotoAnswer(isDone = false, e)
+            return PhotoAnswer.Lost(e)
         }
+    }
+
+    private fun timeout() = CameraException.Unreachable(SocketTimeoutException("No photo in time"))
+
+    private fun answerFor(refusal: CameraException.Declined, firstLoss: Loss?): PhotoAnswer {
+        if (refusal.code == STILL_SHOOTING) return PhotoAnswer.StillShooting
+        if (firstLoss == null) throw refusal
+        throw CameraException.Unreachable(IOException("Lost the reply", refusal))
+    }
+
+    /** The reply has a list of addresses inside a list. */
+    private fun previewUrl(reply: JsonArray): HttpUrl? {
+        val addresses = reply.firstOrNull().texts()
+        return addresses.firstOrNull()?.toHttpUrlOrNull()
     }
 
     private companion object {

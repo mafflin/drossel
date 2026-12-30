@@ -6,6 +6,15 @@ public final class FakeRemote: Sendable {
     public enum Model: String, Sendable {
         case a5100 = "a5100-remote"
         case a6400 = "a6400-remote"
+
+        /// Recorded. The a6400 also needs the part after the question mark.
+        var previewPath: String {
+            switch self {
+            case .a5100: "/postview/pict20261224_200309_0.JPG"
+            case .a6400:
+                "/pict261224_2005440000.JPG?%211234%21%2a%3a%2a%3aimage%2fjpeg%3a%2a%21%21%21%21%21"
+            }
+        }
     }
 
     /// Answers a function's nth call, starting at 1.
@@ -22,6 +31,8 @@ public final class FakeRemote: Sendable {
         public var ignored: Set<String> = []
         /// Whether the reply to a function's nth call gets lost.
         public var loses: @Sendable (_ function: String, _ attempt: Int) -> Bool = { _, _ in false }
+        /// The small copy of a new photo. Nil if the camera doesn't have it.
+        public var preview: @Sendable () -> Data? = { FakeRemote.picture }
         public var liveView: @Sendable (PictureStream) -> Void = FakeRemote.sendPictures
         /// Drops every connection without a reply.
         public var isAsleep = false
@@ -33,6 +44,8 @@ public final class FakeRemote: Sendable {
     }
 
     public static let ok = #"{"id":1,"result":[0]}"#
+    /// For a new photo without a preview.
+    public static let noPreview = #"{"id":1,"result":[[]]}"#
     public static let notAvailable = 1
     public static let noSuchVersion = 14
     public static let shootingFailed = 40400
@@ -118,6 +131,8 @@ public final class FakeRemote: Sendable {
         case servicePath:
             let reply = answerCall(request, current, requests, state)
             return behavior.use { behavior in behavior.isAsleep } ? nil : reply
+        case state.model.previewPath:
+            return current.preview().map { jpeg in Reply(body: jpeg) } ?? .notFound
         case liveViewPath: return Reply(stream: current.liveView)
         default: return .notFound
         }
@@ -134,13 +149,22 @@ public final class FakeRemote: Sendable {
             requests.bodies.append(request.body)
             return requests.functions.count { call in call == function }
         }
-        let liveViewLink = "http://\(request.headers[hostHeader] ?? "")\(liveViewPath)"
         let reply =
-            function == CameraFunction.startLiveView && behavior.answers[function] == nil
-            ? #"{"id":1,"result":["\#(liveViewLink)"]}"#
-            : behavior.answers[function]?(attempt) ?? state.answer(function, request.body)
+            behavior.answers[function]?(attempt) ?? usualAnswer(function, request, state)
         let isApplied = reply == ok && !behavior.ignored.contains(function)
         if isApplied { state.apply(function, request.body) }
         return behavior.loses(function, attempt) ? nil : Reply(text: reply)
+    }
+
+    private static func usualAnswer(
+        _ function: String, _ request: HttpRequest, _ state: FakeRemoteState
+    ) -> String {
+        let address = "http://\(request.headers[hostHeader] ?? "")"
+        return switch function {
+        case CameraFunction.startLiveView: #"{"id":1,"result":["\#(address)\#(liveViewPath)"]}"#
+        case CameraFunction.takePhoto, CameraFunction.awaitPhoto:
+            #"{"id":1,"result":[["\#(address)\#(state.model.previewPath)"]]}"#
+        default: state.answer(function, request.body)
+        }
     }
 }

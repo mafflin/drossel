@@ -57,6 +57,8 @@ data class Remote(
     /** Only set for a moment. */
     val result: Outcome? = null,
     val showsBluetoothTip: Boolean = false,
+    /** Null if there's nothing to show, for example after a burst. */
+    val lastPhoto: LastPhoto? = null,
 ) {
     val isLive: Boolean
         get() = step == Step.DONE

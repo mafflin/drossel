@@ -21,9 +21,13 @@ private val RECORDED_ADDRESS = Regex("http://192\\.168\\.122\\.1:\\d+/sony")
 
 /** Uses replies recorded from real cameras, with made-up pictures. */
 class FakeRemote(private val model: Model) : AutoCloseable {
-    enum class Model(val folder: String) {
-        A5100("a5100-remote"),
-        A6400("a6400-remote"),
+    enum class Model(val folder: String, val previewPath: String) {
+        A5100(folder = "a5100-remote", previewPath = "/postview/pict20261224_200309_0.JPG"),
+        A6400(
+            folder = "a6400-remote",
+            previewPath =
+                "/pict261224_2005440000.JPG?%211234%21%2a%3a%2a%3aimage%2fjpeg%3a%2a%21%21%21%21%21",
+        ),
     }
 
     private val threads = Executors.newCachedThreadPool()
@@ -43,21 +47,13 @@ class FakeRemote(private val model: Model) : AutoCloseable {
 
     val state = FakeRemoteState(model)
     val video = FakeVideo(state, model)
+    val pictures = FakePictures()
 
     /** Can make the camera slow. */
     @Volatile var beforeDescription: () -> Unit = {}
 
     /** Replaces the answer to a function's nth call, starting at 1. */
     val answers = mutableMapOf<String, (Int) -> String>()
-
-    /** By default, sends pictures until the app hangs up. */
-    @Volatile
-    var liveView: FakeLiveView.() -> Unit = {
-        while (true) {
-            picture(picture)
-            Thread.sleep(PICTURE_INTERVAL_MS)
-        }
-    }
 
     /** Names of the called functions. */
     val calls = CopyOnWriteArrayList<String>()
@@ -95,6 +91,9 @@ class FakeRemote(private val model: Model) : AutoCloseable {
 
     private fun answer(exchange: HttpExchange) {
         if (asleep) return
+        // Not only the path, because the a6400 needs the rest too.
+        val isPreview = exchange.requestURI.toString() == model.previewPath
+        if (isPreview) return exchange.send(pictures.preview())
         when (exchange.requestURI.path) {
             DESCRIPTION_PATH -> {
                 beforeDescription()
@@ -103,7 +102,7 @@ class FakeRemote(private val model: Model) : AutoCloseable {
             CALL_PATH -> answerCall(exchange)
             LIVE_VIEW_PATH -> {
                 exchange.sendResponseHeaders(HTTP_OK, 0)
-                FakeLiveView(exchange).liveView()
+                pictures.liveView(FakeLiveView(exchange))
             }
             else -> exchange.send(null)
         }
@@ -133,7 +132,7 @@ class FakeRemote(private val model: Model) : AutoCloseable {
             SonyFunction.GET_WHITE_BALANCES -> resource("${Model.A6400.folder}/white-balances.json")
             SonyFunction.START_LIVE_VIEW -> """{"id":1,"result":["$address$LIVE_VIEW_PATH"]}"""
             SonyFunction.TAKE_PHOTO,
-            SonyFunction.AWAIT_PHOTO -> """{"id":1,"result":[["$address/copy.jpg"]]}"""
+            SonyFunction.AWAIT_PHOTO -> """{"id":1,"result":[["$address${model.previewPath}"]]}"""
             else -> OK
         }
     }
@@ -158,9 +157,6 @@ class FakeRemote(private val model: Model) : AutoCloseable {
 
         /** The answer to something that the camera doesn't allow at the moment. */
         val DECLINED = error(1, "Not Available Now")
-
-        /** Between two pictures of the live view. */
-        private const val PICTURE_INTERVAL_MS = 20L
 
         fun error(code: Int, text: String) = """{"id":1,"error":[$code,"$text"]}"""
 

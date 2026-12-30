@@ -3,47 +3,49 @@ import SwiftUI
 
 /// The live view, with the settings and the shutter next to it.
 struct RemoteView: View {
-    /// What the user does. Belongs to one session.
-    @MainActor private struct Controls {
-        let inspector: RemoteInspector
-        let shutter: ShutterPress
-
-        init(_ session: RemoteSession) {
-            inspector = RemoteInspector(session)
-            shutter = ShutterPress(session)
-        }
-    }
-
     let session: RemoteSession
     let connectAgain: () -> Void
 
-    private static let panelWidth: CGFloat = 300
+    /// Narrower, more settings would be cut off.
+    private static let narrowestPanel: CGFloat = 300
+    /// Until the user drags its edge. Fits the longest white balance.
+    private static let usualPanel: CGFloat = 340
+    /// Of the window's width, for the opened last photo.
+    private static let openPhotoShare: CGFloat = 0.4
 
-    @State private var controls: Controls?
+    @State private var controls: RemoteControls?
+    @State private var windowWidth: CGFloat = 0
 
     var body: some View {
-        HStack(spacing: 0) {
-            LivePicture(display: session.display)
-            VStack(spacing: 0) {
-                if let controls { panel(controls) }
+        LivePicture(display: session.display)
+            .inspector(isPresented: .constant(true)) {
+                VStack(spacing: 0) {
+                    if let controls { panel(controls) }
+                }
+                .frame(maxHeight: .infinity)
+                .inspectorColumnWidth(min: Self.narrowestPanel, ideal: Self.usualPanel)
+                // Without the panel, there would be no shutter.
+                .interactiveDismissDisabled()
             }
-            .frame(width: Self.panelWidth)
-            .frame(maxHeight: .infinity)
-        }
-        .navigationSubtitle(RemoteText.title.text)
-        .keepsMacAwake(!session.display.remote.isLost, withScreen: true)
-        .onChange(of: session, initial: true) { controls = Controls(session) }
+            .navigationSubtitle(RemoteText.title.text)
+            .keepsMacAwake(!session.display.remote.isLost, withScreen: true)
+            .onChange(of: session, initial: true) { controls = RemoteControls(session) }
+            .onGeometryChange(for: CGFloat.self) { geometry in
+                geometry.size.width
+            } action: { width in
+                windowWidth = width
+            }
     }
 
-    @ViewBuilder private func panel(_ controls: Controls) -> some View {
+    @ViewBuilder private func panel(_ controls: RemoteControls) -> some View {
         RemoteInspectorView(
             inspector: controls.inspector, mode: session.display.remote.status?.exposureModeText)
         if case .lost(let mayBeRecording) = session.display.remote.stage {
             LostCard(mayBeRecording: mayBeRecording, connectAgain: connectAgain)
         } else {
             ShutterPanel(
-                remote: session.display.remote, inspector: controls.inspector,
-                shutter: controls.shutter)
+                remote: session.display.remote, controls: controls,
+                openPhotoSide: windowWidth * Self.openPhotoShare)
         }
     }
 }

@@ -174,7 +174,7 @@ class RemoteBurstTest : RemoteControlTestSetup() {
             if (method == SonyFunction.START_LIVE_VIEW && isDuringBurst) Thread.sleep(HANG_MS)
             false
         }
-        fake.liveView = {
+        fake.pictures.liveView = {
             while (
                 SonyFunction.START_CONTINUOUS !in calls || SonyFunction.STOP_CONTINUOUS in calls
             ) {

@@ -28,20 +28,18 @@ extension HTTPURLResponse {
     var length: Int64? { expectedContentLength >= 0 ? expectedContentLength : nil }
 }
 
-/// Reads a whole reply as text.
-final class TextReader: ReplyReader, @unchecked Sendable {
-    /// Far more than any real reply has.
-    private static let mostBytes = 10_000_000
+/// Keeps a whole reply in memory.
+final class WholeReplyReader: ReplyReader, @unchecked Sendable {
+    /// Far more than any real reply has, even an original photo.
+    private static let mostBytes = 100_000_000
 
     private let subject: String
-    private var bytes = Data()
+    private(set) var bytes = Data()
 
     /// `subject` names the request in errors.
     init(subject: String) {
         self.subject = subject
     }
-
-    var text: String { String(decoding: bytes, as: UTF8.self) }
 
     func start(_ response: HTTPURLResponse) throws {
         try response.requireOk(subject)

@@ -22,10 +22,15 @@ import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.getValue
 import androidx.compose.runtime.key
+import androidx.compose.runtime.mutableIntStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.layout.onSizeChanged
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.unit.Dp
@@ -35,7 +40,9 @@ import app.drossel.Remote
 import kotlinx.coroutines.flow.StateFlow
 
 private val TOP_BAR_HEIGHT = 64.dp
-private val CONTROLS_MIN_HEIGHT = 142.dp
+
+/** Of the shutter and what's around it. */
+private val SIDEWAYS_CONTROLS_WIDTH = 160.dp
 
 /** With the usual text size. */
 private val MODE_COLUMN_WIDTH = 48.dp
@@ -55,6 +62,7 @@ fun LiveScreen(
     val live = rememberLiveState(remote, actions)
     KeepDialUpToDate(live)
     val dial = rememberOpenDial(live)
+    LastPhotoSheet(live)
     Surface(Modifier.fillMaxSize(), color = Color.Black, contentColor = Color.White) {
         BoxWithConstraints(Modifier.windowInsetsPadding(WindowInsets.safeDrawing)) {
             if (maxWidth > maxHeight) {
@@ -99,11 +107,12 @@ private fun SidewaysLive(
     )
     DialSpace(live, dial, isVertical = true)
     Column(
-        Modifier.width(HINT_WIDTH).verticalScroll(rememberScrollState()).heightIn(min = height),
-        horizontalAlignment = Alignment.CenterHorizontally,
+        Modifier.width(SIDEWAYS_CONTROLS_WIDTH)
+            .verticalScroll(rememberScrollState())
+            .heightIn(min = height),
         verticalArrangement = Arrangement.Center,
     ) {
-        if (!live.isLost) ShutterColumn(live)
+        if (!live.isLost) SidewaysShutter(live, height)
     }
 }
 
@@ -160,14 +169,20 @@ private fun UprightLive(
         }
     }
     DialSpace(live, dial, isVertical = false)
-    // Keeps its place, so the picture doesn't jump.
-    Column(
-        Modifier.padding(start = 20.dp, end = 20.dp, top = 8.dp, bottom = 16.dp)
-            .heightIn(min = CONTROLS_MIN_HEIGHT)
-    ) {
-        if (live.isLost) {
+    UprightControls(live, onRetry, Modifier.padding(top = 8.dp, bottom = 16.dp))
+}
+
+/** [LostCard] gets the height that the controls had, so the picture doesn't jump. */
+@Composable
+private fun UprightControls(live: LiveState, onRetry: () -> Unit, modifier: Modifier) {
+    var controlsHeight by remember { mutableIntStateOf(0) }
+    if (live.isLost) {
+        val minHeight = with(LocalDensity.current) { controlsHeight.toDp() }
+        Box(modifier.heightIn(min = minHeight).padding(horizontal = 20.dp)) {
             LostCard(live.remote.mayHaveBeenRecording, onRetry)
-        } else {
+        }
+    } else {
+        Column(modifier.onSizeChanged { size -> controlsHeight = size.height }) {
             ShutterRow(live)
         }
     }

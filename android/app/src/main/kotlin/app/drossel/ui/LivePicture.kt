@@ -6,6 +6,7 @@ import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
 import androidx.compose.foundation.gestures.detectTapGestures
 import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.aspectRatio
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.material3.Text
@@ -22,11 +23,11 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.ImageBitmap
 import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.layout.ContentScale
+import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.semantics.stateDescription
 import androidx.compose.ui.text.font.FontWeight
-import androidx.compose.ui.unit.sp
 import app.drossel.R
 import app.drossel.Remote
 import kotlinx.coroutines.flow.StateFlow
@@ -35,7 +36,9 @@ import kotlinx.coroutines.flow.filterNotNull
 const val PICTURE_SHAPE = 640f / 424
 
 private const val LOST_ALPHA = 0.35f
-private val COUNTDOWN_SIZE = 110.sp
+
+/** Of the picture's height, to be read from afar. */
+private const val COUNTDOWN_SHARE = 0.4f
 
 /** The picture turns black during an exposure. */
 private const val DARKEN_MS = 70
@@ -63,9 +66,14 @@ fun LivePicture(remote: Remote, pictures: StateFlow<ByteArray?>, onTap: () -> Un
         }
 
         Blink(isExposing = remote.isShooting && remote.countdown == null)
-        remote.countdown?.let { seconds ->
-            Text("$seconds", fontSize = COUNTDOWN_SIZE, fontWeight = FontWeight.Light)
-        }
+        remote.countdown?.let { seconds -> Countdown(seconds) }
+    }
+
+@Composable
+private fun Countdown(seconds: Int) =
+    BoxWithConstraints(Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
+        val size = with(LocalDensity.current) { (maxHeight * COUNTDOWN_SHARE).toSp() }
+        Text("$seconds", fontSize = size, fontWeight = FontWeight.Light)
     }
 
 /** Skips pictures if the phone can't keep up. Null until the first one. */

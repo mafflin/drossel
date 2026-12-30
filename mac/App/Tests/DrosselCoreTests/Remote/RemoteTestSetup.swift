@@ -89,6 +89,17 @@ final class LiveRemote {
         try await waitUntil { fake.count(function) >= times }
     }
 
+    /// What the camera sends of each new photo.
+    func setPreview(_ preview: @escaping @Sendable () -> Data?) {
+        fake.behavior.use { behavior in behavior.preview = preview }
+    }
+
+    func takeAndLoad(_ preview: Data) async throws {
+        setPreview { preview }
+        session.takePhoto()
+        try await waitUntil { now.lastPhoto == .loaded(preview) && now.canShoot }
+    }
+
     /// Gives the app time for a wrong request.
     func waitForMoreStatuses() async throws {
         let statusCount = fake.count(CameraFunction.getStatus)

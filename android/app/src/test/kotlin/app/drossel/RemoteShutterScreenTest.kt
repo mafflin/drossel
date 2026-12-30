@@ -107,9 +107,22 @@ class RemoteShutterScreenTest : RemoteScreenTestSetup() {
             screen.onAllNodes(value("Self-timer")).fetchSemanticsNodes().isEmpty()
         }
         screen.onNodeWithContentDescription("Self-timer").assertIsDisplayed()
-        tapValue("Shooting")
-        waitFor(value("Shooting") and hasStateDescription("Single"))
+        tapValue("Single")
+        waitFor(chosen("Single"))
         waitFor(value("Self-timer"))
+    }
+
+    @Test
+    fun `tapping the chosen half of the switch does nothing`() {
+        startLive(Model.A6400)
+        waitFor(chosen("Single"))
+
+        tapValue("Single")
+        tapValue("Burst")
+
+        waitFor(chosen("Burst"))
+        waitForCall(SonyFunction.SET_CONTINUOUS)
+        assertEquals(1, fake.calls.count { call -> call == SonyFunction.SET_CONTINUOUS })
     }
 
     @Test
@@ -185,10 +198,10 @@ class RemoteShutterScreenTest : RemoteScreenTestSetup() {
 
     private fun startBurstMode() {
         startLive(Model.A6400)
-        waitFor(value("Shooting") and hasStateDescription("Single"))
-        tapValue("Shooting")
+        waitFor(chosen("Single"))
+        tapValue("Burst")
         waitForCall(SonyFunction.SET_CONTINUOUS)
-        waitFor(value("Shooting") and hasStateDescription("Burst"))
+        waitFor(chosen("Burst"))
         shutter.assertIsEnabled()
     }
 }

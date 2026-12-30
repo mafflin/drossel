@@ -44,9 +44,9 @@ public final class RemoteInspector {
     }
 
     public func canChange(_ setting: RemoteSetting) -> Bool {
-        let isLocked = remote.isBusy || remote.isFocusHeld || remote.isLost || isLoading
         let isStuck = setting == .video && remote.isRecording
-        return !isLocked && !isStuck && isChangeable(setting)
+        let isWaiting = remote.isLocked || isLoading || isStuck
+        return !isWaiting && isChangeable(setting)
     }
 
     public func change(_ wanted: SettingChange) {

@@ -19,6 +19,7 @@ class BurstTrigger(
     private val monitor: StatusMonitor,
     private val settings: SettingSender,
     private val message: OutcomeMessage,
+    private val lastPhoto: LastPhotoLoader,
     private val times: ShootingTimes,
 ) {
     private val display = connection.display
@@ -79,13 +80,19 @@ class BurstTrigger(
         needsStop.value = false
     }
 
-    private suspend fun shoot(released: CompletableDeferred<Unit>): Outcome =
-        try {
-            val hasPhotos = takePhotosUntil(released)
-            if (hasPhotos) Outcome.BURST_TAKEN else Outcome.DECLINED
-        } catch (_: CameraException.Declined) {
-            Outcome.DECLINED
-        }
+    private suspend fun shoot(released: CompletableDeferred<Unit>): Outcome {
+        val hasPhotos =
+            try {
+                takePhotosUntil(released)
+            } catch (_: CameraException.Declined) {
+                false
+            }
+        if (!hasPhotos) return Outcome.DECLINED
+
+        // An older photo would look like one of the burst, which has no preview.
+        lastPhoto.clear()
+        return Outcome.BURST_TAKEN
+    }
 
     /** Returns whether the camera has taken photos. */
     private suspend fun takePhotosUntil(released: CompletableDeferred<Unit>): Boolean {

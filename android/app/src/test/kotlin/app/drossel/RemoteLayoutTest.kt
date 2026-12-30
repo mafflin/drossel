@@ -2,7 +2,6 @@ package app.drossel
 
 import androidx.compose.ui.geometry.Rect
 import androidx.compose.ui.semantics.SemanticsActions
-import androidx.compose.ui.test.SemanticsNodeInteraction
 import androidx.compose.ui.test.assertIsDisplayed
 import androidx.compose.ui.test.assertIsEnabled
 import androidx.compose.ui.test.hasContentDescription
@@ -45,7 +44,7 @@ class RemoteLayoutTest : RemoteScreenTestSetup() {
         startLive(Model.A6400)
         tapValue("ISO")
         dial.assertIsFullyVisible()
-        for (name in inTheRow + "Self-timer" + "Shooting") {
+        for (name in inTheRow + listOf("Self-timer", "Single", "Burst")) {
             screen.onNode(value(name)).assertIsFullyVisible()
         }
         shutter.assertIsFullyVisible()
@@ -61,7 +60,7 @@ class RemoteLayoutTest : RemoteScreenTestSetup() {
     }
 
     @Test
-    @Config(qualifiers = PHONE_SIDEWAYS)
+    @Config(qualifiers = LONG_PHONE_SIDEWAYS)
     fun `messages are on the picture if there's no room above it`() {
         val [message, picture] = takePhotoAndCompare()
         assertTrue(
@@ -92,7 +91,8 @@ class RemoteLayoutTest : RemoteScreenTestSetup() {
             "$values",
         )
         assertTrue(place("Self-timer").bottom <= shutterPlace.top)
-        assertTrue(shutterPlace.bottom <= place("Shooting").top)
+        assertTrue(shutterPlace.right <= place("Single").left)
+        assertTrue(place("Burst").bottom <= place("Single").top)
         assertEquals(SCREEN_MIDDLE_DP, shutterPlace.center.y / screen.density.density, 4f)
         screen.runOnUiThread { app.wifi.lose() }
         waitFor("Connect again")
@@ -118,7 +118,8 @@ class RemoteLayoutTest : RemoteScreenTestSetup() {
         for ([left, right] in values.zipWithNext()) assertTrue(left.right <= right.left, "$values")
         assertEquals(1, values.map { bounds -> bounds.top }.distinct().size)
         assertTrue(shutterPlace.right <= place("Self-timer").left)
-        assertTrue(place("Shooting").right <= shutterPlace.left)
+        assertTrue(shutterPlace.bottom <= place("Single").top)
+        assertTrue(place("Single").right <= place("Burst").left)
         assertEquals(SCREEN_MIDDLE_DP, shutterPlace.center.x / screen.density.density, 1f)
     }
 
@@ -138,7 +139,7 @@ class RemoteLayoutTest : RemoteScreenTestSetup() {
     @Config(qualifiers = PHONE_SIDEWAYS, fontScale = 2f)
     fun `large text in landscape can be scrolled to`() {
         startLive(Model.A6400)
-        for (name in inTheRow + listOf("Self-timer", "Take a photo", "Shooting")) {
+        for (name in inTheRow + listOf("Self-timer", "Take a photo", "Single", "Burst")) {
             screen.onNodeWithContentDescription(name).performScrollTo().assertIsFullyVisible()
         }
         screen.runOnUiThread { app.wifi.lose() }
@@ -167,7 +168,7 @@ class RemoteLayoutTest : RemoteScreenTestSetup() {
         screen.onNodeWithText("Connect").performClick()
         waitFor(hasContentDescription("Live view"))
         screen.onNodeWithText("Loading settings…").assertIsFullyVisible()
-        val others = listOf("Mode", "Self-timer", "Shooting")
+        val others = listOf("Mode", "Self-timer", "Single", "Burst")
         for (name in inTheRow + others) {
             screen.onNodeWithContentDescription(name).assertDoesNotExist()
         }
@@ -204,13 +205,5 @@ class RemoteLayoutTest : RemoteScreenTestSetup() {
             check(getLayouts(layouts))
         }
         assertFalse(layouts.single().hasVisualOverflow, text)
-    }
-
-    /** Unlike assertIsDisplayed, which is happy with a part. */
-    private fun SemanticsNodeInteraction.assertIsFullyVisible() {
-        val node = fetchSemanticsNode()
-        assertEquals(node.size.height.toFloat(), node.boundsInRoot.height, 1f)
-        assertEquals(node.size.width.toFloat(), node.boundsInRoot.width, 1f)
-        assertTrue(node.size.height > 0)
     }
 }

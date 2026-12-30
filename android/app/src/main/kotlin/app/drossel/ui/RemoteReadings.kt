@@ -36,16 +36,19 @@ import androidx.compose.ui.semantics.customActions
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.semantics.stateDescription
 import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.rememberTextMeasurer
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
+import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import app.drossel.R
 import app.drossel.RemoteSetting
 import drossel.camera.ExposureMode
 import drossel.camera.RemoteStatus
 
-/** With the usual text size. */
-private val READING_MIN_WIDTH = 62.dp
+/** Among the widest values. Not the current ones, because the rows would jump when they change. */
+private const val WIDE_VALUE = "1/8000"
+private val VALUE_GAP = 4.dp
 val READING_MIN_HEIGHT = 52.dp
 
 private const val DOUBLE_TAP_MS = 350L
@@ -64,12 +67,18 @@ private const val LARGE_MODE_LENGTH = 2
 fun ReadingRows(readings: List<Reading>, reading: @Composable (Reading, Modifier) -> Unit) =
     BoxWithConstraints(Modifier.fillMaxWidth().padding(start = 6.dp, end = 6.dp, top = 10.dp)) {
         val count = readings.size.coerceAtLeast(1)
-        val isOneRow = maxWidth / count >= READING_MIN_WIDTH * LocalDensity.current.fontScale
+        val isOneRow = maxWidth / count >= wideValueWidth() + VALUE_GAP
         val perRow = if (isOneRow) count else (count + 1) / 2
         Column {
             for (rowReadings in readings.chunked(perRow)) ReadingRow(rowReadings, reading)
         }
     }
+
+@Composable
+private fun wideValueWidth(): Dp {
+    val layout = rememberTextMeasurer().measure(WIDE_VALUE, MaterialTheme.typography.bodyLarge)
+    return with(LocalDensity.current) { layout.size.width.toDp() }
+}
 
 @Composable
 private fun ReadingRow(readings: List<Reading>, reading: @Composable (Reading, Modifier) -> Unit) =

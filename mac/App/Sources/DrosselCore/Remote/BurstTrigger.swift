@@ -11,6 +11,7 @@ final class BurstTrigger {
     private let monitor: StatusMonitor
     private let settings: SettingSender
     private let message: OutcomeMessage
+    private let lastPhoto: LastPhotoLoader
     private let times: ShootingTimes
 
     /// Whether the camera would otherwise go on taking photos.
@@ -20,13 +21,14 @@ final class BurstTrigger {
 
     init(
         _ connection: RemoteConnection, _ monitor: StatusMonitor, _ settings: SettingSender,
-        _ message: OutcomeMessage, _ times: ShootingTimes
+        _ message: OutcomeMessage, _ lastPhoto: LastPhotoLoader, _ times: ShootingTimes
     ) {
         self.connection = connection
         display = connection.display
         self.monitor = monitor
         self.settings = settings
         self.message = message
+        self.lastPhoto = lastPhoto
         self.times = times
     }
 
@@ -72,11 +74,17 @@ final class BurstTrigger {
     }
 
     private func shoot() async throws -> Outcome {
+        let hasPhotos: Bool
         do {
-            return try await takePhotosUntilReleased() ? .burstTaken : .declined
+            hasPhotos = try await takePhotosUntilReleased()
         } catch let error as CameraError where error.isDeclined {
             return .declined
         }
+        if !hasPhotos { return .declined }
+
+        // An older photo would look like one of the burst, which has no preview.
+        lastPhoto.clear()
+        return .burstTaken
     }
 
     /// Returns whether the camera has taken photos.

@@ -81,13 +81,20 @@ struct RemoteCalls: Sendable {
     }
 
     /// Holds up all other requests while shooting, which may only use `callPatiently`.
-    func withoutOthers(_ shoot: @Sendable () async throws -> Void) async throws {
+    func withoutOthers(
+        _ shoot: @Sendable () async throws -> [JsonValue]
+    ) async throws -> [JsonValue] {
         try await turns.wait(shoot)
     }
 
     /// Waits as long as an exposure may take. Only within `withoutOthers`.
-    func callPatiently(_ function: RemoteFunction) async throws {
-        _ = try await send(function, [], Self.firstVersion, clients.makePatient())
+    func callPatiently(_ function: RemoteFunction) async throws -> [JsonValue] {
+        try await send(function, [], Self.firstVersion, clients.makePatient())
+    }
+
+    /// Doesn't wait for its turn, so it doesn't hold up other requests.
+    func fetchFile(_ url: URL, subject: String) async throws -> Data {
+        try await clients.usual.fetchBytes(Self.request(url), subject: subject)
     }
 
     private func send(

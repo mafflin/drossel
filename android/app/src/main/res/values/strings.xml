@@ -205,6 +205,9 @@
     <string name="burst">Burst</string>
     <string name="photo">Photo</string>
     <string name="video">Video</string>
+    <string name="last_photo">Last photo</string>
+    <string name="loading_last_photo">Loading the last photo</string>
+    <string name="preview_note">Preview. To download the original, use Send to Smartphone on the camera.</string>
     <string name="self_timer">Self-timer</string>
     <string name="exposure_compensation">Exposure compensation</string>
     <string name="off">Off</string>

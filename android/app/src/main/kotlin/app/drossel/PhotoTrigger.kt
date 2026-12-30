@@ -4,6 +4,7 @@ import drossel.camera.CameraException
 import kotlin.time.Duration.Companion.seconds
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
+import okhttp3.HttpUrl
 
 /** Focuses and takes single photos. */
 class PhotoTrigger(
@@ -11,6 +12,7 @@ class PhotoTrigger(
     private val monitor: StatusMonitor,
     private val settings: SettingSender,
     private val message: OutcomeMessage,
+    private val lastPhoto: LastPhotoLoader,
     private val times: ShootingTimes,
 ) {
     private val display = connection.display
@@ -81,7 +83,8 @@ class PhotoTrigger(
 
     private suspend fun shoot(): Outcome =
         try {
-            shootWithCountdown()
+            val previewUrl = shootWithCountdown()
+            lastPhoto.load(previewUrl)
             Outcome.TAKEN
         } catch (_: CameraException.NoPhotoTaken) {
             Outcome.NO_FOCUS
@@ -89,14 +92,17 @@ class PhotoTrigger(
             Outcome.DECLINED
         } catch (_: CameraException) {
             // Never send it again, because that could take another photo.
+            // If this one was taken, the photo before would look like it.
+            lastPhoto.clear()
             Outcome.UNSURE
         }
 
-    private suspend fun shootWithCountdown() {
+    /** Returns where the photo's preview is. */
+    private suspend fun shootWithCountdown(): HttpUrl? {
         val selfTimer = display.current?.status?.selfTimer ?: 0
         val countdownJob = connection.scope.launch { countDown(selfTimer) }
         try {
-            connection.remote.takePhoto()
+            return connection.remote.takePhoto()
         } finally {
             countdownJob.cancel()
             display.change { remote -> remote.copy(countdown = null) }

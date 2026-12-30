@@ -60,8 +60,10 @@ fun WifiForm(
     val passwordFocus = Modifier.focusRequester(passwordField)
     LaunchedEffect(Unit) { if (onSsid == null) passwordField.requestFocus() }
 
+    // Sideways, the fields are next to each other and need the whole width.
+    val width = if (isSideways()) Modifier else Centered
     Column(
-        Modifier.fillMaxSize().imePadding().verticalScroll(scroll).padding(16.dp),
+        Modifier.fillMaxSize().imePadding().verticalScroll(scroll).padding(16.dp).then(width),
         verticalArrangement = Arrangement.SpaceBetween,
     ) {
         Column(

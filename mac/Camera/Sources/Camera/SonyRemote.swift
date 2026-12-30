@@ -20,6 +20,8 @@ public actor SonyRemote {
 
     /// Newest first. 1.1 added the focus, 1.2 bursts.
     private static let statusVersions = ["1.2", "1.1", RemoteCalls.firstVersion]
+    /// For error messages.
+    private static let previewSubject = "the preview"
     private static let noColorTemperature = -1
     private static let whiteBalanceField = "whiteBalanceMode"
 
@@ -82,8 +84,16 @@ public actor SonyRemote {
 
     /// Returns once the photo is on the camera's card, including the self-timer. The camera may
     /// still take it if this fails or is cancelled.
-    public func takePhoto() async throws {
+    ///
+    /// The result is for `fetchPreview`, or nil if the camera has no preview.
+    @discardableResult
+    public func takePhoto() async throws -> URL? {
         try await RemoteShutter(calls: calls).takePhoto()
+    }
+
+    /// A JPEG of about 2 megapixels. Doesn't hold up other requests.
+    public func fetchPreview(_ url: URL) async throws -> Data {
+        try await calls.fetchFile(url, subject: Self.previewSubject)
     }
 
     public func setBurst(_ isBurst: Bool) async throws {

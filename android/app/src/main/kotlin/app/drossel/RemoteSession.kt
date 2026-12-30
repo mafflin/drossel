@@ -28,10 +28,11 @@ class RemoteSession(
     private val message = OutcomeMessage(connection, times.messages)
     private val tip = BluetoothTip(connection, times.messages, isBluetoothOn)
     private val monitor = StatusMonitor(connection, tip)
+    private val lastPhoto = LastPhotoLoader(connection)
 
     val settings = SettingSender(connection, monitor, message, times.settings)
-    val photo = PhotoTrigger(connection, monitor, settings, message, times.shooting)
-    val burst = BurstTrigger(connection, monitor, settings, message, times.shooting)
+    val photo = PhotoTrigger(connection, monitor, settings, message, lastPhoto, times.shooting)
+    val burst = BurstTrigger(connection, monitor, settings, message, lastPhoto, times.shooting)
     val video = VideoTrigger(connection, monitor, settings, message, times.video)
 
     /** Never returns. Fails when the camera is gone. */

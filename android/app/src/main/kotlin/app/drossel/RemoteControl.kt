@@ -168,6 +168,7 @@ class RemoteControl(
                 isBursting = false,
                 videoStep = null,
                 result = null,
+                lastPhoto = null,
             )
         }
     }

@@ -5,10 +5,13 @@ import androidx.compose.runtime.getValue
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.semantics.SemanticsActions
 import androidx.compose.ui.test.SemanticsMatcher
+import androidx.compose.ui.test.SemanticsNodeInteraction
 import androidx.compose.ui.test.TouchInjectionScope
 import androidx.compose.ui.test.hasClickAction
 import androidx.compose.ui.test.hasContentDescription
 import androidx.compose.ui.test.hasText
+import androidx.compose.ui.test.isEnabled
+import androidx.compose.ui.test.isSelected
 import androidx.compose.ui.test.junit4.v2.createAndroidComposeRule
 import androidx.compose.ui.test.onNodeWithContentDescription
 import androidx.compose.ui.test.onNodeWithText
@@ -24,12 +27,15 @@ import drossel.camera.FakeRemote.Model
 import drossel.camera.RemoteTiming
 import drossel.camera.SonyRemote
 import java.util.concurrent.atomic.AtomicBoolean
+import kotlin.test.assertEquals
+import kotlin.test.assertTrue
 import kotlin.time.Duration.Companion.milliseconds
 import kotlin.time.Duration.Companion.seconds
 import org.junit.After
 import org.junit.Rule
 import org.junit.runner.RunWith
 import org.robolectric.RobolectricTestRunner
+import org.robolectric.RuntimeEnvironment
 import org.robolectric.annotation.Config
 import org.robolectric.annotation.GraphicsMode
 
@@ -105,7 +111,14 @@ abstract class RemoteScreenTestSetup {
     protected val dial
         get() = screen.onNode(isDial)
 
+    /** Ready to be opened. */
+    protected val miniature
+        get() = value("Last photo") and isEnabled()
+
     protected val isDial = SemanticsMatcher.keyIsDefined(SemanticsActions.SetProgress)
+
+    /** One half of the switch below the shutter. */
+    protected fun chosen(name: String) = value(name) and isSelected()
 
     protected fun start(kind: Model) {
         app.cameras.forgetAll()
@@ -113,8 +126,17 @@ abstract class RemoteScreenTestSetup {
         screen.runOnUiThread {
             val code = if (kind == Model.A5100) "ILCE-5100" else "ILCE-6400"
             app.cameras.save(SavedCamera(ssidOf(code), PASSWORD))
-            screen.activity.setContent { DrosselRoot(model) }
+            showApp()
         }
+    }
+
+    /** Android starts the activity again. */
+    protected fun rotateTo(qualifiers: String) {
+        RuntimeEnvironment.setQualifiers(qualifiers)
+        screen.activityRule.scenario.recreate()
+        // Instead of the activity's own model, which has no camera.
+        screen.runOnUiThread { showApp() }
+        screen.waitForIdle()
     }
 
     protected fun startLive(kind: Model) {
@@ -127,10 +149,15 @@ abstract class RemoteScreenTestSetup {
         waitFor(hasContentDescription("Live view"))
     }
 
+    protected fun takePhoto() {
+        shutter.performClick()
+        waitFor(miniature)
+    }
+
     /** Call it before [connect]. Returns what pauses the live view. */
     protected fun sendPicturesUntilPaused(): () -> Unit {
         val isPaused = AtomicBoolean(false)
-        fake.liveView = {
+        fake.pictures.liveView = {
             while (!isPaused.get()) {
                 picture(FakeRemote.picture)
                 Thread.sleep(PICTURE_INTERVAL_MS)
@@ -190,4 +217,14 @@ abstract class RemoteScreenTestSetup {
         screen.onNode(what).fetchSemanticsNode().boundsInRoot
 
     protected fun place(name: String) = place(hasContentDescription(name))
+
+    /** Unlike assertIsDisplayed, which is happy with a part. */
+    protected fun SemanticsNodeInteraction.assertIsFullyVisible() {
+        val node = fetchSemanticsNode()
+        assertEquals(node.size.height.toFloat(), node.boundsInRoot.height, absoluteTolerance = 1f)
+        assertEquals(node.size.width.toFloat(), node.boundsInRoot.width, absoluteTolerance = 1f)
+        assertTrue(node.size.height > 0)
+    }
+
+    private fun showApp() = screen.activity.setContent { DrosselRoot(model) }
 }
