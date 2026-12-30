@@ -93,7 +93,7 @@ struct RemoteStatusReply {
         status.isRecording = current(.activity) == Self.recording
         status.recordingTime = number(.recordingTime)
         status.isVideo = current(.shootingKind) == SonyRemote.videoKind
-        status.focus = current(.focus).flatMap { name in Focus(rawValue: name) }
+        status.focus = current(.focus).flatMap { name in Focus(sonyName: name) }
         status.exposureMode = current(.exposureMode)
     }
 

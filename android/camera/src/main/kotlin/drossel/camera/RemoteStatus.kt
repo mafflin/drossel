@@ -141,7 +141,13 @@ public enum class Focus(private val sonyName: String) {
     FAILED("Failed");
 
     internal companion object {
-        fun of(sonyName: String): Focus? = entries.find { focus -> focus.sonyName == sonyName }
+        /** The a6400 also says it in bursts. */
+        private const val FOCUSED_ON_MOVING_SUBJECT = "Focused With Following Subject Movement"
+
+        fun of(sonyName: String): Focus? {
+            if (sonyName == FOCUSED_ON_MOVING_SUBJECT) return FOCUSED
+            return entries.find { focus -> focus.sonyName == sonyName }
+        }
     }
 }
 

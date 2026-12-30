@@ -27,6 +27,14 @@ public enum Focus: String, Sendable {
     case focusing = "Focusing"
     case focused = "Focused"
     case failed = "Failed"
+
+    /// The a6400 also says it in bursts.
+    private static let focusedOnMovingSubject = "Focused With Following Subject Movement"
+
+    init?(sonyName: String) {
+        let isOnMovingSubject = sonyName == Self.focusedOnMovingSubject
+        self.init(rawValue: isOnMovingSubject ? Self.focused.rawValue : sonyName)
+    }
 }
 
 /// A step is a third or half a stop (EV).

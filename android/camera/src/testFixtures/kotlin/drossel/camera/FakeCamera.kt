@@ -75,10 +75,10 @@ class FakeCamera : AutoCloseable {
         losesNextListing = true
     }
 
-    /** Recorded from a real a5100 in Send to Smartphone mode. */
-    fun describeA5100() {
-        files["/$PUSH_DESCRIPTION"] = resource("$A5100/$PUSH_DESCRIPTION")
-        files["/$IMAGING_DESCRIPTION"] = resource("$A5100/$IMAGING_DESCRIPTION")
+    /** Recorded from a real a5100, by default in Send to Smartphone mode. */
+    fun describeA5100(recordings: String = A5100) {
+        files["/$PUSH_DESCRIPTION"] = resource("$recordings/$PUSH_DESCRIPTION")
+        files["/$IMAGING_DESCRIPTION"] = resource("$recordings/$IMAGING_DESCRIPTION")
     }
 
     /** Recorded from a real a5100 with one photo. */
@@ -98,7 +98,7 @@ class FakeCamera : AutoCloseable {
 
     /** Recorded in Select on Smartphone mode: 29 photos and 2 videos from 6 days. */
     fun playA5100Card() {
-        describeA5100()
+        describeA5100(A5100_CARD)
         playCard(A5100_CARD, session = "0000000002", days = 1..6)
     }
 

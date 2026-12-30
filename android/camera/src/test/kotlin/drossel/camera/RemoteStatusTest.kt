@@ -87,6 +87,16 @@ class RemoteStatusTest : RemoteTestSetup() {
     }
 
     @Test
+    fun `notices when the camera has focused on a moving subject`() = run {
+        val fake = fake(Model.A6400)
+        val remote = connectedRemote(fake)
+
+        fake.show(StatusField.FOCUS, StatusValue.FOCUSED_ON_MOVING_SUBJECT)
+
+        assertEquals(Focus.FOCUSED, remote.fetchStatus().focus)
+    }
+
+    @Test
     fun `lists the white balances that need nothing else`() = run {
         val fake = fake(Model.A6400)
         val remote = connectedRemote(fake)

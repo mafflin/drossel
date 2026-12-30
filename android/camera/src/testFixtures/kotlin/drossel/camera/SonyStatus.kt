@@ -33,5 +33,6 @@ object StatusValue {
     const val NOT_FOCUSING = "Not Focusing"
     const val FOCUSING = "Focusing"
     const val FOCUSED = "Focused"
+    const val FOCUSED_ON_MOVING_SUBJECT = "Focused With Following Subject Movement"
     const val FOCUS_FAILED = "Failed"
 }

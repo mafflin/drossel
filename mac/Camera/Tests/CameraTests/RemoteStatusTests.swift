@@ -28,6 +28,15 @@ struct RemoteStatusTests {
         #expect(status.canSetVideo && !status.canFocus && !status.canSetWhiteBalance)
     }
 
+    @Test func `notices when the camera has focused on a moving subject`() async throws {
+        let remote = try await connect(fake)
+        fake.state.values.use { values in
+            values.status.replace(
+                "Not Focusing", with: "Focused With Following Subject Movement")
+        }
+        #expect(try await remote.status().focus == .focused)
+    }
+
     @Test func `says if the camera hasn't sent all values yet`() async throws {
         let remote = try await connect(fake)
         fake.state.leaveOut("isoSpeedRate")

@@ -32,6 +32,7 @@ extension FakeCamera {
     private static let device = "dd"
     private static let a5100Descriptions = [mediaServer, "DigitalImagingDesc"]
     private static let a5100 = "a5100"
+    private static let a5100Card = "a5100-card"
     private static let a6400Card = "a6400-card"
 
     /// Recorded from a real a5100 with one photo.
@@ -47,8 +48,8 @@ extension FakeCamera {
 
     /// Recorded in Select on Smartphone mode: 29 photos and 2 videos from 6 days.
     public func playA5100Card() {
-        playDescriptions(Self.a5100, Self.a5100Descriptions)
-        playCard("a5100-card", session: "0000000002", days: 1...6)
+        playDescriptions(Self.a5100Card, Self.a5100Descriptions)
+        playCard(Self.a5100Card, session: "0000000002", days: 1...6)
     }
 
     /// Recorded in Select on Smartphone mode, but only 3 of 17 days.
