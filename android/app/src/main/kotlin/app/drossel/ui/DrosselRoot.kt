@@ -185,6 +185,7 @@ private fun RemotePlace(model: AppViewModel, remote: Remote) =
                         stopBurst = model::stopBurst,
                         holdFocus = model::holdFocus,
                         releaseFocus = model::releaseFocus,
+                        setNextTimer = model::setNextTimer,
                     ),
                 video =
                     VideoActions(

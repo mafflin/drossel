@@ -70,8 +70,8 @@ fun dialValues(
         RemoteSetting.SHUTTER_SPEED -> shutterSpeedValues(status, change)
         RemoteSetting.ISO -> isoValues(status, change)
         RemoteSetting.EXPOSURE -> exposureValues(status.exposureCompensation, change)
-        RemoteSetting.TIMER -> timerValues(status, change)
-        // Their buttons switch between two values.
+        // Each tap on their buttons sets the next value.
+        RemoteSetting.TIMER,
         RemoteSetting.BURST,
         RemoteSetting.VIDEO ->
             DialValues(texts = emptyList(), current = NOT_IN_LIST, ruler = null) {}
@@ -135,16 +135,6 @@ private fun exposureValues(
         exposure?.run { rulerOf(steps.toList()) { step -> step % stepsPerStop == 0 } },
     ) { step ->
         change(SettingChange.Exposure(step))
-    }
-
-@Composable
-private fun timerValues(status: RemoteStatus, change: (SettingChange) -> Unit) =
-    dialValues(
-        status.selfTimerChoices,
-        status.selfTimer,
-        { seconds -> timerText(seconds) },
-    ) { seconds ->
-        change(SettingChange.Timer(seconds))
     }
 
 /** Numbers at 200, 400, 800 and so on. There's no room for 100 next to Auto. */

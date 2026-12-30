@@ -4,9 +4,7 @@ import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
-import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
-import androidx.compose.foundation.layout.widthIn
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
@@ -21,41 +19,19 @@ import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import app.drossel.R
 import app.drossel.Remote
-import app.drossel.RemoteSetting
 
 val HINT_WIDTH = 108.dp
 
-/** The buttons next to the shutter. */
-private val SIDE_BUTTON_SIZE = 54.dp
-private val SIDE_ICON_HEIGHT = 38.dp
-private val SIDE_TEXT_HEIGHT = 20.dp
-
 @Composable
-fun ShutterRow(live: LiveState, dial: OpenDial?) {
+fun ShutterRow(live: LiveState) {
     Row(verticalAlignment = Alignment.CenterVertically) {
-        Box(Modifier.weight(1f), contentAlignment = Alignment.Center) {
-            BesideReading(live, dial, shootingSetting(live.remote))
-        }
+        Box(Modifier.weight(1f), contentAlignment = Alignment.Center) { ShootingTile(live) }
         LiveShutter(live)
         Box(Modifier.weight(1f), contentAlignment = Alignment.Center) {
-            if (!live.remote.showsVideo) BesideReading(live, dial, RemoteSetting.TIMER)
+            if (!live.remote.showsVideo) TimerTile(live)
         }
     }
     Hint(live.remote, live.press, Modifier.padding(top = 12.dp))
-}
-
-/** If a camera has both, videos can be chosen on the camera. */
-private fun shootingSetting(remote: Remote): RemoteSetting {
-    val hasBurst = remote.status?.isBurst != null
-    return if (hasBurst && !remote.showsVideo) RemoteSetting.BURST else RemoteSetting.VIDEO
-}
-
-/** For the settings next to the shutter. */
-@Composable
-private fun BesideReading(live: LiveState, dial: OpenDial?, setting: RemoteSetting) {
-    val reading = readingOf(setting, live.loadedStatus) ?: return
-    val size = Modifier.widthIn(min = SIDE_BUTTON_SIZE).heightIn(min = SIDE_BUTTON_SIZE)
-    LiveReading(live, dial, reading, size)
 }
 
 @Composable
@@ -97,23 +73,14 @@ private fun lookOf(remote: Remote): ShutterLook =
     }
 
 @Composable
-fun ShutterColumn(live: LiveState, dial: OpenDial?) {
-    val fontScale = LocalDensity.current.fontScale
-    val sideHeight = SIDE_ICON_HEIGHT + SIDE_TEXT_HEIGHT * fontScale
+fun ShutterColumn(live: LiveState) {
+    val tileHeight = tileSize()
     val hintHeight = tallestHint(HINT_WIDTH)
-    Box(
-        Modifier.padding(top = hintHeight, bottom = 28.dp).height(sideHeight),
-        contentAlignment = Alignment.BottomCenter,
-    ) {
-        if (!live.remote.showsVideo) BesideReading(live, dial, RemoteSetting.TIMER)
+    Box(Modifier.padding(top = hintHeight, bottom = 28.dp).height(tileHeight)) {
+        if (!live.remote.showsVideo) TimerTile(live)
     }
     LiveShutter(live)
-    Box(
-        Modifier.padding(top = 28.dp).height(sideHeight),
-        contentAlignment = Alignment.TopCenter,
-    ) {
-        BesideReading(live, dial, shootingSetting(live.remote))
-    }
+    Box(Modifier.padding(top = 28.dp).height(tileHeight)) { ShootingTile(live) }
     Box(Modifier.height(hintHeight)) { Hint(live.remote, live.press) }
 }
 

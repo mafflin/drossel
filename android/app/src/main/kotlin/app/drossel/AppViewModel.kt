@@ -110,6 +110,8 @@ class AppViewModel(application: Application) : AndroidViewModel(application) {
 
     fun changeSetting(change: SettingChange) = app.remoteControl.set(change)
 
+    fun setNextTimer() = app.remoteControl.setNextTimer()
+
     fun loadWhiteBalances() = app.remoteControl.loadWhiteBalances()
 
     /** Goes back to the photos, or home if the camera is gone. */

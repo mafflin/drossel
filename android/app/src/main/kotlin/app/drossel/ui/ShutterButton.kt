@@ -1,19 +1,25 @@
 package app.drossel.ui
 
 import androidx.annotation.StringRes
+import androidx.compose.animation.animateColorAsState
+import androidx.compose.animation.core.Animatable
+import androidx.compose.animation.core.RepeatMode
+import androidx.compose.animation.core.Spring
+import androidx.compose.animation.core.animateDpAsState
+import androidx.compose.animation.core.infiniteRepeatable
+import androidx.compose.animation.core.spring
+import androidx.compose.animation.core.tween
 import androidx.compose.foundation.background
-import androidx.compose.foundation.border
 import androidx.compose.foundation.focusable
 import androidx.compose.foundation.gestures.awaitEachGesture
 import androidx.compose.foundation.gestures.awaitFirstDown
 import androidx.compose.foundation.layout.Box
-import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
-import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.State
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.remember
@@ -21,6 +27,7 @@ import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.alpha
+import androidx.compose.ui.draw.scale
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.input.key.Key
@@ -37,17 +44,22 @@ import androidx.compose.ui.semantics.disabled
 import androidx.compose.ui.semantics.onClick
 import androidx.compose.ui.semantics.role
 import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import app.drossel.R
 
 private val PRESS_KEYS = setOf(Key.Enter, Key.Spacebar, Key.DirectionCenter)
 
 private val SHUTTER_SIZE = 84.dp
-private val RING_WIDTH = 5.dp
-private val DISC_SIZE = 64.dp
-private val PRESSED_DISC_SIZE = 54.dp
-private val STOP_SQUARE_SIZE = 32.dp
+private val DISC_SIZE = 73.dp
+private val PRESSED_DISC_SIZE = 64.dp
+
+/** While the camera is busy, and for the square that stops a recording. */
+private val SMALL_DISC_SIZE = 43.dp
 private val STOP_SQUARE_CORNER = 8.dp
+
+private const val BUSY_SCALE = 1.25f
+private const val BUSY_GROW_MS = 600
 private const val DISABLED_ALPHA = 0.38f
 
 private const val HOLD_MS = 300L
@@ -104,6 +116,7 @@ fun ShutterButton(press: Press, state: ShutterState, actions: ShutterActions) {
     Box(
         Modifier.size(SHUTTER_SIZE)
             .alpha(if (isVisible) 1f else DISABLED_ALPHA)
+            .background(RemoteColors.control, CircleShape)
             .semantics {
                 role = Role.Button
                 contentDescription = label
@@ -115,7 +128,6 @@ fun ShutterButton(press: Press, state: ShutterState, actions: ShutterActions) {
             .pointerInput(Unit) { awaitEachGesture { with(finger) { awaitPress() } } },
         contentAlignment = Alignment.Center,
     ) {
-        ShutterRing(state.isBusy)
         ShutterDisc(press, state)
     }
 }
@@ -126,38 +138,58 @@ private fun Modifier.onPressKey(onPress: () -> Unit) = onKeyEvent { event ->
     isPressKey
 }
 
-@Composable
-private fun ShutterRing(isBusy: Boolean) {
-    if (isBusy) {
-        CircularProgressIndicator(
-            Modifier.fillMaxSize(),
-            color = Color.White,
-            strokeWidth = RING_WIDTH,
-            trackColor = RemoteColors.track,
-        )
-    } else {
-        Box(Modifier.fillMaxSize().border(RING_WIDTH, Color.White, CircleShape))
-    }
-}
-
+/** Shrinks while pressed, and becomes a square to stop a recording. */
 @Composable
 private fun ShutterDisc(press: Press, state: ShutterState) {
-    val color =
-        when {
-            state.isBusy || press == Press.AWAY -> RemoteColors.inactive
-            state.look != ShutterLook.PHOTO -> RemoteColors.recording
-            press == Press.ON -> MaterialTheme.colorScheme.primary
-            else -> Color.White
-        }
     val isSquare = state.look == ShutterLook.STOP && !state.isBusy
-    val size =
-        when {
-            isSquare -> STOP_SQUARE_SIZE
-            press == Press.NONE -> DISC_SIZE
-            else -> PRESSED_DISC_SIZE
+    val size by
+        animateDpAsState(
+            discSize(press, isSmall = isSquare || state.isBusy),
+            spring(Spring.DampingRatioMediumBouncy, Spring.StiffnessMedium),
+            label = "disc size",
+        )
+    val corner by
+        animateDpAsState(
+            if (isSquare) STOP_SQUARE_CORNER else DISC_SIZE / 2,
+            label = "disc corner",
+        )
+    val color by animateColorAsState(discColor(press, state), label = "disc color")
+    Box(
+        Modifier.scale(discScale(state.isBusy))
+            .size(size)
+            .background(color, RoundedCornerShape(corner))
+    )
+}
+
+private fun discSize(press: Press, isSmall: Boolean): Dp =
+    when {
+        isSmall -> SMALL_DISC_SIZE
+        press == Press.NONE -> DISC_SIZE
+        else -> PRESSED_DISC_SIZE
+    }
+
+@Composable
+private fun discColor(press: Press, state: ShutterState): Color =
+    when {
+        press == Press.AWAY -> RemoteColors.inactive
+        state.look != ShutterLook.PHOTO -> RemoteColors.recordButton
+        press == Press.ON && !state.isBusy -> MaterialTheme.colorScheme.primary
+        else -> Color.White
+    }
+
+/** Grows and shrinks while the camera is busy, then eases back. */
+@Composable
+private fun discScale(isBusy: Boolean): Float {
+    val scale = remember { Animatable(1f) }
+    LaunchedEffect(isBusy) {
+        if (isBusy) {
+            val growAndShrink = infiniteRepeatable<Float>(tween(BUSY_GROW_MS), RepeatMode.Reverse)
+            scale.animateTo(BUSY_SCALE, growAndShrink)
+        } else {
+            scale.animateTo(1f)
         }
-    val shape = if (isSquare) RoundedCornerShape(STOP_SQUARE_CORNER) else CircleShape
-    Box(Modifier.size(size).background(color, shape))
+    }
+    return scale.value
 }
 
 /** Turns touches and clicks into actions. */

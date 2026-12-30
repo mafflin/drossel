@@ -105,6 +105,10 @@ object RemoteColors {
     val inactive = Color(0xFF777777)
     val good = Color(0xFF7EE095)
     val recording = Color(0xFFF2453D)
+
+    /** Behind the shutter and the buttons next to it. */
+    val control = Color(0xFF333333)
+    val recordButton = Color(0xFFD93025)
 }
 
 /** For a camera's [card], and a stronger [swatch] for choosing its color. */

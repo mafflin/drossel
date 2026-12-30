@@ -1,11 +1,14 @@
 package app.drossel
 
 import androidx.compose.ui.semantics.SemanticsActions
+import androidx.compose.ui.test.assert
 import androidx.compose.ui.test.assertIsDisplayed
 import androidx.compose.ui.test.assertIsEnabled
 import androidx.compose.ui.test.assertIsNotEnabled
 import androidx.compose.ui.test.hasStateDescription
 import androidx.compose.ui.test.hasText
+import androidx.compose.ui.test.isEnabled
+import androidx.compose.ui.test.isToggleable
 import androidx.compose.ui.test.onNodeWithContentDescription
 import androidx.compose.ui.test.performClick
 import androidx.compose.ui.test.performSemanticsAction
@@ -137,6 +140,47 @@ class RemoteShutterScreenTest : RemoteScreenTestSetup() {
         assertFalse(SonyFunction.STOP_CONTINUOUS in fake.calls)
         shutter.performSemanticsAction(SemanticsActions.OnClick)
         waitForCall(SonyFunction.STOP_CONTINUOUS)
+    }
+
+    @Test
+    fun `each tap sets the next self-timer, and it's off after the last`() {
+        startLive(Model.A6400)
+        waitFor(value("Self-timer") and hasStateDescription("Off"))
+
+        for (time in listOf("2 s", "5 s", "10 s", "Off")) {
+            tapValue("Self-timer")
+            waitFor(value("Self-timer") and hasStateDescription(time))
+        }
+
+        waitForSetting(SonyFunction.SET_SELF_TIMER, "0")
+    }
+
+    @Test
+    fun `the self-timer has no dial`() {
+        startLive(Model.A6400)
+
+        tapValue("Self-timer")
+
+        waitForCall(SonyFunction.SET_SELF_TIMER)
+        dial.assertDoesNotExist()
+    }
+
+    @Test
+    fun `the self-timer can't be tapped right after switching to bursts`() {
+        startBurstMode()
+
+        screen.onNode(value("Self-timer") and isEnabled()).assertDoesNotExist()
+    }
+
+    @Test
+    fun `the self-timer is a button for screen readers, not a checkbox`() {
+        startLive(Model.A6400)
+        waitFor(value("Self-timer"))
+
+        screen.onNode(value("Self-timer")).performSemanticsAction(SemanticsActions.OnClick)
+
+        waitFor(value("Self-timer") and hasStateDescription("2 s"))
+        screen.onNode(value("Self-timer")).assert(isToggleable().not())
     }
 
     private fun startBurstMode() {

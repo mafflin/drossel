@@ -143,7 +143,7 @@ abstract class RemoteScreenTestSetup {
     protected fun remoteActions(loadWhiteBalances: () -> Unit = {}) =
         RemoteActions(
             setWatched = {},
-            shooting = ShootingActions({}, {}, {}, {}, {}),
+            shooting = ShootingActions({}, {}, {}, {}, {}, {}),
             video = VideoActions({}, {}, {}),
             change = {},
             loadWhiteBalances = loadWhiteBalances,

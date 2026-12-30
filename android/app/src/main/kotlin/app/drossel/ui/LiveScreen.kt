@@ -103,7 +103,7 @@ private fun SidewaysLive(
         horizontalAlignment = Alignment.CenterHorizontally,
         verticalArrangement = Arrangement.Center,
     ) {
-        if (!live.isLost) ShutterColumn(live, dial)
+        if (!live.isLost) ShutterColumn(live)
     }
 }
 
@@ -168,7 +168,7 @@ private fun UprightLive(
         if (live.isLost) {
             LostCard(live.remote.mayHaveBeenRecording, onRetry)
         } else {
-            ShutterRow(live, dial)
+            ShutterRow(live)
         }
     }
 }

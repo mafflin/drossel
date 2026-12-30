@@ -2,6 +2,7 @@ package app.drossel
 
 import drossel.camera.FakeRemote
 import drossel.camera.FakeRemote.Model
+import drossel.camera.RemoteStatus
 import drossel.camera.SonyFunction
 import drossel.camera.StatusEntry
 import drossel.camera.StatusField
@@ -40,6 +41,22 @@ class RemoteSettingsTest : RemoteControlTestSetup() {
         assertEquals(listOf("\"8.0\""), sent(SonyFunction.SET_APERTURE))
         assertEquals(listOf("\"1/250\""), sent(SonyFunction.SET_SHUTTER_SPEED))
         assertEquals(listOf("\"400\""), sent(SonyFunction.SET_ISO))
+    }
+
+    @Test
+    fun `quick timer changes add up`() = live {
+        repeat(2) { control.setNextTimer() }
+
+        assertEquals(5, now.status?.selfTimer) // Of 0, 2, 5 and 10 seconds.
+    }
+
+    @Test
+    fun `the timer stays off right after switching to bursts`() = live {
+        control.set(SettingChange.Burst(isBurst = true))
+
+        control.setNextTimer()
+
+        assertEquals(RemoteStatus.TIMER_OFF, now.status?.selfTimer)
     }
 
     @Test

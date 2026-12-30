@@ -25,6 +25,7 @@ class ShootingActions(
     val stopBurst: () -> Unit,
     val holdFocus: () -> Unit,
     val releaseFocus: () -> Unit,
+    val setNextTimer: () -> Unit,
 )
 
 class VideoActions(

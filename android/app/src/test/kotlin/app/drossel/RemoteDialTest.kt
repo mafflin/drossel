@@ -29,15 +29,13 @@ private const val LONGER_THAN_GAP_MS = 3_000L
 
 class RemoteDialTest : RemoteScreenTestSetup() {
     @Test
-    fun `change the self-timer and the exposure`() {
+    fun `change the exposure`() {
         startLive(Model.A6400)
-        tapValue("Self-timer")
-        turnTo(2) // Of 0, 2, 5 and 10 seconds.
-        waitForSetting(SonyFunction.SET_SELF_TIMER, "5")
 
         tapValue("Exposure compensation")
         turnTo(11) // From −15 on.
         waitForSetting(SonyFunction.SET_EXPOSURE_COMPENSATION, "-4")
+
         repeat(2) { tapValue("Exposure compensation") }
         waitForSetting(SonyFunction.SET_EXPOSURE_COMPENSATION, "0")
 

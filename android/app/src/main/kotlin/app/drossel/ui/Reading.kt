@@ -19,11 +19,7 @@ class Reading(
     /** If null, [sign] is shown instead. */
     @DrawableRes val icon: Int?,
     @StringRes val sign: Int,
-) {
-    /** Whether it's next to the shutter. */
-    val isBeside
-        get() = setting in BESIDE_SHUTTER
-}
+)
 
 fun changeableSettings(status: RemoteStatus?): Set<RemoteSetting> =
     RemoteSetting.entries.filterTo(mutableSetOf()) { setting ->

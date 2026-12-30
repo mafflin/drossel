@@ -62,7 +62,13 @@ class LiveState(
         }
 
     fun canChange(setting: RemoteSetting): Boolean {
-        val isStuck = setting == RemoteSetting.VIDEO && remote.isRecording
+        val isStuck =
+            when (setting) {
+                RemoteSetting.VIDEO -> remote.isRecording
+                // The camera needs a moment to say so itself.
+                RemoteSetting.TIMER -> remote.shootsBursts
+                else -> false
+            }
         return !isLocked && !isStuck && setting in changeable
     }
 
@@ -80,12 +86,18 @@ class LiveState(
     fun tap(setting: RemoteSetting, usual: SettingChange?) {
         // Waiting for a second tap would slow down the first.
         val isSecond = input.lastTap.isSecond(setting)
-        when {
-            setting == RemoteSetting.BURST ->
-                actions.change(SettingChange.Burst(!remote.shootsBursts))
-            setting == RemoteSetting.VIDEO -> switchVideoMode()
-            isSecond && usual != null -> reset(setting, usual)
-            else -> show(if (setting == open) null else setting)
+        if (isSecond && usual != null) {
+            reset(setting, usual)
+        } else {
+            show(if (setting == open) null else setting)
+        }
+    }
+
+    fun switchShooting(setting: RemoteSetting) {
+        if (setting == RemoteSetting.VIDEO) {
+            switchVideoMode()
+        } else {
+            actions.change(SettingChange.Burst(!remote.shootsBursts))
         }
     }
 

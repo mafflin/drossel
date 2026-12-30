@@ -10,6 +10,8 @@ enum Palette {
     /// For the remote control.
     static let remoteProblem = color(0x55201C)
     static let inactiveShutter = color(0x777777)
+    static let blackShutter = color(0x1D1D1F)
+    static let shutterGlass = color(0x787880)
     static let recording = color(0xF2453D)
     static let good = color(0x7EE095)
     static let bad = color(0xFFB4AB)

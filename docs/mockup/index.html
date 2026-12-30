@@ -197,20 +197,25 @@ h1,h2{font-size:22px;line-height:28px;font-weight:400}
 /* A ruler has a number only at whole stops, so that one swipe gets far. */
 .strip span.minor{font-size:0}.strip span.minor::after{height:7px;background:#ffffff59;margin-top:auto}
 .strip .on{color:var(--acc);font-size:16px;font-weight:500}
-#shoot{display:grid;grid-template-columns:1fr auto 1fr;align-items:center}
+#shoot{display:grid;place-items:center}
+#phone #shoot{grid-template-columns:1fr auto 1fr}#phone.land #shoot{height:100%;grid-template:1fr auto 1fr/1fr}
 /* At the top, away from the controls, because only the camera can change it. */
 #mode{margin-left:auto;padding:0 20px;font-size:20px;line-height:24px;color:#a9adb2;white-space:nowrap}
 .land #mode{margin:auto 0 0;padding:0}
-/* Next to the shutter: single or burst, or photo or video, on the left. The self-timer on the right. */
-.side{justify-self:center;min-width:54px;min-height:54px;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:3px;font-size:13px;color:#fff}
-.side svg{width:28px;height:28px}
-.side.on{color:var(--acc)}.side:disabled{opacity:.6}.side.fixed{color:#a9adb2;opacity:1}
-#shutter{width:84px;height:84px;border-radius:50%;border:5px solid var(--shutter,#fff);display:grid;place-items:center;touch-action:none;position:relative}
-#shutter b{width:64px;height:64px;border-radius:50%;background:var(--shutter,#fff);transition:.12s}
-#shutter.half b{transform:scale(.84);background:var(--acc)}
+/* Next to the shutter: single or burst, or photo or video, on the left. The self-timer on the right. A tap sets the next value. */
+.side{width:56px;height:56px;padding:0;border-radius:16px;background:#333;color:#fff;display:flex;flex-direction:column;align-items:center;justify-content:center;font-size:14px;font-weight:600;line-height:18px;white-space:nowrap;transition:background .2s,color .2s,border-radius .25s,opacity .2s}
+.side svg{width:26px;height:26px}.side:active:enabled{border-radius:24px}.side:disabled{opacity:.38}
+/* Round while a time is set, like selected buttons on Android. */
+#timer.on{border-radius:28px;background:var(--acc);color:var(--onacc)}#timer.on svg{width:20px;height:20px}
+/* If only the camera's dial can change it. */
+.side.fixed{background:none;color:#a9adb2;opacity:1}
+#shutter{display:grid;place-items:center;padding:0;border-radius:50%;touch-action:none;position:relative}
+#phone #shutter{--spring:.35s cubic-bezier(.3,1.8,.5,1);width:84px;height:84px;background:#333}
+#phone #shutter b{width:73px;height:73px;border-radius:42px;background:#fff;transition:width var(--spring),height var(--spring),border-radius .25s,background .15s}
+#phone #shutter.half b{width:64px;height:64px;background:var(--acc)}
 /* Red for videos: a disc to start, a square to stop. */
-#shutter.video b{background:#f2453d}#shutter.rec b{transform:scale(.5);border-radius:16px}#shutter.away b{background:#777}
-#shutter.busy{border-color:var(--track,#444);border-top-color:var(--shutter,#fff);animation:spin 1s linear infinite}#shutter.busy b{background:#777}
+#phone #shutter.video b{background:#d93025}#phone #shutter.rec b{width:43px;height:43px;border-radius:8px}#phone #shutter.away b{background:#777}
+#phone #shutter.busy b{width:43px;height:43px;border-radius:42px;animation:grow .6s ease-in-out infinite alternate}@keyframes grow{to{transform:scale(1.25)}}
 #hint{font-size:13px;color:#a9adb2;text-align:center;margin-top:12px;min-height:20px;line-height:20px}
 #lost{background:#55201c;border-radius:20px;padding:10px 14px;font-size:14px}#lost b{font-size:16px;font-weight:500}.live #ctl{min-height:166px}
 #warn{position:absolute;left:10px;right:10px;bottom:10px;z-index:3;background:#55201c;border-radius:20px;padding:10px 14px;font-size:14px}
@@ -218,9 +223,8 @@ h1,h2{font-size:22px;line-height:28px;font-weight:400}
 .land #live{position:relative;grid-template:"top view read dial ctl" minmax(0,1fr)/48px minmax(0,1fr) 76px 92px 108px}
 .land #live .top{height:auto;padding:6px 0 20px;flex-direction:column}
 .land #read{flex-direction:column-reverse;padding:6px 0;font-size:15px;min-height:0}.land #read>*{min-height:40px}
-.land #ctl{padding:0;min-height:0}.land #shoot{height:100%;grid-template:1fr auto 1fr/1fr;justify-items:center}
-.land #timer{order:-1;align-self:end;margin-bottom:28px}.land #shutter{order:0}.land #burst,.land #video{order:1;align-self:start;margin-top:28px}
-.land #shoot>span{order:1}
+.land #ctl{padding:0;min-height:0}
+.land #timer{order:-1;align-self:end;margin-bottom:28px}.land #choice{order:1;align-self:start;margin-top:28px}
 .land #hint{position:absolute;right:0;bottom:8px;width:108px;padding:0 6px;margin:0;font-size:12px;line-height:16px;min-height:0}
 .land #lost{position:absolute;z-index:3;left:58px;right:286px;bottom:10px}
 /* The vertical dial. Up is more. */
@@ -286,7 +290,7 @@ h1,h2{font-size:22px;line-height:28px;font-weight:400}
  #panel.open{transform:none;visibility:visible}
  #gear{display:grid;position:fixed;right:0;top:42%;z-index:51;width:38px;height:46px;place-items:center;background:var(--ink);color:var(--bg);border-radius:12px 0 0 12px;opacity:.75}
 }
-@media(prefers-reduced-motion:reduce){*{transition:none!important}#flash.on{animation:none}.step.now .dot{animation-duration:4s}}
+@media(prefers-reduced-motion:reduce){*{transition:none!important}#flash.on{animation:none}#shutter.busy b{animation:none!important}.step.now .dot{animation-duration:4s}}
 </style>
 <style>
 /* Built in, so that the mockup is a single file. Their license is at the end of the file. */
@@ -383,7 +387,7 @@ body:not(.on-mac) .only-mac,body.on-mac .only-phone,body.on-mac #phone{display:n
 #mac #live{grid-template:"view top" auto "view read" minmax(0,1fr) "view ctl" auto/minmax(0,1fr) 300px}
 #mac #live .top{height:auto;margin:14px 14px 0;padding:8px 12px;justify-content:space-between;border-radius:10px 10px 0 0;border-bottom:1px solid var(--line);background:var(--card)}
 #mac #mode{margin:0;padding:0;font-size:13px}
-#mac #live{--shutter:var(--ink);--track:var(--card2);background:var(--bg)}#mac #view{background:#000}#mac #live .top{color:var(--ink)}#mac #mode,#mac #hint,#mac #read span{color:var(--dim)}#mac #read{flex-direction:column;overflow-y:auto;gap:0;padding:0 14px;font-size:13px;background:var(--bg)}
+#mac #live{background:var(--bg)}#mac #view{background:#000}#mac #live .top{color:var(--ink)}#mac #mode,#mac #hint,#mac #read span{color:var(--dim)}#mac #read{flex-direction:column;overflow-y:auto;gap:0;padding:0 14px;font-size:13px;background:var(--bg)}
 #mac #read>.load{flex:none;justify-content:center;padding:20px 0}
 #mac #read>.setting{flex:none;flex-direction:row;justify-content:space-between;gap:8px;min-height:38px;padding:0 12px;border-radius:0;background:var(--card);color:var(--ink)}#mac #read>.setting+.setting{border-top:1px solid var(--line)}#mac #read>.setting:last-child{border-radius:0 0 10px 10px}
 #mac #read>.setting>:first-child{color:var(--ink)}#mac #read>.setting.on>:first-child{color:var(--acctext);font-weight:600}
@@ -392,9 +396,14 @@ body:not(.on-mac) .only-mac,body.on-mac .only-phone,body.on-mac #phone{display:n
 #mac #ctl{min-height:0;padding:14px 16px 18px;background:var(--bg)}
 #mac #shooting{background:var(--card2)}#mac #shooting button{min-width:60px;color:var(--ink)}
 #mac #shooting [aria-pressed=true]{background:var(--bg)}
-#mac #shoot{grid-template-columns:1fr}#mac #shutter{justify-self:center}
 #mac #hint{font-size:12px;margin-top:8px}#mac #lost,#mac #warn{font-size:13px;border-radius:10px}
-#mac #shutter{width:72px;height:72px}#mac #shutter b{width:54px;height:54px}#mac #shutter.busy b{display:none}
+/* Gray Liquid Glass around a disc, black in light mode and white in dark mode. Pressed glass swells. */
+#mac #shutter{--spring:.35s cubic-bezier(.3,1.8,.5,1);--disc:var(--ink);--edge:#fff;--shade:#0000001f;width:72px;height:72px;background:#78788033;backdrop-filter:blur(10px) saturate(1.6);transition:transform var(--spring);box-shadow:0 0 0 1px var(--rim),0 6px 18px var(--shade),inset 0 1.5px 1px var(--edge),inset 0 -6px 10px -6px var(--shade),inset 0 -1px 1px var(--edge)}
+[data-theme=dark] #mac #shutter{--disc:#fff;--edge:#ffffff73;--shade:#0006;background:#78788066}
+#mac #shutter b{width:56px;height:56px;border-radius:28px;background:var(--disc);box-shadow:0 1px 4px #0003;transition:width var(--spring),height var(--spring),border-radius .25s,background .15s}
+#mac #shutter.half{transform:scale(1.07)}#mac #shutter.half b{width:48px;height:48px}
+#mac #shutter.video b{background:#f2453d}#mac #shutter.rec b{width:30px;height:30px;border-radius:8px}#mac #shutter.away b{background:#777}
+#mac #shutter.busy b{width:34px;height:34px;border-radius:28px;animation:grow .6s ease-in-out infinite alternate}
 @media(max-width:1100px){#mac{width:calc(100vw - 468px)}body.on-mac{gap:20px}}
 @media(max-width:780px),(max-height:500px){#mac{width:100%;height:100dvh;gap:0}#macbar{border-radius:0}#macwindow{border-radius:0;border:0}}
 </style>
@@ -1225,17 +1234,40 @@ const WB_TINTS={Shade:"#ff9a3c50",Cloudy:"#ffb05c38","Incand.":"#3c7dff60","Fluo
 const caps=()=>CAPS[code(S.cam.ssid)]||CAPS["ILCE-6400"];
 /* The live view's state. It has its own rpaint(), because render() would stop the picture. */
 let R={};
+const CHOICES={single:"Single",burst:"Burst",cam:"Photo",video:"Video"};
+function chosen(){
+  if(R.video)return "video";
+  if(!caps().burst)return "cam";
+  return R.burst?"burst":"single";
+}
+function paintChoice(isLocked){
+  const button=$("#choice"),isFixed=!!caps().burst&&!!R.video;
+  if(!button)return;
+  button.disabled=isLocked||isFixed||!!R.recording;
+  button.classList.toggle("fixed",isFixed);
+  button.setAttribute("aria-label",`Shooting: ${CHOICES[chosen()]}`);
+  button.innerHTML=ic(chosen());
+}
+function setNextChoice(me){
+  if(!caps().burst)return switchVideo(me);
+  setBurst(!R.burst);rpaint();
+}
+function setNextTimer(){
+  const times=optionsFor("Timer");
+  R.timer=times[(times.indexOf(R.timer)+1)%times.length];
+  rpaint();
+}
 function remote(){
   return `<div id="live"><div class="top"><button class="ib" data-a="back" aria-label="Leave">${ic("x")}</button><div id="mode" role="img" aria-label="Mode: ${caps().read[0][1]}">${caps().read[0][1]}</div></div>
    <div id="view"><div id="pic"><canvas width="640" height="424" role="img" aria-label="Live view from ${esc(nameOf(S.cam))}"></canvas><div id="flash"></div><div id="count" hidden></div></div><div id="pill" role="status" hidden></div><div id="warn" role="alert" hidden></div></div>
    <div id="read"></div><div id="dial"></div>
    <div id="ctl"><div id="lost" role="alert" hidden></div>
-   <div id="shoot">${caps().burst?`<button id="burst" class="side"></button>`:caps().video?`<button id="video" class="side"></button>`:"<span></span>"}<button id="shutter" aria-label="Take a photo"><b></b></button><button id="timer" class="side" data-d="Timer"></button></div><p id="hint"></p></div></div>`;
+   <div id="shoot">${caps().burst||caps().video?`<button id="choice" class="side"></button>`:"<span></span>"}<button id="shutter" aria-label="Take a photo"><b></b></button><button id="timer" class="side"></button></div><p id="hint"></p></div></div>`;
 }
 function wireLive(me){
   $("#pic canvas").onclick=()=>{R.drawer=null;rpaint()};
-  if($("#burst"))$("#burst").onclick=()=>{setBurst(!R.burst);rpaint()};
-  if($("#video"))$("#video").onclick=()=>switchVideo(me);
+  if($("#timer"))$("#timer").onclick=setNextTimer;
+  if($("#choice"))$("#choice").onclick=()=>setNextChoice(me);
   shutter(me);rpaint();
 }
 function live(me){
@@ -1269,7 +1301,7 @@ const lockedInVideo=k=>R.video&&(k=="Aperture"||k=="Shutter"||k=="WB"&&R.recordi
 /* Empty if only the camera can change it. */
 const optionsFor=k=>{const c=caps();const ev=R.video?c.videoEv:c.ev;return k=="Exposure"?Array.from({length:2*ev+1},(_,i)=>i-ev):k=="Timer"?(R.burst||R.video?null:c.timers):lockedInVideo(k)?null:c.set?.[k]};
 /* Assumes that burst and self-timer exclude each other, like in the camera's menu. */
-const setBurst=on=>{R.burst=on;if(on){R.timer=0;if(R.drawer=="Timer")R.drawer=null}};
+const setBurst=on=>{R.burst=on;if(on)R.timer=0};
 const valOf=k=>k=="Exposure"?R.ev:k=="Timer"?R.timer:R.read[k];
 const setVal=(k,v)=>{if(k=="Exposure")R.ev=v;else if(k=="Timer")R.timer=v;else R.read[k]=v};
 const valText=(k,v)=>k=="Exposure"?evText(v):k=="Timer"?(v?v+" s":"Off"):v;
@@ -1282,9 +1314,9 @@ const ROW=["WB","Shutter","Aperture","Exposure","ISO"];
 function paintRead(){
   if(onMac())return paintInspector();
   const locked=R.busy||R.lost,m=$("#timer"),time=valText("Timer",R.timer);
-  m.disabled=locked||!optionsFor("Timer");m.classList.toggle("on",R.drawer=="Timer");
-  m.setAttribute("aria-label",`${longName("Timer")}: ${time}`);m.setAttribute("aria-expanded",R.drawer=="Timer");
-  m.innerHTML=ic("timer")+time;m.style.visibility=R.video?"hidden":"";
+  m.disabled=locked||!optionsFor("Timer");m.classList.toggle("on",!!R.timer);
+  m.setAttribute("aria-label",`${longName("Timer")}: ${time}`);
+  m.innerHTML=ic("timer")+(R.timer?time:"");m.style.visibility=R.video?"hidden":"";
   const loading=R.loading&&!R.lost;$("#live").classList.toggle("loading",!!loading);
   $("#read").innerHTML=loading?`<span class="load" role="status"><i class="spin"></i>Loading settings…</span>`:ROW.filter(k=>valOf(k)!=null).map(k=>{const v=esc(valText(k,valOf(k))),t=sign(k)+v;
     return optionsFor(k)?`<button class="${R.drawer==k?"on":""}" data-d="${k}" aria-label="${longName(k)}: ${k=="WB"&&WB_NAMES[R.read.WB]||v}" aria-expanded="${R.drawer==k}"${locked?" disabled":""}>${t}</button>`:`<span role="img" aria-label="${longName(k)}: ${v}">${t}</span>`}).join("");
@@ -1333,6 +1365,13 @@ function paintPill(){
   p.setAttribute("role",msg[1]=="rec"?"timer":"status");
   p.className=msg[1];p.innerHTML=`<i></i>${msg[0]}`;
 }
+/* The disc eases back from its current size, because CSS would let it jump. */
+function paintBusy(){
+  const button=$("#shutter"),disc=$("#shutter b"),transform=getComputedStyle(disc).transform;
+  const isDone=button.classList.contains("busy")&&!R.busy;
+  button.classList.toggle("busy",!!R.busy);
+  if(isDone)disc.animate([{transform},{transform:"none"}],{duration:300,easing:"ease-out"});
+}
 function rpaint(){
   if(S.screen!=="remote")return;const locked=R.busy||R.lost;
   paintRead();
@@ -1344,12 +1383,10 @@ function rpaint(){
   if(R.lost){l.innerHTML=`<b>Camera disconnected</b><br>${R.recording?"It may still be recording. ":""}Open the remote control on the camera again.<div class="acts" style="margin-top:6px"><button class="btn" style="min-height:40px">Connect again</button></div>`;$("button",l).onclick=()=>{setScenario("none");onMac()?macConnect(S.cam):connect(S.cam)}}
   else if(R.cont)w.textContent="The camera is set to continuous shooting. Choose single shooting on the camera to take photos from here.";
   for(const e of["#shoot","#hint"])$(e).style.display=R.lost?"none":"";
-  const u=$("#burst");if(u){u.disabled=locked||!!R.video;u.classList.toggle("fixed",!!R.video);u.classList.toggle("on",!!R.burst);u.setAttribute("aria-label",`Shooting: ${R.video?"Video":R.burst?"Burst":"Single"}`);
-    u.innerHTML=R.video?ic("video")+"Video":R.burst?ic("burst")+"Burst":ic("single")+"Single"}
-  const v=$("#video");if(v){v.disabled=locked||!!R.recording;v.classList.toggle("fixed",!!R.recording);v.setAttribute("aria-label",`Shooting: ${R.video?"Video":"Photo"}`);v.innerHTML=R.video?ic("video")+"Video":ic("cam")+"Photo"}
+  paintChoice(locked);
   const b=$("#shutter");b.classList.toggle("video",!!R.video);b.classList.toggle("rec",!!R.recording);
   b.setAttribute("aria-label",R.recording?"Stop recording":R.video?"Record a video":"Take a photo");
-  $("#shutter").disabled=!!R.cont;$("#shutter").classList.toggle("busy",R.busy);
+  $("#shutter").disabled=!!R.cont;paintBusy();
   $("#pic").style.opacity=R.lost?.35:1;
   $("#hint").textContent=R.lost||R.cont?"":R.bursting?"Release to stop":R.busy?(R.counting||R.video||R.switching?"":"Taking photo…"):R.away?"Release to cancel":R.half?"Release to shoot":"";
 }

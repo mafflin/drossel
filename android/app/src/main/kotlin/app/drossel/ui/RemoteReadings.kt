@@ -51,7 +51,6 @@ val READING_MIN_HEIGHT = 52.dp
 private const val DOUBLE_TAP_MS = 350L
 
 private val ICON_SIZE = 24.dp
-private val BESIDE_ICON_SIZE = 28.dp
 private val SIGN_SIZE = 14.dp
 private val SIGN_LINE_HEIGHT = 20.dp
 private val BUTTON_CORNER = 12.dp
@@ -193,13 +192,11 @@ private fun ReadingText(
         horizontalAlignment = Alignment.CenterHorizontally,
         verticalArrangement = Arrangement.spacedBy(3.dp, Alignment.CenterVertically),
     ) {
-        val typography = MaterialTheme.typography
-        val iconSize = if (reading.isBeside) BESIDE_ICON_SIZE else ICON_SIZE
         if (icon != null) {
             Icon(
                 painterResource(icon),
                 contentDescription = null,
-                Modifier.size(iconSize),
+                Modifier.size(ICON_SIZE),
                 tint = color,
             )
         } else {
@@ -208,7 +205,7 @@ private fun ReadingText(
         Text(
             value,
             color = color,
-            style = if (reading.isBeside) typography.bodySmall else typography.bodyLarge,
+            style = MaterialTheme.typography.bodyLarge,
             overflow = TextOverflow.Ellipsis,
             softWrap = false,
             maxLines = 1,

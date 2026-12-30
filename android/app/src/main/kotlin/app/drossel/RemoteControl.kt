@@ -106,6 +106,16 @@ class RemoteControl(
         session?.settings?.change(wanted)
     }
 
+    /** After the last time, it's off again. Bursts have no timer. */
+    fun setNextTimer() {
+        val remote = display.current ?: return
+        val status = remote.status ?: return
+        val choices = status.selfTimerChoices
+        if (choices.isEmpty() || remote.shootsBursts) return
+        val next = (choices.indexOf(status.selfTimer) + 1) % choices.size
+        set(SettingChange.Timer(choices[next]))
+    }
+
     /** Fills [Remote.whiteBalances], which aren't in the status. */
     fun loadWhiteBalances() {
         session?.settings?.loadWhiteBalances()
