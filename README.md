@@ -8,7 +8,7 @@ Copy photos from a Sony camera and control it over Wi-Fi. For Android 10+ and ma
   <img src="docs/screenshots/home.png" width="23%" alt="Home screen with two cameras">
   <img src="docs/screenshots/browse.png" width="23%" alt="Photo grid with four photos selected">
   <img src="docs/screenshots/saving.png" width="23%" alt="Saving four photos, with clocks on those still waiting">
-  <img src="docs/screenshots/remote.png" width="23%" alt="Remote control with live view, camera settings and shutter button">
+  <img src="docs/screenshots/remote.png" width="23%" alt="Remote control with live view, camera settings, the last photo, and a switch for photos and videos">
 </p>
 
 **Mac:**
@@ -16,17 +16,18 @@ Copy photos from a Sony camera and control it over Wi-Fi. For Android 10+ and ma
 <p align="center">
   <img src="docs/screenshots/mac-home-dark.png" width="49%" alt="Mac app with two cameras, in dark mode">
   <img src="docs/screenshots/mac-photos.png" width="49%" alt="Mac app with the camera's photos sorted by day, and checks on the saved ones">
-  <img src="docs/screenshots/mac-remote.png" width="49%" alt="Mac app with live view, camera settings and shutter button">
-  <img src="docs/screenshots/mac-remote-dark.png" width="49%" alt="Mac app with the remote control in dark mode">
+  <img src="docs/screenshots/mac-remote-settings.png" width="49%" alt="Mac app with live view, camera settings, the last photo and shutter button">
+  <img src="docs/screenshots/mac-remote.png" width="49%" alt="Mac app with live view and a preview of the last photo above the shutter button">
 </p>
 
 ## Features
 
 - Copy the photos you picked on the camera, or browse the whole card by date
-- Remote control with live view, for photos and videos
+- Remote control with live view, for photos and videos, with a preview of the last photo
 - Original JPEGs, no duplicates
 
-RAW files and videos can't be copied. Remote shots stay on the camera's card.
+RAW files and videos can't be copied. Remote shots stay on the camera's card, and the app shows only
+a preview.
 
 ## Installation
 
